@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IoT Final Exam – Study</title>
+  <meta name="theme-color" content="#1f4e79">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <h1>IoT Final Exam</h1>
+    <nav role="tablist">
+      <button role="tab" data-view="topics" aria-selected="true">Topics</button>
+      <button role="tab" data-view="cards" aria-selected="false">Flashcards</button>
+      <button role="tab" data-view="quiz" aria-selected="false">Quiz</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="topics" class="view">
+      <p class="hint">Tick a topic once you know it. Progress is saved on this device.</p>
+      <p class="progress" id="topic-progress"></p>
+      <ul id="topic-list" class="topic-list"></ul>
+    </section>
+
+    <section id="cards" class="view" hidden>
+      <div class="controls">
+        <select id="card-topic" aria-label="Topic"></select>
+        <button id="card-shuffle" class="secondary">Shuffle</button>
+      </div>
+      <p class="progress" id="card-progress"></p>
+      <button id="card" class="card" aria-live="polite">
+        <span class="card-label" id="card-label">Question</span>
+        <span class="card-text" id="card-text"></span>
+        <span class="card-tip">Tap to flip</span>
+      </button>
+      <div class="controls">
+        <button id="card-again" class="secondary">Again</button>
+        <button id="card-know">I knew it</button>
+      </div>
+    </section>
+
+    <section id="quiz" class="view" hidden>
+      <div class="controls">
+        <select id="quiz-topic" aria-label="Topic"></select>
+        <button id="quiz-start">Start quiz</button>
+      </div>
+      <div id="quiz-body"></div>
+    </section>
+  </main>
+
+  <footer>Sample content – replace <code>data/content.js</code> with your exam topics.</footer>
+
+  <script src="data/content.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

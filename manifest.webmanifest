@@ -1,0 +1,9 @@
+{
+  "name": "IoT Final Exam – Study",
+  "short_name": "IoT Exam",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#1f4e79",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
