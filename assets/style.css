@@ -165,6 +165,11 @@ summary { list-style: none; }
 .section-html figcaption { font-size: .85rem; color: var(--muted); margin-top: 4px; }
 .section-html code { background: var(--soft); padding: 0 4px; border-radius: 4px; font-size: .9em; }
 .section-html pre { overflow-x: auto; background: var(--soft); padding: 10px; border-radius: 8px; }
+/* Set by topic.js (fitWidgetSvgs) on a widget SVG's parent when the SVG was widened for
+   readable labels on a narrow screen: the drawing scrolls sideways inside its own box. */
+.svg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.svg-scroll-wrap { display: block; max-width: 100%; min-width: 0; }
+.svg-scroll > svg { min-width: var(--svg-min, 0); }
 .widget { margin: 14px 0; padding: 12px; border-radius: 12px; border: 1px dashed var(--border); background: var(--bg); min-width: 0; }
 .widget button { margin: 0 6px 6px 0; min-height: 44px; min-width: 44px; border-radius: 10px; padding: 8px 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; }
 .widget button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }

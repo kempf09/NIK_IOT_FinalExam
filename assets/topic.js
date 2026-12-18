@@ -1,6 +1,63 @@
 // Tétel oldal: topic.html?id=NN — official prompt, walkthrough renderer, flashcards and quiz for one topic.
 // Implements docs/topic-module-spec.md: sections[{id,title,html,widget(el,ctx),keyPoints}], cards, quiz, sources.
 (function () {
+  // Phones: widget SVGs scale down with the screen, and their labels can end up at 5–7 px.
+  // For each widget SVG, work out how wide it must be drawn for its smallest label to show at
+  // MIN_LABEL_PX; if it is narrower than that, give it a min-width and let its parent scroll
+  // sideways. On wide screens the condition is never met, so nothing changes there.
+  const MIN_LABEL_PX = 10, MAX_GROWTH = 2.4;
+  function fitWidgetSvgs(root) {
+    let queued = false;
+    // The minimum width is stored on the SVG's scroll box as --svg-min (CSS: .svg-scroll > svg), not
+    // on the SVG itself, so widgets that redraw by replacing the whole SVG keep the size with no flicker.
+    // If the SVG shares its parent with controls, only the SVG is wrapped, so controls never scroll away.
+    function fitOne(svg) {
+      const vb = svg.viewBox && svg.viewBox.baseVal;
+      if (!vb || vb.width < 200) return;
+      const parent = svg.parentElement;
+      if (!parent) return;
+      if (parent.classList.contains("svg-scroll") && parent.dataset.vbw === String(vb.width)) return; // already sized
+      if (parent.dataset.fitNone === String(vb.width)) return; // checked before: big enough already
+      // A widget with its own sideways scroller (e.g. the I2C transaction builder) is left alone.
+      if (!parent.classList.contains("svg-scroll") && /auto|scroll/.test(getComputedStyle(parent).overflowX)) { parent.dataset.fitNone = String(vb.width); return; }
+      const own = parent.children.length === 1 && parent !== root;
+      const avail = parent.clientWidth;
+      if (!avail) return; // not laid out yet; try again on the next mutation
+      let fmin = Infinity;
+      svg.querySelectorAll("text").forEach((t) => {
+        const f = parseFloat(getComputedStyle(t).fontSize); // in SVG user units
+        if (f > 0 && f < fmin) fmin = f;
+      });
+      if (!isFinite(fmin)) return;
+      const target = Math.min(Math.ceil(vb.width * MIN_LABEL_PX / fmin), Math.round(avail * MAX_GROWTH));
+      const declared = parseFloat(svg.getAttribute("width")) || 0; // a widget that sets its own pixel width keeps it
+      if (target <= Math.max(svg.getBoundingClientRect().width + 1, declared, avail)) {
+        if (parent.dataset.vbw) { parent.classList.remove("svg-scroll"); parent.style.removeProperty("--svg-min"); delete parent.dataset.vbw; } // drawing changed: undo
+        parent.dataset.fitNone = String(vb.width); return;
+      }
+      let box = parent;
+      if (!own) {
+        box = document.createElement("div");
+        box.className = "svg-scroll-wrap";
+        parent.insertBefore(box, svg);
+        box.appendChild(svg);
+      }
+      box.classList.add("svg-scroll");
+      box.dataset.vbw = String(vb.width);
+      box.style.setProperty("--svg-min", target + "px");
+    }
+    function run() {
+      queued = false;
+      root.querySelectorAll("svg").forEach(fitOne);
+      root.querySelectorAll(".svg-scroll-wrap").forEach((w) => { if (!w.firstElementChild) w.remove(); });
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(run); } }
+    const mo = new MutationObserver(queue);
+    mo.observe(root, { childList: true, subtree: true });
+    queue();
+    return () => mo.disconnect();
+  }
+
   "use strict";
   const { el, fmtMin, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
   const $ = (id) => document.getElementById(id);
@@ -160,7 +217,8 @@
         try {
           const ctx = { reducedMotion, onInteract: () => Tracker.activity() };
           const r = s.widget(w, ctx);
-          if (typeof r === "function") cleanup = r;
+          const stopFit = fitWidgetSvgs(w);
+          cleanup = () => { stopFit(); if (typeof r === "function") r(); };
         } catch (e) {
           console.warn("Widget error in section " + s.id, e);
           w.replaceChildren(el("p", { class: "hint", text: "Az interaktív rész nem tölthető be." }));
