@@ -107,7 +107,7 @@ window.SYLLABUS = {
       "subject": "bep",
       "title": "SPI",
       "prompt": "Ismertesse az SPI kommunikáció működési elvét, a szinkron soros adatátvitel és a master–slave kapcsolat jellemzőit! Mutassa be az SPI interfész felépítését, a MOSI, MISO, SCK és SS jelek szerepét! Ismertesse a full-duplex adatátvitel folyamatát és a léptetőregiszterek működését blokkvázlat segítségével! Mutassa be az SPI adatküldés és adatfogadás menetét, valamint több slave eszköz csatlakoztatásának lehetőségeit, a közvetlen eszközkiválasztást és a daisy-chain kialakítást kapcsolási blokkvázlatok alapján!",
-      "module": false
+      "module": true
     },
     {
       "id": "08",
