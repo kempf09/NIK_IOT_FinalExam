@@ -115,7 +115,7 @@ window.SYLLABUS = {
       "subject": "bep",
       "title": "I²C busz",
       "prompt": "Ismertesse az I²C buszrendszer felépítését, működési elvét és a master–slave kommunikáció jellemzőit! Mutassa be az SDA és SCL vezetékek szerepét, a busztopológiát, az eszközcímzést és a több master alkalmazásának lehetőségét! Ismertesse az open-drain kimenetek és a felhúzóellenállások működését kapcsolási vázlat alapján! Mutassa be a START, STOP és REPEATED START feltételeket, az adatátvitel folyamatát és az ACK/NACK nyugtázás működését idődiagram segítségével! Ismertesse a buszarbitráció, az órajelnyújtás és az I²C busz fizikai korlátainak jellemzőit!",
-      "module": false
+      "module": true
     },
     {
       "id": "09",
