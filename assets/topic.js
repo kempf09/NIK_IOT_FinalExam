@@ -1,0 +1,229 @@
+// Tétel oldal: topic.html?id=NN — official prompt, walkthrough renderer, flashcards and quiz for one topic.
+// Implements docs/topic-module-spec.md: sections[{id,title,html,widget(el,ctx),keyPoints}], cards, quiz, sources.
+(function () {
+  "use strict";
+  const { el, fmtMin, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
+  const $ = (id) => document.getElementById(id);
+  const reducedMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const id = new URLSearchParams(location.search).get("id") || "";
+  const topic = /^\d{2}$/.test(id) ? topicById(id) : null;
+
+  if (!topic) {
+    $("title").textContent = "Nincs ilyen tétel";
+    $("prompt").hidden = true;
+    document.querySelector(".topic-bar").hidden = true;
+    $("content").append(el("p", { class: "hint" }, el("a", { href: "index.html", class: "block-link", text: "Vissza az áttekintéshez" })));
+    Tracker.startSession("general");
+    return;
+  }
+
+  Study.storageNotice();
+
+  // ---------- header, prompt, confident ----------
+  const subject = subjectById(topic.subject);
+  document.title = topic.n + ". " + topic.title + " – IoT záróvizsga";
+  $("title").textContent = topic.n + ". " + topic.title;
+  if (subject) $("subject").textContent = "· " + subject.code + " · " + subject.title;
+  // One bullet per sentence of the official prompt, so each requirement is visible on its own.
+  const sentences = topic.prompt.split(/(?<=[!?.])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ])/).filter(Boolean);
+  $("prompt-list").replaceChildren(...sentences.map((s) => el("li", { text: s })));
+
+  const conf = $("confident");
+  conf.addEventListener("change", () => Tracker.setConfident(topic.id, conf.checked));
+
+  function refreshBar() {
+    const sum = Tracker.getSummary();
+    const p = sum.perTopic[topic.id];
+    conf.checked = !!(p && p.confident);
+    $("topic-time").textContent = "Eddig " + fmtMin(p ? p.seconds : 0) + " ezzel a tétellel";
+  }
+  Tracker.onChange(refreshBar);
+  refreshBar();
+  Tracker.startSession(topic.id);
+
+  loadModules([topic.id]).then(() => {
+    const mod = moduleOf(topic.id);
+    if (!mod) { renderSoon(); return; }
+    render(mod);
+  });
+
+  function renderSoon() {
+    $("prompt").open = true;
+    $("content").replaceChildren(el("div", { class: "panel soon" },
+      el("h3", { text: "Hamarosan" }),
+      el("p", { text: "Ehhez a tételhez még nincs feldolgozott tananyag. Addig is a fenti hivatalos tételkérdés alapján készülhetsz; az itt töltött idő is beszámít a statisztikába." })));
+  }
+
+  // ---------- module page ----------
+  function render(mod) {
+    const sections = mod.sections.filter((s) => s && typeof s.id === "string");
+    const cards = itemsFor([topic.id], "cards");
+    const qs = itemsFor([topic.id], "quiz");
+
+    const tabs = [
+      { key: "walk", label: "Végigvezetés" },
+      { key: "cards", label: "Kártyák (" + cards.length + ")" },
+      { key: "quiz", label: "Kvíz (" + qs.length + ")" },
+    ];
+    const tablist = el("div", { class: "tabs", role: "tablist", "aria-label": "Tétel részei" });
+    const panels = {};
+    const tabBtns = {};
+    tabs.forEach((t) => {
+      const b = el("button", { type: "button", role: "tab", id: "tab-" + t.key, "aria-controls": "panel-" + t.key, "aria-selected": "false", text: t.label });
+      b.addEventListener("click", () => showTab(t.key, true));
+      tabBtns[t.key] = b;
+      tablist.append(b);
+      panels[t.key] = el("div", { role: "tabpanel", id: "panel-" + t.key, "aria-labelledby": "tab-" + t.key, hidden: true });
+    });
+    tablist.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const keys = tabs.map((t) => t.key);
+      const i = keys.indexOf(current);
+      const next = keys[(i + (e.key === "ArrowRight" ? 1 : keys.length - 1)) % keys.length];
+      showTab(next, true);
+      tabBtns[next].focus();
+    });
+    $("content").replaceChildren(tablist, panels.walk, panels.cards, panels.quiz);
+
+    // ----- walkthrough -----
+    const W = panels.walk;
+    const progText = el("p", { class: "progress" });
+    const progBar = el("div", { class: "bar", role: "progressbar", "aria-label": "Megértett fejezetek", "aria-valuemin": "0", "aria-valuemax": String(sections.length) }, el("span"));
+    const stepper = el("ol", { class: "stepper", "aria-label": "Fejezetek" });
+    const article = el("article", { class: "section", "aria-live": "off" });
+    W.append(progText, progBar, stepper, article);
+    if (Array.isArray(mod.sources) && mod.sources.length) {
+      const ul = el("ul");
+      mod.sources.forEach((s) => ul.append(el("li", { text: String(s) })));
+      W.append(el("details", { class: "panel sources" }, el("summary", { text: "Források" }), ul));
+    }
+
+    let idx = 0;
+    let cleanup = null;
+    let fromHash = "";
+    try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* malformed hash, e.g. #%ZZ */ }
+    const doneSet = () => (Tracker.getSummary().perTopic[topic.id] || { sections: new Set() }).sections;
+    if (fromHash) {
+      const i = sections.findIndex((s) => s.id === fromHash);
+      if (i >= 0) idx = i;
+    } else {
+      const d = doneSet();
+      const i = sections.findIndex((s) => !d.has(s.id));
+      idx = i >= 0 ? i : 0;
+    }
+
+    function unmount() {
+      if (typeof cleanup === "function") {
+        try { cleanup(); } catch (e) { console.warn("Widget cleanup failed", e); }
+      }
+      cleanup = null;
+      article.replaceChildren();
+    }
+
+    let progSig = "";
+    function updateProgress() {
+      const d = doneSet();
+      const n = sections.filter((s) => d.has(s.id)).length;
+      const sig = idx + ":" + sections.map((s) => (d.has(s.id) ? 1 : 0)).join("");
+      if (sig === progSig) return; // nothing changed (e.g. a time tick): keep focus where it is
+      progSig = sig;
+      progText.textContent = "Megértve: " + n + " / " + sections.length + " fejezet";
+      progBar.setAttribute("aria-valuenow", String(n));
+      progBar.firstChild.style.width = (sections.length ? n / sections.length * 100 : 0) + "%";
+      stepper.replaceChildren(...sections.map((s, i) => {
+        const b = el("button", { type: "button", class: "step" + (d.has(s.id) ? " done" : "") + (i === idx ? " current" : ""),
+          "aria-label": (i + 1) + ". " + s.title + (d.has(s.id) ? " (megértve)" : ""), title: s.title,
+          text: d.has(s.id) ? "✓" : String(i + 1) });
+        if (i === idx) b.setAttribute("aria-current", "step");
+        b.addEventListener("click", () => go(i, true));
+        return el("li", null, b);
+      }));
+    }
+
+    function mount(scroll) {
+      unmount();
+      const s = sections[idx];
+      if (!s) return;
+      history.replaceState(null, "", "#" + encodeURIComponent(s.id));
+      const d = doneSet();
+      const h = el("h3", { tabIndex: -1, class: "section-title" }, el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length }), document.createTextNode(" " + (s.title || "")));
+      article.append(h);
+      if (s.html) {
+        const body = el("div", { class: "section-html" });
+        body.innerHTML = s.html; // trusted, repo-authored module content (see spec)
+        article.append(body);
+      }
+      if (typeof s.widget === "function") {
+        const w = el("div", { class: "widget" });
+        article.append(w);
+        try {
+          const ctx = { reducedMotion, onInteract: () => Tracker.activity() };
+          const r = s.widget(w, ctx);
+          if (typeof r === "function") cleanup = r;
+        } catch (e) {
+          console.warn("Widget error in section " + s.id, e);
+          w.replaceChildren(el("p", { class: "hint", text: "Az interaktív rész nem tölthető be." }));
+        }
+      }
+      if (Array.isArray(s.keyPoints) && s.keyPoints.length) {
+        const ul = el("ul");
+        s.keyPoints.forEach((k) => ul.append(el("li", { text: String(k) })));
+        article.append(el("aside", { class: "keypoints" }, el("h4", { text: "Kulcspontok" }), ul));
+      }
+      const isDone = d.has(s.id);
+      const prev = el("button", { type: "button", class: "secondary", text: "← Előző", disabled: idx === 0 });
+      prev.addEventListener("click", () => go(idx - 1, true));
+      const got = el("button", { type: "button", class: isDone ? "secondary got" : "got", text: isDone ? "✓ Megértve (visszavonás)" : "Megértettem" });
+      got.addEventListener("click", () => {
+        if (doneSet().has(s.id)) { Tracker.markSection(topic.id, s.id, false); mount(false); updateProgress(); return; }
+        Tracker.markSection(topic.id, s.id, true);
+        if (idx < sections.length - 1) go(idx + 1, true);
+        else { mount(false); updateProgress(); }
+      });
+      const next = el("button", { type: "button", class: "secondary", text: "Következő →", disabled: idx >= sections.length - 1 });
+      next.addEventListener("click", () => go(idx + 1, true));
+      article.append(el("div", { class: "controls section-nav" }, prev, got, next));
+      if (scroll) {
+        h.focus({ preventScroll: true });
+        W.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+      }
+    }
+
+    function go(i, scroll) {
+      if (i < 0 || i >= sections.length) return;
+      idx = i;
+      mount(scroll);
+      updateProgress();
+    }
+
+    // ----- tabs -----
+    let current = null;
+    const rendered = {};
+    function showTab(key, user) {
+      if (current === key) return;
+      if (current === "walk") unmount(); // stop widget timers when the walkthrough is off-screen
+      current = key;
+      tabs.forEach((t) => {
+        tabBtns[t.key].setAttribute("aria-selected", String(t.key === key));
+        tabBtns[t.key].tabIndex = t.key === key ? 0 : -1;
+        panels[t.key].hidden = t.key !== key;
+      });
+      if (key === "walk") { mount(false); updateProgress(); }
+      if (key === "cards" && !rendered.cards) { flashcards(panels.cards, cards); rendered.cards = true; }
+      if (key === "quiz" && !rendered.quiz) { quiz(panels.quiz, qs); rendered.quiz = true; }
+      if (user) Tracker.activity();
+    }
+    window.addEventListener("pagehide", unmount);
+    window.addEventListener("pageshow", (e) => { if (e.persisted && current === "walk") mount(false); });
+    // Hidden tab / app in background: stop the widget entirely; rebuild it when visible again.
+    document.addEventListener("visibilitychange", () => {
+      if (current !== "walk") return;
+      if (document.visibilityState === "hidden") unmount();
+      else if (!article.firstChild) mount(false);
+    });
+    showTab("walk", false);
+    // Another tab/device import changed sections: refresh stepper only.
+    Tracker.onChange(() => { if (current === "walk") updateProgress(); });
+  }
+})();

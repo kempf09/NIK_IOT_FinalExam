@@ -1,60 +1,70 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hu">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>IoT Final Exam – Study</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Áttekintés – IoT záróvizsga</title>
   <meta name="theme-color" content="#1f4e79">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=20261217a">
 </head>
 <body>
+  <a class="skip" href="#main">Ugrás a tartalomra</a>
   <header>
-    <h1>IoT Final Exam</h1>
-    <nav role="tablist">
-      <button role="tab" data-view="topics" aria-selected="true">Topics</button>
-      <button role="tab" data-view="cards" aria-selected="false">Flashcards</button>
-      <button role="tab" data-view="quiz" aria-selected="false">Quiz</button>
+    <h1>IoT záróvizsga</h1>
+    <nav aria-label="Fő menü">
+      <a href="index.html" aria-current="page">Áttekintés</a>
+      <a href="practice.html#cards">Kártyák</a>
+      <a href="practice.html#quiz">Kvíz</a>
     </nav>
   </header>
 
-  <main>
-    <section id="topics" class="view">
-      <p class="hint">Tick a topic once you know it. Progress is saved on this device.</p>
-      <p class="progress" id="topic-progress"></p>
-      <ul id="topic-list" class="topic-list"></ul>
+  <main id="main">
+    <section aria-labelledby="h-stats">
+      <h2 id="h-stats">Statisztika</h2>
+      <div class="tiles" id="tiles"></div>
     </section>
 
-    <section id="cards" class="view" hidden>
-      <div class="controls">
-        <select id="card-topic" aria-label="Topic"></select>
-        <button id="card-shuffle" class="secondary">Shuffle</button>
-      </div>
-      <p class="progress" id="card-progress"></p>
-      <button id="card" class="card" aria-live="polite">
-        <span class="card-label" id="card-label">Question</span>
-        <span class="card-text" id="card-text"></span>
-        <span class="card-tip">Tap to flip</span>
-      </button>
-      <div class="controls">
-        <button id="card-again" class="secondary">Again</button>
-        <button id="card-know">I knew it</button>
-      </div>
+    <section aria-labelledby="h-chart" class="panel">
+      <h2 id="h-chart">Tanulási idő – utolsó 14 nap</h2>
+      <div id="chart"></div>
+      <details class="table-view">
+        <summary>Számok táblázatban</summary>
+        <table id="chart-table"><thead><tr><th scope="col">Nap</th><th scope="col">Perc</th></tr></thead><tbody></tbody></table>
+      </details>
     </section>
 
-    <section id="quiz" class="view" hidden>
+    <section aria-labelledby="h-topics">
+      <h2 id="h-topics">Tételek</h2>
+      <p class="hint" id="topics-hint"></p>
+      <div id="subjects"></div>
+    </section>
+
+    <section aria-labelledby="h-data" class="panel">
+      <h2 id="h-data">Adatok és eszközök</h2>
+      <p class="hint">A statisztika ebben a böngészőben tárolódik, eszközönként külön. Exportáld egy JSON-fájlba, és importáld a másik eszközön: az összesítés minden eszköz adatát együtt mutatja, és ugyanazt a fájlt kétszer importálva sem számol duplán.</p>
+      <label class="field" for="device-name">Ennek az eszköznek a neve
+        <input id="device-name" type="text" maxlength="60" autocomplete="off">
+      </label>
       <div class="controls">
-        <select id="quiz-topic" aria-label="Topic"></select>
-        <button id="quiz-start">Start quiz</button>
+        <button type="button" id="export">Exportálás</button>
+        <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
+        <label class="button secondary" for="import-file">Importálás</label>
       </div>
-      <div id="quiz-body"></div>
+      <p id="data-msg" class="hint" role="status"></p>
+      <ul id="devices" class="device-list"></ul>
     </section>
   </main>
 
-  <footer>Sample content – replace <code>data/content.js</code> with your exam topics.</footer>
+  <footer>Tananyag: <span id="foot-count"></span> · Hivatalos tételsor <span id="foot-term"></span></footer>
 
-  <script src="data/content.js"></script>
-  <script src="assets/app.js"></script>
+  <script src="data/syllabus.js?v=20261217a"></script>
+  <script src="assets/tracker.js?v=20261217a"></script>
+  <script src="assets/common.js?v=20261217a"></script>
+  <script src="assets/dashboard.js?v=20261217a"></script>
 </body>
 </html>

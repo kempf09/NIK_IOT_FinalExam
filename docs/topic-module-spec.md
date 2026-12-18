@@ -1,0 +1,60 @@
+# Topic module contract
+
+The site is static (GitHub Pages), vanilla HTML/CSS/JS, no build step, no external libraries, no CDN, no network calls.
+All study text is **Hungarian**. Give the English technical term in brackets the first time it appears, e.g. "fokozatos közelítés (successive approximation, SAR)".
+
+## Files
+
+| Path | Owner | Purpose |
+|---|---|---|
+| `data/syllabus.js` | coordinator | `window.SYLLABUS`: subjects and the 20 official topics. `module: true` marks topics that have a module. |
+| `topics/tNN.js` | one topic agent each | The topic module, e.g. `topics/t06.js`. |
+| `assets/*`, `*.html` | framework agent | Shell, dashboard, renderer, tracker. |
+
+A topic agent edits **only** its own `topics/tNN.js` (and may add `topics/tNN.css` if really needed). Never edit shared files.
+
+## Module shape
+
+```js
+(window.STUDY_TOPICS = window.STUDY_TOPICS || {})["06"] = {
+  id: "06",
+  // Walkthrough: ordered sections that together cover EVERY point of the official prompt in data/syllabus.js.
+  sections: [
+    {
+      id: "uart-keret",                 // unique within the topic, kebab-case
+      title: "Az UART adatkeret",
+      html: "<p>…</p>",                 // trusted static HTML: p, ul, ol, li, strong, em, code, table, figure, figcaption, svg, h3, h4
+      widget: function (el, ctx) {      // optional interactive/animated part, rendered into `el` (an empty <div>)
+        // build DOM/SVG here; return an optional cleanup function
+        return function cleanup() {};
+      },
+      keyPoints: ["…", "…"]             // 2–5 one-line exam takeaways shown under the section
+    }
+  ],
+  cards: [ { q: "…", a: "…" } ],                                        // 15–30 flashcards
+  quiz:  [ { q: "…", options: ["…","…","…","…"], answer: 0, explain: "…" } ], // 10–20 questions, answer = index
+  sources: ["NXP UM10204 I2C-bus specification, Rev. 7", "…"]           // what the content is based on
+};
+```
+
+`ctx` passed to widgets:
+
+- `ctx.reducedMotion` (boolean): if true, do not auto-animate; show the final state and allow manual stepping.
+- `ctx.onInteract()`: call when the learner meaningfully uses the widget (counts toward stats).
+
+## Widget rules
+
+- Pure DOM + inline SVG (or `<canvas>`), created inside `el` only. No globals except the module registration. No `eval`, no network.
+- Must work at **360 px** width and on touch (tap targets ≥ 44 px). Use `viewBox` SVGs scaled to 100% width.
+- Colours only via CSS variables: `--text`, `--muted`, `--surface`, `--bg`, `--border`, `--accent`, `--good`, `--bad`, `--warn`, `--sig1`, `--sig2`, `--sig3`, `--sig4` (signal colours for timing diagrams). Dark mode then works automatically.
+- Animations: `requestAnimationFrame` or CSS; always provide Play/Pause/Step/Reset controls where there is time-based animation; stop all timers in cleanup.
+- Text in widgets is Hungarian.
+- Prefer widgets where seeing beats reading: timing diagrams you can step through bit by bit, circuits where you toggle a switch and see voltages, frames you build field by field, arbitration you can race.
+
+## Content depth
+
+Computer science BSc final exam level. Cover every point the official prompt asks ("mutassa be", "ismertesse", "blokkvázlat", "idődiagram" …). Where the prompt asks for a block diagram or timing diagram, there must be one (static SVG or widget). Be precise with numbers (voltages, bit counts, timings) and state the standard/source they come from. Mark simplifications explicitly.
+
+## Claims file (for the judges)
+
+Each topic agent also writes `claims-tNN.md` **outside the repo** (path given in its task) listing every checkable technical statement in the module, numbered: `C1: <statement> — (section id)`. Judges vote on each claim; a claim stays only with 2 of 3 votes.

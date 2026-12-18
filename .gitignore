@@ -16,3 +16,9 @@ config.local.*
 Thumbs.db
 .vscode/
 .idea/
+
+# Tooling / test output
+node_modules/
+test-results/
+playwright-report/
+*.log
