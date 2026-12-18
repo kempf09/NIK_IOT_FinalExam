@@ -131,7 +131,7 @@ window.SYLLABUS = {
       "subject": "bep",
       "title": "CAN busz",
       "prompt": "Ismertesse a CAN buszrendszer fizikai felépítését és működési elvét, valamint a CAN controller és a CAN transceiver szerepét blokkvázlat segítségével! Mutassa be a differenciális jelátvitel működését, a domináns és recesszív logikai állapotokat és a hozzájuk tartozó jelalakokat! Ismertesse a CAN busztopológiát, a lezáróellenállások szerepét, valamint a kommunikációs sebesség és a vezetékhossz kapcsolatát! Mutassa be a CAN adatkeret felépítését, a szabványos és kiterjesztett azonosítókat, valamint az adatkeret egyes mezőinek szerepét! Ismertesse a prioritásalapú buszarbitráció működését, a CRC és ACK szerepét, továbbá a hibakeretek és túlterhelési keretek jellemzőit!",
-      "module": false
+      "module": true
     },
     {
       "id": "11",
