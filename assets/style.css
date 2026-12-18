@@ -154,6 +154,14 @@ summary { list-style: none; }
 .section-html th { background: var(--soft); }
 .section-html svg, .section-html img, .widget svg, .widget canvas { max-width: 100%; height: auto; }
 .section-html figure { margin: 12px 0; }
+/* Phones: diagrams keep a minimum drawing width and scroll sideways inside their own
+   box, instead of shrinking until the labels are unreadable. */
+@media (max-width: 560px) {
+  .section-html figure { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .section-html figure > svg,
+  .section-html figure > div > svg { min-width: 540px; }
+  .section-html figure:has(svg)::after { content: "↔ húzd oldalra a teljes ábrához"; display: block; font-size: .8rem; color: var(--muted); }
+}
 .section-html figcaption { font-size: .85rem; color: var(--muted); margin-top: 4px; }
 .section-html code { background: var(--soft); padding: 0 4px; border-radius: 4px; font-size: .9em; }
 .section-html pre { overflow-x: auto; background: var(--soft); padding: 10px; border-radius: 8px; }

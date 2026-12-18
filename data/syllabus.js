@@ -99,7 +99,7 @@ window.SYLLABUS = {
       "subject": "bep",
       "title": "Soros és párhuzamos átvitel, UART",
       "prompt": "Ismertesse a soros és párhuzamos, valamint a szinkron és aszinkron adatátvitel jellemzőit! Mutassa be az UART interfész felépítését, a TX és RX vezetékek szerepét, valamint két eszköz összekapcsolását blokkvázlat segítségével! Ismertesse az UART adatkeret felépítését, a START, STOP, adat- és paritásbitek szerepét, továbbá a baud rate és a bitidő fogalmát! Mutassa be az adatküldés és adatfogadás folyamatát, valamint az UART adó- és vevőegység működését blokkvázlat és idődiagram alapján!",
-      "module": false
+      "module": true
     },
     {
       "id": "07",
