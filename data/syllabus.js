@@ -123,7 +123,7 @@ window.SYLLABUS = {
       "subject": "bep",
       "title": "Digitális kimenetek, logikai szintek, szintillesztés",
       "prompt": "Ismertesse a digitális áramköri kimenetek típusait és működésüket kapcsolási vázlatok alapján, különös tekintettel a totem-pole, tri-state, open-collector és open-drain kialakításokra! Mutassa be a TTL és CMOS logikai szinteket, a bemeneti és kimeneti feszültségtartományokat (VOH, VOL, VIH, VIL), valamint a logikai szintek kompatibilitásának feltételeit! Ismertesse a tiltott feszültségtartomány, a jelváltozási idők és a Schmitt-trigger szerepét! Mutassa be az egyirányú jelszintillesztés megvalósítását feszültségosztós, tranzisztoros és Zener-diódás kapcsolásokkal, valamint a kétirányú MOSFET-alapú jelszintillesztés működését kapcsolási rajz alapján!",
-      "module": false
+      "module": true
     },
     {
       "id": "10",
