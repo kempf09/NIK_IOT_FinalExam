@@ -155,7 +155,7 @@ window.SYLLABUS = {
       "subject": "iot",
       "title": "IoT kommunikáció tervezése, PAN/LAN/WAN",
       "prompt": "Ismertesse az IoT-rendszerek kommunikációjának tervezése során figyelembe veendő legfontosabb szempontokat, különös tekintettel a hatótávolságra, az adatátviteli sebességre, az energiafogyasztásra, a késleltetésre, a megbízhatóságra és a hálózati topológiára. Mutassa be a vezeték nélküli kommunikációs technológiák csoportosítását hatótávolság szerint, különös tekintettel a PAN, LAN és WAN hálózatokra. Hasonlítsa össze az egyes technológiacsoportok jellemzőit, energiaigényét és tipikus IoT-alkalmazási területeit.",
-      "module": false
+      "module": true
     },
     {
       "id": "14",
