@@ -100,7 +100,7 @@ input[type=file].visually-hidden:focus-visible + label { outline: 3px solid var(
 .topic-list li.is-confident { border-color: var(--good); }
 .topic-link { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 12px 12px 8px; color: var(--text); text-decoration: none; min-height: 44px; }
 .topic-n { font-weight: 700; color: var(--accent); min-width: 1.6em; }
-.topic-main { display: flex; flex-direction: column; min-width: 0; }
+.topic-main { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .topic-title { font-weight: 600; }
 .topic-meta { font-size: .8rem; color: var(--muted); }
 .mini-bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; }
@@ -182,7 +182,7 @@ summary { list-style: none; }
 /* ---------- flashcards & quiz ---------- */
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .filters .field { min-width: 0; margin: 4px 0; }
-@media (min-width: 600px) { .filters { grid-template-columns: 2fr 2fr 1fr; } }
+@media (min-width: 600px) { .filters { grid-template-columns: 2fr 2fr 1fr 1fr; } }
 .card {
   display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%;
   min-height: 240px; padding: 24px; border-radius: 14px; text-align: left; cursor: pointer;
@@ -214,3 +214,23 @@ summary { list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---- levels (alap / haladó / intenzív) and slide sources ---- */
+.field[hidden] { display: none; }
+.stepper-levels { margin: 0 0 14px; }
+.level-group { margin: 0 0 12px; }
+.level-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font-size: 1rem; border-left: 4px solid var(--accent); padding-left: 8px; }
+.level-halado .level-head { border-left-color: var(--warn); }
+.level-intenziv .level-head { border-left-color: var(--bad); }
+.level-count { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.level-desc { margin: 2px 0 8px 12px; font-size: .85rem; color: var(--muted); }
+.level-group .stepper { margin: 0 0 0 12px; }
+.level-badge { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 8px; margin-right: 4px; border-radius: 999px; border: 1px solid currentColor; vertical-align: middle; color: var(--accent); }
+.level-badge.level-halado { color: var(--warn); }
+.level-badge.level-intenziv { color: var(--bad); }
+.section-src { margin: -4px 0 10px; font-size: .78rem; color: var(--muted); }
+.level-note { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--good); border-radius: 8px; color: var(--good); font-weight: 600; background: var(--soft); }
+.level-limit { max-width: 320px; }
+.nem-dian { position: relative; border: 2px dashed var(--warn); border-radius: 8px; padding: 10px 12px; margin: 14px 0; background: color-mix(in srgb, var(--warn) 9%, var(--surface)); color: var(--text); }
+.nem-dian::before { content: "Nem szerepel a diákon"; display: block; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--warn); margin-bottom: 6px; }
+.nem-dian > :last-child { margin-bottom: 0; }

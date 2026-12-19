@@ -247,6 +247,39 @@
     return { done: p ? m.sections.filter((s) => p.sections.has(s.id)).length : 0, total: m.sections.length };
   }
 
+  // ---------- Levels (alap / halado / intenziv), see docs/topic-module-spec.md ----------
+  const LEVELS = [
+    { key: "alap", label: "Alap", letter: "A", desc: "az alapfogalmak, egyszerűen" },
+    { key: "halado", label: "Haladó", letter: "H", desc: "a tétel anyaga, pontos fogalmakkal" },
+    { key: "intenziv", label: "Intenzív", letter: "I", desc: "a teljes vizsgafelelet, minden részlettel" },
+  ];
+  const levelRank = (k) => LEVELS.findIndex((l) => l.key === k);
+  const hasLevels = (sections) => sections.some((s) => levelRank(s.level) >= 0);
+  // Per-level section progress, or null when the module has no levels.
+  function levelProgress(id, summary) {
+    const m = moduleOf(id);
+    if (!m || !hasLevels(m.sections)) return null;
+    const p = summary.perTopic[id];
+    return LEVELS.map((l) => {
+      const list = m.sections.filter((s) => s.level === l.key);
+      return { key: l.key, label: l.label, letter: l.letter, total: list.length, done: p ? list.filter((s) => p.sections.has(s.id)).length : 0 };
+    }).filter((x) => x.total);
+  }
+  // "How far do I study" is a tiny UI preference, kept apart from the tracker data (own key per topic).
+  const limitKey = (id) => "nikiot.level." + id;
+  function getLevelLimit(id) {
+    try { const v = localStorage.getItem(limitKey(id)); if (levelRank(v) >= 0) return v; } catch (e) { /* storage blocked */ }
+    return "intenziv";
+  }
+  function setLevelLimit(id, v) { try { localStorage.setItem(limitKey(id), v); } catch (e) { /* storage blocked */ } }
+  // Filter select Mind/Alap/Haladó/Intenzív; null when no item has a level. onChange(levelKey|"").
+  function levelFilter(items, onChange, id) {
+    if (!items.some((x) => levelRank(x.level) >= 0)) return null;
+    const sel = el("select", { id: id || "f-level" }, el("option", { value: "", text: "Mind" }), ...LEVELS.map((l) => el("option", { value: l.key, text: l.label })));
+    sel.addEventListener("change", () => onChange(sel.value));
+    return el("label", { class: "field level-filter", for: sel.id }, "Szint", sel);
+  }
+
   // Visible warning when stats cannot be saved (private mode, storage full or blocked).
   function storageNotice() {
     const main = document.querySelector("main");
@@ -265,5 +298,5 @@
     Tracker.onChange(show);
   }
 
-  window.Study = { VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz };
+  window.Study = { LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz };
 })();

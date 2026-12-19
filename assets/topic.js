@@ -59,7 +59,7 @@
   }
 
   "use strict";
-  const { el, fmtMin, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
+  const { LEVELS, levelRank, hasLevels, getLevelLimit, setLevelLimit, levelFilter, el, fmtMin, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
   const $ = (id) => document.getElementById(id);
   const reducedMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -114,7 +114,11 @@
 
   // ---------- module page ----------
   function render(mod) {
-    const sections = mod.sections.filter((s) => s && typeof s.id === "string");
+    const allSections = mod.sections.filter((s) => s && typeof s.id === "string");
+    const leveled = hasLevels(allSections);
+    let limit = leveled ? getLevelLimit(topic.id) : "intenziv";
+    const visibleSections = () => (leveled ? allSections.filter((s) => levelRank(s.level) <= levelRank(limit)) : allSections);
+    let sections = visibleSections();
     const cards = itemsFor([topic.id], "cards");
     const qs = itemsFor([topic.id], "quiz");
 
@@ -147,9 +151,28 @@
     const W = panels.walk;
     const progText = el("p", { class: "progress" });
     const progBar = el("div", { class: "bar", role: "progressbar", "aria-label": "Megértett fejezetek", "aria-valuemin": "0", "aria-valuemax": String(sections.length) }, el("span"));
-    const stepper = el("ol", { class: "stepper", "aria-label": "Fejezetek" });
+    const stepper = el(leveled ? "div" : "ol", { class: leveled ? "stepper-levels" : "stepper", "aria-label": "Fejezetek" });
     const article = el("article", { class: "section", "aria-live": "off" });
-    W.append(progText, progBar, stepper, article);
+    let selector = null;
+    if (leveled) {
+      const sel = el("select", { id: "level-limit" },
+        el("option", { value: "alap", text: "Alap" }), el("option", { value: "halado", text: "Alap + Haladó" }), el("option", { value: "intenziv", text: "Mindhárom" }));
+      sel.value = limit;
+      sel.addEventListener("change", () => {
+        limit = sel.value;
+        setLevelLimit(topic.id, limit);
+        const cur = sections[idx];
+        sections = visibleSections();
+        const i = cur ? sections.findIndex((x) => x.id === cur.id) : -1;
+        idx = i >= 0 ? i : Math.max(0, sections.findIndex((x) => !doneSet().has(x.id)));
+        progSig = "";
+        pendingNote = "";
+        mount(false);
+        updateProgress();
+      });
+      selector = el("label", { class: "field level-limit", for: "level-limit" }, "Meddig tanulok", sel);
+    }
+    W.append(...[selector, progText, progBar, stepper, article].filter(Boolean));
     if (Array.isArray(mod.sources) && mod.sources.length) {
       const ul = el("ul");
       mod.sources.forEach((s) => ul.append(el("li", { text: String(s) })));
@@ -157,6 +180,7 @@
     }
 
     let idx = 0;
+    let pendingNote = "";
     let cleanup = null;
     let fromHash = "";
     try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* malformed hash, e.g. #%ZZ */ }
@@ -164,6 +188,10 @@
     if (fromHash) {
       const i = sections.findIndex((s) => s.id === fromHash);
       if (i >= 0) idx = i;
+      else if (leveled) { // a hash to a section above the saved level: widen the level so the link works
+        const j = allSections.findIndex((s) => s.id === fromHash);
+        if (j >= 0) { limit = allSections[j].level; setLevelLimit(topic.id, limit); sections = visibleSections(); idx = sections.findIndex((s) => s.id === fromHash); }
+      }
     } else {
       const d = doneSet();
       const i = sections.findIndex((s) => !d.has(s.id));
@@ -186,15 +214,25 @@
       if (sig === progSig) return; // nothing changed (e.g. a time tick): keep focus where it is
       progSig = sig;
       progText.textContent = "Megértve: " + n + " / " + sections.length + " fejezet";
+      progBar.setAttribute("aria-valuemax", String(sections.length));
       progBar.setAttribute("aria-valuenow", String(n));
       progBar.firstChild.style.width = (sections.length ? n / sections.length * 100 : 0) + "%";
-      stepper.replaceChildren(...sections.map((s, i) => {
+      const mkStep = (s, i) => {
         const b = el("button", { type: "button", class: "step" + (d.has(s.id) ? " done" : "") + (i === idx ? " current" : ""),
           "aria-label": (i + 1) + ". " + s.title + (d.has(s.id) ? " (megértve)" : ""), title: s.title,
           text: d.has(s.id) ? "✓" : String(i + 1) });
         if (i === idx) b.setAttribute("aria-current", "step");
         b.addEventListener("click", () => go(i, true));
         return el("li", null, b);
+      };
+      if (!leveled) { stepper.replaceChildren(...sections.map(mkStep)); return; }
+      stepper.replaceChildren(...LEVELS.filter((l) => sections.some((s) => s.level === l.key)).map((l) => {
+        const inLevel = sections.map((s, i) => [s, i]).filter(([s]) => s.level === l.key);
+        const ld = inLevel.filter(([s]) => d.has(s.id)).length;
+        return el("section", { class: "level-group level-" + l.key },
+          el("h4", { class: "level-head" }, el("span", { text: l.label }), el("span", { class: "level-count", text: ld + "/" + inLevel.length + " megértve" })),
+          el("p", { class: "level-desc", text: l.desc }),
+          el("ol", { class: "stepper" }, ...inLevel.map(([s, i]) => mkStep(s, i))));
       }));
     }
 
@@ -204,8 +242,12 @@
       if (!s) return;
       history.replaceState(null, "", "#" + encodeURIComponent(s.id));
       const d = doneSet();
-      const h = el("h3", { tabIndex: -1, class: "section-title" }, el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length }), document.createTextNode(" " + (s.title || "")));
+      const lv = LEVELS[levelRank(s.level)];
+      const h = el("h3", { tabIndex: -1, class: "section-title" }, el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length }),
+        lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null, document.createTextNode(" " + (s.title || "")));
       article.append(h);
+      if (typeof s.src === "string" && s.src) article.append(el("p", { class: "section-src", text: "Forrás: diák " + s.src }));
+      if (pendingNote) { article.append(el("p", { class: "level-note", role: "status", text: pendingNote })); pendingNote = ""; }
       if (s.html) {
         const body = el("div", { class: "section-html" });
         body.innerHTML = s.html; // trusted, repo-authored module content (see spec)
@@ -236,6 +278,14 @@
       got.addEventListener("click", () => {
         if (doneSet().has(s.id)) { Tracker.markSection(topic.id, s.id, false); mount(false); updateProgress(); return; }
         Tracker.markSection(topic.id, s.id, true);
+        if (leveled) {
+          const d2 = doneSet(), same = sections.filter((x) => x.level === s.level);
+          if (same.every((x) => d2.has(x.id))) {
+            const nx = LEVELS.find((l, k) => k > levelRank(s.level) && sections.some((x) => x.level === l.key));
+            const cur = LEVELS[levelRank(s.level)].label;
+            pendingNote = nx ? "Kész a(z) " + cur + " szint. Most jön a(z) " + nx.label + " szint." : "Kész a(z) " + cur + " szint, a kiválasztott anyag végére értél.";
+          }
+        }
         if (idx < sections.length - 1) go(idx + 1, true);
         else { mount(false); updateProgress(); }
       });
@@ -255,6 +305,15 @@
       updateProgress();
     }
 
+    // Cards/quiz tabs: optional level filter above the drawn items.
+    function filtered(panel, items, draw) {
+      const body = el("div");
+      const f = levelFilter(items, (lv) => draw(body, lv ? items.filter((x) => x.level === lv) : items), "f-level-" + panel.id);
+      if (f) panel.append(f);
+      panel.append(body);
+      draw(body, items);
+    }
+
     // ----- tabs -----
     let current = null;
     const rendered = {};
@@ -268,8 +327,8 @@
         panels[t.key].hidden = t.key !== key;
       });
       if (key === "walk") { mount(false); updateProgress(); }
-      if (key === "cards" && !rendered.cards) { flashcards(panels.cards, cards); rendered.cards = true; }
-      if (key === "quiz" && !rendered.quiz) { quiz(panels.quiz, qs); rendered.quiz = true; }
+      if (key === "cards" && !rendered.cards) { filtered(panels.cards, cards, (r, items) => flashcards(r, items)); rendered.cards = true; }
+      if (key === "quiz" && !rendered.quiz) { filtered(panels.quiz, qs, (r, items) => quiz(r, items)); rendered.quiz = true; }
       if (user) Tracker.activity();
     }
     window.addEventListener("pagehide", unmount);

@@ -91,7 +91,7 @@
     // Skip rebuilding (and losing focus) when nothing visible changed.
     const sig = JSON.stringify(SY.topics.map((t) => {
       const p = sum.perTopic[t.id];
-      return [!!moduleOf(t.id), topicStatus(t.id, sum).key, sectionsDone(t.id, sum).done, p ? [Math.floor(p.seconds / 60), p.quiz.length, p.confident] : 0];
+      return [!!moduleOf(t.id), topicStatus(t.id, sum).key, sectionsDone(t.id, sum).done, (Study.levelProgress(t.id, sum) || []).map((x) => x.done), p ? [Math.floor(p.seconds / 60), p.quiz.length, p.confident] : 0];
     }));
     if (sig === lastSig) return;
     lastSig = sig;
@@ -112,6 +112,8 @@
         const sd = sectionsDone(t.id, sum);
         const metaBits = [fmtMin(p.seconds)];
         if (sd.total) metaBits.push(sd.done + "/" + sd.total + " fejezet");
+        const lp = Study.levelProgress(t.id, sum);
+        if (lp) metaBits.push(lp.map((x) => x.letter + " " + x.done + "/" + x.total).join(" · "));
         if (p.quiz.length) {
           const best = Math.max(...p.quiz.map((r) => r.score / r.total));
           const last = p.quiz[p.quiz.length - 1];

@@ -40,6 +40,10 @@
     document.title = (m === "quiz" ? "Kvíz" : "Kártyák") + " – IoT záróvizsga";
     $("f-count-wrap").hidden = m !== "quiz";
     const ids = selectedIds();
+    const lvl = $("f-level").value;
+    const anyLevel = ["cards", "quiz"].some((k) => itemsFor(ids, k).some((x) => Study.levelRank(x.level) >= 0));
+    $("f-level-wrap").hidden = !anyLevel;
+    const byLevel = (items) => (anyLevel && lvl ? items.filter((x) => x.level === lvl) : items);
     const root = $("practice");
     if (!loadedTopics().length) {
       $("pool").textContent = "";
@@ -47,11 +51,11 @@
       return;
     }
     if (m === "cards") {
-      const items = itemsFor(ids, "cards");
+      const items = byLevel(itemsFor(ids, "cards"));
       $("pool").textContent = items.length + " kártya, " + ids.length + " tételből. A gyengébb kártyák előre kerülnek.";
       flashcards(root, items, { showTopic: ids.length > 1 });
     } else {
-      const items = itemsFor(ids, "quiz");
+      const items = byLevel(itemsFor(ids, "quiz"));
       const count = Number($("f-count").value) || 0;
       $("pool").textContent = items.length + " kérdés, " + ids.length + " tételből. Az eredmény tételenként mentődik.";
       quiz(root, items, { count, showTopic: ids.length > 1 });
@@ -63,6 +67,7 @@
   $("f-subject").addEventListener("change", () => { fillTopics(); run(); });
   $("f-topic").addEventListener("change", run);
   $("f-count").addEventListener("change", run);
+  $("f-level").addEventListener("change", run);
   window.addEventListener("hashchange", run);
   loadModules().then(() => { fillTopics(); run(); });
 })();

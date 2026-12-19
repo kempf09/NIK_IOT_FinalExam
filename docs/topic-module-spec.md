@@ -58,3 +58,23 @@ Computer science BSc final exam level. Cover every point the official prompt ask
 ## Claims file (for the judges)
 
 Each topic agent also writes `claims-tNN.md` **outside the repo** (path given in its task) listing every checkable technical statement in the module, numbered: `C1: <statement> — (section id)`. Judges vote on each claim; a claim stays only with 2 of 3 votes.
+
+## Levels and sources (optional, used from topic 11 on)
+
+Topics may be written as a learning ladder: **alap** (beginner) → **haladó** (advanced) → **intenzív** (intensive). Each level builds on the previous one; the last one ends at the full exam answer.
+
+Additional optional section fields:
+
+```js
+{
+  id: "…", title: "…", html: "…",
+  level: "alap",              // "alap" | "halado" | "intenziv". Sections must be ordered by level.
+  src: "01: 19–24; 02a: 2–9"  // slides this section is based on, using the deck codes of docs/forras/NIXSI1IBNE.md
+}
+```
+
+Optional card/quiz field: `level` (same values), so practice can be filtered by level.
+
+Content that is **not** on the official slides (filled in from standards, datasheets or textbooks because the slides have a gap) must be wrapped in `<div class="nem-dian">…</div>`. The site shows it with a "Nem szerepel a diákon" label. Name its source in `sources`.
+
+Modules without `level` fields keep working as before.

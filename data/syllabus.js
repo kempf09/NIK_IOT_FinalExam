@@ -139,7 +139,7 @@ window.SYLLABUS = {
       "subject": "iot",
       "title": "IoT fogalma és referenciaarchitektúra",
       "prompt": "Ismertesse az Internet of Things (IoT) fogalmát, alapvető jellemzőit és legfontosabb alkalmazási területeit. Mutassa be egy általános IoT-rendszer referenciaarchitektúráját, különös tekintettel a végberendezések (Devices), az átjárók (Gateways), az IoT-platformok (Platforms) és az alkalmazások (Applications) szerepére. Ismertesse az egyes rétegek feladatait, kapcsolatait, valamint az adatgyűjtés, az adatfeldolgozás és a vezérlés folyamatát.",
-      "module": false
+      "module": true
     },
     {
       "id": "12",
