@@ -403,7 +403,7 @@
     root.appendChild(info);
     var tbl = h("table", {});
     root.appendChild(tbl);
-    root.appendChild(h("p", { class: "t08-small", text: "Fenntartott címek: NXP UM10204 (Rev. 7) 4. táblázat. A példacímek gyártói adatlapok alapértelmezései (sok IC-nél címlábakkal módosítható)." }));
+    root.appendChild(h("p", { class: "t08-small", text: "Fenntartott címek a 0000 XXX és 1111 XXX tartományban. A példacímek a gyártók által megadott alapértelmezések (sok IC-nél címlábakkal módosítható)." }));
 
     function bump(d) {
       if (st.ten) st.a10 = clamp(st.a10 + d, 0, 1023); else st.a7 = clamp(st.a7 + d, 0, 127);
@@ -434,10 +434,10 @@
         boxes(svg, 18, bits, labs, cols, "Az első bájt a START után (MSB megy elöl): " + hex2(byte));
         var hit = -1;
         RESERVED.forEach(function (r, k) { if (hit < 0 && r.test(a, st.rw)) hit = k; });
-        var resTxt = hit >= 0 ? RESERVED[hit].txt : (a >= 0x78 ? "az 1111 XXX tartomány része; a 4. táblázat az 1111 1XX címet csak R/W = 1-gyel (Device ID) nevesíti" : null);
+        var resTxt = hit >= 0 ? RESERVED[hit].txt : (a >= 0x78 ? "az 1111 XXX tartomány része; az 1111 1XX címet csak R/W = 1-gyel (Device ID) nevesítik külön" : null);
         info.className = "t08-info " + (resTxt ? "warn" : "good");
         info.textContent = "7 bites cím " + hex2(a) + " + R/W = " + st.rw + " → címbájt " + hex2(byte) + " (" + bin(byte, 8) + "b). " +
-          "Egyes adatlapok ezt „8 bites címként” adják meg: írás " + hex2(a << 1) + ", olvasás " + hex2((a << 1) | 1) + ". " +
+          "Egyes gyártók ezt „8 bites címként” adják meg: írás " + hex2(a << 1) + ", olvasás " + hex2((a << 1) | 1) + ". " +
           (resTxt ? "FENNTARTOTT cím: " + resTxt + " – normál slave nem kaphatja." : "Normál, kiosztható slave-cím (0x08…0x77 tartomány).");
         tbl.textContent = "";
         tbl.appendChild(h("tr", {}, [h("th", { text: "Cím (bitek)" }), h("th", { text: "R/W" }), h("th", { text: "Jelentés" })]));
@@ -1276,11 +1276,11 @@
       {
         id: "felepites",
         title: "Az I²C busz felépítése és működési elve",
-        html: `<p>Az <strong>I²C</strong> (Inter-Integrated Circuit, „I-négyzet-C”) a Philips (ma NXP) által 1982-ben bevezetett <strong>kétvezetékes, szinkron, soros, félduplex</strong> busz. Eredeti célja az volt, hogy egy nyáklapon belül a vezérlő IC-t (ma tipikusan mikrovezérlőt) kevés vezetékkel kösse össze a periféria-IC-kkel: szenzorokkal, EEPROM-mal, valós idejű órával (RTC), AD/DA-átalakítóval, kijelzővezérlővel, port-bővítővel. A hivatalos leírás az <em>NXP UM10204 I²C-bus specification and user manual</em> (Rev. 7, 2021); a Rev. 7 a master/slave helyett a <em>controller/target</em> elnevezést használja, a tétel a hagyományos neveket használja.</p>
+        html: `<p>Az <strong>I²C</strong> (Inter-Integrated Circuit, „I-négyzet-C”) a Philips (ma NXP) által 1982-ben bevezetett <strong>kétvezetékes, szinkron, soros, félduplex</strong> busz. Eredeti célja az volt, hogy egy nyáklapon belül a vezérlő IC-t (ma tipikusan mikrovezérlőt) kevés vezetékkel kösse össze a periféria-IC-kkel: szenzorokkal, EEPROM-mal, valós idejű órával (RTC), AD/DA-átalakítóval, kijelzővezérlővel, port-bővítővel. Az újabb szóhasználat a master/slave helyett a <em>controller</em> (vezérlő) és <em>target</em> (cél) elnevezést használja; a tétel a hagyományos neveket használja.</p>
 <h4>Fő jellemzők</h4>
 <ul>
 <li><strong>Két jelvezeték</strong>: SDA (soros adat, serial data) és SCL (soros órajel, serial clock), plusz a közös föld (GND).</li>
-<li><strong>Szinkron</strong>: az órajel külön vezetéken megy, ezért – az UART-tal ellentétben – nem kell előre egyeztetett adatsebesség. A specifikáció szerint az SCL-frekvencia alsó határa 0 Hz, vagyis az órajel tetszőlegesen lassú lehet, akár meg is állhat.</li>
+<li><strong>Szinkron</strong>: az órajel külön vezetéken megy, ezért – az UART-tal ellentétben – nem kell előre egyeztetett adatsebesség. Az SCL-frekvencia alsó határa 0 Hz, vagyis az órajel tetszőlegesen lassú lehet, akár meg is állhat.</li>
 <li><strong>Félduplex, kétirányú</strong>: az SDA-n mindkét irányba mehet adat, de egyszerre csak egy irányba.</li>
 <li><strong>Bájtorientált</strong>: 8 bites bájtok mennek, a legnagyobb helyiértékű bit (MSB) elöl, és minden bájtot egy nyugtázó bit (ACK/NACK) követ.</li>
 <li><strong>Szoftveres címzés</strong>: minden slave-nek egyedi címe van, nincs külön eszközkiválasztó vezeték (chip select), mint az SPI-nál.</li>
@@ -1291,7 +1291,7 @@
 <p>Szabad buszon (SDA = SCL = 1) a master <strong>START</strong> feltétellel lefoglalja a buszt, kiküldi a 7 bites slave-címet és az irányt jelző <strong>R/W</strong> bitet, a megcímzett slave <strong>ACK</strong>-kal jelentkezik, majd bájtonként folyik az adat (minden bájt után nyugtázással), végül a master <strong>STOP</strong> feltétellel (vagy REPEATED START-tal) zárja az átvitelt. Az órajelet végig a master adja.</p>
 <figure>${SVG_IO}<figcaption>Minden eszköz minden buszvonalhoz ugyanígy kapcsolódik: egy bemeneti pufferrel olvassa a vonalat, és egy open-drain N-csatornás MOSFET-tel le tudja húzni. Magas szintet csak a közös felhúzó ellenállás (Rp) ad.</figcaption></figure>`,
         keyPoints: [
-          "I²C: kétvezetékes (SDA + SCL, közös GND), szinkron, soros, félduplex, bájtorientált busz (Philips/NXP, UM10204).",
+          "I²C: kétvezetékes (SDA + SCL, közös GND), szinkron, soros, félduplex, bájtorientált busz (Philips/NXP).",
           "Minden bájt 8 bit MSB-vel elöl + 1 ACK/NACK bit; az órajelet a master adja.",
           "Címzés szoftveresen, a START utáni első bájtban – nincs chip select vezeték.",
           "Open-drain kimenetek + felhúzók → wired-AND vonalak."
@@ -1300,7 +1300,7 @@
       {
         id: "master-slave",
         title: "Master–slave kommunikáció, adó és vevő szerepek",
-        html: `<p>Az I²C-n minden átvitelt egy <strong>master</strong> (UM10204 Rev. 7: <em>controller</em>) vezérel:</p>
+        html: `<p>Az I²C-n minden átvitelt egy <strong>master</strong> (újabb nevén <em>controller</em>) vezérel:</p>
 <ul>
 <li>ő kezdeményezi az átvitelt (<strong>START</strong>), ő generálja az <strong>SCL</strong> órajelet – az ACK-bitek órajelét is –, ő címzi meg a slave-et, és ő zárja le az átvitelt (<strong>STOP</strong>);</li>
 <li>a <strong>slave</strong> (<em>target</em>) csak akkor szólal meg, ha megcímezték; órajelet nem generál, legfeljebb az SCL alacsonyan tartásával lassíthatja a mastert (órajelnyújtás).</li>
@@ -1318,7 +1318,7 @@
           "Master: START, SCL-órajel (a 9. ACK-órajel is), címzés, STOP. Slave: csak megcímezve válaszol.",
           "Master/slave ≠ adó/vevő: olvasásnál a slave az adó, a master a vevő.",
           "ACK-ot mindig a vevő ad; a címbájtot mindig a slave nyugtázza.",
-          "Rev. 7 terminológia: controller/target."
+          "Újabb terminológia: controller/target (vezérlő/cél)."
         ]
       },
       {
@@ -1332,7 +1332,7 @@
 <h4>Busztopológia</h4>
 <p>Osztott (multi-drop) busz: minden eszköz párhuzamosan ugyanarra a két vonalra csatlakozik, vonalanként egy közös felhúzó ellenállással a tápfeszültségre. Nincs lezáró ellenállás (szemben a CAN-nel), és nincs pont-pont kapcsolat. Szabad buszon mindkét vonal magas. A jelek <strong>földhöz képest</strong> értelmezettek (nem differenciálisak), ezért a busz zavarérzékeny – ez is a rövid távolság egyik oka.</p>
 <figure>${SVG_TOPO}<figcaption>Tipikus I²C busz: egy MCU (master) és több slave ugyanazon az SDA és SCL vonalon, vonalanként egy Rp felhúzóval (a címek példák).</figcaption></figure>
-<p>A buszra köthető eszközök számát két dolog korlátozza: a <strong>címtér</strong> (7 bites címzésnél 112 kiosztható cím) és a <strong>buszkapacitás</strong> (Standard- és Fast-módban legfeljebb 400 pF vonalanként; egy I²C-láb bemeneti kapacitása az UM10204 szerint legfeljebb 10 pF).</p>`,
+<p>A buszra köthető eszközök számát két dolog korlátozza: a <strong>címtér</strong> (7 bites címzésnél 112 kiosztható cím) és a <strong>buszkapacitás</strong> (Standard- és Fast-módban legfeljebb 400 pF vonalanként; egy I²C-láb bemeneti kapacitása legfeljebb 10 pF).</p>`,
         keyPoints: [
           "SDA: kétirányú adat; SCL: master órajele, de slave lent tarthatja.",
           "SDA csak SCL = 0 alatt változhat; SCL = 1 alatti változás = START/STOP.",
@@ -1352,7 +1352,7 @@
 <p>Mivel bárki lehúzhatja, de senki sem hajtja fel a vonalat, a vonal szintje az összes kimenet logikai ÉS kapcsolata: <strong>a vonal csak akkor 1, ha mindenki elengedte; ha legalább egy eszköz lehúzza, 0</strong>. A 0 tehát „domináns”, az 1 „recesszív”. Push-pull kimenetekkel ugyanez rövidzárat okozna (az egyik eszköz VDD-re, a másik GND-re hajtana), open-drainnel viszont csak az Rp-n folyik korlátozott áram (≈ VDD/Rp).</p>
 <p>Erre az egy tulajdonságra épül az I²C szinte minden „trükkje”: a vevő lehúzással nyugtáz (ACK), a slave lent tarthatja az SCL-t (<strong>órajelnyújtás</strong>), a masterek órajelei szinkronizálódnak, és működik a <strong>buszarbitráció</strong>.</p>
 <h4>A felhúzás ára: lassú felfutó él</h4>
-<p>A lefutó élt a tranzisztor aktívan, gyorsan állítja elő. A felfutó él passzív: a busz teljes kapacitását (Cb: vezetékek, nyák, lábak) az Rp-n keresztül kell feltölteni, ezért exponenciális, időállandója τ = Rp·Cb. A specifikáció a felfutási időt (tr) a 0,3·VDD és 0,7·VDD szint között méri (ezek a VIL és VIH bemeneti küszöbök); ebből <strong>tr = Rp·Cb·ln(0,7/0,3) ≈ 0,8473·Rp·Cb</strong>.</p>
+<p>A lefutó élt a tranzisztor aktívan, gyorsan állítja elő. A felfutó él passzív: a busz teljes kapacitását (Cb: vezetékek, nyák, lábak) az Rp-n keresztül kell feltölteni, ezért exponenciális, időállandója τ = Rp·Cb. A felfutási időt (tr) a 0,3·VDD és 0,7·VDD szint között mérik (ezek a VIL és VIH bemeneti küszöbök); ebből <strong>tr = Rp·Cb·ln(0,7/0,3) ≈ 0,8473·Rp·Cb</strong>.</p>
 <p>A magas szintet a felhúzó feszültsége adja. Eltérő tápfeszültségű eszközök (pl. 3,3 V és 5 V) összekötéséhez szintillesztő kell (pl. kétirányú MOSFET-es, lásd a 9. tételt).</p>
 <p>A lenti interaktív kapcsolási vázlaton három eszköz kapcsolója van egy közös SDA-vonalon. Kapcsold be/ki a tranzisztorokat, majd az alsó részen állítsd Rp-t és Cb-t, és nézd meg, hogyan lassul a felfutó él.</p>`,
         widget: wCircuit,
@@ -1376,7 +1376,7 @@
 <h4>Adatérvényesség</h4>
 <p>Minden adatbithez egy SCL-impulzus tartozik. SDA szintjének <strong>SCL magas szakaszában stabilnak</strong> kell lennie, és csak SCL alacsony szakaszában változhat. Mivel adatátvitel közben SDA soha nem vált SCL magas alatt, egy ilyen változás egyértelműen START vagy STOP – ezért nem keverhetők össze az adattal, és a slave-ek hardvere könnyen felismeri őket.</p>
 <figure>${SVG_STARTSTOP}<figcaption>START, egy „1” és egy „0” adatbit, majd STOP. Zöld: SCL magas, SDA-nak stabilnak kell lennie. Sárga: SCL alacsony, SDA itt válthat.</figcaption></figure>
-<h4>Néhány időzítési minimum (UM10204, 10. táblázat)</h4>
+<h4>Néhány időzítési minimum</h4>
 <table>
 <tr><th>Paraméter</th><th>Sm</th><th>Fm</th><th>Fm+</th></tr>
 <tr><td>fSCL</td><td>0–100 kHz</td><td>0–400 kHz</td><td>0–1000 kHz</td></tr>
@@ -1388,7 +1388,7 @@
 <tr><td>tSU;STO (STOP előkészítése)</td><td>4,0 µs</td><td>0,6 µs</td><td>0,26 µs</td></tr>
 <tr><td>tBUF (STOP és START között)</td><td>4,7 µs</td><td>1,3 µs</td><td>0,5 µs</td></tr>
 </table>
-<figure>${SVG_TIMING}<figcaption>START (S), egy bájt vége ACK-kal (A), REPEATED START (Sr) és STOP (P) a fő időzítési paraméterekkel. Minimumértékek, Sm / Fm (UM10204, 10. táblázat): tHD;STA 4,0 / 0,6 µs · tSU;STA 4,7 / 0,6 µs · tSU;STO 4,0 / 0,6 µs · tBUF 4,7 / 1,3 µs. A tHD;STA a START (és Sr) SDA-lefutásától az SCL első lefutásáig, a tSU;STA az SCL felfutásától az Sr SDA-lefutásáig, a tSU;STO az SCL felfutásától a STOP SDA-felfutásáig, a tBUF a STOP-tól a következő STARTig tart.</figcaption></figure>
+<figure>${SVG_TIMING}<figcaption>START (S), egy bájt vége ACK-kal (A), REPEATED START (Sr) és STOP (P) a fő időzítési paraméterekkel. Minimumértékek, Sm / Fm: tHD;STA 4,0 / 0,6 µs · tSU;STA 4,7 / 0,6 µs · tSU;STO 4,0 / 0,6 µs · tBUF 4,7 / 1,3 µs. A tHD;STA a START (és Sr) SDA-lefutásától az SCL első lefutásáig, a tSU;STA az SCL felfutásától az Sr SDA-lefutásáig, a tSU;STO az SCL felfutásától a STOP SDA-felfutásáig, a tBUF a STOP-tól a következő STARTig tart.</figcaption></figure>
 <p>Mind minimumérték. Az adattartási idő (tHD;DAT) minimuma I²C-eszközöknél 0 ns. A lépésenkénti idődiagramot lásd a „Tipikus írási és olvasási tranzakciók” résznél.</p>`,
         keyPoints: [
           "START: SDA ↓ miközben SCL = 1; STOP: SDA ↑ miközben SCL = 1 – mindig a master adja.",
@@ -1407,7 +1407,7 @@
 <li><strong>NACK</strong>: a 9. órajel alatt SDA magas marad (senki sem húzza le). Ekkor a master STOP-ot vagy REPEATED START-ot generálhat.</li>
 </ul>
 <figure>${SVG_ACK}<figcaption>A 9. órajel: az adó elengedi SDA-t (szaggatott), a vevő lehúzza → ACK. Ha a vevő sem húzná le, SDA magas maradna → NACK.</figcaption></figure>
-<h4>NACK-ot okozó helyzetek (UM10204 3.1.6)</h4>
+<h4>NACK-ot okozó helyzetek</h4>
 <ol>
 <li>Nincs a buszon az elküldött című vevő, amely nyugtázhatna.</li>
 <li>A vevő nem tud fogadni vagy adni, mert éppen valós idejű feladattal foglalkozik, és nem kész a kommunikációra.</li>
@@ -1431,11 +1431,11 @@
 <ul>
 <li>7 bit → 128 kód, ebből <strong>16 fenntartott</strong> (0000 XXX és 1111 XXX), így <strong>112</strong> kiosztható cím marad (0x08…0x77).</li>
 <li>A cím jellemzően gyártó által rögzített részből és címlábakkal (pl. A0–A2) beállítható részből áll. Példa: a 24Cxx EEPROM-ok címe 1010 A2 A1 A0, azaz 0x50…0x57 – így legfeljebb 8 azonos típusú lehet egy buszon.</li>
-<li><strong>„8 bites cím” csapda</strong>: egyes adatlapok a címet egy bittel balra tolva, R/W-vel együtt adják meg. A 0x48 című eszköz „írási címe” 0x90, „olvasási címe” 0x91. Az Arduino Wire könyvtár például a 7 bites alakot (0x48) várja.</li>
+<li><strong>„8 bites cím” csapda</strong>: egyes gyártók a címet egy bittel balra tolva, R/W-vel együtt adják meg. A 0x48 című eszköz „írási címe” 0x90, „olvasási címe” 0x91. Az Arduino Wire könyvtár például a 7 bites alakot (0x48) várja.</li>
 <li><strong>Címütközés</strong> (két azonos című eszköz, pl. egy DS1307 RTC és egy MPU-6050 IMU is 0x68-on van alapból): megoldás a címlábak átállítása, I²C-multiplexer/kapcsoló (pl. TCA9548A) vagy külön busz.</li>
 </ul>
-<h4>Fenntartott címek (UM10204, 4. táblázat)</h4>
-<p>A 0000 XXX és 1111 XXX címek fenntartottak: 0000 000 + 0 általános hívás, 0000 000 + 1 START bájt, 0000 001 CBUS, 0000 010 más buszformátum, 0000 011 jövőbeli célra, 0000 1XX Hs-módú master-kód, 1111 0XX 10 bites címzés, 1111 1XX + 1 eszközazonosító (Device ID). (Az 1111 1XX + 0 kombinációnak a 4. táblázatban nincs külön sora, de a cím az 1111 XXX tartomány része, így ez is fenntartott.) A teljes táblázat a lenti címbájt-építőben látható, a beállított cím sorát kiemelve.</p>
+<h4>Fenntartott címek</h4>
+<p>A 0000 XXX és 1111 XXX címek fenntartottak: 0000 000 + 0 általános hívás, 0000 000 + 1 START bájt, 0000 001 CBUS, 0000 010 más buszformátum, 0000 011 jövőbeli célra, 0000 1XX Hs-módú master-kód, 1111 0XX 10 bites címzés, 1111 1XX + 1 eszközazonosító (Device ID). (Az 1111 1XX + 0 kombinációnak nincs külön megnevezése, de a cím az 1111 XXX tartomány része, így ez is fenntartott.) A teljes táblázat a lenti címbájt-építőben látható, a beállított cím sorát kiemelve.</p>
 <ul>
 <li><strong>Általános hívás</strong> (0x00 + W): minden eszközt megszólít; az a slave, amelyiknek kell az adat, nyugtáz. A második bájt jelentése pl. 0x06: reset és a cím programozható részének beírása; 0x04: csak a programozható rész beírása (reset nélkül).</li>
 <li><strong>START bájt</strong> (0000 0001): lassú, hardveres I²C nélküli mikrovezérlők számára, amelyek szoftveresen figyelik SDA-t – a hosszú alacsony szakasz miatt ritkábban kell mintavételezniük.</li>
@@ -1454,7 +1454,7 @@
       {
         id: "tranzakciok",
         title: "Tipikus írási és olvasási tranzakciók (idődiagram)",
-        html: `<p>Az UM10204 három adatátviteli formát ír le: (1) a master-adó ír a slave-vevőnek, az irány nem változik; (2) a master közvetlenül az első (cím)bájt után olvas a slave-ből; (3) <strong>kombinált forma</strong>: az irány REPEATED START-tal változik. Az ábrákon a kék mezőket a master, a narancs mezőket a slave küldi (A = ACK, N = NACK).</p>
+        html: `<p>Három adatátviteli forma létezik: (1) a master-adó ír a slave-vevőnek, az irány nem változik; (2) a master közvetlenül az első (cím)bájt után olvas a slave-ből; (3) <strong>kombinált forma</strong>: az irány REPEATED START-tal változik. Az ábrákon a kék mezőket a master, a narancs mezőket a slave küldi (A = ACK, N = NACK).</p>
 <h4>Regiszter írása</h4>
 <figure>${FRAME_WRITE}<figcaption>Írás egy 0x48 című eszköz 0x01-es regiszterébe: az első adatbájt a regisztercím (mutató), a következő az érték. Minden bájtot a slave nyugtáz.</figcaption></figure>
 <h4>Közvetlen olvasás</h4>
@@ -1508,7 +1508,7 @@
 <li><strong>Bájtszintű nyújtás</strong>: a slave gyorsan veszi a biteket, de idő kell a bájt eltárolásához vagy a következő előkészítéséhez (pl. megszakítás kiszolgálása). Ilyenkor a bájt vétele és nyugtázása után tartja lent SCL-t, és ezzel várakozásra kényszeríti a mastert.</li>
 <li><strong>Bitszintű nyújtás</strong>: korlátozott I²C-hardverű eszköz (pl. mikrovezérlő) minden bitnél meghosszabbíthatja SCL alacsony szakaszát.</li>
 <li>A nyújtás <strong>opcionális</strong>: a legtöbb slave nem használja. Ha egy slave nyújt, a masternek támogatnia kell (SCL visszaolvasása); egyes egyszerű vagy szoftveres (bit-bang) masterek ezt nem kezelik, és ilyenkor hibás lesz az átvitel.</li>
-<li>Az I²C-specifikáció nem korlátozza a nyújtás hosszát. Az SMBus ezzel szemben időtúllépést ír elő (tTIMEOUT: 25–35 ms), hogy egy beragadt eszköz ne foglalhassa a buszt örökre.</li>
+<li>Az I²C nem korlátozza a nyújtás hosszát. Az SMBus ezzel szemben időtúllépést ír elő (tTIMEOUT: 25–35 ms), hogy egy beragadt eszköz ne foglalhassa a buszt örökre.</li>
 <li>Hs-módban a nyújtás csak bájtszinten használható; az Ultra Fast-módban (push-pull, egyirányú) nincs.</li>
 </ul>
 <p>Az órajelnyújtás és az órajel-szinkronizáció ugyanarra a mechanizmusra épül: az SCL wired-AND, aki lent tartja, az meghosszabbítja az alacsony szakaszt, és a master mindig a <em>tényleges</em> vonalszinthez igazodik. A céljuk mégis más: a szinkronizáció a multi-master működésben a masterek órajeleit hangolja össze, a nyújtásnál viszont egy slave (vagy master) szándékosan tartja lent SCL-t, hogy időt nyerjen.</p>`,
@@ -1523,7 +1523,7 @@
       {
         id: "fizikai-korlatok",
         title: "Fizikai korlátok: buszkapacitás, felhúzók méretezése, sebességmódok, távolság",
-        html: `<h4>Sebességmódok (UM10204)</h4>
+        html: `<h4>Sebességmódok</h4>
 <table>
 <tr><th>Mód</th><th>Max. bitsebesség</th><th>Max. Cb</th><th>Max. tr</th></tr>
 <tr><td>Standard-mode (Sm)</td><td>100 kbit/s</td><td>400 pF</td><td>1000 ns</td></tr>
@@ -1572,7 +1572,7 @@
       { q: "Miért NACK-eli a master olvasáskor az utolsó bájtot?", a: "Hogy a slave-adó elengedje SDA-t. ACK után a slave a következő bájt MSB-jét tenné ki, és ha az 0, a master nem tudna STOP-ot adni." },
       { q: "Mit jelent az R/W bit?", a: "A címbájt legalsó bitje: 0 = írás (master → slave), 1 = olvasás (slave → master)." },
       { q: "Hány cím használható 7 bites címzésnél?", a: "128 kódból 16 fenntartott (0000 XXX és 1111 XXX), így 112 (0x08…0x77)." },
-      { q: "A 0x48 című eszköz írási és olvasási címbájtja?", a: "0x90 (1001000 0) és 0x91 (1001000 1). Egyes adatlapok ezt „8 bites címnek” hívják." },
+      { q: "A 0x48 című eszköz írási és olvasási címbájtja?", a: "0x90 (1001000 0) és 0x91 (1001000 1). Egyes gyártók ezt „8 bites címnek” hívják." },
       { q: "Mi az általános hívás (general call) címe?", a: "0000 000 + R/W = 0, azaz a 0x00 bájt. Minden eszközt megszólít; a 0x06 második bájt resetet és a programozható címrész beírását jelenti." },
       { q: "Hogyan épül fel a 10 bites cím?", a: "1. bájt: 11110 A9 A8 R/W; 2. bájt: A7…A0. Olvasáshoz előbb írási irányban a teljes cím, majd Sr után 11110 A9 A8 1." },
       { q: "Mit jelent az open-drain kimenet?", a: "A lábon csak egy földre húzó N-MOSFET van: 0 = vezet (lehúz), 1 = zárva, nagyimpedancia. A magas szintet a külső felhúzó ellenállás adja." },

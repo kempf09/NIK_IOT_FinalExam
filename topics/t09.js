@@ -275,10 +275,10 @@
       c: "|IO| = 4 mA, 25 °C; bemenet: üzemi 0 … VCC, abs. max. VCC + 0,5 V (nem üzemi határ)" },
     { k: "hct", n: "74HCT (CMOS, TTL-bemenet), VCC = 4,5 V", vcc: 4.5, voh: 3.98, vol: 0.26, vih: 2.0, vil: 0.8, vin: 4.5, vabs: 5.0,
       c: "|IO| = 4 mA, 25 °C; bemenet: üzemi 0 … VCC, abs. max. VCC + 0,5 V (nem üzemi határ)" },
-    { k: "lvttl", n: "LVTTL 3,3 V (JESD8C)", vcc: 3.3, voh: 2.4, vol: 0.4, vih: 2.0, vil: 0.8, vin: 3.6,
-      c: "|IO| = 2 mA; bemenet: VIH max. = VDD + 0,3 V (JESD8C üzemi érték)" },
-    { k: "lvcmos", n: "LVCMOS 3,3 V (JESD8C)", vcc: 3.3, voh: 3.1, vol: 0.2, vih: 2.0, vil: 0.8, vin: 3.6,
-      c: "|IO| = 100 µA, VOH = VDD − 0,2 V; bemenet: VIH max. = VDD + 0,3 V (JESD8C üzemi érték)" },
+    { k: "lvttl", n: "LVTTL 3,3 V", vcc: 3.3, voh: 2.4, vol: 0.4, vih: 2.0, vil: 0.8, vin: 3.6,
+      c: "|IO| = 2 mA; bemenet: VIH max. = VDD + 0,3 V (üzemi érték)" },
+    { k: "lvcmos", n: "LVCMOS 3,3 V", vcc: 3.3, voh: 3.1, vol: 0.2, vih: 2.0, vil: 0.8, vin: 3.6,
+      c: "|IO| = 100 µA, VOH = VDD − 0,2 V; bemenet: VIH max. = VDD + 0,3 V (üzemi érték)" },
     { k: "lvc", n: "74LVC, VCC = 3,3 V (5 V-tűrő bemenet)", vcc: 3.3, voh: 3.1, vol: 0.2, vih: 2.0, vil: 0.8, vin: 5.5, vabs: 6.5,
       c: "|IO| = 100 µA, VOH = VCC − 0,2 V; 5 V-tűrő bemenet: üzemi 0 … 5,5 V a VCC-től függetlenül, abs. max. 6,5 V" }
   ];
@@ -423,7 +423,7 @@
         (st.hys === 0 ? "<p class='t09-warn'>ΔVT = 0: a Schmitt-trigger egyszerű komparátorrá válik, ugyanúgy pereg.</p>"
           : st.hys > pp ? "<p class='t09-good'>ΔVT = " + fmt(st.hys) + " V > a zaj p-p értéke (" + fmt(pp) + " V): küszöbönként egyetlen, tiszta váltás.</p>"
             : "<p class='t09-warn'>ΔVT = " + fmt(st.hys) + " V ≤ a zaj p-p értéke (" + fmt(pp) + " V): a Schmitt-trigger is pereghet.</p>") +
-        "<p style='color:var(--muted)'>Szemléltető értékek (VCC = 5 V, neminvertáló bemenet). Valódi IC-nél VT+ és VT− az adatlapban min./max. határok között van megadva.</p>";
+        "<p style='color:var(--muted)'>Szemléltető értékek (VCC = 5 V, neminvertáló bemenet). Valódi IC-nél VT+ és VT− nem pontos érték, hanem min./max. határok közötti tartomány.</p>";
       pressed(bP, st.playing);
       bP.textContent = st.playing ? "Szünet ❚❚" : "Lejátszás ▶";
     }
@@ -506,7 +506,7 @@
       if (tr > 1e-6) warn.push("<span class='t09-warn'>Lassú él (tr > 1 µs): gyors jelekhez (SPI, gyors UART) alkalmatlan.</span>");
       if (!warn.length) warn.push("<span class='t09-good'>Megfelelő: 2,0 V ≤ Vout ≤ 3,6 V, a terhelés hatása és az áram is kicsi.</span>");
       h += "<p>" + warn.join("<br>") + "</p>";
-      h += "<p style='color:var(--muted)'>Vevő: 3,3 V-os LVCMOS bemenet (VIH = 2,0 V, max. VDD + 0,3 = 3,6 V, JESD8C). Ideális modell: a vevő bemeneti árama elhanyagolható, a meghajtó kimeneti ellenállását nem számoljuk.</p>";
+      h += "<p style='color:var(--muted)'>Vevő: 3,3 V-os LVCMOS bemenet (VIH = 2,0 V, max. VDD + 0,3 = 3,6 V). Ideális modell: a vevő bemeneti árama elhanyagolható, a meghajtó kimeneti ellenállását nem számoljuk.</p>";
       out.innerHTML = h;
     }
     render();
@@ -603,7 +603,7 @@
         "<p>VG = 3,3 V · VS = " + fmt(S.vs, 1) + " V · VD = " + fmt(S.vd, 1) + " V · VGS = " + fmt(vgs, 1) + " V → csatorna: " +
         (S.ch ? "<span class='t09-good'>vezet</span>" : "<span style='color:var(--muted)'>zárt</span>") + " · testdióda: " +
         (S.di ? "<span class='t09-warn'>nyitóirányban vezet</span>" : "nem vezet") + "</p><p>" + S.txt + "</p>" +
-        "<p style='color:var(--muted)'>Szemléltető értékek: ideális lehúzás (0 V), diódanyitás ≈ 0,6 V, BSS138 Vth ≈ 1,3 V (tipikus; adatlap: 0,8–1,5 V).</p>";
+        "<p style='color:var(--muted)'>Szemléltető értékek: ideális lehúzás (0 V), diódanyitás ≈ 0,6 V, BSS138 Vth ≈ 1,3 V (tipikus; a gyártói tartomány: 0,8–1,5 V).</p>";
     }
     draw();
     return function cleanup() { st.playing = false; if (timer) clearTimeout(timer); timer = 0; root.innerHTML = ""; };
@@ -772,7 +772,7 @@
         id: "kimeneti-fokozatok",
         title: "A kimeneti fokozat feladata és a négy alaptípus",
         html:
-          "<p>Egy logikai kapu vagy mikrovezérlő-láb (GPIO) <strong>kimeneti fokozata</strong> (output stage) a belső logikai értéket feszültségszintté alakítja, és közben áramot szolgáltat a terhelésnek (a meghajtott bemeneteknek, a vezeték kapacitásának, esetleg LED-nek). H (magas) szintnél a kimenet a táp felől <strong>áramot ad</strong> a terhelésbe: ez a forrásáram (source current, IOH). L (alacsony) szintnél a terhelés felől <strong>áramot nyel</strong> a föld felé: ez a nyelőáram (sink current, IOL). Az adatlapok a lábba befolyó áramot veszik pozitívnak, ezért IOH-t negatív előjellel adják meg.</p>" +
+          "<p>Egy logikai kapu vagy mikrovezérlő-láb (GPIO) <strong>kimeneti fokozata</strong> (output stage) a belső logikai értéket feszültségszintté alakítja, és közben áramot szolgáltat a terhelésnek (a meghajtott bemeneteknek, a vezeték kapacitásának, esetleg LED-nek). H (magas) szintnél a kimenet a táp felől <strong>áramot ad</strong> a terhelésbe: ez a forrásáram (source current, IOH). L (alacsony) szintnél a terhelés felől <strong>áramot nyel</strong> a föld felé: ez a nyelőáram (sink current, IOL). A megállapodás szerint a lábba befolyó áram pozitív, ezért IOH negatív előjellel szerepel.</p>" +
           "<p>A garantált kimeneti szintek mindig egy megadott terhelőáramra vonatkoznak: nagyobb áramnál a kimeneti tranzisztorokon nagyobb a feszültségesés, VOH csökken, VOL nő. Hogy egy kimenet hány bemenetet hajthat meg, azt a terhelhetőség (fan-out) adja meg: IOL ≥ n·|IIL| és |IOH| ≥ n·IIH.</p>" +
           "<p>A kimeneti fokozat felépítése szerint négy alaptípus van:</p>" +
           "<table><thead><tr><th>Típus</th><th>H és L szint előállítása</th><th>Közös vonalra köthető?</th></tr></thead><tbody>" +
@@ -849,10 +849,10 @@
           "<h4>Wired-AND és wired-OR</h4>" +
           "<p>Ha több OC/OD kimenet hajtja ugyanazt a felhúzott vonalat, a vonal csak akkor H, ha <em>mindegyik</em> kimenet elenged: pozitív logikában Y = Y1·Y2·Y3: ez a huzalozott ÉS (wired-AND). Aktív alacsony jelekre nézve ugyanez VAGY-kapcsolat (wired-OR): ha <em>bármelyik</em> eszköz lehúzza a /INT vonalat, a megszakításkérés aktív. A lehúzással szemben csak az ellenállás „dolgozik”, ezért nincs buszütközés. Alkalmazások: I²C SDA és SCL (az arbitráció és a clock stretching a wired-AND-re épül), közös megszakítás- és reset-vonalak, 1-Wire, SMBus ALERT.</p>" +
           "<h4>Eltérő tápfeszültségre húzás</h4>" +
-          "<p>Vpu-nak nem kell megegyeznie az IC saját tápjával: a H szint Vpu lesz. Így egy OD/OC kimenet <strong>szintillesztést</strong> végezhet (pl. 3,3 V-os IC → 5 V-os logika, vagy 5 V-os IC → 3,3 V-os logika), illetve nagyobb feszültségű terhelést kapcsolhat (relé, LED-sor). A korlát a kimeneti tranzisztor feszültségtűrése: a 7406/7407 kimenete 30 V-ig húzható (IOL legfeljebb 40 mA), az SN74LVC1G07 open-drain kimenete 5,5 V-ig, a saját tápjától függetlenül. Sok CMOS kimeneten azonban védődióda van a VCC felé: ilyenkor VCC fölé húzni tilos. VCC fölé csak az adatlap szerint erre alkalmas („valódi” open-drain vagy 5 V-tűrő, pl. STM32-n FT jelölésű) láb húzható.</p>" +
+          "<p>Vpu-nak nem kell megegyeznie az IC saját tápjával: a H szint Vpu lesz. Így egy OD/OC kimenet <strong>szintillesztést</strong> végezhet (pl. 3,3 V-os IC → 5 V-os logika, vagy 5 V-os IC → 3,3 V-os logika), illetve nagyobb feszültségű terhelést kapcsolhat (relé, LED-sor). A korlát a kimeneti tranzisztor feszültségtűrése: a 7406/7407 kimenete 30 V-ig húzható (IOL legfeljebb 40 mA), az SN74LVC1G07 open-drain kimenete 5,5 V-ig, a saját tápjától függetlenül. Sok CMOS kimeneten azonban védődióda van a VCC felé: ilyenkor VCC fölé húzni tilos. VCC fölé csak az erre kifejezetten alkalmas („valódi” open-drain vagy 5 V-tűrő, pl. STM32-n FT jelölésű) láb húzható.</p>" +
           "<h4>A felhúzó ellenállás méretezése</h4>" +
           "<ul>" +
-          "<li><strong>Alsó korlát</strong> (a lehúzó tranzisztor áramkorlátja): Rp,min = (Vpu − VOL,max) / IOL. Pl. I²C-nél Vpu = 3,3 V, VOL,max = 0,4 V, IOL = 3 mA → Rp,min ≈ 967 Ω (UM10204).</li>" +
+          "<li><strong>Alsó korlát</strong> (a lehúzó tranzisztor áramkorlátja): Rp,min = (Vpu − VOL,max) / IOL. Pl. I²C-nél Vpu = 3,3 V, VOL,max = 0,4 V, IOL = 3 mA → Rp,min ≈ 967 Ω.</li>" +
           "<li><strong>Felső korlát</strong> (a felfutó él sebessége): a felfutás passzív RC-töltés. 30 %→70 % között tr = 0,8473·Rp·Cb (az I²C definíciója), 10 %→90 % között ≈ 2,2·Rp·C. I²C Standard-mode-ban (tr ≤ 1000 ns) Cb = 200 pF mellett Rp,max ≈ 5,9 kΩ; Fast-mode-ban (tr ≤ 300 ns) ugyanekkora Cb-nél ≈ 1,77 kΩ.</li>" +
           "<li>Nagyon nagy Rp-nél a szivárgási és bemeneti áramok által okozott feszültségesés (n·Ileak·Rp) is lerontja a H szintet.</li>" +
           "</ul>" +
@@ -868,7 +868,7 @@
         id: "logikai-szintek",
         title: "TTL és CMOS logikai szintek: VOH, VOL, VIH, VIL",
         html:
-          "<p>A logikai szinteket négy határérték írja le. Mind <strong>garantált, legrosszabb esetre</strong> (worst-case) vonatkozó adatlapi érték, adott tápfeszültség-, hőmérséklet- és áramfeltételek mellett, nem tipikus érték:</p>" +
+          "<p>A logikai szinteket négy határérték írja le. Mind <strong>garantált, legrosszabb esetre</strong> (worst-case) vonatkozó, a gyártó által szavatolt érték, adott tápfeszültség-, hőmérséklet- és áramfeltételek mellett, nem tipikus érték:</p>" +
           "<ul>" +
           "<li><strong>VOH</strong> (output high voltage, min.): H állapotú kimeneten, adott IOH terhelőáramnál legalább ennyi a feszültség.</li>" +
           "<li><strong>VOL</strong> (output low voltage, max.): L állapotban, adott IOL-nél legfeljebb ennyi.</li>" +
@@ -881,16 +881,16 @@
           "<tr><td>74LS, VCC = 5 V ± 5 %</td><td>2,7 V (−0,4 mA)</td><td>0,5 V (8 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
           "<tr><td>74HC, VCC = 4,5 V</td><td>4,4 V (−20 µA); 3,98 V (−4 mA, 25 °C)</td><td>0,1 V (20 µA); 0,26 V (4 mA, 25 °C)</td><td>3,15 V</td><td>1,35 V</td></tr>" +
           "<tr><td>74HCT, VCC = 4,5 V</td><td>mint a 74HC</td><td>mint a 74HC</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>LVTTL, 3,3 V (JESD8C)</td><td>2,4 V (IOH = −2 mA)</td><td>0,4 V (IOL = 2 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>LVCMOS, 3,3 V (JESD8C)</td><td>VDD − 0,2 V (−100 µA)</td><td>0,2 V (100 µA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
+          "<tr><td>LVTTL, 3,3 V</td><td>2,4 V (IOH = −2 mA)</td><td>0,4 V (IOL = 2 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
+          "<tr><td>LVCMOS, 3,3 V</td><td>VDD − 0,2 V (−100 µA)</td><td>0,2 V (100 µA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
           "</tbody></table>" +
-          "<p>Az értékek <strong>logikai családonként és feltételenként eltérnek</strong>, mindig az adott alkatrész adatlapja a mérvadó. A TTL-szintek a bipoláris 5 V-os 74xx/74LSxx családból erednek. A 74HC bemeneti határai a tápfeszültséggel arányosak (4,5 V-on 0,7·VCC és 0,3·VCC); VCC = 5 V-ra ebből ≈ 3,5 V és ≈ 1,5 V adódik. Ez közelítés, mert az adatlap csak 2, 4,5 és 6 V-ra ad értéket. A 74HCT ugyanaz a CMOS technológia, de TTL-kompatibilis bemeneti küszöbökkel. A 3,3 V-os szinteket a JEDEC JESD8C (LVTTL/LVCMOS) szabvány rögzíti: VDD = 2,7–3,6 V, a bemenetre legfeljebb VDD + 0,3 V adható. Sok mikrovezérlő ettől eltérő, VDD-arányos határokat ad meg (pl. VIH = 0,7·VDD), ezért ott is az adatlap számít.</p>" +
+          "<p>Az értékek <strong>logikai családonként és feltételenként eltérnek</strong>, mindig az adott alkatrész saját megadott értékei a mérvadók. A TTL-szintek a bipoláris 5 V-os 74xx/74LSxx családból erednek. A 74HC bemeneti határai a tápfeszültséggel arányosak (4,5 V-on 0,7·VCC és 0,3·VCC); VCC = 5 V-ra ebből ≈ 3,5 V és ≈ 1,5 V adódik. Ez közelítés, mert a gyártó csak 2, 4,5 és 6 V-ra ad értéket. A 74HCT ugyanaz a CMOS technológia, de TTL-kompatibilis bemeneti küszöbökkel. A 3,3 V-os LVTTL/LVCMOS szinteknél: VDD = 2,7–3,6 V, a bemenetre legfeljebb VDD + 0,3 V adható. Sok mikrovezérlő ettől eltérő, VDD-arányos határokat ad meg (pl. VIH = 0,7·VDD), ezért ott is az adott IC saját értékei számítanak.</p>" +
           "<p>Gyakorlati következmény: a szabadon hagyott TTL-bemenet H-nak látszik (zajérzékenyen), a szabadon hagyott CMOS-bemenet viszont lebeg, és a tiltott tartományba sodródhat. A használaton kívüli CMOS-bemeneteket ezért mindig VCC-re vagy GND-re kell kötni (közvetlenül vagy ellenálláson át).</p>",
         keyPoints: [
           "VOH min / VOL max: a kimenet garanciája adott áramnál; VIH min / VIL max: a bemenet elvárása.",
           "Standard TTL: VOH 2,4 V, VOL 0,4 V, VIH 2,0 V, VIL 0,8 V.",
           "74HC (4,5 V): VIH 3,15 V, VIL 1,35 V (≈ 0,7/0,3·VCC); 74HCT: TTL-bemenet (2,0/0,8 V).",
-          "3,3 V LVTTL/LVCMOS (JESD8C): VIH 2,0 V, VIL 0,8 V; LVCMOS VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (100 µA). Az értékek családfüggők."
+          "3,3 V LVTTL/LVCMOS: VIH 2,0 V, VIL 0,8 V; LVCMOS VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (100 µA). Az értékek családfüggők."
         ]
       },
       {
@@ -904,7 +904,7 @@
           "<ol>" +
           "<li><strong>H szint:</strong> VOH(meghajtó) ≥ VIH(vevő).</li>" +
           "<li><strong>L szint:</strong> VOL(meghajtó) ≤ VIL(vevő).</li>" +
-          "<li><strong>Feszültségtűrés:</strong> a meghajtó legnagyobb kimeneti feszültsége (legrosszabb esetben ≈ a saját tápja) nem haladhatja meg a vevő megengedett bemeneti feszültségét. Normál CMOS-bemenetnél (pl. 74HC) az ajánlott üzemi bemeneti tartomány 0 … VCC. Az adatlap abszolút maximuma (74HC-nél VCC + 0,5 V) károsodási határ, nem üzemi érték; efölött a VCC felé menő védődióda vezet, áramot injektál a vevő tápjába, latch-up vagy károsodás veszélyével. Kivétel az „5 V-tűrő” (5 V tolerant) bemenet: a 74LVC bemenetére 3,3 V-os tápnál is szabályos üzemi feltételként adható 5,5 V (abs. max. 6,5 V). A JESD8C LVTTL/LVCMOS bemenetre megadott VDD + 0,3 V szintén üzemi határ.</li>" +
+          "<li><strong>Feszültségtűrés:</strong> a meghajtó legnagyobb kimeneti feszültsége (legrosszabb esetben ≈ a saját tápja) nem haladhatja meg a vevő megengedett bemeneti feszültségét. Normál CMOS-bemenetnél (pl. 74HC) az ajánlott üzemi bemeneti tartomány 0 … VCC. Az abszolút maximum (74HC-nél VCC + 0,5 V) károsodási határ, nem üzemi érték; efölött a VCC felé menő védődióda vezet, áramot injektál a vevő tápjába, latch-up vagy károsodás veszélyével. Kivétel az „5 V-tűrő” (5 V tolerant) bemenet: a 74LVC bemenetére 3,3 V-os tápnál is szabályos üzemi feltételként adható 5,5 V (abs. max. 6,5 V). Az LVTTL/LVCMOS bemenetre megadott VDD + 0,3 V szintén üzemi határ.</li>" +
           "<li><strong>Áram (fan-out):</strong> |IOH| ≥ Σ IIH és IOL ≥ Σ |IIL|, mert a szintek csak ekkora terhelésig garantáltak.</li>" +
           "<li><strong>Időzítés:</strong> a jelváltozási idők feleljenek meg a vevő követelményeinek (lásd a következő részt).</li>" +
           "</ol>" +
@@ -932,7 +932,7 @@
           "<p>A <strong>tiltott (határozatlan) tartomány</strong> (undefined region) bemeneti oldalon a VIL és VIH közötti sáv, kimeneti oldalon a VOL és VOH közötti. Egy szabályos jel ebben a sávban statikusan nem tartózkodhat, csak átváltáskor halad át rajta. Ha a bemenet itt marad:</p>" +
           "<ul>" +
           "<li>a kimenet nem definiált: lehet H, L, vagy oszcillálhat;</li>" +
-          "<li>CMOS bemenetnél a bemeneti fokozat PMOS és NMOS tranzisztora egyszerre részben vezet → megnő a tápáram és a melegedés (az adatlapok ezt külön adják meg, pl. ΔICC a 74HCT-nél TTL-szintű bemeneti feszültségre);</li>" +
+          "<li>CMOS bemenetnél a bemeneti fokozat PMOS és NMOS tranzisztora egyszerre részben vezet → megnő a tápáram és a melegedés (ez külön paraméter, pl. ΔICC a 74HCT-nél TTL-szintű bemeneti feszültségre);</li>" +
           "<li>lebegő CMOS-bemenet magától is ide sodródhat, ezért nem maradhat bekötetlenül.</li>" +
           "</ul>" +
           "<figure>" + FIG_EDGE + "<figcaption>Felfutási (tr) és lefutási (tf) idő a 10 % és 90 % szintek között; a VIL–VIH sáv a tiltott tartomány.</figcaption></figure>" +
@@ -947,13 +947,13 @@
           "<li>Sokáig tartózkodik a tiltott tartományban → keresztáram, melegedés.</li>" +
           "<li>A küszöb környékén a ráülő zaj <strong>többszörös átváltást</strong> (glitch, „pergés”) okozhat: egy számláló vagy flip-flop órajelbemenete több élt lát egy helyett.</li>" +
           "<li>A különböző vevők küszöbe eltér, ezért lassú élnél ugyanazt a jelet eltérő időpontban látják (időzítési bizonytalanság, skew).</li>" +
-          "<li>Az adatlapok ezért korlátozzák a bemeneti átmeneti időt: a 74HC00-nál legfeljebb 500 ns VCC = 4,5 V-on (1000 ns 2 V-on, 400 ns 6 V-on). Lassú vagy zajos jelhez Schmitt-trigger bemenet kell.</li>" +
+          "<li>Ezért a gyártók korlátozzák a bemeneti átmeneti időt: a 74HC00-nál legfeljebb 500 ns VCC = 4,5 V-on (1000 ns 2 V-on, 400 ns 6 V-on). Lassú vagy zajos jelhez Schmitt-trigger bemenet kell.</li>" +
           "</ul>" +
           "<p>Mellékszál: a túl <em>gyors</em> él sem jó. Hosszabb vezetéken reflexiót, túllövést, csillapodó lengést (ringing), áthallást és EMI-t okoz, sok egyszerre váltó kimenetnél földpattogást (ground bounce). Ezért korlátozzák néha soros ellenállással vagy a GPIO slew-rate (sebesség) beállításával.</p>",
         keyPoints: [
           "Tiltott tartomány: VIL < V < VIH; itt a kimenet nem definiált, CMOS-ban keresztáram folyik.",
           "tr: 10 → 90 %, tf: 90 → 10 % (I²C: 30–70 %); RC-töltésnél t(10–90 %) ≈ 2,2·RC.",
-          "Lassú él + zaj → többszörös átváltás; az adatlap max. bemeneti átmeneti időt ír elő (74HC: 500 ns @ 4,5 V)."
+          "Lassú él + zaj → többszörös átváltás; a gyártó max. bemeneti átmeneti időt ír elő (74HC: 500 ns @ 4,5 V)."
         ]
       },
       {
@@ -966,7 +966,7 @@
           "<li><strong>Zajelnyomás:</strong> ha a jelre ülő zaj csúcstól-csúcsig értéke kisebb, mint ΔVT, a küszöb körüli lassú áthaladás csak <em>egyetlen</em> kimeneti váltást okoz.</li>" +
           "<li><strong>Élformálás:</strong> a kimeneti él a bemenet meredekségétől függetlenül gyors, így a lassú jelből szabályos digitális jel lesz.</li>" +
           "<li><strong>Alkalmazások:</strong> nyomógomb-pergésmentesítés (RC-tag + Schmitt-trigger), lassú vagy szinuszos szenzorjel (pl. fototranzisztor, induktív érzékelő) négyszögesítése, hosszú vezetékek vétele, RC-oszcillátor (74HC14 + R + C).</li>" +
-          "<li>IC-k: 74HC14 (hat invertáló Schmitt-trigger), 74HC132 (NAND Schmitt-bemenetekkel), 74LVC1G17 (neminvertáló puffer). Sok mikrovezérlő GPIO-bemenete is Schmitt-triggeres. Az I²C Fast-mode bemenetekre az UM10204 legalább 0,05·VDD hiszterézist ír elő.</li>" +
+          "<li>IC-k: 74HC14 (hat invertáló Schmitt-trigger), 74HC132 (NAND Schmitt-bemenetekkel), 74LVC1G17 (neminvertáló puffer). Sok mikrovezérlő GPIO-bemenete is Schmitt-triggeres. Az I²C Fast-mode bemenetekre legalább 0,05·VDD hiszterézis van előírva.</li>" +
           "</ul>" +
           "<h4>Komparátorból épített Schmitt-trigger</h4>" +
           "<p>Invertáló kapcsolásban a jel a komparátor (−) bemenetére jut. A (+) bemenetre egy Rs ellenálláson át a Vref referencia, egy Rf visszacsatoló ellenálláson át a kimenet csatlakozik. Ideális komparátorral: V+ = (Vref·Rf + Vki·Rs) / (Rs + Rf). A két küszöb a kimenet két szintjéhez tartozik: VT+ = (Vref·Rf + VOH·Rs)/(Rs + Rf), VT− = (Vref·Rf + VOL·Rs)/(Rs + Rf), tehát ΔVT = (VOH − VOL)·Rs/(Rs + Rf).</p>" +
@@ -1023,7 +1023,7 @@
           "<figure>" + FIG_NMOS + "<figcaption>N-MOSFET-es változat: a gate-et közvetlenül a 3,3 V-os jel hajtja, a gate–föld ellenállás lebegő bemenetnél zárva tartja a FET-et.</figcaption></figure>" +
           "<h4>N-MOSFET-es változat</h4>" +
           "<ul>" +
-          "<li>Nem kell bázisáram, a gate-et közvetlenül a logikai kimenet hajtja. Feltétel: a meghajtó VOH-ja jóval a FET VGS(th) küszöbe fölött legyen (logikai szintű MOSFET). A BSS138 VGS(th) értéke 0,8–1,5 V (onsemi adatlap), ez 3,3 V-ról jól vezérelhető. A 2N7002 küszöbe akár 2,5 V is lehet, ami 3,3 V-ról már határeset.</li>" +
+          "<li>Nem kell bázisáram, a gate-et közvetlenül a logikai kimenet hajtja. Feltétel: a meghajtó VOH-ja jóval a FET VGS(th) küszöbe fölött legyen (logikai szintű MOSFET). A BSS138 VGS(th) értéke 0,8–1,5 V, ez 3,3 V-ról jól vezérelhető. A 2N7002 küszöbe akár 2,5 V is lehet, ami 3,3 V-ról már határeset.</li>" +
           "<li>A kimenet itt is invertált, a felfutó él itt is passzív (Rd·C).</li>" +
           "</ul>" +
           "<h4>IC-s tranzisztoros megoldások</h4>" +
@@ -1053,10 +1053,10 @@
           "<h4>Korlátok</h4>" +
           "<ul>" +
           "<li><strong>Egyirányú</strong>, csak felülről korlátoz; felfelé illeszteni nem tud.</li>" +
-          "<li><strong>Puha letörési karakterisztika:</strong> az alacsony feszültségű (≈ 3 V-os) Zenerek már VZ alatt is észrevehető áramot vezetnek, és kis áramnál a korlátozási feszültségük jóval az névleges VZ alá eshet. Ez a H szintet csökkentheti; a munkaáramot az adatlap szerinti IZ-hez kell igazítani.</li>" +
+          "<li><strong>Puha letörési karakterisztika:</strong> az alacsony feszültségű (≈ 3 V-os) Zenerek már VZ alatt is észrevehető áramot vezetnek, és kis áramnál a korlátozási feszültségük jóval az névleges VZ alá eshet. Ez a H szintet csökkentheti; a munkaáramot az alkatrész ajánlott IZ-jéhez kell igazítani.</li>" +
           "<li><strong>Lassú:</strong> a Zener-dióda záróréteg-kapacitása (gyakran több tíz–száz pF) Rs-sel RC-szűrőt alkot.</li>" +
           "<li>H állapotban folyamatos áram folyik a Zeneren.</li>" +
-          "<li>Rokon megoldás: soros ellenállás + a vevő saját (vagy külső Schottky) védődiódája a VDD felé. Ez csak akkor megengedett, ha az injektált áram az adatlapi határon belül marad, és a VDD-sín el tudja nyelni.</li>" +
+          "<li>Rokon megoldás: soros ellenállás + a vevő saját (vagy külső Schottky) védődiódája a VDD felé. Ez csak akkor megengedett, ha az injektált áram a megengedett határon belül marad, és a VDD-sín el tudja nyelni.</li>" +
           "</ul>",
         keyPoints: [
           "Soros Rs + Zener a föld felé: Vin > VZ esetén a bemenet ≈ VZ, IZ = (Vin − VZ)/Rs.",
@@ -1066,9 +1066,9 @@
       },
       {
         id: "ketiranyu-mosfet",
-        title: "Kétirányú MOSFET-es szintillesztő (BSS138, NXP AN10441)",
+        title: "Kétirányú MOSFET-es szintillesztő (BSS138)",
         html:
-          "<p>Kétirányú, open-drain buszokhoz (I²C, SMBus) az NXP AN10441 alkalmazási jegyzetben leírt kapcsolás a klasszikus megoldás. Vonalanként egy N-csatornás növekményes MOSFET kell (pl. BSS138) és két felhúzó ellenállás:</p>" +
+          "<p>Kétirányú, open-drain buszokhoz (I²C, SMBus) a klasszikus megoldás az alábbi kapcsolás. Vonalanként egy N-csatornás növekményes MOSFET kell (pl. BSS138) és két felhúzó ellenállás:</p>" +
           "<ul>" +
           "<li><strong>Gate</strong> → az alacsonyabb tápfeszültség (VDD1, pl. 3,3 V);</li>" +
           "<li><strong>Source</strong> → az alacsony feszültségű oldal vonala (SDA1), felhúzó Rp1 → VDD1;</li>" +
@@ -1087,7 +1087,7 @@
           "<li>VDD1-nek bőven a FET küszöbe fölött kell lennie, hogy a FET bekapcsolt állapotban kis ellenállású legyen (BSS138: VGS(th) = 0,8–1,5 V). 1,8 V-os alacsony oldalnál ez már határeset.</li>" +
           "<li>Amikor bármelyik oldal lehúz, <strong>mindkét felhúzó árama</strong> a lehúzó eszközön folyik át: közelítőleg IOL ≥ VDD1/Rp1 + VDD2/Rp2 kell. A túloldali L szint VOL + I·RDS(on).</li>" +
           "<li>A felfutó élek passzívak (Rp·C), ezért I²C Standard- és Fast-mode sebességekhez (100/400 kHz) jellemző. Gyors push-pull jelekhez (SPI, tíz MHz felett) irányválasztós, kettős tápú fordító (pl. 74LVC1T45) való.</li>" +
-          "<li>IC-változatok: a TI TXS0102/TXS0108E ugyanezt a pass-FET elvet valósítja meg beépített felhúzókkal és élgyorsítókkal (open-drain buszokhoz). A TXB0108 automatikus irányérzékelésű push-pull fordító, felhúzós I²C-buszhoz nem ajánlott.</li>" +
+          "<li>IC-változatok: a TXS0102/TXS0108E ugyanezt a pass-FET elvet valósítja meg beépített felhúzókkal és élgyorsítókkal (open-drain buszokhoz). A TXB0108 automatikus irányérzékelésű push-pull fordító, felhúzós I²C-buszhoz nem ajánlott.</li>" +
           "</ul>" +
           "<p>A szimulátorban húzd le külön az alacsony, illetve a magas oldalt, és lépkedj a fázisokon: figyeld VGS-t, a csatornát és a testdióda vezetését.</p>",
         widget: wBidir,
@@ -1109,7 +1109,7 @@
           "<tr><td>Zener + soros R</td><td>lefelé, egyirányú, korlátoz</td><td>ingadozó vagy nagy bemenő feszültség (12–24 V), védelem; lassú</td></tr>" +
           "<tr><td>Puffer megfelelő bemenettel (74HCT 5 V-on, 74LVC 3,3 V-on)</td><td>egyirányú, aktív push-pull kimenet</td><td>gyors, tiszta élek</td></tr>" +
           "<tr><td>Kettős tápú fordító (pl. 74LVC1T45, DIR bemenettel)</td><td>fel és le, irányválasztással</td><td>gyors push-pull jelek (SPI, UART)</td></tr>" +
-          "<tr><td>BSS138 pass-FET (AN10441) / TXS0108E</td><td><strong>kétirányú</strong>, open-drain buszokhoz</td><td>I²C, SMBus; sebesség a felhúzókon múlik</td></tr>" +
+          "<tr><td>BSS138 pass-FET / TXS0108E</td><td><strong>kétirányú</strong>, open-drain buszokhoz</td><td>I²C, SMBus; sebesség a felhúzókon múlik</td></tr>" +
           "</tbody></table>" +
           "<p>Vizsgán a gondolatmenet: (1) ellenőrizd a négy szintet és a tűrést (kompatibilitás) → (2) ha nem jó, döntsd el az irányt (fel/le, egy- vagy kétirányú) → (3) válassz a sebesség, a fogyasztás és az alkatrészszám alapján → (4) rajzold fel a kapcsolást, és méretezd az ellenállásokat.</p>",
         keyPoints: [
@@ -1136,14 +1136,14 @@
       { q: "VOH és VOL definíciója?", a: "VOH: a H állapotú kimenet által adott IOH mellett garantált legkisebb feszültség. VOL: L állapotban adott IOL mellett garantált legnagyobb feszültség." },
       { q: "VIH és VIL definíciója?", a: "VIH: az a legkisebb bemeneti feszültség, amelyet a bemenet garantáltan H-nak ismer fel. VIL: az a legnagyobb, amelyet garantáltan L-nek." },
       { q: "Mik a standard 5 V-os TTL szintek?", a: "VOH ≥ 2,4 V, VOL ≤ 0,4 V, VIH = 2,0 V, VIL = 0,8 V; mindkét zajtávolság 0,4 V." },
-      { q: "Mik a 3,3 V-os LVTTL/LVCMOS szintek (JESD8C)?", a: "Bemenet: VIH = 2,0 V, VIL = 0,8 V (max. VDD + 0,3 V). LVTTL kimenet: VOH ≥ 2,4 V (−2 mA), VOL ≤ 0,4 V (2 mA). LVCMOS kimenet: VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (±100 µA)." },
+      { q: "Mik a 3,3 V-os LVTTL/LVCMOS szintek?", a: "Bemenet: VIH = 2,0 V, VIL = 0,8 V (max. VDD + 0,3 V). LVTTL kimenet: VOH ≥ 2,4 V (−2 mA), VOL ≤ 0,4 V (2 mA). LVCMOS kimenet: VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (±100 µA)." },
       { q: "Mik a 74HC és a 74HCT bemeneti szintjei VCC = 4,5 V-on?", a: "74HC: VIH = 3,15 V, VIL = 1,35 V (≈ 0,7·VCC és 0,3·VCC). 74HCT: VIH = 2,0 V, VIL = 0,8 V (TTL-kompatibilis)." },
       { q: "Mi a zajtávolságok képlete?", a: "NMH = VOH,min − VIH,min; NML = VIL,max − VOL,max. Mindkettőnek pozitívnak kell lennie, a kisebbik a tényleges zajtávolság." },
       { q: "Mik a logikai kompatibilitás feltételei?", a: "VOH(meghajtó) ≥ VIH(vevő), VOL(meghajtó) ≤ VIL(vevő), a meghajtó max. kimenete ≤ a vevő megengedett bemeneti feszültsége, továbbá elegendő áram (fan-out) és megfelelő időzítés." },
       { q: "Miért nem hajthat egy 3,3 V-os kimenet garantáltan 5 V-os 74HC bemenetet?", a: "VOH ≤ 3,3 V, a 74HC VIH-ja pedig 3,15 V (4,5 V-on), illetve ≈ 3,5 V (5 V-on), így nincs garantált H szint. Megoldás: 74HCT vevő vagy szintillesztő." },
       { q: "Mi a tiltott (határozatlan) tartomány?", a: "A VIL és VIH közötti bemeneti feszültségsáv: itt a vevő kimenete nem definiált, CMOS-ban keresztáram folyik. Jel statikusan nem tartózkodhat itt." },
       { q: "Hogyan definiáljuk a felfutási és a lefutási időt?", a: "tr: a szintkülönbség 10 %-áról 90 %-ára, tf: 90 %-ról 10 %-ra jutás ideje. Egyes szabványok mást használnak (20–80 %, az I²C 30–70 %)." },
-      { q: "Miért veszélyes a lassú él?", a: "Sokáig a tiltott tartományban marad: keresztáram folyik, és a zaj többszörös átváltást (glitch, kettős órajel) okozhat. Ezért az adatlap max. bemeneti átmeneti időt ad meg (74HC: 500 ns 4,5 V-on)." },
+      { q: "Miért veszélyes a lassú él?", a: "Sokáig a tiltott tartományban marad: keresztáram folyik, és a zaj többszörös átváltást (glitch, kettős órajel) okozhat. Ezért a gyártó max. bemeneti átmeneti időt ad meg (74HC: 500 ns 4,5 V-on)." },
       { q: "Mi a Schmitt-trigger?", a: "Hiszterézises bemenet két küszöbbel: VT+ (felfutó) > VT− (lefutó), ΔVT = VT+ − VT−. Köztük a kimenet tartja az előző állapotát; ha a zaj p-p értéke < ΔVT, nincs pergés." },
       { q: "Feszültségosztós szintillesztés 5 V → 3,3 V?", a: "Vout = Vin·R2/(R1 + R2), pl. 1 kΩ/2 kΩ → 3,33 V. Csak lefelé és egyirányúan működik; R1∥R2 a vevő kapacitásával RC-szűrőt alkot, a terhelés elhangolja." },
       { q: "Hogyan működik az NPN-es 3,3 → 5 V szintillesztő?", a: "A 3,3 V-os jel bázisellenálláson át telítésbe viszi a tranzisztort, a kollektor felhúzója a cél tápra (5 V) megy. A kimenet invertált, a felfutó él passzív (Rc·C)." },
