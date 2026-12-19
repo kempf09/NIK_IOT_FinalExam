@@ -147,7 +147,7 @@ window.SYLLABUS = {
       "subject": "iot",
       "title": "IoT energiaellátás, energy harvesting",
       "prompt": "Mutassa be az IoT-végberendezések energiaellátásának lehetséges megoldásait, beleértve a hagyományos vezetékes táplálást, a primer elemeket és az újratölthető akkumulátorokat. Ismertesse az akkumulátoros energiaellátás legfontosabb jellemzőit, különös tekintettel az energiasűrűség (energy density) és a teljesítménysűrűség (power density) fogalmára és jelentőségére. Mutassa be az energia-betakarítás (energy harvesting) alapelvét, lehetséges energiaforrásait, valamint az ilyen megoldások alkalmazási lehetőségeit és korlátait az IoT-rendszerekben.",
-      "module": false
+      "module": true
     },
     {
       "id": "13",

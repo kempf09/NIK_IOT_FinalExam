@@ -1,0 +1,666 @@
+/* Topic 12 – IoT-végberendezések energiaellátása, energy harvesting. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NIXSI1IBNE.md (deck 02a = IoT-ea-02a, slides 24–26) and docs/forras/ZH-jegyzet.md (point 9) only. */
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- helpers
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function setAttrs(e, a) {
+    if (!a) return;
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = v;
+      else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
+    });
+  }
+  function addKids(e, kids) {
+    if (kids === null || kids === undefined) return;
+    if (!Array.isArray(kids)) kids = [kids];
+    kids.forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      e.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    });
+  }
+  function h(tag, attrs, kids) { var e = document.createElement(tag); setAttrs(e, attrs); addKids(e, kids); return e; }
+  function sv(tag, attrs, kids) { var e = document.createElementNS(SVGNS, tag); setAttrs(e, attrs); addKids(e, kids); return e; }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function lines(x, y, arr, cls, lh, anchor) {
+    lh = lh || 15;
+    var t = sv("text", { x: x, y: y, "text-anchor": anchor || "middle", class: cls || null });
+    arr.forEach(function (s, i) { t.appendChild(sv("tspan", { x: x, dy: i === 0 ? 0 : lh, text: s })); });
+    return t;
+  }
+
+  // All SVG text is >= 12 user units on viewBoxes about 320 wide, so labels stay >= 10 px on a 360 px phone.
+  var CSS =
+    ".t12w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
+    ".t12w *{box-sizing:border-box}" +
+    ".t12w .t12-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}" +
+    ".t12w button{min-height:44px;min-width:44px;padding:6px 12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
+    ".t12w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t12w button:disabled{opacity:.45;cursor:not-allowed}" +
+    ".t12w svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}" +
+    ".t12w svg text{fill:var(--text);font-size:13px;font-family:inherit;pointer-events:none}" +
+    ".t12w svg text.t12-b{font-weight:700}" +
+    ".t12w svg text.t12-sm{font-size:12px;fill:var(--muted)}" +
+    ".t12w svg .t12-box{fill:var(--surface);stroke:var(--border);stroke-width:1.5}" +
+    ".t12w svg .t12-box.t12-on{stroke:var(--accent);stroke-width:3}" +
+    ".t12w svg .t12-tap{cursor:pointer}" +
+    ".t12w svg .t12-tap:focus{outline:none}" +
+    ".t12w svg .t12-tap:focus-visible rect{stroke:var(--accent);stroke-width:3;stroke-dasharray:4 2}" +
+    ".t12w .t12-box-h{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t12w .t12-box-h p{margin:0 0 4px}" +
+    ".t12w .t12-good{color:var(--good);font-weight:700}" +
+    ".t12w .t12-bad{color:var(--bad);font-weight:700}" +
+    ".t12w .t12-warn{color:var(--warn);font-weight:700}" +
+    ".t12w .t12-note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t12w label.t12-lab{display:block;font-weight:600;margin:10px 0 2px}" +
+    ".t12w input[type=range]{width:100%;min-height:44px;accent-color:var(--accent);margin:0}" +
+    ".t12w .t12-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}" +
+    ".t12w .t12-grid button{width:100%;text-align:left}";
+
+  function root(el) {
+    clear(el);
+    el.appendChild(h("style", { text: CSS }));
+    var r = h("div", { class: "t12w" });
+    el.appendChild(r);
+    return r;
+  }
+
+  // ---------------------------------------------------------------- power scale data (shared)
+  // exponent e: power = 10^e W
+  var TICKS = [
+    { e: -8, lab: "10 nW", dev: ["µProcesszor készenléti", "(standby) állapotban"] },
+    { e: -7, lab: "100 nW", dev: ["Valós idejű óra", "(Real Time Clock)"] },
+    { e: -6, lab: "1 µW", dev: ["Karóra,", "kis számológép"] },
+    { e: -5, lab: "10 µW", dev: ["RFID-címke", "(RFID tag)"] },
+    { e: -4, lab: "100 µW", dev: ["Hallókészülék, szenzorok,", "távirányítók"] },
+    { e: -3, lab: "1 mW", dev: ["Vezeték nélküli szenzor,", "FM adó-vevő"] },
+    { e: -2, lab: "10 mW", dev: ["Bluetooth 4", "adó-vevő"] },
+    { e: -1, lab: "100 mW", dev: ["GPS"] },
+    { e: 0, lab: "1 W", dev: ["GSM mobil", "adó-vevő"] },
+    { e: 1, lab: "10 W", dev: ["Laptop, tablet"] },
+    { e: 2, lab: "100 W", dev: ["Elektromos kéziszerszámok,", "kis szerver"] }
+  ];
+  var SOURCES = [
+    { id: "rf", name: "Rádiójelek (RF), emberi mozgás", lo: -7, hi: -5, color: "var(--sig1)" },
+    { id: "light", name: "Beltéri fény, emberi testhő", lo: -5, hi: -3, color: "var(--sig2)" },
+    { id: "mech", name: "Mechanikai mozgás, ipari hőmérsékletek", lo: -3, hi: -1, color: "var(--sig3)" }
+  ];
+  var LIMIT_E = -1; // about 100 mW: upper end of "harvesting acceptable"
+
+  function fmtPower(e) {
+    var w = Math.pow(10, e);
+    var units = [[1, "W"], [1e-3, "mW"], [1e-6, "µW"], [1e-9, "nW"]];
+    for (var i = 0; i < units.length; i++) {
+      if (w >= units[i][0] * 0.9999) {
+        var v = w / units[i][0];
+        var s = v >= 100 ? String(Math.round(v)) : v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, "");
+        return s.replace(".", ",") + " " + units[i][1];
+      }
+    }
+    return (w / 1e-9).toFixed(1).replace(".", ",") + " nW";
+  }
+  function sourcesFor(e) { return SOURCES.filter(function (s) { return e <= s.hi + 1e-9; }); }
+
+  // ---------------------------------------------------------------- widget 1: energy flow (alap)
+  function flowWidget(el, ctx) {
+    var r = root(el);
+    var MODES = {
+      halo: { btn: "Hálózat", src: ["Hálózat", "(konnektor)"], speed: 0.9, n: 4, w: 7,
+        text: "Üzemi betáplálás: a hagyományos, vezetékes táplálás a hálózatból (konnektorból). Klasszikus energiaforrás." },
+      nap: { btn: "Napelem", src: ["Napelem", ""], speed: 0.9, n: 4, w: 7,
+        text: "Napelem: klasszikus energiaforrás. Ugyanebbe a csoportba tartozik a generátor és a (akár kicsi) szélturbina is." },
+      bet: { btn: "Betakarítás", src: ["Környezet", ""], speed: 0.25, n: 2, w: 3,
+        text: "Energia-betakarítás: a környezet állapotváltozásaiból (fény, rádiójelek, meleg és hideg különbsége, mozgás) nyerünk elektromos energiát. Csak kevés jön, ezért kis fogyasztású eszközöknek való: nagyjából 100 mW-ig elfogadható megoldás." }
+    };
+    var mode = "halo", t = 0, playing = false, raf = 0, last = 0;
+
+    var modeRow = h("div", { class: "t12-row", role: "group", "aria-label": "Energiaforrás választása" });
+    var modeBtns = {};
+    Object.keys(MODES).forEach(function (k) {
+      var b = btn(MODES[k].btn, function () { touch(ctx); mode = k; draw(); });
+      modeBtns[k] = b; modeRow.appendChild(b);
+    });
+    r.appendChild(modeRow);
+
+    var svg = sv("svg", { viewBox: "0 0 320 160", role: "img", "aria-label": "Energia útja: forrás, tároló, eszköz" });
+    r.appendChild(svg);
+    var boxes = [
+      { x: 4, title: null },
+      { x: 120, title: ["Tároló"] },
+      { x: 236, title: ["IoT-", "eszköz"] }
+    ];
+    var srcText = null, fill = null;
+    boxes.forEach(function (b, i) {
+      svg.appendChild(sv("rect", { x: b.x, y: 30, width: 80, height: 80, rx: 10, class: "t12-box" + (i === 0 ? " t12-on" : "") }));
+      if (i === 0) { srcText = sv("g"); svg.appendChild(srcText); }
+      else if (i === 1) {
+        svg.appendChild(sv("rect", { x: b.x + 58, y: 44, width: 14, height: 56, rx: 3, style: "fill:none;stroke:var(--muted);stroke-width:1.5" }));
+        fill = sv("rect", { x: b.x + 60, y: 70, width: 10, height: 28, style: "fill:var(--good)" });
+        svg.appendChild(fill);
+        svg.appendChild(lines(b.x + 30, 75, b.title, "t12-b", 16));
+      } else svg.appendChild(lines(b.x + 40, 66, b.title, "t12-b", 16));
+    });
+    svg.appendChild(sv("text", { x: 160, y: 18, class: "t12-sm", "text-anchor": "middle", text: "forrás → tároló → fogyasztó" }));
+    var gaps = [[84, 120], [200, 236]];
+    var pipes = gaps.map(function (g) {
+      var p = sv("line", { x1: g[0], y1: 70, x2: g[1], y2: 70, style: "stroke:var(--border);stroke-linecap:round" });
+      svg.appendChild(p); return p;
+    });
+    var dots = [];
+    for (var i = 0; i < 8; i++) { var d = sv("circle", { r: 4, style: "fill:var(--warn)" }); svg.appendChild(d); dots.push(d); }
+    svg.appendChild(lines(160, 134, ["A pöttyök sűrűsége és sebessége:", "mennyi energia áramlik"], "t12-sm", 15));
+
+    var cap = h("div", { class: "t12-box-h", "aria-live": "polite" });
+    r.appendChild(cap);
+    var bPlay = btn("▶ Lejátszás", function () { touch(ctx); playing ? pause() : play(); });
+    var bStep = btn("Lépés ›", function () { touch(ctx); pause(); t += 0.5; render(); });
+    var bReset = btn("↺ Újra", function () { touch(ctx); pause(); t = 0; mode = "halo"; draw(); });
+    r.appendChild(h("div", { class: "t12-row" }, [bPlay, bStep, bReset]));
+
+    function render() {
+      var m = MODES[mode];
+      pipes.forEach(function (p) { p.style.strokeWidth = String(m.w + 4); });
+      dots.forEach(function (d, k) {
+        var gi = k % 2, j = Math.floor(k / 2);
+        if (j >= m.n) { d.style.display = "none"; return; }
+        d.style.display = "";
+        var ph = (t * m.speed + j / m.n) % 1;
+        var g = gaps[gi];
+        d.setAttribute("cx", g[0] + 4 + ph * (g[1] - g[0] - 8));
+        d.setAttribute("cy", 70);
+        d.setAttribute("r", Math.max(3, m.w / 1.6));
+      });
+      var lvl = mode === "bet" ? 0.35 + 0.15 * Math.abs(Math.sin(t * 0.6)) : 0.9;
+      var hh = 52 * lvl;
+      fill.setAttribute("y", 98 - hh); fill.setAttribute("height", hh);
+    }
+    function draw() {
+      Object.keys(modeBtns).forEach(function (k) { modeBtns[k].setAttribute("aria-pressed", String(k === mode)); });
+      clear(srcText);
+      srcText.appendChild(lines(44, 66, MODES[mode].src.filter(Boolean), "t12-b", 16));
+      clear(cap);
+      cap.appendChild(h("p", { text: MODES[mode].text }));
+      render();
+    }
+    function frame(ts) {
+      if (!last) last = ts;
+      t += Math.min(0.1, (ts - last) / 1000); last = ts;
+      render();
+      raf = requestAnimationFrame(frame);
+    }
+    function play() { playing = true; bPlay.textContent = "⏸ Szünet"; last = 0; raf = requestAnimationFrame(frame); }
+    function pause() { playing = false; bPlay.textContent = "▶ Lejátszás"; cancelAnimationFrame(raf); }
+    draw();
+    if (!ctx.reducedMotion) play();
+    return function () { cancelAnimationFrame(raf); };
+  }
+
+  // ---------------------------------------------------------------- widget 2: tank and tap (halado)
+  function tankWidget(el, ctx) {
+    var r = root(el);
+    r.appendChild(h("p", { class: "t12-note", text: "Hasonlat: a tartály mérete az energiasűrűség (Wh/kg), a csap szélessége a teljesítménysűrűség (kW/kg). Mindkét tároló azonos tömegű." }));
+    var T = {
+      A: { cap: 100, tap: 2, x: 20, y: 24, w: 120, h: 140, pipe: 6, cx: 80, name: "A tároló", wh: "Wh/kg: nagy", kw: "kW/kg: kicsi" },
+      B: { cap: 34, tap: 10, x: 200, y: 108, w: 80, h: 56, pipe: 22, cx: 240, name: "B tároló", wh: "Wh/kg: kicsi", kw: "kW/kg: nagy" }
+    };
+    var demand = "kis", playing = false, raf = 0, last = 0;
+    var DEM = { kis: 2, nagy: 8 };
+    var demRow = h("div", { class: "t12-row", role: "group", "aria-label": "A fogyasztó igénye" });
+    var bKis = btn("Kis igény", function () { touch(ctx); demand = "kis"; reset(); });
+    var bNagy = btn("Nagy igény", function () { touch(ctx); demand = "nagy"; reset(); });
+    demRow.appendChild(bKis); demRow.appendChild(bNagy);
+    r.appendChild(demRow);
+
+    var svg = sv("svg", { viewBox: "0 0 320 252", role: "img", "aria-label": "Két tároló tartályként: nagy tartály szűk csappal, kis tartály széles csappal" });
+    r.appendChild(svg);
+    Object.keys(T).forEach(function (k) {
+      var s = T[k];
+      svg.appendChild(sv("text", { x: s.cx, y: s.y - 8, class: "t12-b", "text-anchor": "middle", text: s.name }));
+      svg.appendChild(sv("rect", { x: s.x, y: s.y, width: s.w, height: s.h, rx: 6, style: "fill:var(--surface);stroke:var(--muted);stroke-width:2" }));
+      s.water = sv("rect", { x: s.x + 3, y: s.y + 3, width: s.w - 6, height: s.h - 6, rx: 4, style: "fill:var(--sig1);opacity:.55" });
+      svg.appendChild(s.water);
+      svg.appendChild(sv("rect", { x: s.cx - s.pipe / 2 - 2, y: s.y + s.h, width: s.pipe + 4, height: 10, style: "fill:var(--muted)" }));
+      s.stream = sv("rect", { x: s.cx - s.pipe / 2, y: s.y + s.h + 10, width: s.pipe, height: 186 - (s.y + s.h + 10), style: "fill:var(--sig1);opacity:.8" });
+      svg.appendChild(s.stream);
+      svg.appendChild(sv("text", { x: s.cx, y: 204, "text-anchor": "middle", text: s.wh }));
+      svg.appendChild(sv("text", { x: s.cx, y: 221, "text-anchor": "middle", text: s.kw }));
+      s.status = sv("text", { x: s.cx, y: 242, "text-anchor": "middle", class: "t12-b", text: "" });
+      svg.appendChild(s.status);
+    });
+    svg.appendChild(sv("text", { x: 160, y: 186, class: "t12-sm", "text-anchor": "middle", text: "csap" }));
+
+    var cap = h("div", { class: "t12-box-h", "aria-live": "polite" });
+    r.appendChild(cap);
+    var bPlay = btn("▶ Indítás", function () { touch(ctx); playing ? pause() : play(); });
+    var bStep = btn("Lépés ›", function () { touch(ctx); pause(); tick(1); });
+    var bReset = btn("↺ Újra", function () { touch(ctx); reset(); });
+    r.appendChild(h("div", { class: "t12-row" }, [bPlay, bStep, bReset]));
+
+    function tick(dt) {
+      var want = DEM[demand];
+      Object.keys(T).forEach(function (k) {
+        var s = T[k];
+        s.flow = s.lvl > 0 ? Math.min(want, s.tap) : 0;
+        s.lvl = Math.max(0, s.lvl - s.flow * dt);
+      });
+      render();
+      if (T.A.lvl <= 0 && T.B.lvl <= 0) pause();
+    }
+    function render() {
+      var want = DEM[demand];
+      Object.keys(T).forEach(function (k) {
+        var s = T[k];
+        var hh = (s.h - 6) * (s.lvl / s.cap);
+        s.water.setAttribute("y", s.y + 3 + (s.h - 6) - hh); s.water.setAttribute("height", Math.max(0, hh));
+        var f = s.lvl > 0 ? Math.min(want, s.tap) / s.tap : 0;
+        s.stream.setAttribute("width", s.pipe * f); s.stream.setAttribute("x", s.cx - s.pipe * f / 2);
+        if (s.lvl <= 0) { s.status.textContent = "kiürült"; s.status.style.fill = "var(--bad)"; }
+        else if (s.tap < want) { s.status.textContent = "nem győzi"; s.status.style.fill = "var(--warn)"; }
+        else { s.status.textContent = "ellátja"; s.status.style.fill = "var(--good)"; }
+      });
+      clear(cap);
+      cap.appendChild(h("p", { text: demand === "kis"
+        ? "Kis igénynél mindkét csap elég széles. A nagy tartály sokkal tovább bírja: több energiát tárol (nagy energiasűrűség)."
+        : "Nagy igénynél a szűk csap nem tud elég gyorsan adni: hiába sok az energia, a teljesítmény kevés. A széles csapú kis tartály kiszolgálja az igényt, de hamar kiürül." }));
+      cap.appendChild(h("p", { class: "t12-note", text: "Ezért a tárolót mindkét jellemzője alapján kell megítélni: mennyi energiát tárol (Wh/kg), és milyen gyorsan tudja leadni (kW/kg)." }));
+    }
+    function frame(ts) {
+      if (!last) last = ts;
+      var dt = Math.min(0.1, (ts - last) / 1000) * 3; last = ts;
+      tick(dt);
+      if (playing) raf = requestAnimationFrame(frame);
+    }
+    function play() { playing = true; bPlay.textContent = "⏸ Szünet"; last = 0; raf = requestAnimationFrame(frame); }
+    function pause() { playing = false; bPlay.textContent = "▶ Indítás"; cancelAnimationFrame(raf); }
+    function reset() {
+      pause();
+      bKis.setAttribute("aria-pressed", String(demand === "kis"));
+      bNagy.setAttribute("aria-pressed", String(demand === "nagy"));
+      T.A.lvl = T.A.cap; T.B.lvl = T.B.cap;
+      render();
+    }
+    reset();
+    return function () { cancelAnimationFrame(raf); };
+  }
+
+  // ---------------------------------------------------------------- widget 3: logarithmic power scale (intenziv)
+  function scaleWidget(el, ctx) {
+    var r = root(el);
+    var X_AX = 80, TOP = 36, STEP = 52, N = TICKS.length;
+    function yOf(e) { return TOP + (2 - e) * STEP; } // 100 W at top, 10 nW at bottom
+    var H = TOP + (N - 1) * STEP + 64;
+
+    var srcRow = h("div", { class: "t12-grid", role: "group", "aria-label": "Betakarítható források" });
+    var srcBtns = {};
+    SOURCES.forEach(function (s) {
+      var b = btn(s.name, function () { touch(ctx); selSrc = selSrc === s.id ? null : s.id; selDev = null; draw(); });
+      b.style.borderLeft = "8px solid " + s.color;
+      srcBtns[s.id] = b; srcRow.appendChild(b);
+    });
+
+    var svg = sv("svg", { viewBox: "0 0 320 " + H, role: "img", "aria-label": "Logaritmikus teljesítményskála 10 nW-tól 100 W-ig" });
+    // acceptable band
+    var bandTop = yOf(LIMIT_E) - STEP / 2 + 4, bandBot = yOf(-8) + STEP / 2 - 2;
+    svg.appendChild(sv("rect", { x: 54, y: bandTop, width: 264, height: bandBot - bandTop, rx: 12, style: "fill:var(--good);opacity:.12;stroke:var(--good);stroke-width:2;stroke-dasharray:6 4" }));
+    var bl = lines(168, bandBot + 17, ["▲ zöld sáv: betakarítással elfogadható", "(kb. 100 mW-ig)"], "t12-b", 15); bl.style.fill = "var(--good)"; svg.appendChild(bl);
+    svg.appendChild(sv("text", { x: 160, y: 18, "text-anchor": "middle", class: "t12-sm", text: "▲ nagyobb teljesítmény" }));
+    // axis
+    svg.appendChild(sv("line", { x1: X_AX, y1: yOf(2) - 10, x2: X_AX, y2: yOf(-8) + 10, style: "stroke:var(--muted);stroke-width:2" }));
+    // source segments
+    var segs = {};
+    SOURCES.forEach(function (s) {
+      var g = sv("rect", { x: 62, y: yOf(s.hi), width: 10, height: yOf(s.lo) - yOf(s.hi), rx: 4, style: "fill:" + s.color });
+      segs[s.id] = g; svg.appendChild(g);
+    });
+    // ticks and device rows
+    var rows = [];
+    TICKS.forEach(function (tk) {
+      var y = yOf(tk.e);
+      svg.appendChild(sv("line", { x1: X_AX - 5, y1: y, x2: X_AX + 5, y2: y, style: "stroke:var(--muted);stroke-width:2" }));
+      svg.appendChild(sv("text", { x: 56, y: y + 4, "text-anchor": "end", class: "t12-sm", text: tk.lab }));
+      var g = sv("g", { class: "t12-tap", tabindex: 0, role: "button", "aria-label": tk.dev.join(" ") + ", " + tk.lab });
+      var rect = sv("rect", { x: 90, y: y - 23, width: 226, height: 46, rx: 8, class: "t12-box" });
+      g.appendChild(rect);
+      var tl = tk.dev.length === 1 ? [tk.dev[0]] : tk.dev;
+      g.appendChild(lines(203, y + (tl.length === 1 ? 5 : -3), tl, null, 15));
+      function pick() { touch(ctx); selDev = tk.e; selSrc = null; val = tk.e; slider.value = String(Math.round((tk.e + 8) * 10)); draw(); }
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+      svg.appendChild(g);
+      rows.push({ e: tk.e, rect: rect, g: g });
+    });
+    // slider marker
+    var marker = sv("line", { x1: 54, x2: 318, style: "stroke:var(--accent);stroke-width:3" });
+    var mdot = sv("circle", { cx: X_AX, r: 6, style: "fill:var(--accent)" });
+    svg.appendChild(marker); svg.appendChild(mdot);
+
+    var lab = h("label", { class: "t12-lab", for: "t12-slider" + Math.random().toString(36).slice(2, 7) });
+    var slider = h("input", { type: "range", min: 0, max: 100, step: 1, value: 50, id: lab.getAttribute("for") });
+    var verdict = h("div", { class: "t12-box-h", "aria-live": "polite" });
+    var info = h("div", { class: "t12-box-h", "aria-live": "polite" });
+
+    r.appendChild(h("p", { class: "t12-note", text: "Koppints egy eszközre vagy egy forrásra, vagy állítsd a csúszkát." }));
+    r.appendChild(srcRow);
+    r.appendChild(info);
+    r.appendChild(svg);
+    r.appendChild(lab);
+    r.appendChild(slider);
+    r.appendChild(verdict);
+    var bReset = btn("↺ Alaphelyzet", function () { touch(ctx); selSrc = null; selDev = null; val = -3; slider.value = "50"; draw(); });
+    r.appendChild(h("div", { class: "t12-row" }, [bReset]));
+
+    var selSrc = null, selDev = null, val = -3;
+    slider.addEventListener("input", function () { touch(ctx); val = Number(slider.value) / 10 - 8; selDev = null; draw(); });
+
+    function draw() {
+      Object.keys(srcBtns).forEach(function (k) { srcBtns[k].setAttribute("aria-pressed", String(k === selSrc)); });
+      var src = SOURCES.filter(function (s) { return s.id === selSrc; })[0];
+      Object.keys(segs).forEach(function (k) {
+        segs[k].style.opacity = !selSrc || k === selSrc ? "1" : "0.25";
+        segs[k].setAttribute("width", k === selSrc ? 16 : 10);
+      });
+      rows.forEach(function (rw) {
+        var on = src ? (rw.e >= src.lo && rw.e <= src.hi) : rw.e === selDev;
+        rw.rect.classList.toggle("t12-on", on);
+        rw.rect.style.fill = on ? "var(--bg)" : "";
+      });
+      // info box
+      clear(info);
+      if (src) {
+        var devs = TICKS.filter(function (t) { return t.e >= src.lo && t.e <= src.hi; }).map(function (t) { return t.dev.join(" ").replace(/,\s*$/, ""); });
+        info.appendChild(h("p", null, [h("strong", { text: src.name + ": " }), fmtPower(src.lo) + " – " + fmtPower(src.hi)]));
+        info.appendChild(h("p", { class: "t12-note", text: "Ebbe a tartományba esik: " + devs.join("; ") + "." }));
+      } else if (selDev !== null) {
+        var tk = TICKS.filter(function (t) { return t.e === selDev; })[0];
+        info.appendChild(h("p", null, [h("strong", { text: tk.dev.join(" ") + ": " }), "kb. " + tk.lab]));
+      } else {
+        info.appendChild(h("p", { class: "t12-note", text: "A skála logaritmikus: minden osztás tízszeres teljesítményt jelent." }));
+      }
+      // slider
+      var y = yOf(val);
+      marker.setAttribute("y1", y); marker.setAttribute("y2", y); mdot.setAttribute("cy", y);
+      lab.textContent = "Eszköz fogyasztása: " + fmtPower(val);
+      clear(verdict);
+      if (val <= LIMIT_E + 1e-9) {
+        var ok = sourcesFor(val).map(function (s) { return s.name.charAt(0).toLowerCase() + s.name.slice(1); });
+        verdict.appendChild(h("p", null, [h("span", { class: "t12-good", text: "Betakarítással ellátható. " }), "Ez a fogyasztás az elfogadható sávon belül van (kb. 100 mW-ig)."]));
+        verdict.appendChild(h("p", { class: "t12-note", text: "Szóba jöhető források (amelyek tartománya eléri ezt a szintet): " + ok.join("; ") + "." }));
+      } else {
+        verdict.appendChild(h("p", null, [h("span", { class: "t12-bad", text: "Betakarítással nem látható el. " }), "Ez már kb. 100 mW fölött van, kívül esik azon a tartományon, ahol az energia-betakarítás elfogadható, ezért a betakarítás önmagában nem elég."]));
+      }
+    }
+    draw();
+    return function () {};
+  }
+
+  // ---------------------------------------------------------------- module
+  (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["12"] = {
+    id: "12",
+    sections: [
+      // ============================== ALAP
+      {
+        id: "alap-miert-energia", level: "alap", src: "02a: 24, 26; ZH: 9",
+        title: "Miért kell energia egy IoT-eszköznek, és honnan kaphatja?",
+        html:
+          "<p>Egy IoT-végberendezés mér, számol és kommunikál. Mindehhez elektromos energia kell: a mikroprocesszornak, a valós idejű órának, az érzékelőknek és a rádiós adó-vevőnek is. Az eszközök gyakran „a végeken”, a rendszer szélén dolgoznak, ahol az energiaellátás nem magától értetődő.</p>" +
+          "<p>Három nagy lehetőség van:</p>" +
+          "<ul>" +
+          "<li><strong>Klasszikus energiaforrás:</strong> a hálózatról, konnektorból való táplálás, de ide tartozik a generátor, a napelem és a szélturbina is.</li>" +
+          "<li><strong>Tárolt energia:</strong> az eszköz egy energiatárolóból él, amelyet előre feltöltöttünk.</li>" +
+          "<li><strong>Energia-betakarítás:</strong> az eszköz a környezetéből gyűjt kevés energiát, például fényből vagy mozgásból.</li>" +
+          "</ul>" +
+          "<p>Az energia útja mindig ugyanaz: <em>forrás → (tároló) → fogyasztó</em>. Próbáld ki, hogyan változik az áramlás a forrással.</p>",
+        widget: flowWidget,
+        keyPoints: [
+          "A végberendezésnek a méréshez, a számoláshoz és a kommunikációhoz is energia kell.",
+          "Három út: klasszikus forrás, tárolt energia, energia-betakarítás.",
+          "A betakarítás csak kevés energiát ad, ezért csak kis fogyasztású eszközöknek elég."
+        ]
+      },
+      {
+        id: "alap-tarolas", level: "alap", src: "02a: 25; ZH: 9",
+        title: "Mit jelent az energia tárolása?",
+        html:
+          "<p>Egy energiatároló olyan, mint egy <strong>víztartály csappal</strong>:</p>" +
+          "<ul>" +
+          "<li>a <strong>tartály mérete</strong> mutatja, mennyi energia fér bele;</li>" +
+          "<li>a <strong>csap szélessége</strong> mutatja, milyen gyorsan tudjuk kiengedni, vagyis mekkora teljesítményt tud adni.</li>" +
+          "</ul>" +
+          "<p>Nem csak az számít, mennyi energiát tárol egy tároló: az is, mekkora, mennyire nehéz, milyen körülmények között működik, hogyan lehet feltölteni, meddig bírja, és biztonságos-e. Ezeket a szempontokat a következő szinten pontosan sorra vesszük.</p>",
+        keyPoints: [
+          "Hasonlat: tartály mérete = mennyi energia fér bele; csap szélessége = milyen gyorsan adható le.",
+          "A tároló szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonság."
+        ]
+      },
+      {
+        id: "alap-betakaritas", level: "alap", src: "02a: 26",
+        title: "Energia a környezetből: a betakarítás ötlete",
+        html:
+          "<p>A környezetünkben folyamatosan változnak az állapotok: valami meleg, valami hideg; rádiójelek terjednek; világít a fény; mozgunk mi és mozognak a gépek. Ahol ilyen változás van, ott energia is van, és ennek egy része elektromos energiává alakítható. Ezt hívjuk <strong>energia-betakarításnak (energy harvesting)</strong>.</p>" +
+          "<p>Hétköznapi forrásai:</p>" +
+          "<ul>" +
+          "<li><strong>fény</strong>, akár beltéri fény is;</li>" +
+          "<li><strong>mozgás</strong>: emberi mozgás vagy gépek mechanikai mozgása;</li>" +
+          "<li><strong>hő</strong>: az emberi test melege vagy ipari hőmérsékletek;</li>" +
+          "<li><strong>rádióhullámok (RF-jelek)</strong>.</li>" +
+          "</ul>" +
+          "<p>A betakarított energia kevés. Egy óra, egy érzékelő vagy egy kis rádiós eszköz még elélhet belőle, egy laptop vagy egy GSM mobil adó-vevő már nem.</p>",
+        keyPoints: [
+          "Energia-betakarítás: a környezet állapotváltozásából nyerünk elektromos energiát.",
+          "Források: fény, mozgás, hő, rádiójelek.",
+          "Kevés energiát ad: kis fogyasztású eszközöknek való."
+        ]
+      },
+
+      // ============================== HALADO
+      {
+        id: "energiaforrasok", level: "halado", src: "02a: 26; ZH: 9",
+        title: "Az energiaforrások csoportjai",
+        html:
+          "<p>Az IoT-végberendezések energiaforrásai két csoportba sorolhatók.</p>" +
+          "<h4>1. Klasszikus energiaforrások</h4>" +
+          "<ul>" +
+          "<li><strong>„Üzemi” betáplálás (konnektor):</strong> a hagyományos vezetékes táplálás a hálózatról.</li>" +
+          "<li><strong>Generátor</strong> (hagyományos).</li>" +
+          "<li><strong>Napelemek (solar panel).</strong></li>" +
+          "<li><strong>Szélturbina</strong>, akár kicsi is.</li>" +
+          "<li><strong>Nukleáris energia</strong>: kérdőjeles lehetőség (???). Felmerül, de egy IoT-végberendezésnél nagyon kétséges megoldás.</li>" +
+          "</ul>" +
+          "<h4>2. Energia-betakarítás (energy harvesting)</h4>" +
+          "<p>A környezet állapotváltozásaiból nyert energia: rádiójelek, mozgás, fény, hőmérséklet.</p>" +
+          "<p>Az energiatárolásnak saját szempontjai vannak: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</p>",
+        keyPoints: [
+          "Klasszikus: üzemi betáplálás (konnektor), generátor, napelem, szélturbina; a nukleáris kérdőjeles.",
+          "Másik csoport: energia-betakarítás a környezetből.",
+          "A vezetékes, hálózati táplálás neve: „üzemi” betáplálás."
+        ]
+      },
+      {
+        id: "tarolas-szempontok", level: "halado", src: "02a: 25; ZH: 9",
+        title: "Az energiatárolás szempontjai",
+        html:
+          "<p>Egy energiatároló kiválasztásakor hat szempontot kell mérlegelni:</p>" +
+          "<table><thead><tr><th>Szempont</th><th>Mit kérdezünk?</th></tr></thead><tbody>" +
+          "<tr><td><strong>Méret</strong></td><td>Mekkora helyet foglal az eszközben?</td></tr>" +
+          "<tr><td><strong>Tömeg</strong></td><td>Mennyire nehéz?</td></tr>" +
+          "<tr><td><strong>Működési körülmények</strong></td><td>Milyen környezetben kell működnie?</td></tr>" +
+          "<tr><td><strong>Töltés</strong></td><td>Hogyan tölthető fel?</td></tr>" +
+          "<tr><td><strong>Élettartam</strong></td><td>Meddig használható?</td></tr>" +
+          "<tr><td><strong>Biztonsági kérdések</strong></td><td>Okozhat-e veszélyt?</td></tr>" +
+          "</tbody></table>" +
+          "",
+        keyPoints: [
+          "Hat szempont: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.",
+          "Az energiatárolókat az energiasűrűség (Wh/kg) és a teljesítménysűrűség (kW/kg) alapján kategorizáljuk."
+        ]
+      },
+      {
+        id: "energia-teljesitmenysuruseg", level: "halado", src: "ZH: 9",
+        title: "Energiasűrűség és teljesítménysűrűség",
+        html:
+          "<p>Az energiatárolókat két jellemző alapján kategorizáljuk:</p>" +
+          "<ul>" +
+          "<li><strong>Energiasűrűség (energy density)</strong>, mértékegysége <strong>Wh/kg</strong>: mennyi energiát tárol a tároló egy kilogrammnyi tömegére vetítve. A hasonlatban: mekkora a tartály.</li>" +
+          "<li><strong>Teljesítménysűrűség (power density)</strong>, mértékegysége <strong>kW/kg</strong>: mekkora teljesítményt tud leadni egy kilogrammnyi tömegre vetítve, vagyis milyen gyorsan tudja átadni az energiát. A hasonlatban: milyen széles a csap.</li>" +
+          "</ul>" +
+          "<p>A két jellemző nem ugyanaz, ezért mindkettő kell a kategorizáláshoz.</p>",
+        widget: tankWidget,
+        keyPoints: [
+          "Energiasűrűség: Wh/kg, mennyi energiát tárol kilogrammonként.",
+          "Teljesítménysűrűség: kW/kg, mekkora teljesítményt ad le kilogrammonként (milyen gyorsan).",
+          "Az energiatárolókat e kettő alapján kategorizáljuk."
+        ]
+      },
+      {
+        id: "betakaritas-definicio", level: "halado", src: "02a: 26",
+        title: "Az energia-betakarítás alapelve",
+        html:
+          "<p><strong>Definíció:</strong> energia-betakarítás (energy harvesting) esetén bármely rendszer, amely állapotváltozást jelent (például meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani.</p>" +
+          "<p>A lényeg tehát az <strong>állapotváltozás</strong>: hőmérséklet-különbség, rádiójel, fény vagy mozgás. Ebből az eszköz a saját működéséhez nyer elektromos energiát.</p>" +
+          "<p>A betakarítható források, gyengébbtől az erősebb felé:</p>" +
+          "<ul>" +
+          "<li>rádiójelek (RF-jelek) és emberi mozgás;</li>" +
+          "<li>beltéri fény és emberi testhő;</li>" +
+          "<li>mechanikai mozgás és ipari hőmérsékletek.</li>" +
+          "</ul>" +
+          "<p>Hogy pontosan mennyit adnak, és ez mire elég, azt a következő szint mutatja meg.</p>",
+        keyPoints: [
+          "Bármely állapotváltozást jelentő rendszer (meleg → hideg, rádiójelek, fény) energiája elektromos energiává alakítható.",
+          "Források: RF-jelek, emberi mozgás, beltéri fény, emberi testhő, mechanikai mozgás, ipari hőmérsékletek."
+        ]
+      },
+
+      // ============================== INTENZIV
+      {
+        id: "teljesitmeny-skala", level: "intenziv", src: "02a: 26",
+        title: "Melyik eszköz mennyi teljesítményt igényel?",
+        html:
+          "<p>Az eszközök teljesítményigénye sok nagyságrendet fog át. Egy logaritmikus skálán, ahol minden lépés tízszeres, ez így néz ki:</p>" +
+          "<table><thead><tr><th>Teljesítmény</th><th>Eszköz</th></tr></thead><tbody>" +
+          "<tr><td>10 nW</td><td>µProcesszor készenléti (standby) állapotban</td></tr>" +
+          "<tr><td>100 nW</td><td>valós idejű óra (Real Time Clock)</td></tr>" +
+          "<tr><td>1 µW</td><td>karóra, kis számológép</td></tr>" +
+          "<tr><td>10 µW</td><td>RFID-címke</td></tr>" +
+          "<tr><td>100 µW</td><td>hallókészülék, szenzorok, távirányítók</td></tr>" +
+          "<tr><td>1 mW</td><td>vezeték nélküli szenzor, FM adó-vevő</td></tr>" +
+          "<tr><td>10 mW</td><td>Bluetooth 4 adó-vevő</td></tr>" +
+          "<tr><td>100 mW</td><td>GPS</td></tr>" +
+          "<tr><td>1 W</td><td>GSM mobil adó-vevő</td></tr>" +
+          "<tr><td>10 W</td><td>laptop, tablet</td></tr>" +
+          "<tr><td>100 W</td><td>elektromos kéziszerszámok, kis szerver</td></tr>" +
+          "</tbody></table>" +
+          "<p>A skála két vége között tíz nagyságrend, vagyis tízmilliárdszoros különbség van. Az interaktív ábrán koppints egy eszközre vagy egy forrásra, és a csúszkával nézd meg, hogy egy adott fogyasztás ellátható-e betakarítással.</p>",
+        widget: scaleWidget,
+        keyPoints: [
+          "Skála: 10 nW (µProcesszor készenlét) … 100 W (kéziszerszám, kis szerver).",
+          "Bluetooth 4 adó-vevő 10 mW, GPS 100 mW, GSM 1 W.",
+          "Kb. 100 mW-ig (a GPS-ig bezárólag) elfogadható a betakarítás."
+        ]
+      },
+      {
+        id: "betakaritas-lehetosegek-korlatok", level: "intenziv", src: "02a: 26",
+        title: "A betakarítás lehetőségei és korlátai",
+        html:
+          "<h4>Mely forrás mekkora teljesítményt ad?</h4>" +
+          "<table><thead><tr><th>Forrás</th><th>Tartomány</th><th>Ide eső eszközök</th></tr></thead><tbody>" +
+          "<tr><td>Rádiójelek (RF), emberi mozgás</td><td>100 nW – 10 µW</td><td>valós idejű óra, karóra, kis számológép, RFID-címke</td></tr>" +
+          "<tr><td>Beltéri fény, emberi testhő</td><td>10 µW – 1 mW</td><td>RFID-címke, hallókészülék, szenzorok, távirányítók, vezeték nélküli szenzor, FM adó-vevő</td></tr>" +
+          "<tr><td>Mechanikai mozgás, ipari hőmérsékletek</td><td>1 mW – 100 mW</td><td>vezeték nélküli szenzor, FM adó-vevő, Bluetooth 4 adó-vevő, GPS</td></tr>" +
+          "</tbody></table>" +
+          "<h4>Lehetőségek</h4>" +
+          "<p>A betakarítás a skála elejétől <strong>kb. 100 mW-ig</strong> elfogadható megoldás. Ebbe a sávba esik a µProcesszor készenléti állapota, a valós idejű óra, a karóra, a kis számológép, az RFID-címke, a hallókészülék, a szenzorok és távirányítók, a vezeték nélküli szenzor, az FM adó-vevő, a Bluetooth 4 adó-vevő és a GPS. Köztük érzékelők és rádiós adó-vevők is vannak.</p>" +
+          "<h4>Korlátok</h4>" +
+          "<ul>" +
+          "<li><strong>Teljesítményhatár:</strong> kb. 100 mW fölött a betakarítás már nem elfogadható. Kiesik a GSM mobil adó-vevő (1 W), a laptop és a tablet (10 W), az elektromos kéziszerszám és a kis szerver (100 W).</li>" +
+          "<li><strong>A forrás is számít:</strong> a gyengébb források csak a skála alját fedik le. Rádiójelekből vagy emberi mozgásból legfeljebb kb. 10 µW nyerhető, ez egy RFID-címkéhez elég. Bluetooth 4 adó-vevőhöz (10 mW) vagy GPS-hez (100 mW) már mechanikai mozgás vagy ipari hőmérséklet kell.</li>" +
+          "</ul>",
+        keyPoints: [
+          "RF, emberi mozgás: 100 nW – 10 µW; beltéri fény, emberi testhő: 10 µW – 1 mW; mechanikai mozgás, ipari hőmérsékletek: 1 – 100 mW.",
+          "Kb. 100 mW-ig elfogadható: szenzorok, RFID, Bluetooth 4, GPS.",
+          "Nem elfogadható: GSM (1 W), laptop/tablet (10 W), kéziszerszám/kis szerver (100 W)."
+        ]
+      },
+      {
+        id: "felelet-vazlat", level: "intenziv", src: "02a: 24–26; ZH: 9",
+        title: "Felelet-vázlat a szóbeli vizsgára",
+        html:
+          "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
+          "<ol>" +
+          "<li><strong>Lehetséges energiaellátási megoldások.</strong> Két forráscsoport: klasszikus források és energia-betakarítás; mellettük az energiatárolás.<ul>" +
+          "<li>Klasszikus: „üzemi” betáplálás (konnektor), ez a hagyományos vezetékes táplálás; generátor; napelemek; szélturbina (akár kicsi); nukleáris energia kérdőjelesen (???).</li>" +
+          "<li>Az energiatárolás szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li></ul></li>" +
+          "<li><strong>Az akkumulátoros ellátás jellemzői.</strong> Az energiatárolás hat szempontja: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li>" +
+          "<li><strong>Energiasűrűség és teljesítménysűrűség.</strong> Energiasűrűség: Wh/kg, mennyi energia jut egy kilogrammra. Teljesítménysűrűség: kW/kg, mekkora teljesítmény adható le kilogrammonként, vagyis milyen gyorsan. Jelentőségük: az energiatárolókat e kettő alapján kategorizáljuk. Hasonlat: tartály mérete és csap szélessége.</li>" +
+          "<li><strong>Az energia-betakarítás alapelve.</strong> Bármely rendszer, amely állapotváltozást jelent (meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani.</li>" +
+          "<li><strong>Energiaforrásai, teljesítménnyel.</strong> RF-jelek és emberi mozgás: 100 nW – 10 µW. Beltéri fény és emberi testhő: 10 µW – 1 mW. Mechanikai mozgás és ipari hőmérsékletek: 1 mW – 100 mW.</li>" +
+          "<li><strong>Alkalmazási lehetőségek és korlátok.</strong> Rajzold fel a logaritmikus skálát 10 nW-tól 100 W-ig. Kb. 100 mW-ig elfogadható a betakarítás: µProcesszor készenlét (10 nW), valós idejű óra (100 nW), karóra és kis számológép (1 µW), RFID-címke (10 µW), hallókészülék, szenzorok, távirányítók (100 µW), vezeték nélküli szenzor, FM adó-vevő (1 mW), Bluetooth 4 (10 mW), GPS (100 mW). Fölötte nem: GSM (1 W), laptop, tablet (10 W), kéziszerszám, kis szerver (100 W). A gyengébb forrás csak a skála alját fedi le.</li>" +
+          "</ol>",
+        keyPoints: [
+          "Mindig rajzold fel a skálát: eszközök, források tartománya, 100 mW-os határ.",
+          "Az energiasűrűséget és a teljesítménysűrűséget mértékegységgel együtt mondd: Wh/kg, kW/kg.",
+          "A forrásoknál ne felejtsd: a hálózati táplálás neve „üzemi” betáplálás."
+        ]
+      }
+    ],
+
+    cards: [
+      { level: "alap", q: "Mire használ energiát egy IoT-végberendezés?", a: "A méréshez, a számoláshoz (mikroprocesszor), az időméréshez (valós idejű óra) és a kommunikációhoz (rádiós adó-vevő)." },
+      { level: "alap", q: "Milyen három fő úton juthat energiához egy IoT-eszköz?", a: "Klasszikus energiaforrásból (pl. hálózat), tárolt energiából, és energia-betakarítással a környezetből." },
+      { level: "alap", q: "Mit mutat a tartály–csap hasonlatban a tartály mérete és a csap szélessége?", a: "A tartály mérete: mennyi energiát tárol a tároló. A csap szélessége: milyen gyorsan tudja leadni, vagyis mekkora teljesítményt ad." },
+      { level: "alap", q: "Mi az energia-betakarítás egyszerűen?", a: "A környezet állapotváltozásaiból (fény, mozgás, hő, rádiójelek) nyerünk elektromos energiát." },
+      { level: "alap", q: "Elég-e a betakarított energia egy laptophoz?", a: "Nem. A betakarítás kevés energiát ad, kb. 100 mW-ig elfogadható; a laptop kb. 10 W-ot igényel." },
+      { level: "halado", q: "Sorold fel a klasszikus energiaforrásokat!", a: "„Üzemi” betáplálás (konnektor), generátor (hagyományos), napelemek, szélturbina (akár kicsi); a nukleáris energia kérdőjelesen (???)." },
+      { level: "halado", q: "Mi a hagyományos vezetékes táplálás neve az energiaforrások között?", a: "„Üzemi” betáplálás, vagyis táplálás a hálózatról, konnektorból." },
+      { level: "halado", q: "Hogyan kezeljük a nukleáris energiát mint IoT-energiaforrást?", a: "Kérdőjeles (???) lehetőségként: felmerül, de egy végberendezésnél nagyon kétséges." },
+      { level: "halado", q: "Mi az energiatárolás hat szempontja?", a: "Méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések." },
+      { level: "halado", q: "Mi az energiasűrűség mértékegysége, és mit fejez ki?", a: "Wh/kg: mennyi energiát tárol a tároló egy kilogrammnyi tömegre vetítve." },
+      { level: "halado", q: "Mi a teljesítménysűrűség mértékegysége, és mit fejez ki?", a: "kW/kg: mekkora teljesítményt tud leadni a tároló kilogrammonként, vagyis milyen gyorsan adja át az energiát." },
+      { level: "halado", q: "Mi alapján kategorizáljuk az energiatárolókat?", a: "Az energiasűrűség (Wh/kg) és a teljesítménysűrűség (kW/kg) alapján." },
+      { level: "halado", q: "Miért nem elég csak az energiasűrűséget nézni?", a: "Mert egy tároló sok energiát tárolhat, mégsem tud gyorsan adni (szűk csap). A leadható teljesítményt a teljesítménysűrűség mutatja." },
+      { level: "halado", q: "Mondd ki az energia-betakarítás definícióját!", a: "Bármely rendszer, amely állapotváltozást jelent (például meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani." },
+      { level: "halado", q: "Sorold fel a betakarítható energiaforrásokat!", a: "Rádiójelek (RF), emberi mozgás, beltéri fény, emberi testhő, mechanikai mozgás, ipari hőmérsékletek." },
+      { level: "intenziv", q: "Mekkora teljesítményt ad az RF-jelekből és az emberi mozgásból való betakarítás?", a: "100 nW – 10 µW." },
+      { level: "intenziv", q: "Mekkora teljesítményt ad a beltéri fény és az emberi testhő?", a: "10 µW – 1 mW." },
+      { level: "intenziv", q: "Mekkora teljesítményt ad a mechanikai mozgás és az ipari hőmérsékletek?", a: "1 mW – 100 mW." },
+      { level: "intenziv", q: "Meddig elfogadható az energia-betakarítás?", a: "Kb. 100 mW-ig, a GPS-ig bezárólag. Az 1 W-os GSM-től felfelé már nem." },
+      { level: "intenziv", q: "Mi van a teljesítményskála két végén?", a: "Alul 10 nW: µProcesszor készenléti állapotban. Felül 100 W: elektromos kéziszerszámok, kis szerver." },
+      { level: "intenziv", q: "Mennyi teljesítmény kell egy valós idejű órának, egy karórának és egy RFID-címkének?", a: "Valós idejű óra: 100 nW; karóra, kis számológép: 1 µW; RFID-címke: 10 µW." },
+      { level: "intenziv", q: "Mi tartozik a 100 µW-os és az 1 mW-os szinthez?", a: "100 µW: hallókészülék, szenzorok, távirányítók. 1 mW: vezeték nélküli szenzor, FM adó-vevő." },
+      { level: "intenziv", q: "Mennyit igényel a Bluetooth 4 adó-vevő, a GPS és a GSM adó-vevő?", a: "Bluetooth 4: 10 mW; GPS: 100 mW; GSM mobil adó-vevő: 1 W." },
+      { level: "intenziv", q: "Mely eszközöket nem lehet betakarítással ellátni?", a: "A kb. 100 mW fölöttieket: GSM mobil adó-vevő (1 W), laptop, tablet (10 W), elektromos kéziszerszámok, kis szerver (100 W)." },
+      { level: "intenziv", q: "Milyen forrás kell egy 10 mW-os Bluetooth 4 adó-vevőhöz?", a: "Mechanikai mozgás vagy ipari hőmérsékletek (1–100 mW). Az RF, az emberi mozgás, a beltéri fény és az emberi testhő ehhez kevés." }
+    ],
+
+    quiz: [
+      { level: "alap", q: "Melyik NEM tartozik az energia-betakarítás forrásai közé?", options: ["Beltéri fény", "Emberi mozgás", "Rádiójelek", "Konnektor"], answer: 3, explain: "A konnektor az „üzemi” betáplálás, klasszikus energiaforrás. A többi a környezetből betakarítható." },
+      { level: "alap", q: "A tartály–csap hasonlatban mit jelent a csap szélessége?", options: ["Mennyi energiát tárol a tároló", "Milyen gyorsan tudja leadni az energiát", "Mennyi ideig használható", "Mennyire nehéz"], answer: 1, explain: "A csap szélessége a leadható teljesítményt, vagyis a leadás sebességét jelképezi." },
+      { level: "alap", q: "Melyik eszközt lehet energia-betakarításból ellátni?", options: ["Laptop", "Elektromos kéziszerszám", "Karóra", "Kis szerver"], answer: 2, explain: "A karóra kb. 1 µW-ot igényel, ez bőven a 100 mW-os határ alatt van." },
+      { level: "halado", q: "Mi az energiasűrűség mértékegysége?", options: ["kW/kg", "Wh/kg", "W/m²", "Ah"], answer: 1, explain: "Energiasűrűség: Wh/kg. A kW/kg a teljesítménysűrűség mértékegysége." },
+      { level: "halado", q: "Mi a teljesítménysűrűség mértékegysége?", options: ["kW/kg", "Wh/kg", "kWh", "V/kg"], answer: 0, explain: "Teljesítménysűrűség: kW/kg, a kilogrammonként leadható teljesítmény." },
+      { level: "halado", q: "Mi alapján kategorizáljuk az energiatárolókat?", options: ["Csak a méretük alapján", "Az energiasűrűség és a teljesítménysűrűség alapján", "Csak az élettartamuk alapján", "A töltési idő és az ár alapján"], answer: 1, explain: "A tárolókat e kettő alapján kategorizáljuk: Wh/kg és kW/kg." },
+      { level: "halado", q: "Melyik NEM az energiatárolás szempontja a hat közül?", options: ["Tömeg", "Élettartam", "Biztonsági kérdések", "Adatátviteli sebesség"], answer: 3, explain: "A hat szempont: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések." },
+      { level: "halado", q: "Melyik klasszikus energiaforrás kérdéses (???) egy IoT-végberendezésnél?", options: ["Generátor", "Szélturbina", "Nukleáris energia", "Napelem"], answer: 2, explain: "A nukleáris energia kérdőjeles (???) lehetőség; végberendezésnél nagyon kétséges." },
+      { level: "halado", q: "Mi az energia-betakarítás alapja a definíció szerint?", options: ["Egy állapotváltozás energiájának elektromos energiává alakítása", "A hálózati táplálás tárolása", "Az akkumulátor gyorstöltése", "Az energiafogyasztás csökkentése alvó üzemmel"], answer: 0, explain: "Bármely állapotváltozást jelentő rendszer (meleg → hideg, rádiójelek, fény) energiája elektromos energiává alakítható." },
+      { level: "intenziv", q: "Kb. mekkora teljesítményig elfogadható az energia-betakarítás?", options: ["10 µW", "1 mW", "100 mW", "10 W"], answer: 2, explain: "Kb. 100 mW-ig, a GPS-ig bezárólag; az 1 W-os GSM már kívül esik." },
+      { level: "intenziv", q: "Mekkora tartományt fed le a beltéri fény és az emberi testhő?", options: ["100 nW – 10 µW", "10 µW – 1 mW", "1 mW – 100 mW", "100 mW – 1 W"], answer: 1, explain: "Beltéri fény, emberi testhő: 10 µW – 1 mW." },
+      { level: "intenziv", q: "Mekkora tartományt fed le az RF-jelekből és az emberi mozgásból való betakarítás?", options: ["100 nW – 10 µW", "10 µW – 1 mW", "1 mW – 100 mW", "10 nW – 100 nW"], answer: 0, explain: "RF-jelek, emberi mozgás: 100 nW – 10 µW." },
+      { level: "intenziv", q: "Melyik forráscsoport tartománya 1 mW – 100 mW?", options: ["RF-jelek, emberi mozgás", "Beltéri fény, emberi testhő", "Mechanikai mozgás, ipari hőmérsékletek", "Üzemi betáplálás, generátor"], answer: 2, explain: "Mechanikai mozgás és ipari hőmérsékletek: 1 mW – 100 mW." },
+      { level: "intenziv", q: "Mekkora teljesítményt igényel a Bluetooth 4 adó-vevő?", options: ["10 µW", "1 mW", "10 mW", "1 W"], answer: 2, explain: "Bluetooth 4 adó-vevő: kb. 10 mW." },
+      { level: "intenziv", q: "Melyik eszköz esik KÍVÜL a betakarítással elfogadható sávon?", options: ["GPS", "GSM mobil adó-vevő", "Hallókészülék", "RFID-címke"], answer: 1, explain: "A GSM mobil adó-vevő kb. 1 W-ot igényel, ez a kb. 100 mW-os határ fölött van." },
+      { level: "intenziv", q: "Melyik eszköz igényel kb. 10 nW-ot?", options: ["Valós idejű óra", "µProcesszor készenléti állapotban", "RFID-címke", "Karóra"], answer: 1, explain: "10 nW: µProcesszor standby. A valós idejű óra 100 nW, a karóra 1 µW, az RFID-címke 10 µW." },
+      { level: "intenziv", q: "Mekkora teljesítményt igényel a GPS?", options: ["1 mW", "10 mW", "100 mW", "1 W"], answer: 2, explain: "GPS: kb. 100 mW, éppen a betakarítás elfogadható sávjának felső szélén." }
+    ],
+
+    sources: [
+      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 24–26. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Hallgatói ZH-jegyzet, 9. pont (energiaellátás); kivonat: docs/forras/ZH-jegyzet.md"
+    ]
+  };
+})();
