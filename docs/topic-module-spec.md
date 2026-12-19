@@ -69,12 +69,19 @@ Additional optional section fields:
 {
   id: "…", title: "…", html: "…",
   level: "alap",              // "alap" | "halado" | "intenziv". Sections must be ordered by level.
-  src: "01: 19–24; 02a: 2–9"  // slides this section is based on, using the deck codes of docs/forras/NIXSI1IBNE.md
+  src: "01: 19–24; 02a: 2–9"  // internal: slides this section is based on (deck codes of docs/forras/NIXSI1IBNE.md); never shown
 }
 ```
 
 Optional card/quiz field: `level` (same values), so practice can be filtered by level.
 
-Content that is **not** on the official slides (filled in from standards, datasheets or textbooks because the slides have a gap) must be wrapped in `<div class="nem-dian">…</div>`. The site shows it with a "Nem szerepel a diákon" label. Name its source in `sources`.
+`src` and `sources` are internal review metadata only: the site never shows them to the learner.
+
+## Learner-facing text rules (all topics)
+
+- The learner never sees the slides or any source. The walkthrough must be self-explanatory and read as one structured Hungarian text.
+- Never mention slides, decks, slide numbers, lectures, standards documents, datasheets, table numbers or other sources in learner-facing text (section html, keyPoints, widget texts, cards, quiz questions and explanations). No "a 18. dián", "(01: 12)", "UM10204 szerint", "4. táblázat".
+- Hungarian only. English appears only as a technical term in brackets where the official exam question uses it or no Hungarian word exists, e.g. "átjáró (gateway)", MQTT, broker. No English sentences or quotes.
+- Topics 11–15 (course NIXSI1IBNE): the official slides hold everything the exam can ask. Use ONLY content from the slide transcript `docs/forras/NIXSI1IBNE.md`; do not add outside material. Structure and explain it well, in your own clear Hungarian, keeping definitions faithful to the slides.
 
 Modules without `level` fields keep working as before.

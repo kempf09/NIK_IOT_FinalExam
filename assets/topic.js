@@ -173,11 +173,7 @@
       selector = el("label", { class: "field level-limit", for: "level-limit" }, "Meddig tanulok", sel);
     }
     W.append(...[selector, progText, progBar, stepper, article].filter(Boolean));
-    if (Array.isArray(mod.sources) && mod.sources.length) {
-      const ul = el("ul");
-      mod.sources.forEach((s) => ul.append(el("li", { text: String(s) })));
-      W.append(el("details", { class: "panel sources" }, el("summary", { text: "Források" }), ul));
-    }
+    // mod.sources is internal review metadata; it is intentionally not shown to the learner.
 
     let idx = 0;
     let pendingNote = "";
@@ -246,7 +242,7 @@
       const h = el("h3", { tabIndex: -1, class: "section-title" }, el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length }),
         lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null, document.createTextNode(" " + (s.title || "")));
       article.append(h);
-      if (typeof s.src === "string" && s.src) article.append(el("p", { class: "section-src", text: "Forrás: diák " + s.src }));
+      // s.src (slide reference) is internal review metadata; it is intentionally not shown to the learner.
       if (pendingNote) { article.append(el("p", { class: "level-note", role: "status", text: pendingNote })); pendingNote = ""; }
       if (s.html) {
         const body = el("div", { class: "section-html" });
