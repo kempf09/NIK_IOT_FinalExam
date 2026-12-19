@@ -22,6 +22,8 @@ Ez a fájl a tárgy hivatalos előadásdiáinak teljes, diánkénti kivonata. **
 
 ## Lefedettség a 11–15. tételhez
 
+A `ZH` jelölés a kiegészítő hallgatói jegyzetre (`docs/forras/ZH-jegyzet.md`) utal; ha a jegyzet és a diák eltérnek, a diák az irányadók.
+
 Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részleges** = érintik, de hiányos; **nincs** = a diákon nem szerepel. A diaszám előtt a pakli rövid neve áll: `01` = IoT-ea-01-v2, `02a` = IoT-ea-02a, `BLE` = IOT-BLE, `MQ` = MQ.
 
 ### 11. tétel – IoT fogalma, referenciaarchitektúra
@@ -46,9 +48,9 @@ Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részlege
 |---|---|---|
 | hagyományos vezetékes táplálás | 02a: 26 („üzemi” betáplálás) | részleges (egy sor) |
 | primer elemek | – | **nincs** |
-| újratölthető akkumulátorok | 02a: 25 (energiatárolás szempontjai) | részleges |
-| energiasűrűség (energy density) | – | **nincs** |
-| teljesítménysűrűség (power density) | – | **nincs** |
+| újratölthető akkumulátorok | 02a: 25 (energiatárolás szempontjai); ZH: 9. pont (méret, tömeg, működési körülmények, töltés, élettartam, biztonság) | részleges |
+| energiasűrűség (energy density) | ZH: 9. pont („Energiasűrűség Wh/kg”) | részleges (csak a mértékegység) |
+| teljesítménysűrűség (power density) | ZH: 9. pont („Teljesítménysűrűség kW/kg”; „ez a kettő alapján kategorizáljuk” az energiatárolókat) | részleges (csak a mértékegység) |
 | energy harvesting alapelve | 02a: 26 (definíció) | részleges |
 | harvesting energiaforrásai | 02a: 26 ábra (RF, mozgás, fény, hőmérséklet, teljesítménytartományokkal) | részleges |
 | alkalmazási lehetőségek és korlátok | 02a: 26 ábra („Energy Harvesting Acceptable” ≈ 100 mW-ig) | részleges |
@@ -58,7 +60,7 @@ Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részlege
 | Tételrész | Diák | Mélység |
 |---|---|---|
 | tervezési szempontok (hatótávolság, adatsebesség, energia, késleltetés, megbízhatóság, topológia) | 02a: 28–30 | részleges |
-| csoportosítás hatótávolság szerint (PAN, LAN, WAN) | 02a: 41 (csak a „Range” sor) | részleges, explicit csoportosítás **nincs** |
+| csoportosítás hatótávolság szerint (PAN, LAN, WAN) | ZH: 10. pont ábrája (WPAN / WLAN / WWAN / LPWAN / V2V / WRAN, hatótáv és adatsebesség szerint); 02a: 41 („Range” sor) | teljes (közelítő ábra alapján) |
 | technológiacsoportok összehasonlítása (frekvencia, sebesség, hatótáv, topológia) | 02a: 38–41 | részleges |
 | mobil / 5G / LPWA (NB-IoT, LTE-M) | 02a: 32–36 | részleges |
 | Wi-Fi | 02a: 38, 43 | részleges |
@@ -94,13 +96,11 @@ Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részlege
 - **11. tétel:**
   - a rétegek közötti adat- és vezérlési folyamat lépésről lépésre;
   - a referenciaarchitektúra általános (nem platform-példa) rétegmodellje.
-- **12. tétel**, ez a leghiányosabb:
-  - primer elemek;
-  - akkumulátortípusok;
-  - az energiasűrűség és a teljesítménysűrűség fogalma, jelentősége és összehasonlítása;
+- **12. tétel:** a ZH-jegyzet kiegészíti (energiasűrűség Wh/kg, teljesítménysűrűség kW/kg, az energiatárolás szempontjai), de továbbra is hiányzik:
+  - a primer elemek és az akkumulátortípusok;
+  - az energiasűrűség és a teljesítménysűrűség jelentésének kifejtése (a jegyzet csak a mértékegységet adja);
   - a harvesting korlátai: kis teljesítmény, ingadozás, tárolás szükségessége.
-- **13. tétel:**
-  - a PAN / LAN / WAN csoportosítás kifejtve;
+- **13. tétel:** a PAN / LAN / WAN csoportosítást a ZH-jegyzet ábrája lefedi. Hiányzik még:
   - a megbízhatóság és a topológia mint tervezési szempont;
   - az energiaigény csoportonkénti összevetése.
 - **14. tétel:**
