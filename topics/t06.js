@@ -471,7 +471,7 @@
     b += PATH(wavePath(lv, x0, u, 34, 70), { color: "var(--sig1)", w: 2.5 });
     b += T(x0 + 15, 26, "idle = 1 = magas", { anchor: "start", size: 10, color: "var(--muted)" });
 
-    b += T(10, 104, "RS-232 (TIA-232) vonalon, szintillesztő után – invertált", { anchor: "start", weight: "600", size: 12 });
+    b += T(10, 104, "RS-232 vonalon, szintillesztő után – invertált", { anchor: "start", weight: "600", size: 12 });
     // y: +12V -> 120, 0 -> 160, -12V -> 200 ; band ±3V = 150..170
     b += '<rect x="' + x0 + '" y="150" width="' + (448 - x0) + '" height="20" style="fill:var(--warn);opacity:.18"/>';
     b += T(86, 120, "+12 V", { anchor: "end", size: 11, color: "var(--muted)" });
@@ -701,8 +701,8 @@
           sv("text", { x: X0 + (f.s + f.w / 2) * U, y: 118, "text-anchor": "middle", style: "fill:var(--muted);font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace", text: String(f.v) }, svg);
         }
       });
-      sv("text", { x: X0 + 0.75 * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "idle" }, svg);
-      sv("text", { x: X0 + (total - 0.75) * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "idle" }, svg);
+      sv("text", { x: X0 + 0.75 * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "nyugalmi" }, svg);
+      sv("text", { x: X0 + (total - 0.75) * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "nyugalmi" }, svg);
       var d = wavePath(fields.map(function (f) { return { v: f.v, w: f.w }; }), X0, U, YH, YL);
       sv("path", { d: d, style: "fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 4;opacity:.7" }, svg);
       sv("path", { d: d, "clip-path": "url(#" + cid + ")", style: "fill:none;stroke:var(--sig1);stroke-width:4;stroke-linejoin:round" }, svg);
@@ -960,8 +960,8 @@
           sv("text", { x: xOf(b + 0.5), y: 14, "text-anchor": "middle", style: "fill:" + (b >= 10 ? "var(--muted)" : b === 0 ? "var(--sig2)" : b === 9 ? "var(--sig4)" : "var(--text)") + ";font-size:14px;font-weight:600", text: nm }, svg);
         }
       }
-      if (!st.b2b) sv("text", { x: xOf(10.7), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "idle" }, svg);
-      sv("text", { x: xOf(-0.4), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "idle" }, svg);
+      if (!st.b2b) sv("text", { x: xOf(10.7), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "nyugalmi" }, svg);
+      sv("text", { x: xOf(-0.4), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "nyugalmi" }, svg);
       // waveform
       var lv = [], t0 = TMIN, edges = [];
       for (var t = Math.ceil(TMIN); t <= Math.floor(TMAX); t++) edges.push(t);
@@ -1205,7 +1205,7 @@
         "<li>Törtrészes osztó (pl. STM32: 4 bites törtrész 16× módban): 16 MHz-ből 8,6875 → ≈ 115 108 Bd, hiba ≈ −0,08 %.</li>",
         "<li>„UART-barát” kvarcok (1,8432; 3,6864; 7,3728; 11,0592; 14,7456 MHz): ezek az 1,8432 MHz egész számú többszörösei, így velük a szokásos 300 … 115 200 Bd sor minden értéke pontosan (hiba nélkül) előállítható (a ritka 110, 134,5 és 56 000 Bd nem) (pl. 11,0592 MHz / (16 · 115 200) = 6). E fölött csak ott pontos, ahol f_clk / (16 · baud) egész szám (pl. 14,7456 MHz → 230 400 / 460 800 / 921 600 Bd); a 11,0592 MHz-ből 460 800 Bd-hez 16×-os mintavételnél 1,5-ös osztó kellene.</li>",
         "</ul>",
-        "<p><strong>Mekkora eltérés tűrhető?</strong> A vevő a START élre szinkronizál, és onnan a saját órája szerint mintavételez a bitek közepén. 8N1 keretnél az utolsó (STOP) minta ideálisan 9,5 bitidővel a START él után van; ennek a STOP biten belül kell maradnia, azaz legfeljebb ±0,5 bitidőt csúszhat. <em>Egyszerűsített</em> számítás (egyetlen bitközépi minta, ideális élek): ±0,5 / 9,5 ≈ ±5,3 %; ha a START él észlelésének 1/16 bitnyi bizonytalanságát is figyelembe vesszük, kb. ±4,6 %. Ez a két oldal <em>együttes</em> eltérése; zaj, lassú élek és a többmintás döntés miatt a gyakorlatban oldalanként kb. ±2 % alatt célszerű maradni (a gyártók a keret hosszától függően jellemzően ±1,5…3 %-ot adnak meg).</p>"
+        "<p><strong>Mekkora eltérés tűrhető?</strong> A vevő a START élre szinkronizál, és onnan a saját órája szerint mintavételez a bitek közepén. 8N1 keretnél az utolsó (STOP) minta ideálisan 9,5 bitidővel a START él után van; ennek a STOP biten belül kell maradnia, azaz legfeljebb ±0,5 bitidőt csúszhat. <em>Egyszerűsített</em> számítás (egyetlen bitközépi minta, ideális élek): ±0,5 / 9,5 ≈ ±5,3 %; ha a START él észlelésének 1/16 bitnyi bizonytalanságát is figyelembe vesszük, kb. ±4,6 %. Ez a két oldal <em>együttes</em> eltérése; zaj, lassú élek és a többmintás döntés miatt a gyakorlatban oldalanként kb. ±2 % alatt célszerű maradni (a keret hosszától függően jellemzően ±1,5…3 % az elfogadott érték).</p>"
       ].join(""),
       widget: baudCalcWidget,
       keyPoints: [
@@ -1330,8 +1330,8 @@
         "<p><em>Ez a rész kontextus: az UART a keretet és az időzítést határozza meg, a vonali feszültségszinteket a fizikai réteg (szintillesztő / meghajtó IC) adja.</em></p>",
         "<ul>",
         "<li><strong>TTL/CMOS szintű UART</strong> (a mikrovezérlő lábán): logikai 0 ≈ 0 V, logikai 1 ≈ a tápfeszültség (pl. 3,3 V vagy 5 V); nyugalmi szint magas. Rövid, NYÁK-on belüli vagy néhány 10 cm-es kapcsolatokra való.</li>",
-        "<li><strong>RS-232</strong> (TIA/EIA-232): <em>invertált</em>, bipoláris jelzés. Logikai 1 (mark) = negatív feszültség, logikai 0 (space) = pozitív. A vevő +3…+15 V-ot 0-nak, −3…−15 V-ot 1-nek értelmez; a −3…+3 V közötti sáv átmeneti (nem definiált). Az adó terhelve legalább ±5 V-ot ad. Nyugalmi szinten tehát a vonal negatív. Mikrovezérlőhöz szintillesztő kell (pl. MAX232 5 V-ról, MAX3232 3–5,5 V-ról, töltéspumpával), ami egyben invertál is. Közvetlenül MCU-lábra kötni tilos (a ±12 V károsíthatja). Távolság: néhány 10 m, kis sebességen (a szabvány a terhelőkapacitást korlátozza, kb. 2500 pF).</li>",
-        "<li><strong>RS-485</strong> (TIA/EIA-485): differenciális (A/B érpár) jelzés, a vevő ±200 mV különbséget érzékel; többpontos (multidrop) busz, egységterhelésben mérve 32 vevőig, nagy távolság (kb. 1200 m-ig, kis sebességen); kétvezetékes változata félduplex, az adásirányt egy meghajtó-engedélyező jel kapcsolja (ehhez kell a TC jelző). Az UART kerete ugyanaz, csak a fizikai réteg más.</li>",
+        "<li><strong>RS-232</strong>: <em>invertált</em>, bipoláris jelzés. Logikai 1 (mark) = negatív feszültség, logikai 0 (space) = pozitív. A vevő +3…+15 V-ot 0-nak, −3…−15 V-ot 1-nek értelmez; a −3…+3 V közötti sáv átmeneti (nem definiált). Az adó terhelve legalább ±5 V-ot ad. Nyugalmi szinten tehát a vonal negatív. Mikrovezérlőhöz szintillesztő kell (pl. MAX232 5 V-ról, MAX3232 3–5,5 V-ról, töltéspumpával), ami egyben invertál is. Közvetlenül MCU-lábra kötni tilos (a ±12 V károsíthatja). Távolság: néhány 10 m, kis sebességen (a megengedett terhelőkapacitás korlátozott, kb. 2500 pF).</li>",
+        "<li><strong>RS-485</strong>: differenciális (A/B érpár) jelzés, a vevő ±200 mV különbséget érzékel; többpontos (multidrop) busz, egységterhelésben mérve 32 vevőig, nagy távolság (kb. 1200 m-ig, kis sebességen); kétvezetékes változata félduplex, az adásirányt egy meghajtó-engedélyező jel kapcsolja (ehhez kell a TC jelző). Az UART kerete ugyanaz, csak a fizikai réteg más.</li>",
         "<li><strong>USB–UART átalakítók</strong> (pl. FT232R, CP2102, CH340): a PC-n virtuális soros portként (COM / ttyUSB) látszanak, a másik oldalon TTL szintű TX/RX/GND.</li>",
         "</ul>",
         "<figure>", svgLevels(), "<figcaption>Ugyanaz a keret TTL szintű UART-on és RS-232 vonalon: RS-232-n a polaritás fordított, a nyugalmi szint negatív.</figcaption></figure>"
@@ -1394,7 +1394,7 @@
     { q: "Miért mintavételez a vevő a START él után kb. 8 tick-kel (a START bit közepén) újra?", options: ["Hogy kiszámolja a paritást", "Hogy kiszűrje a zajtüskét (hamis START): ha a vonal már 1, nem kezd vételbe", "Hogy megmérje a baud rate-et", "Hogy jelezze az adónak a vétel kezdetét"], answer: 1, explain: "A bit közepén megerősíti a START bitet; ha a vonal ott már 1, csak egy rövid zajimpulzus volt, és a vevő visszatér IDLE-be. Ugyanez a pont a további bitközepek referenciája." },
     { q: "Mekkora a 8N1 keret hatásfoka (hasznos bit / összes bit)?", options: ["100 %", "88,9 %", "80 %", "72,7 %"], answer: 2, explain: "8 / 10 = 80 %. A 72,7 % a 8E1 (8/11), a 88,9 % pedig 8/9 lenne, ami nem UART keret." },
     { q: "Egyszerűsített számítással (bitközépi egyetlen minta, ideális élek) mekkora együttes órajel-eltérést tűr el egy 8N1 kapcsolat, mielőtt a STOP-minta kicsúszik a STOP bitből?", options: ["≈ 0,5 %", "≈ 5 %", "≈ 20 %", "≈ 50 %"], answer: 1, explain: "A STOP-minta 9,5 bitidőnél van, és ±0,5 bitidőt csúszhat: 0,5 / 9,5 ≈ 5,3 % (élészlelési bizonytalansággal ≈ 4,6 %). A gyakorlatban oldalanként ~2 % alatt célszerű maradni." },
-    { q: "Mit jelez az adó TXE jelzője?", options: ["Az utolsó STOP bit is kiment", "Az adatregiszter üres, a következő bájt beírható (az előző még mehet a léptetőregiszterből)", "Keretezési hiba történt", "A vevő adatot kapott"], answer: 1, explain: "TXE = Transmit data register Empty. Az adás teljes befejezését a TC (Transmission Complete) jelzi; a vétel kész jelzője az RXNE." }
+    { q: "Mit jelez az adó TXE jelzője?", options: ["Az utolsó STOP bit is kiment", "Az adatregiszter üres, a következő bájt beírható (az előző még mehet a léptetőregiszterből)", "Keretezési hiba történt", "A vevő adatot kapott"], answer: 1, explain: "A TXE (transmit data register empty) jelzi, hogy az adóregiszter üres. Az adás teljes befejezését a TC (Transmission Complete) jelzi; a vétel kész jelzője az RXNE." }
   ];
 
   /* Spread the correct answers over all positions (options are rotated, content unchanged). */

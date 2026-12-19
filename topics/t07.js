@@ -944,7 +944,7 @@
           "(szenzorok, A/D és D/A átalakítók, soros flash memóriák, SD-kártya, kijelzővezérlők, léptetőregiszterek) között. " +
           "A Motorola vezette be az 1980-as években a mikrovezérlőiben (pl. 68HC11 család).</p>" +
           "<p>Az SPI-nek <strong>nincs hivatalos, szabványügyi testület által kiadott szabványa</strong>: de facto szabvány. A jelek neve, a 4 órajel-mód, " +
-          "a szóhossz és a bitsorrend eszközönként eltérhet, ezért mindig az adott eszköz adatlapja a mérvadó.</p>" +
+          "a szóhossz és a bitsorrend eszközönként eltérhet, ezért mindig az adott eszköz saját paraméterei a mérvadók.</p>" +
           "<h4>A működés lényege egy mondatban</h4>" +
           "<p>A masterben és a slave-ben is van egy <strong>léptetőregiszter</strong> (shift register). A két regiszter a MOSI és MISO vonalakon " +
           "<strong>gyűrűvé</strong> van kötve, és a master által előállított <strong>órajel</strong> (SCK) minden periódusában mindkettő egy bitet kiléptet " +
@@ -979,7 +979,7 @@
           "<tr><td>Hasznos adatarány</td><td>8 adatbit / 8 órajel (a bájtok közti szüneteken kívül)</td><td>8N1 esetén 8 adatbit / 10 bitidő</td></tr>" +
           "</tbody></table>" +
           "<p>Mivel az időzítést az SCK élei hordozzák, az órajelnek <strong>nem kell pontosnak vagy egyenletesnek</strong> lennie: a master akár szüneteltetheti is a bájtok " +
-          "között, a slave-nek nincs szüksége saját pontos oszcillátorra. Csak az adatlap szerinti maximális frekvenciát és a beállási/tartási időket (setup/hold) kell betartani.</p>" +
+          "között, a slave-nek nincs szüksége saját pontos oszcillátorra. Csak az eszköz által megengedett maximális frekvenciát és a beállási/tartási időket (setup/hold) kell betartani.</p>" +
           "<h4>Master–slave kapcsolat</h4>" +
           "<ul>" +
           "<li>A <strong>master</strong> (tipikusan a mikrovezérlő) kezdeményez <strong>minden</strong> átvitelt: kiválasztja a slave-et (SS), előállítja az órajelet (SCK), " +
@@ -987,7 +987,7 @@
           "<li>A <strong>slave</strong> passzív: csak akkor ad és vesz, ha ki van választva és órajelet kap. <strong>Magától nem tud kommunikációt kezdeményezni</strong>; ha jeleznie kell " +
           "(pl. „új mérési adat kész”), ahhoz <em>külön</em> megszakításvonal kell (IRQ, DRDY), vagy a masternek periodikusan le kell kérdeznie (polling).</li>" +
           "<li>A slave <strong>nem tudja lassítani</strong> a mastert (nincs órajelnyújtás/clock stretching, mint az I²C-nél): a master SCK-osztóját a leglassabb kiszolgált eszközhöz kell beállítani.</li>" +
-          "<li>Egy buszon gyakorlatilag <strong>egy master</strong> van. Több master elvben lehetséges (a Motorola/NXP SPI-modulok érzékelik, ha master üzemmódban " +
+          "<li>Egy buszon gyakorlatilag <strong>egy master</strong> van. Több master elvben lehetséges (egyes SPI-modulok érzékelik, ha master üzemmódban " +
           "az SS bemenetüket lehúzzák – <em>mode fault</em>, MODF –, és slave módba váltanak), de szabványos arbitráció nincs, ezért ritka.</li>" +
           "</ul>",
         keyPoints: [
@@ -1017,10 +1017,10 @@
           "<li>CPHA = 0 módban a slave az SS lefutó élére teszi ki az első bitet (lásd az órajel-módoknál).</li>" +
           "</ul>" +
           "<h4>Elnevezések</h4>" +
-          "<p>A klasszikus MOSI/MISO nevek a Motorolától származnak. 2020-ban az OSHWA (Open Source Hardware Association) javasolta a " +
+          "<p>A klasszikus MOSI/MISO nevek a Motorolától származnak. 2020-ban a nyílt forrású hardverek közössége javasolta a " +
           "<strong>controller/peripheral</strong> szóhasználatot: <strong>COPI</strong> (Controller Out, Peripheral In) = MOSI, <strong>CIPO</strong> (Controller In, Peripheral Out) = MISO, " +
           "valamint a CS megnevezést. Az <strong>SDO/SDI</strong> (Serial Data Out/In) elnevezés az adott eszköz <em>saját</em> nézőpontjából értendő: " +
-          "a master SDO-ja a slave SDI-jére csatlakozik (keresztkötés, mint UART-nál a TX→RX), ezért adatlapolvasáskor figyelni kell, melyik oldal nevét látjuk.</p>" +
+          "a master SDO-ja a slave SDI-jére csatlakozik (keresztkötés, mint UART-nál a TX→RX), ezért figyelni kell, hogy éppen melyik oldal nevét látjuk.</p>" +
           "<p>Vezetékszám: 4 jelvezeték + GND. Egyetlen slave esetén az SS-t néha fixen 0-ra kötik (3 vezeték), de sok eszköz igényli az SS élét a keret szinkronizálásához, " +
           "ezért ez nem mindig lehetséges. Létezik <strong>3 vezetékes</strong> változat is, ahol a MOSI és a MISO egy kétirányú, félduplex adatvonal (SDIO).</p>",
         keyPoints: [
@@ -1037,8 +1037,8 @@
           "<figure>" + FIG_RING + "<figcaption>2. ábra. Blokkvázlat: a master SCK-generátora mindkét léptetőregisztert lépteti. A master MSB-je a MOSI-n a slave LSB-jébe, " +
           "a slave MSB-je a MISO-n a master LSB-jébe lép (MSB-first, balra léptetés).</figcaption></figure>" +
           "<p>Mindkét oldalon egy 8 bites <strong>léptetőregiszter</strong> (shift register) van. A master kimenete (MSB) a MOSI-n át a slave bemenetére (LSB), a slave kimenete (MSB) " +
-          "a MISO-n át a master bemenetére (LSB) csatlakozik. A két 8 bites regiszter így egy <strong>elosztott 16 bites léptetőregisztert</strong> alkot, amelyben a bitek körbejárnak " +
-          "(a Motorola/Freescale SPI-dokumentáció, pl. az S12SPIV3 Block Guide megfogalmazásában: „distributed 16-bit register”).</p>" +
+          "a MISO-n át a master bemenetére (LSB) csatlakozik. A két 8 bites regiszter így egy <strong>elosztott 16 bites léptetőregisztert</strong> alkot, amelyben a bitek körbejárnak" +
+          ".</p>" +
           "<h4>Egy órajelperiódus</h4>" +
           "<ol>" +
           "<li><strong>Léptető (kiadó) él</strong>: mindkét fél kiteszi a regisztere legfelső bitjét (MSB) a saját kimenetére – a master a MOSI-ra, a slave a MISO-ra.</li>" +
@@ -1080,7 +1080,7 @@
           "<li>További bájtok: a 3–5. lépés ismétlése; az SS a teljes tranzakció alatt alacsony marad.</li>" +
           "<li><strong>SS ← 1</strong>: a tranzakció vége.</li>" +
           "</ol>" +
-          "<figure>" + FIG_MCU + "<figcaption>5. ábra. Az SPI hardveregység egy mikrovezérlőben, egyszerűsítve az ATmega328P adatlapjának „SPI Block Diagram” ábrája alapján.</figcaption></figure>" +
+          "<figure>" + FIG_MCU + "<figcaption>5. ábra. Az SPI hardveregység egy mikrovezérlőben (pl. AVR), egyszerűsítve.</figcaption></figure>" +
           "<p>Példa (AVR, ATmega328P regiszterekkel): egy bájt cseréje.</p>" +
           "<pre><code>void spi_master_init(void) {\n" +
           "    DDRB |= (1 &lt;&lt; PB3) | (1 &lt;&lt; PB5) | (1 &lt;&lt; PB2); // MOSI, SCK, SS: kimenet (a programnak kell beállítania)\n" +
@@ -1148,7 +1148,7 @@
           "<li>Bitsorrend: tipikusan <strong>MSB first</strong>; sok vezérlőn LSB first is beállítható.</li>" +
           "<li>Rossz mód esetén tipikus tünet, hogy a vett értékek egy bittel el vannak csúszva (pl. kétszeres/fele érték) vagy értelmetlenek – ez gyakorlati tapasztalat.</li>" +
           "<li>Figyelem, gyártói eltérések: a Microchip PIC MSSP modulja CKP (= CPOL) és CKE bitet használ, ahol CKE = NOT CPHA. Mindig a CPOL/CPHA értékeket egyeztessük, ne csak a mód számát.</li>" +
-          "<li>A Motorola/Freescale SPI-slave-eknél CPHA = 0 módban az SS-t minden bájt között fel kell engedni (mert az első bit kiadását az SS lefutó éle indítja); CPHA = 1 módban az SS több bájton át alacsonyan maradhat.</li>" +
+          "<li>Az eredeti, Motorola-féle SPI-slave-eknél CPHA = 0 módban az SS-t minden bájt között fel kell engedni (mert az első bit kiadását az SS lefutó éle indítja); CPHA = 1 módban az SS több bájton át alacsonyan maradhat.</li>" +
           "</ul>" +
           "<p>Az idődiagramon válassz módot, és lépkedj élről élre: a zöld élek a mintavételi, a narancsok a léptető élek. " +
           "A példában a master 0xA6-ot küld, a slave 0x3B-t (MSB first).</p>",
@@ -1231,13 +1231,13 @@
 
     cards: [
       { q: "Mit jelent az SPI rövidítés, és milyen típusú átvitel?", a: "Serial Peripheral Interface: szinkron, soros, full-duplex, master–slave interfész, rövid (lapon belüli) kapcsolatokra." },
-      { q: "Ki vezette be az SPI-t, és van-e hivatalos szabványa?", a: "A Motorola, az 1980-as években (pl. 68HC11). Nincs formális szabvány, de facto szabvány; a részleteket az eszközök adatlapja adja meg." },
+      { q: "Ki vezette be az SPI-t, és van-e hivatalos szabványa?", a: "A Motorola, az 1980-as években (pl. 68HC11). Nincs formális szabvány, de facto szabvány; a részletek eszközönként eltérhetnek." },
       { q: "Mi a szinkron soros átvitel lényege?", a: "Az adat mellett külön órajelvezeték van; a vevő az órajel élére mintavételez, így nem kell baud rate egyeztetés és pontos órajel a vevőben." },
       { q: "Ki adja az órajelet SPI-ben?", a: "Mindig a master. A slave csak a kapott SCK-t használja." },
-      { q: "Mi a MOSI és a MISO szerepe?", a: "MOSI: Master Out Slave In – a master adatkimenete. MISO: Master In Slave Out – a slave adatkimenete a master felé." },
+      { q: "Mi a MOSI és a MISO szerepe?", a: "MOSI (master out, slave in): a master adatkimenete. MISO (master in, slave out): a slave adatkimenete a master felé." },
       { q: "Mit jelent, hogy az SS aktív alacsony?", a: "A slave akkor van kiválasztva, ha az SS logikai 0 (alacsony). Jelölése: felülvonás, n előtag (nCS) vagy CS#." },
       { q: "Mit csinál a nem kiválasztott slave MISO kimenete?", a: "Nagyimpedanciás (Hi-Z, tri-state) állapotba kerül, így nem zavarja a közös MISO vonalat." },
-      { q: "Mi a COPI, CIPO, SDO, SDI?", a: "COPI = Controller Out Peripheral In (= MOSI), CIPO = Controller In Peripheral Out (= MISO) – OSHWA, 2020. SDO/SDI: az adott eszköz saját kimenete/bemenete; master SDO → slave SDI." },
+      { q: "Mi a COPI, CIPO, SDO, SDI?", a: "COPI (controller out, peripheral in) = MOSI, CIPO (controller in, peripheral out) = MISO – a 2020-ban javasolt új elnevezés. SDO/SDI: az adott eszköz saját kimenete/bemenete; master SDO → slave SDI." },
       { q: "Hogyan alkot gyűrűt a master és a slave léptetőregisztere?", a: "Master MSB → MOSI → slave LSB; slave MSB → MISO → master LSB. A két 8 bites regiszter egy elosztott 16 bites léptetőregisztert alkot, amelyben a bitek körbejárnak." },
       { q: "Mi van a regiszterekben 8 órajel után?", a: "A master regiszterében a slave eredeti bájtja, a slave regiszterében a master eredeti bájtja – kicserélődtek." },
       { q: "Hogyan olvas a master egy bájtot a slave-ből?", a: "Küld egy dummy bájtot (pl. 0x00 vagy 0xFF), és a közben beléptetett bájtot olvassa ki – küldés nélkül nincs órajel, így vétel sem." },
@@ -1295,7 +1295,7 @@
       { q: "BME280-ból SPI-n olvassuk a 0xD0 chip-ID regisztert. Melyik bájtban érkezik az ID (0x60) a MISO-n?", options: ["Az elsőben, a cím küldése közben", "A másodikban, a dummy bájt küldése közben", "Az SS felfutó élén", "Külön keretben, a következő SS-ciklusban"], answer: 1,
         explain: "Az első bájt alatt a slave még csak megkapja a címet; a választ a következő bájtban adja, miközben a master dummy bájtot küld." },
       { q: "Mi a COPI megfelelője a klasszikus elnevezésben?", options: ["MISO", "MOSI", "SCK", "SS"], answer: 1,
-        explain: "COPI = Controller Out, Peripheral In = MOSI (OSHWA, 2020). CIPO = MISO." }
+        explain: "COPI = Controller Out, Peripheral In = MOSI (a 2020-ban javasolt új elnevezés). CIPO = MISO." }
     ],
 
     sources: [
