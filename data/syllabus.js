@@ -163,7 +163,7 @@ window.SYLLABUS = {
       "subject": "iot",
       "title": "MQTT",
       "prompt": "Ismertesse az MQTT protokoll célját, alapvető jellemzőit és működési elvét. Mutassa be a publish/subscribe kommunikációs modellt, a broker, a publisher és a subscriber szerepét, valamint a topicok alkalmazását az üzenetek továbbításában. Térjen ki a különböző QoS-szintek jelentőségére, a kapcsolatkezelés és az üzenetkézbesítés megbízhatósági kérdéseire, továbbá a protokoll biztonsági megoldásaira, különös tekintettel a hitelesítésre, a hozzáférés-szabályozásra és a titkosított kommunikációra. Ismertesse az MQTT tipikus IoT-alkalmazási eseteit.",
-      "module": false
+      "module": true
     },
     {
       "id": "15",
