@@ -10,6 +10,7 @@ Ez a fájl a tárgy (`NKXBE1HBNF`) 58 oldalas jegyzetének („Bevezetés a beá
 - **Számok, képletek, táblázatok:** a jegyzet értékei. A szöveg tömörített, nem szó szerinti.
 - **Ábrák:** `> **Ábra:**` sorban, újrarajzolható leírással. Minden, a tételekhez használt ábrát képen is megnéztünk.
 - **`⚠ Hn`:** a jegyzet hibás vagy önellentmondó helye; a magyarázat a „Hibák és ellentmondások” részben. A tananyagba a javított változat kerül.
+- **G) fejezet (K1–K77):** tankönyvi pótlás a jegyzetből hiányzó tételrészekhez.
 - **`➕`:** a kivonatoló számítása vagy következtetése, nem a jegyzet állítása.
 
 ## Lefedettség az 1–5. tételhez
@@ -370,7 +371,7 @@ Sorrend növekvő frekvencia és energia, csökkenő hullámhossz szerint: rádi
 
 | Tartomány | Hullámhossz (ábra) | Energia (ábra) | Amit a jegyzet mond róla |
 |---|---|---|---|
-| rádió | 5 000 000 000 nm (= 5 m) | 0,000000248 eV | radar; nagy távolságú mérés |
+| rádió | 5 000 000 000 nm (= 5 m) | 0,000000248 eV | radar; nagy távolságú mérés (a radarok zöme mikrohullámú, lásd K38) |
 | mikrohullám | – | – | csak az ábrán (mikrosütő) |
 | infravörös | 10 000 nm | 0,124 eV | hősugárzás; 1000 nm felett piroelektromos érzékelő, hőkamera; az üveg nem ereszti át (⚠ H22), arany tükrözi, germánium lencse |
 | látható | 500 nm | 2,48 eV | kb. 400–700 nm (máshol 400–750 nm, ⚠ H15); ibolya → vörös |
@@ -517,9 +518,158 @@ Az ábra egy-egy jellemző értéket ad, **nem tartományhatárokat**. ➕ Az é
 
 ---
 
+# G) Pótlások általános tankönyvi ismeretből
+
+Ez a fejezet **nem a jegyzetből** származik: a hivatalos tételszöveg azon részeit fedi le, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható az 1–5. tételhez. Minden állítás azonosítót kapott (K1, K2 …), és három független bíráló többségi döntésével került be. (K10, K34, K67, K68 a bírálat során kiesett; K76–K77 a bírálók javaslatára került be.)
+
+## G1. Mérőhíd: kitéréses üzem és hőmérséklet-kompenzáció (1. tétel)
+
+Jelölések az F6 kapcsolása szerint: táp UT az A és C pont között; egyik ág R1 (A–D) és R2 (D–C), másik ág R3 (A–B) és Rx (B–C).
+
+- **K1.** A híd két feszültségosztó; a kimenet a két osztópont feszültségének különbsége: U_BD = UT · [Rx/(R3 + Rx) − R2/(R1 + R2)].
+- **K2.** Kiegyenlített (nullmódszeres) üzemben a leolvasás nem függ a tápfeszültség pontos értékétől; kitéréses üzemben a kimenet arányos a tápfeszültséggel, ezért az legyen stabil.
+- **K3.** Kitéréses üzem: a hidat egy alaphelyzetben kiegyenlítjük, majd az ellenállás megváltozását a kimeneti feszültségből olvassuk le. Folyamatos mérésre alkalmas, a jel mérőerősítőn át A/D-re vihető.
+- **K4.** Négy egyforma R ellenállásnál, ha egyetlen elem kis ΔR-rel változik: U ≈ UT/4 · ΔR/R. Példa: UT = 5 V, R = 100 Ω, +4 % → pontosan 49 mV (a közelítés 50 mV).
+- **K5.** **Hőmérséklet-kompenzáció elve:** ha a hídban két olyan elem van, amelyet a zavaró hőmérséklet egyformán változtat, és ezek szomszédos hídágakban vannak, akkor a hatásuk kiejti egymást, mert a híd csak az arányokra érzékeny.
+- **K6.** Példa nyúlásmérő bélyegre: a mérő (aktív) bélyeg nyúlik és melegszik is; mellé, azonos hőmérsékletű, de terheletlen helyre azonos típusú **kompenzáló bélyeget** teszünk a szomszédos hídágba. A melegedés mindkettőt azonos arányban változtatja, a kimenet nulla marad; csak a nyúlás ad jelet.
+- **K7.** Számpélda (100 Ω-os híd, 5 V): ha csak Rx nő 4 %-kal, a kimenet 49 mV; ha R3 és Rx is 4 %-kal nő, Rx/(R3 + Rx) = 104/208 = 0,5, a kimenet 0.
+- **K8.** Szemközti hídágba (R1 és Rx) téve ugyanez a két változás **összeadódna** (kb. 98 mV), ezért kompenzálni csak szomszédos ágban lehet.
+- **K9.** Ugyanígy ejthető ki a mérővezeték ellenállásának hőfüggése: **háromvezetékes bekötésnél** a két egyforma vezeték szomszédos hídágakba kerül.
+
+## G2. Szenzorok csoportosítása (1. tétel)
+
+- **K11.** **Aktív (generátoros, energiaátalakító)** szenzor: a mért mennyiség energiájából maga állít elő villamos jelet, külső táplálás nélkül. Példa: termoelem, piezoelektromos érzékelő, fényelem (napelem).
+- **K12.** **Passzív (paraméteres)** szenzor: a mért mennyiség valamely villamos jellemzőjét (ellenállás, kapacitás, induktivitás) változtatja; kiolvasásához segédenergia kell. Példa: termisztor, Pt100, fotoellenállás, nyúlásmérő bélyeg, kapacitív érzékelő.
+- **K13.** A szakirodalomban fordított elnevezés is létezik (aktívnak nevezve azt, amelyik táplálást igényel), ezért vizsgán a definíciót is mondjuk ki. Más értelemben „aktív” az a mérés is, amely maga bocsát ki jelet (ultrahang, radar).
+- **K14.** **Hagyományos** szenzor: csak az érzékelő elem, többnyire nyers analóg jellel; az erősítés, a linearizálás, a kalibráció és a digitalizálás a külső áramkör és a számítógép feladata.
+- **K15.** **Intelligens (smart)** szenzor: egy egységben van az érzékelő, a jelkondicionálás, az A/D, a feldolgozó egység (mikrovezérlő) és a digitális interfész (pl. I²C, SPI, UART). Kész, kalibrált értéket ad; gyakran önellenőrzés, azonosító, beállítható határérték is van benne.
+- **K16.** Hagyományos előnye: olcsó, egyszerű, közvetlen jel, szélsőséges környezetben is használható. Hátránya: zajérzékeny, egyedi illesztést és kalibrációt kíván.
+- **K17.** Intelligens előnye: zajtűrő digitális kapcsolat, könnyű csere, kevesebb terhelés a központi egységen, több szenzor közös buszon. Hátránya: drágább, tápot igényel, az elektronika szűkebb hőmérséklet-tartományt visel el.
+
+## G3. Kontakthőmérő (1. tétel)
+
+- **K18.** A szó két jelentése: (1) kapcsoló kontaktust működtető hőmérő; (2) tágabban minden, a testtel érintkező hőmérő, szemben az érintésmentessel.
+- **K19.** Higanyos kontakthőmérő: az üvegcsőbe két elektróda nyúlik; a felkúszó, villamosan vezető higanyszál a beállított hőmérsékleten zárja az áramkört. Pontosabb és kisebb hiszterézisű, mint a bimetál, de törékeny, kis áramot kapcsol, és a higany mérgező.
+- **K20.** A kapcsolóként működő kontakthőmérő (K18 első jelentése) kétállapotú kimenetet ad (küszöb alatt vagy felett), hőmérséklet-értéket nem; ezért egyszerű termosztátba való, A/D nélkül is beolvasható.
+
+## G4. Fényérzékelők (2. tétel)
+
+- **K21.** **Fotocella (vákuum-fotocella)** elve a **külső fényelektromos hatás**: a fotonok elektronokat ütnek ki a fényérzékeny katódból, az elektronokat a pozitív anód gyűjti össze, így áram folyik.
+- **K22.** Elektron csak akkor lép ki, ha a foton energiája eléri a katódanyag kilépési munkáját: h·f ≥ W. Emiatt van határhullámhossz; annál hosszabb hullámú fény bármilyen erős, nem ad áramot.
+- **K23.** A fotocella telítési árama a fény erősségével arányos (adott hullámhosszon), és gyors. Hátránya: nagy, törékeny, az áram kicsi, külön feszültségforrás kell. Ma nagyrészt félvezetők váltották fel; erősített változata a **fotoelektron-sokszorozó**.
+- **K24.** A köznyelv „fotocellának” hívja a fénysorompót és az alkonykapcsolót is, ezek azonban ma félvezetős érzékelővel működnek.
+- **K25.** **Fotoellenállás (LDR)** elve a **belső fényelektromos hatás**: a fény a félvezetőben elektron–lyuk párokat kelt, nő a vezetőképesség, az ellenállás **csökken**. Tipikus anyag a kadmium-szulfid (CdS).
+- **K26.** Sötétben jellemzően MΩ nagyságrendű, erős fényben néhány száz Ω – néhány kΩ. Passzív szenzor, feszültségosztóban mérjük.
+- **K27.** A CdS fotoellenállás a látható tartományban, 500–600 nm körül a legérzékenyebb, ezért jól közelíti a szem érzékenységét. Olcsó, egyszerű.
+- **K28.** Hátrányai: lassú (tíz–száz ms nagyságrend), nem lineáris, nagy a gyártási szórása, hőfüggő; a kadmium miatt az EU korlátozza (RoHS). Alkalmazás: alkonykapcsoló, durva megvilágításmérés.
+- **K29.** **Fotodióda:** a fény a pn-átmenet környezetében elektron–lyuk párokat kelt, ezeket az átmenet belső tere szétválasztja, így fényáram folyik.
+- **K30.** Két üzemmód: **záróirányú előfeszítéssel** a fényáram széles tartományban arányos a megvilágítással, és gyors; **előfeszítés nélkül** (fényelem) maga ad feszültséget, ezen alapul a napelem.
+- **K31.** Válaszideje ns–µs nagyságrendű. Árama kicsi (jellemzően µA), ezért erősíteni kell.
+- **K32.** Szilícium fotodióda kb. 400–1100 nm között érzékel, csúcsa 850–950 nm körüli (közeli infravörös). A felső határt a tiltott sáv adja: λ ≈ 1240 nm·eV / 1,12 eV ≈ 1107 nm.
+- **K33.** **Fototranzisztor:** a fény a bázisáramot helyettesíti, a tranzisztor ezt fel is erősíti, ezért árama a fotodiódáénak sokszorosa (nagyságrendileg százszorosa), viszont lassabb (µs nagyságrend) és kevésbé lineáris. Alkalmazás: optocsatoló, fénysorompó, enkóder.
+
+| | Fotocella | Fotoellenállás | Fotodióda | Fototranzisztor |
+|---|---|---|---|---|
+| Elv | külső fényelektromos hatás | belső, vezetőképesség nő | belső, pn-átmenet | belső + erősítés |
+| Sebesség | gyors | lassú (ms) | leggyorsabb félvezető (ns–µs) | közepes (µs) |
+| Linearitás | jó | gyenge | jó | közepes |
+| Jel | kicsi áram | nagy ellenállás-változás | kicsi áram | nagyobb áram |
+
+(K35: a fenti táblázat.)
+
+## G5. Elektromágneses spektrum (2. tétel)
+
+- **K36.** Összefüggések: c = λ·f és E = h·f = h·c/λ. Kisebb hullámhossz: nagyobb frekvencia, nagyobb fotonenergia. Vákuumban mindegyik fénysebességgel terjed (c ≈ 3·10⁸ m/s).
+- **K37.** Kerekített tartományok (a határok megállapodás kérdései, források között kissé eltérnek):
+
+| Tartomány | Hullámhossz | Frekvencia | Tulajdonság, alkalmazás |
+|---|---|---|---|
+| rádió | > 1 m | < 300 MHz | nagy hatótáv, akadályokat jól megkerüli; műsorszórás |
+| mikrohullám | 1 mm – 1 m | 300 MHz – 300 GHz | jól irányítható, a vizet melegíti; radar, Wi-Fi, mobil, műhold, mikrosütő |
+| infravörös | 780 nm – 1 mm | 300 GHz – 385 THz | hősugárzás; hőmérés, távirányító, optikai szál |
+| látható | kb. 380 – 780 nm (kerekítve gyakran 400–700 nm) | 385 – 790 THz | a szem érzékeli |
+| ultraibolya | 10 – 380 nm | 790 THz – 30 PHz | kémiai hatás, fluoreszcencia, fertőtlenítés, bőrkárosító |
+| röntgen | 0,01 – 10 nm | 30 PHz – 30 EHz | áthatol a lágy szöveten, ionizáló; orvosi kép, anyagvizsgálat |
+| gamma | < 0,01 nm | > 30 EHz | atommagból, legnagyobb áthatolás, ionizáló; sugárkezelés |
+
+- A röntgen és a gamma átfed; elsősorban a keletkezés helye különbözteti meg őket: röntgen az elektronoktól (elektronhéj, fékeződés), gamma az atommagból.
+- **K38.** A radarok többsége a **mikrohullámú** tartományban működik. A mikrohullám a tágabb értelemben vett rádióhullámok nagyfrekvenciás része, ezért nevezik a radart rádiófrekvenciás mérésnek is.
+- **K39.** Az UV legrövidebb hullámú része, a röntgen és a gamma **ionizáló**; a rádióhullám, a mikrohullám, az infravörös és a látható fény nem.
+- **K40.** A látható fény színei rövidebbtől a hosszabb hullám felé: ibolya, kék, zöld, sárga, narancs, vörös. A szem nappali látásnál kb. 555 nm-en (sárgászöld) a legérzékenyebb.
+
+## G6. Radar és Doppler képletei (2. tétel)
+
+- **K41.** Impulzusradar: D = c·t/2. 1 µs visszhangidő 150 m-t jelent.
+- **K42.** A legkisebb távolságot az impulzus hossza (adás közben nem vesz), a legnagyobbat az adóteljesítmény, a céltárgy visszaverő felülete, a csillapítás és az impulzusok ismétlési ideje korlátozza: a visszhangnak a következő impulzus előtt meg kell érkeznie.
+- **K43.** Doppler-eltolódás visszavert jelnél: Δf ≈ 2·v·f₀/c, ha v sokkal kisebb c-nél. A 2-es szorzó oka: a mozgó tárgy eltolt frekvenciát „hall”, és mozgó forrásként veri vissza.
+- **K44.** Példa: f₀ = 24,125 GHz, v = 100 km/h (27,8 m/s) → Δf ≈ 4,47 kHz.
+- **K45.** Csak a sugárirányú sebesség számít: Δf ≈ 2·v·cosα·f₀/c. Ezért ferdén mérve a radar a valódinál **kisebb** sebességet mutat, a sugárra merőleges mozgásnál nullát.
+
+## G7. Ultrahang és lézer: a határok és a hiba oka (3. tétel)
+
+- **K46.** Ultrahang legkisebb távolsága: amíg az adó sugároz és a rezgése lecseng (holtidő), a visszhang nem különíthető el. d_min ≈ v·t_holt/2. Példa: 8 periódus 40 kHz-en 200 µs, ez legalább kb. 3,4 cm; külön vevővel ennél kisebb is elérhető.
+- **K47.** Legnagyobb távolsága: a hang szétterjed és a levegő elnyeli (nagyobb frekvencián jobban), ezért a visszhang a zajba vész; emellett korlát a maximált mérési idő.
+- **K48.** Számít a tárgy is: a kicsi, puha (hangelnyelő) vagy ferde felület gyenge visszhangot ad, a ferde el is tereli a hangot.
+- **K49.** Hőmérséklet: v ≈ 331,4 + 0,6·T m/s (T °C-ban). 20 °C eltérés kb. 3,5 % távolsághiba, ha nem korrigáljuk.
+- **K50.** A frekvencia kompromisszum: nagyobb frekvencia jobb irányítás és felbontás, de kisebb hatótáv.
+- **K51.** Lézeres háromszögelés egyszerűsített modellje (nem a D4 szerinti ferde elrendezés: itt a kamera tengelye párhuzamos a lézerrel, bázistávolság b, fókusztávolság f, folt helye a képen p): D = f·b/p.
+- **K52.** Ebből a hiba: |ΔD| ≈ D²/(f·b) · Δp. Ugyanakkora leolvasási hiba (pl. egy képpont) a távolság **négyzetével** arányos távolsághibát okoz.
+- **K53.** Példa: b = 10 cm, f = 10 mm, Δp = 5 µm → 1 m-en 5 mm, 2 m-en 20 mm, 5 m-en 125 mm.
+- **K54.** Ferde (szöget bezáró) elrendezésben a képlet bonyolultabb, de távol a hiba ugyanígy nő. Csökkenthető nagyobb bázissal, nagyobb fókusszal, finomabb képérzékelővel; ez viszont szűkíti a mérhető tartományt vagy növeli a méretet.
+- **K55.** A futásidős lézermérés hibája ezzel szemben nagyrészt az időmérés pontosságától függ, ezért a távolsággal alig nő.
+
+## G8. Kvázi digitális jel és jelátvitel (3. tétel)
+
+- **K56.** **Kvázi digitális jel:** amplitúdója kétszintű, mint a digitális jelé, de az információt **folytonosan változó időjellemző** hordozza: frekvencia, periódusidő, impulzusszélesség, kitöltési tényező, fáziskülönbség.
+- **K57.** Példák: frekvenciakimenetű szenzor (pl. TSL235R), PWM-jel, ultrahangos modul visszhangimpulzusának szélessége, enkóder impulzusainak frekvenciája (sebességmérésnél; a 90°-os fáziseltolás előjele csak az irányt adja).
+- **K58.** Feldolgozása számlálóval, időzítővel történik; A/D nem kell. Optocsatolóval könnyen leválasztható.
+- **K59.** Hátránya: a pontos méréshez idő kell. Adott kapuidő alatt a frekvencia felbontása 1/kapuidő (1 s: 1 Hz; 0,1 s: 10 Hz).
+- **K60.** **Analóg átvitel** előnye: egyszerű, folytonos, nincs kvantálási hiba, kis késleltetés. Hátránya: a zaj és a csillapítás közvetlenül a mért értéket rontja; a zaj szűréssel csökkenthető, de a jel sávjába eső része utólag nem választható le.
+- **K61.** Nagyobb távolságra analóg jelet **áramként** érdemes küldeni (4–20 mA-es áramhurok): az áramot a vezeték ellenállása nem változtatja meg, a 0 mA pedig vezetékszakadást jelez.
+- **K62.** **Digitális átvitel** előnye: a zaj a jelszintek tartalékáig nem okoz hibát, a jel újraformálható, hibafelismerés, hibajavítás lehetséges, közvetlenül tárolható. Hátránya: A/D kell, kvantálási hiba van, sávszélesség és szinkronizáció szükséges.
+
+| | Analóg | Digitális | Kvázi digitális |
+|---|---|---|---|
+| Információhordozó | amplitúdó (feszültség, áram) | bitsorozat (kód) | frekvencia, periódusidő, impulzusszélesség, fázis |
+| Jelszint | folytonos | két szint | két szint |
+| Zajtűrés | gyenge | jó | jó |
+| Beolvasás | A/D | közvetlen, interfésszel | számláló, időzítő |
+| Fő korlát | zaj, csillapítás | kvantálás, protokoll | mérési idő |
+
+(K63: a fenti táblázat.)
+
+## G9. PID kiegészítés (4. tétel)
+
+- **K64.** Blokkvázlat: célérték (alapjel) → különbségképző → hiba (hibajel, rendelkező jel) → három párhuzamos ág (P, I, D) → összegző → beavatkozó jel → beavatkozó szerv (motorvezérlő) → szakasz (motor és terhelés; itt hat a **zavarás**, pl. külső nyomaték) → szabályozott jellemző (pozíció) → érzékelő → negatív visszacsatolás (ellenőrző jel) a különbségképzőre.
+- **K65.** P a **jelenlegi**, I a **múltbeli** (összegyűlt), D a várható **jövőbeli** hibára (a változás irányára) reagál.
+- **K66.** Az erősítések növelésének jellemző hatása (irányelv, nem minden rendszerre érvényes szabály):
+
+| Növeljük | Felfutás | Túllövés | Beállási idő | Maradó hiba |
+|---|---|---|---|---|
+| k_p | gyorsabb | nő | nem egyértelmű* | csökken |
+| k_i | gyorsabb | nő | nő | megszűnik |
+| k_d | alig változik | csökken | csökken | nem változik |
+
+\* Kis k_p-ről indulva a beállás gyorsul, nagy k_p-nél a lengés miatt ismét hosszabb. A táblázat egyetlen erősítés növelését mutatja, a másik kettő változatlan. Bármelyik erősítés túl nagy értéke gerjedést okozhat.
+
+
+## G10. A/D-átalakítók: felbontás, alkalmazás (5. tétel)
+
+- **K69.** Kvantálási lépcső: U_LSB = U_ref/2ⁿ. 5 V-nál 8 bit: 19,5 mV; 12 bit: 1,22 mV. Ideális kerekítő átalakító kvantálási hibája legfeljebb ±½ LSB.
+- **K70.** Példa 10 MHz-es órajellel: számláló típus 8 biten legfeljebb 25,5 µs, 12 biten 409,5 µs; SAR 8 biten 0,8 µs, 12 biten 1,2 µs; Flash kb. 20 ns vagy kevesebb, órajelütemek nélkül.
+- **K71.** Komparátorszám Flashnél: 8 bit: 255; 12 bit: 4095. Ezért a Flash jellemzően legfeljebb 8 bites.
+- **K72.** Flash alkalmazása: digitális oszcilloszkóp, videojel, radar, nagy sebességű adatátvitel.
+- **K73.** SAR alkalmazása: mikrovezérlő beépített A/D-je, adatgyűjtő, ipari és akkumulátoros mérés; jellemzően 8–18 bit, legfeljebb néhány millió minta másodpercenként.
+- **K74.** Számláló típus: ma már nem jellemző, főleg az elv szemléltetésére való; elvileg lassan változó jelhez elegendő. Követő (fel-le számláló) változata nem nulláról indul, ezért lassan változó jelnél gyorsabb.
+- **K76.** Mi korlátozza az órajelet? Számlálónál és SAR-nál egy ütem nem lehet rövidebb, mint a D/A beállási ideje, a komparátor és a logika késleltetése együtt.
+- **K77.** Mi korlátozza a ténylegesen használható felbontást? A bitszámon túl a D/A (Flashnél az ellenállásosztó és a komparátorok) pontossága, a referencia stabilitása és a zaj.
+- **K75.** Miért kell SAR-hoz jeltartó? Ha a jel a mérés közben fél lépcsőnél többet változik, a már eldöntött felső bitek hibásak maradhatnak.
+
+---
+
 # Hibák és ellentmondások a jegyzetben
 
-A tananyagba a **javított** változat kerül. „Biztos” = számítással vagy a jegyzet saját ábrájával igazolt; „kérdéses” = a vizsgán érdemes a jegyzet szavával kezdeni.
+A tananyagba a **javított** változat kerül. A két helyen is szereplő táblázatból, blokkvázlatból (A3–K63, C3–K64) a G) fejezeté az irányadó. „Biztos” = számítással vagy a jegyzet saját ábrájával igazolt; „kérdéses” = a vizsgán érdemes a jegyzet szavával kezdeni.
 
 | # | Hely | Mi a gond | Mit használjunk |
 |---|---|---|---|
@@ -548,7 +698,7 @@ A tananyagba a **javított** változat kerül. „Biztos” = számítással vag
 
 # Hiányzó tételrészek
 
-Ezeket a hivatalos tételszöveg kéri, de a jegyzetben nincsenek. Más forrás vagy külön döntés kell hozzájuk:
+Ezeket a hivatalos tételszöveg kéri, de a jegyzetben nincsenek. **A G) fejezet pótolja őket** általános tankönyvi ismeretből:
 
 1. **1. tétel:** hőmérséklet-kompenzáció hídkapcsolással.
 2. **1. tétel:** a passzív / aktív / hagyományos / intelligens szenzor fogalma (példák vannak).
