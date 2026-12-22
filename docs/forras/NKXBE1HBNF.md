@@ -10,7 +10,7 @@ Ez a fájl a tárgy (`NKXBE1HBNF`) 58 oldalas jegyzetének („Bevezetés a beá
 - **Számok, képletek, táblázatok:** a jegyzet értékei. A szöveg tömörített, nem szó szerinti.
 - **Ábrák:** `> **Ábra:**` sorban, újrarajzolható leírással. Minden, a tételekhez használt ábrát képen is megnéztünk.
 - **`⚠ Hn`:** a jegyzet hibás vagy önellentmondó helye; a magyarázat a „Hibák és ellentmondások” részben. A tananyagba a javított változat kerül.
-- **G) fejezet (K1–K77):** tankönyvi pótlás a jegyzetből hiányzó tételrészekhez.
+- **G) fejezet (K1–K78):** tankönyvi pótlás a jegyzetből hiányzó tételrészekhez.
 - **`➕`:** a kivonatoló számítása vagy következtetése, nem a jegyzet állítása.
 
 ## Lefedettség az 1–5. tételhez
@@ -520,7 +520,7 @@ Az ábra egy-egy jellemző értéket ad, **nem tartományhatárokat**. ➕ Az é
 
 # G) Pótlások általános tankönyvi ismeretből
 
-Ez a fejezet **nem a jegyzetből** származik: a hivatalos tételszöveg azon részeit fedi le, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható az 1–5. tételhez. Minden állítás azonosítót kapott (K1, K2 …), és három független bíráló többségi döntésével került be. (K10, K34, K67, K68 a bírálat során kiesett; K76–K77 a bírálók javaslatára került be.)
+Ez a fejezet **nem a jegyzetből** származik: a hivatalos tételszöveg azon részeit fedi le, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható az 1–5. tételhez. Minden állítás azonosítót kapott (K1, K2 …), és három független bíráló többségi döntésével került be. (K10, K34, K67, K68 a bírálat során kiesett; K76–K77 a bírálók javaslatára került be, K78 a 2. tétel bírálatakor.)
 
 ## G1. Mérőhíd: kitéréses üzem és hőmérséklet-kompenzáció (1. tétel)
 
@@ -595,6 +595,7 @@ Jelölések az F6 kapcsolása szerint: táp UT az A és C pont között; egyik �
 - A röntgen és a gamma átfed; elsősorban a keletkezés helye különbözteti meg őket: röntgen az elektronoktól (elektronhéj, fékeződés), gamma az atommagból.
 - **K38.** A radarok többsége a **mikrohullámú** tartományban működik. A mikrohullám a tágabb értelemben vett rádióhullámok nagyfrekvenciás része, ezért nevezik a radart rádiófrekvenciás mérésnek is.
 - **K39.** Az UV legrövidebb hullámú része, a röntgen és a gamma **ionizáló**; a rádióhullám, a mikrohullám, az infravörös és a látható fény nem.
+- **K78.** Miért nem ionizáló a látható fény, ha a fotocella katódjából elektront üt ki? A fémből (vagy félvezetőből) néhány eV is elég egy elektron kiszabadításához; az ionizálás különálló atomból vagy molekulából szakít ki elektront, ehhez jellemzően 10 eV körüli vagy nagyobb energia kell. A látható fény fotonja kb. 1,6–3,3 eV.
 - **K40.** A látható fény színei rövidebbtől a hosszabb hullám felé: ibolya, kék, zöld, sárga, narancs, vörös. A szem nappali látásnál kb. 555 nm-en (sárgászöld) a legérzékenyebb.
 
 ## G6. Radar és Doppler képletei (2. tétel)

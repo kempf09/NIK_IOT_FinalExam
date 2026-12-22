@@ -67,7 +67,7 @@ window.SYLLABUS = {
       "subject": "bes",
       "title": "Fényérzékelők, EM spektrum, radar és Doppler",
       "prompt": "Mutassa be a fény mérésére alkalmazható érzékelőket (fotocella, fotoellenállás, félvezetős fényérzékelők), valamint az emberi szem által érzékelhető fény hullámhossztartományát! Szemléltesse az elektromágneses spektrum felépítését, jelölje meg a legfontosabb sugárzási tartományokat, és jellemezze azok tulajdonságait! Magyarázza el a rádiófrekvenciás (radaralapú) távolságmérés működési elvét, továbbá a Doppler-effektuson alapuló sebességmérés módszerét!",
-      "module": false
+      "module": true
     },
     {
       "id": "03",
