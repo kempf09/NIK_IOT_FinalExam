@@ -150,6 +150,14 @@ summary { list-style: none; }
 .section-num { display: inline-block; font-size: .75rem; color: var(--muted); font-weight: 700; margin-right: 4px; }
 .section-html { min-width: 0; }
 .section-html table { display: block; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: .9rem; max-width: 100%; }
+/* A shadow at the edge shows that a wide table scrolls sideways; it is covered when that edge is reached. */
+.section-html table {
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to right, rgba(110, 120, 140, .45), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(110, 120, 140, .45), transparent) right / 14px 100% no-repeat scroll;
+}
 .section-html th, .section-html td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 .section-html th { background: var(--soft); }
 .section-html svg, .section-html img, .widget svg, .widget canvas { max-width: 100%; height: auto; }

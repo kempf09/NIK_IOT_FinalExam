@@ -59,7 +59,7 @@ window.SYLLABUS = {
       "subject": "bes",
       "title": "Szenzorok csoportosítása, hőmérsékletmérés, mérőhíd",
       "prompt": "Csoportosítsa a számítógéphez kapcsolható szenzorokat működési elvük és kialakításuk szerint (passzív, aktív, hagyományos és intelligens szenzorok)! Magyarázza el az egyes kategóriák jellemzőit, és mutasson be gyakorlati példákat! Tekintse át a hőmérsékletmérés különböző megoldásait, különös tekintettel a termisztorokra, a félvezetős hőmérőkre, a kontakthőmérőkre és a termoelemekre! Mutassa be a mérőhíd működési elvét, valamint a hídkapcsolással megvalósítható hőmérséklet-kompenzáció módszerét!",
-      "module": false
+      "module": true
     },
     {
       "id": "02",
