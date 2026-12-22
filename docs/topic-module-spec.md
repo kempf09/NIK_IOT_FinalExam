@@ -89,4 +89,4 @@ Modules without `level` fields keep working as before.
 
 ## Quiz option balance (all topics)
 
-The site shuffles option order, but option LENGTH can give the answer away. Write all four options of a question at a similar length and level of detail, so the correct one is not recognisable as the longest, most qualified or most "textbook-like". Across a topic, the correct option should be the strictly longest in no more than about a quarter of the questions. Wrong options must be plausible and unambiguously wrong (for topics 11–15: wrong according to the course sources).
+The site shuffles option order, but option LENGTH can give the answer away. Write all four options of a question at a similar length and level of detail, so the correct one is not recognisable as the longest, most qualified or most "textbook-like". Across a topic, the correct option should be the strictly longest in no more than about a quarter of the questions. Explanations must never refer to an option by position ("az első válasz"), because the order is shuffled; name its content. Wrong options must be plausible and unambiguously wrong (for topics 11–15: wrong according to the course sources).

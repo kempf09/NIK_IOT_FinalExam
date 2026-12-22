@@ -83,7 +83,7 @@ window.SYLLABUS = {
       "subject": "bes",
       "title": "PID-szabályozó és szervomotor",
       "prompt": "Ismertesse a PID-szabályozó felépítését és működési elvét blokkvázlat segítségével! Magyarázza el az arányos (P), integráló (I) és differenciáló (D) tagok szerepét, valamint a szabályozási folyamatra gyakorolt hatásukat! Mutassa be egy tipikus pozíciószabályozott szervomotor működését, kitérve az analóg és digitális megvalósítások jellemzőire és különbségeire!",
-      "module": false
+      "module": true
     },
     {
       "id": "05",
