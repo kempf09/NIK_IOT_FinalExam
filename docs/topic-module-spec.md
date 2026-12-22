@@ -84,6 +84,7 @@ Optional card/quiz field: `level` (same values), so practice can be filtered by 
 - Hungarian only. English appears only as a technical term in brackets where the official exam question uses it or no Hungarian word exists, e.g. "átjáró (gateway)", MQTT, broker. No English sentences or quotes.
 - Topics 11–15 (course NIXSI1IBNE): the official slides hold everything the exam can ask. Use ONLY content from the slide transcript `docs/forras/NIXSI1IBNE.md` and the supplementary student note `docs/forras/ZH-jegyzet.md` (where they differ, the slides win); do not add outside material. Structure and explain it well, in your own clear Hungarian, keeping definitions faithful to the slides.
 - Topics 1–5 (course NKXBE1HBNF): use ONLY `docs/forras/NKXBE1HBNF.md`. Chapters A–F are the course book; chapter G is approved textbook knowledge for the parts of the official prompts the book does not cover. Add nothing else from outside. Always use the corrected version of anything listed in its error table (H1–H22), and never show the learner the ➕, ⚠, H and K markers.
+- Topics 16–20 (course NBXRT1HBNF): use ONLY `docs/forras/NBXRT1HBNF.md`. Chapters A–F come from student notes, chapter G (R statements) is approved textbook knowledge. Always use the corrected version of anything in its error table (H1–H28), and never show the learner the ➕, ⚠, H and R markers.
 
 Modules without `level` fields keep working as before.
 
