@@ -75,7 +75,7 @@ window.SYLLABUS = {
       "subject": "bes",
       "title": "Ultrahangos és lézeres távolságmérés, jelátvitel",
       "prompt": "Mutassa be az ultrahangos távolságmérés működési elvét, különös tekintettel a mérhető legkisebb és legnagyobb távolságot meghatározó tényezőkre! Magyarázza el a geometriai elven működő lézeres távolságmérés módszerét, és indokolja a mérési hiba távolságfüggését! Hasonlítsa össze az analóg, digitális és kvázi digitális jelekkel történő információtovábbítást! Térjen ki az információt hordozó jellemzőkre, valamint az egyes megoldások előnyeire és hátrányaira!",
-      "module": false
+      "module": true
     },
     {
       "id": "04",
