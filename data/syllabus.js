@@ -91,7 +91,7 @@ window.SYLLABUS = {
       "subject": "bes",
       "title": "A/D átalakítók: számláló, FLASH, SAR",
       "prompt": "Mutassa be a számlálóelvű, a FLASH és a fokozatos közelítés elvén működő (SAR) analóg–digitális átalakítók felépítését és működését blokkvázlatok segítségével! Magyarázza el az egyes megoldások konverziós sebességét és felbontását meghatározó tényezőket! Hasonlítsa össze az átalakítási eljárásokat működési jellemzőik, előnyeik, hátrányaik és alkalmazási lehetőségeik alapján!",
-      "module": false
+      "module": true
     },
     {
       "id": "06",
