@@ -85,3 +85,7 @@ Optional card/quiz field: `level` (same values), so practice can be filtered by 
 - Topics 11–15 (course NIXSI1IBNE): the official slides hold everything the exam can ask. Use ONLY content from the slide transcript `docs/forras/NIXSI1IBNE.md` and the supplementary student note `docs/forras/ZH-jegyzet.md` (where they differ, the slides win); do not add outside material. Structure and explain it well, in your own clear Hungarian, keeping definitions faithful to the slides.
 
 Modules without `level` fields keep working as before.
+
+## Quiz option balance (all topics)
+
+The site shuffles option order, but option LENGTH can give the answer away. Write all four options of a question at a similar length and level of detail, so the correct one is not recognisable as the longest, most qualified or most "textbook-like". Across a topic, the correct option should be the strictly longest in no more than about a quarter of the questions. Wrong options must be plausible and unambiguously wrong (for topics 11–15: wrong according to the course sources).
