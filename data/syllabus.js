@@ -171,7 +171,7 @@ window.SYLLABUS = {
       "subject": "iot",
       "title": "Bluetooth és BLE",
       "prompt": "Ismertesse a Bluetooth és a Bluetooth Low Energy (BLE) technológiák alapvető jellemzőit, működési elveit és alkalmazási területeit. Mutassa be a BLE protokollarchitektúrájának főbb elemeit, valamint a protokollok és profilok szerepét. Részletezze a Generic Access Profile (GAP) feladatait, különös tekintettel az eszközök felfedezésére, a hirdetésre (advertising) és a kapcsolatfelépítésre. Ismertesse a Generic Attribute Profile (GATT) működését, a service, characteristic és descriptor fogalmát, valamint az adatok olvasásának, írásának és az értesítések (notifications) használatának lehetőségeit.",
-      "module": false
+      "module": true
     },
     {
       "id": "16",
