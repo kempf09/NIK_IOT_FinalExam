@@ -1,1427 +1,986 @@
-/* Topic 06 – Soros és párhuzamos átvitel, UART
- * Module contract: docs/topic-module-spec.md
- * Pure DOM/SVG, no globals except the module registration.
- */
+/* Topic 06 – Soros és párhuzamos átvitel, UART. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NKXBP1HBNF.md only (A1–A8, G1 P1–P15, G6), corrected by H52–H63.
+   Every drawing is a pure function of its state (SVG string), so label, control and picture cannot drift apart. */
 (function () {
   "use strict";
 
-  var SVGNS = "http://www.w3.org/2000/svg";
-  var uidCounter = 0;
-  function uid(p) { uidCounter += 1; return "t06-" + p + "-" + uidCounter; }
-
-  /* ------------------------------------------------------------------ */
-  /* Formatting helpers (Hungarian decimal comma)                         */
-  /* ------------------------------------------------------------------ */
-  function fmt(x, d) {
-    var s = Number(x).toFixed(d);
-    var parts = s.split(".");
-    var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0").replace("-", "\u2212");
-    if (/^\u2212[0,\u00a0]*$/.test(ip + (parts[1] ? "," + parts[1] : ""))) ip = ip.replace("\u2212", "");
-    return parts.length > 1 ? ip + "," + parts[1] : ip;
-  }
-  function fmtN(x) { return String(Math.round(x * 100) / 100); }
-  function fmtTime(sec) {
-    var a = Math.abs(sec);
-    if (a < 1e-3) return fmt(sec * 1e6, 2) + "\u00a0µs";
-    if (a < 1) return fmt(sec * 1e3, 3) + "\u00a0ms";
-    return fmt(sec, 3) + "\u00a0s";
-  }
-  function hex(v, digits) {
-    var s = v.toString(16).toUpperCase();
-    while (s.length < digits) s = "0" + s;
-    return "0x" + s;
-  }
-  function bin(v, n) {
-    var s = v.toString(2);
-    while (s.length < n) s = "0" + s;
-    return s;
-  }
-  function charOf(v) {
-    if (v >= 0x20 && v < 0x7f) return "\u201e" + String.fromCharCode(v) + "\u201d";
-    if (v >= 0xa0 && v <= 0xff) return "\u201e" + String.fromCharCode(v) + "\u201d";
-    return "(nem nyomtatható)";
-  }
-  /* Accepts: single character, 0x.. hex, 0b.. binary, or a decimal number with 2+ digits. */
-  function parseValue(s) {
-    s = String(s || "").trim();
-    if (!s) return null;
-    if (/^0x[0-9a-f]+$/i.test(s)) return parseInt(s.slice(2), 16);
-    if (/^0b[01]+$/i.test(s)) return parseInt(s.slice(2), 2);
-    if (/^\d{2,3}$/.test(s)) return parseInt(s, 10);
-    if (s.length === 1 || (s.codePointAt(0) > 0xffff && s.length === 2)) return s.codePointAt(0);
-    return null;
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* DOM helpers                                                          */
-  /* ------------------------------------------------------------------ */
-  function el(tag, attrs, kids) {
-    var n = document.createElement(tag);
-    if (attrs) {
-      Object.keys(attrs).forEach(function (k) {
-        var v = attrs[k];
-        if (k === "text") n.textContent = v;
-        else if (k === "class") n.className = v;
-        else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), v);
-        else n.setAttribute(k, v);
-      });
-    }
-    (kids || []).forEach(function (c) {
-      if (c === null || c === undefined) return;
-      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  // ---------------------------------------------------------------- helpers
+  function setAttrs(e, a) {
+    if (!a) return;
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v; // only strings built in this file
+      else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
     });
-    return n;
   }
-  function sv(tag, attrs, parent) {
-    var n = document.createElementNS(SVGNS, tag);
-    if (attrs) {
-      Object.keys(attrs).forEach(function (k) {
-        if (k === "text") n.textContent = attrs[k];
-        else n.setAttribute(k, attrs[k]);
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    setAttrs(e, attrs);
+    (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  function bin(v) { return ("0000000" + v.toString(2)).slice(-8); }
+
+  function num(x, d) { // Hungarian number: decimal comma, thousands separated from 10 000 up, real minus sign
+    var p = Math.abs(x).toFixed(d || 0).split(".");
+    if (p[0].length > 4) p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, " ");
+    return (x < 0 && +Math.abs(x).toFixed(d || 0) ? "\u2212" : "") + p.join(",");
+  }
+  // Keeps suffixes ("TX-et", "8N1-nél") and units ("52 µs") on one line. Touches only text between tags, never the tags.
+  function nb(html) {
+    return html.replace(/(^|>)[^<]+/g, function (t) {
+      return t.replace(/([A-Z0-9])-([a-záéíóöőúüű]{1,10})(?![a-záéíóöőúüű])/g, "$1-\u2060$2").replace(/(µs|ms|%)-([a-zé]{1,6})/g, "$1-\u2060$2").replace(/ · /g, "\u00a0·\u00a0").replace(/(\d) \/ (\d)/g, "$1\u00a0/\u00a0$2").replace(/(\d) (\d{3})(?!\d)/g, "$1\u00a0$2").replace(/(\d) (µs|ms|MHz|%|V(?![a-z])|bájt\/s|baud)/g, "$1\u00a0$2");
+    });
+  }
+
+  // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
+  var CSS =
+    ".t06w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
+    ".t06w *{box-sizing:border-box}" +
+    ".t06w .t06-g{display:grid;gap:8px;margin:8px 0}" +
+    ".t06w .t06-g2{grid-template-columns:1fr 1fr}" +
+    ".t06w .t06-g3{grid-template-columns:repeat(3,1fr)}" +
+    ".t06w .t06-g4{grid-template-columns:repeat(4,1fr)}" +
+    ".t06w button{min-height:44px;min-width:44px;padding:6px 4px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
+    ".t06w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t06w button:disabled{opacity:.45;cursor:default}" +
+    ".t06w svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}" +
+    ".t06w [data-p]{cursor:pointer}" +
+    ".t06w .t06-box{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t06w .t06-box p{margin:0 0 4px}" +
+    ".t06w .t06-note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t06w .t06-ok{color:var(--good);font-weight:700}" +
+    ".t06w .t06-no{color:var(--bad);font-weight:700}" +
+    ".t06w .t06-mono{font-family:monospace;font-size:15px;white-space:nowrap}" +
+    ".t06w label{display:block;font-weight:600;font-size:14px}" +
+    ".t06w input{display:block;width:100%;min-height:44px;font-family:monospace;font-size:17px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);margin:4px 0 0}" +
+    ".t06w input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--accent)}" +
+    ".t06w h4{margin:14px 0 4px;font-size:15px}" +
+    ".t06w input[aria-invalid=true]{border:2px solid var(--bad)}";
+
+  function root(el) {
+    el.textContent = "";
+    el.appendChild(h("style", { text: CSS }));
+    var r = h("div", { class: "t06w" });
+    el.appendChild(r);
+    return r;
+  }
+
+  // Step player shared by every figure with time in it. The state is one integer k = 0..o.max();
+  // o.draw(k, f) draws the picture (f < 1: on the way from k-1 to k), o.text(k) returns the html of the status box.
+  function player(ctx, r, o) {
+    var still = !!ctx.reducedMotion, k = still || o.full ? o.max() : 0, playing = false, timer = 0, raf = 0;
+    var pic = h("div"), box = h("div", { class: "t06-box", "aria-live": "polite" });
+    var bPlay = btn("Lejátszás", function () { touch(ctx); if (playing) pause(); else play(); });
+    var bBack = btn("Vissza", function () { touch(ctx); pause(); go(k - 1); });
+    var bNext = btn("Tovább", function () { touch(ctx); pause(); go(k + 1, true); });
+    var bReset = btn("Elölről", function () { touch(ctx); pause(); go(0); });
+    r.appendChild(pic);
+    r.appendChild(h("div", { class: "t06-g t06-g2" }, [bPlay, bNext, bBack, bReset]));
+    r.appendChild(box);
+    function endTween() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+    function go(to, anim) {
+      endTween();
+      k = Math.max(0, Math.min(o.max(), to));
+      if (o.before) o.before(k);
+      box.innerHTML = nb(o.text(k));
+      bBack.disabled = k === 0;
+      bNext.disabled = k === o.max();
+      if (o.after) o.after(k);
+      if (!anim || still || !o.ms || k === 0) { pic.innerHTML = o.draw(k, 1); return; }
+      var t0 = null;
+      pic.innerHTML = o.draw(k, 0);
+      raf = requestAnimationFrame(function frame(ts) {
+        if (t0 === null) t0 = ts;
+        var f = Math.min(1, (ts - t0) / o.ms);
+        pic.innerHTML = o.draw(k, f);
+        raf = f < 1 ? requestAnimationFrame(frame) : 0;
       });
     }
-    if (parent) parent.appendChild(n);
-    return n;
-  }
-  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
-
-  var CSS = [
-    ".t06-w{color:var(--text);font-size:15px;line-height:1.45;max-width:100%}",
-    ".t06-w *{box-sizing:border-box}",
-    ".t06-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}",
-    ".t06-btn{min-height:44px;min-width:44px;padding:6px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;touch-action:manipulation}",
-    ".t06-btn.t06-pri{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}",
-    ".t06-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-    ".t06-fld{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);flex:1 1 130px;min-width:0}",
-    ".t06-fld input,.t06-fld select{min-height:44px;font:inherit;font-size:15px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px 8px;width:100%;max-width:100%}",
-    ".t06-fld input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--accent)}",
-    ".t06-svgbox{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:6px;margin:8px 0;overflow:hidden}",
-    ".t06-svg{display:block;width:100%;height:auto}",
-    ".t06-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:8px 0}",
-    ".t06-stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}",
-    ".t06-stat b{display:block;font-size:16px;color:var(--text);font-variant-numeric:tabular-nums}",
-    ".t06-note{font-size:13px;color:var(--muted);margin:6px 0;overflow-wrap:anywhere}",
-    ".t06-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
-    ".t06-msg{padding:8px 10px;border-radius:8px;border:1px solid var(--border);border-left:4px solid var(--accent);background:var(--surface);margin:8px 0;overflow-wrap:anywhere}",
-    ".t06-msg.good{border-left-color:var(--good)}.t06-msg.bad{border-left-color:var(--bad)}.t06-msg.warn{border-left-color:var(--warn)}",
-    ".t06-cells{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;align-items:center}",
-    ".t06-cell{min-width:36px;padding:2px 4px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:11px;color:var(--muted)}",
-    ".t06-cell b{display:block;font-size:16px;color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace}",
-    ".t06-cell.cur{box-shadow:0 0 0 2px var(--accent) inset;border-color:var(--accent)}",
-    ".t06-cell.good{border-color:var(--good);box-shadow:0 0 0 1px var(--good) inset}",
-    ".t06-cell.bad{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad) inset}",
-    ".t06-cell.warn{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn) inset}",
-    ".t06-cell.gone{opacity:.35}",
-    ".t06-arrow{font-size:18px;color:var(--muted);padding:0 2px}",
-    ".t06-lbl{font-size:13px;color:var(--muted);margin:4px 0 0}"
-  ].join("");
-  function styleEl() { return el("style", { text: CSS }); }
-
-  /* Simple rAF player with Play/Pause state */
-  function makePlayer(tick, onState) {
-    var raf = 0, last = 0, playing = false;
-    function loop(ts) {
-      if (!playing) return;
-      var dt = last ? (ts - last) / 1000 : 0;
-      last = ts;
-      if (tick(Math.min(dt, 0.1)) === false) { stop(); return; }
-      raf = requestAnimationFrame(loop);
+    function pause() { playing = false; clearTimeout(timer); timer = 0; bPlay.textContent = "Lejátszás"; press(bPlay, false); }
+    function play() {
+      if (k >= o.max()) go(0);
+      playing = true; bPlay.textContent = "Szünet"; press(bPlay, true);
+      timer = setTimeout(tick, 350);
     }
-    function play() { if (playing) return; playing = true; last = 0; raf = requestAnimationFrame(loop); onState(true); }
-    function stop() { playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; onState(false); }
-    return { play: play, pause: stop, playing: function () { return playing; } };
-  }
-
-  function controls(handlers) {
-    var playBtn = el("button", { type: "button", class: "t06-btn t06-pri", text: "\u25B6 Lejátszás" });
-    var stepBtn = el("button", { type: "button", class: "t06-btn", text: "Lépés \u23ED" });
-    var resetBtn = el("button", { type: "button", class: "t06-btn", text: "\u21BA Visszaállítás" });
-    playBtn.addEventListener("click", handlers.toggle);
-    stepBtn.addEventListener("click", handlers.step);
-    resetBtn.addEventListener("click", handlers.reset);
-    var row = el("div", { class: "t06-row" }, [playBtn, stepBtn, resetBtn].concat(handlers.extra || []));
+    function tick() {
+      go(k + 1, true);
+      if (k >= o.max()) pause(); else timer = setTimeout(tick, o.every);
+    }
+    go(k);
     return {
-      row: row,
-      setPlaying: function (p) {
-        playBtn.textContent = p ? "\u23F8 Szünet" : "\u25B6 Lejátszás";
-        playBtn.setAttribute("aria-pressed", p ? "true" : "false");
-      }
+      restart: function () { pause(); go(0); },
+      showAll: function () { pause(); go(o.max()); },
+      redraw: function () { go(k); },
+      at: function () { return k; },
+      stop: function () { clearTimeout(timer); endTween(); }
     };
   }
 
-  function selectField(label, options, value) {
-    var s = el("select", { "aria-label": label });
-    options.forEach(function (o) {
-      var opt = el("option", { value: String(o[0]), text: o[1] });
-      if (String(o[0]) === String(value)) opt.selected = true;
-      s.appendChild(opt);
-    });
-    return { wrap: el("label", { class: "t06-fld" }, [label, s]), input: s };
+  // ---------------------------------------------------------------- SVG string helpers
+  var B = "font-weight:700;", MUT = "fill:var(--muted);";
+  function T(x, y, s, st, anchor) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" style="font-size:13px;fill:var(--text);pointer-events:none;' + (st || "") + '">' + s + "</text>"; }
+  function L(pts, col, w, extra) { return '<polyline points="' + pts + '" style="fill:none;stroke:' + (col || "var(--text)") + ";stroke-width:" + (w || 2) + ";stroke-linejoin:round;" + (extra || "") + '"/>'; }
+  function R(x, y, w, hh, col, fill, rx, sw) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (rx === undefined ? 8 : rx) + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--muted)") + ";stroke-width:" + (sw || 2) + '"/>'; }
+  function DOT(x, y, col) { return '<circle cx="' + x + '" cy="' + y + '" r="4" style="fill:' + (col || "var(--text)") + '"/>'; }
+  function HEAD(x, y, d, col) { // arrowhead with its tip at x, y; d: r l u d
+    var p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d];
+    return '<polygon points="' + x + "," + y + " " + (x + p[0]) + "," + (y + p[1]) + " " + (x + p[2]) + "," + (y + p[3]) + '" style="fill:' + (col || "var(--text)") + '"/>';
   }
-  function stat(label) {
-    var b = el("b", { text: "–" });
-    var box = el("div", { class: "t06-stat" }, [label, b]);
-    return { box: box, set: function (t) { b.textContent = t; } };
+  function svg(hh, label, inner) { return '<svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>"; }
+  function fig(s, cap) { return '<div style="margin:14px 0">' + s + '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p></div>"; }
+  function table(head, rows) {
+    var c = ' style="padding:6px 5px;font-size:.84rem"';
+    return ("<table><thead><tr>" + head.map(function (x) { return "<th" + c + ">" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>").replace(/~/g, "\u00ad");
+  }
+  var OK = "var(--good)", BAD = "var(--bad)", ACC = "var(--accent)", BW = B + "fill:var(--surface);";
+  var COL = { START: "var(--sig3)", D: "var(--sig1)", P: "var(--sig4)", STOP: "var(--sig2)", idle: "var(--muted)" };
+  function CELL(x, y, w, hh, v, col, full) { // one bit; full: solid, otherwise outlined; v "" draws an empty place
+    return R(x + 0.8, y + 0.8, w - 1.6, hh - 1.6, v === "" ? "var(--border)" : col, v === "" ? "var(--bg)" : full ? col : "var(--surface)", 2, 1.5) +
+      (v === "" ? "" : T(x + w / 2, y + hh / 2 + 4.6, v, full ? BW : B + "fill:" + col + ";"));
+  }
+  function LAMP(x, y, on, s, col) { // a flag: filled circle = on
+    return '<circle cx="' + x + '" cy="' + y + '" r="6" style="fill:' + (on ? col || OK : "var(--bg)") + ";stroke:" + (on ? col || OK : "var(--muted)") + ';stroke-width:2"/>' + T(x + 12, y + 4.6, s, on ? B : MUT, "start");
+  }
+  // Signal line. lv: list of [level, width in slots]
+  function WAVE(lv, x0, u, yH, yL, col, w) {
+    var x = x0, p = [], last = null;
+    lv.forEach(function (q) {
+      var y = q[0] ? yH : yL;
+      if (y !== last) p.push(x.toFixed(1) + "," + y);
+      x += q[1] * u; p.push(x.toFixed(1) + "," + y); last = y;
+    });
+    return L(p.join(" "), col, w || 2.5);
+  }
+  function lsb(v) { var a = []; for (var i = 0; i < 8; i++) a.push(v >> i & 1); return a; } // line order: D0 first
+  function ones(v) { return lsb(v).reduce(function (a, b) { return a + b; }, 0); }
+  function VL(x, y1, y2, col, w, extra) { return L(x.toFixed(1) + "," + y1 + " " + x.toFixed(1) + "," + y2, col, w, extra); }
+  var A = 65; // "A" = 01000001
+
+  // ---------------------------------------------------------------- figure: parallel versus serial (alap)
+  function drawRace(k, f) {
+    var bits = lsb(A), s = "", i, y, x, CW = 17, end = f >= 1, t = k ? k - 1 + f : 0;
+    s += T(6, 18, "Párhuzamos: 8 adatvezeték", B, "start") + T(6, 218, "Soros: 1 adatvezeték", B, "start");
+    s += T(23, 37, "adó", MUT) + T(317, 37, "vevő", MUT) + T(74, 236, "adó", MUT) + T(266, 236, "vevő", MUT);
+    for (i = 0; i < 8; i++) {
+      y = 43 + i * 19;
+      s += L("40," + (y + 9.5) + " 291," + (y + 9.5), "var(--muted)", 1.5) + HEAD(300, y + 9.5, "r", "var(--muted)");
+      s += CELL(6, y, 34, 19, k === 0 ? "D" + i : "", COL.D, true) + CELL(300, y, 34, 19, k > 1 || (k === 1 && end) ? "D" + i : "", COL.D, true);
+      if (k === 1 && !end) s += CELL(6 + 294 * f, y, 34, 19, "D" + i, COL.D, true);
+    }
+    s += L("142,255 189,255", "var(--muted)", 1.5) + HEAD(198, 255, "r", "var(--muted)");
+    for (i = 7; i >= 0; i--) {
+      x = 6 + (7 - i) * CW;
+      s += CELL(x, 242, CW, 26, i >= k ? i : "", COL.STOP, true) + CELL(x + 192, 242, CW, 26, i < k - 1 || (i === k - 1 && end) ? i : "", COL.STOP, true);
+    }
+    if (k && !end) s += CELL(6 + (8 - k) * CW + 192 * f, 242, CW, 26, k - 1, COL.STOP, true);
+    s += R(6, 284, 328, 20, "var(--border)", "var(--bg)", 4, 1.5) + '<rect x="6" y="284" width="' + (41 * t).toFixed(1) + '" height="20" rx="4" style="fill:var(--accent);opacity:.55"/>';
+    for (i = 1; i < 8; i++) s += L((6 + 41 * i) + ",284 " + (6 + 41 * i) + ",304", "var(--border)", 1);
+    s += T(6, 320, "0", MUT, "start") + T(47, 320, "1 µs", k ? B : MUT) + T(334, 320, "8 µs", k === 8 ? B : MUT, "end");
+    return svg(326, "Egy bájt átvitele: párhuzamosan mind a nyolc bit az első mikroszekundumban átér, sorosan bitenként, nyolc mikroszekundum alatt", s);
+  }
+  function raceWidget(el, ctx) {
+    var r = root(el), pl = player(ctx, r, {
+      max: function () { return 8; }, ms: 800, every: 1150, draw: drawRace,
+      text: function (k) {
+        if (!k) return "<p><strong>Indulás:</strong> ugyanaz a bájt vár mindkét adónál. A bitek neve D0, D1 … D7; a soros sorban csak a sorszámuk látszik.</p>";
+        return "<p><strong>" + k + " µs:</strong> " + (k === 1 ? "párhuzamosan <strong>mind a nyolc bit átért</strong>, sorosan még csak az első, a D0." : k < 8 ? "sorosan " + k + " bit ért át." : "sorosan is átért a teljes bájt.") + "</p>" +
+          (k === 8 ? '<p class="t06-ok">Ugyanaz a bájt: párhuzamosan 1 µs, sorosan 8 µs.</p>' : k > 1 ? "<p>A párhuzamos bájt az 1. µs vége óta kész.</p>" : "");
+      }
+    });
+    return function () { pl.stop(); };
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Static SVG string helpers (for section html)                        */
-  /* ------------------------------------------------------------------ */
-  function SVG(w, h, label, body) {
-    return '<svg viewBox="0 0 ' + w + " " + h + '" width="100%" role="img" aria-label="' + label +
-      '" style="display:block;max-width:100%;height:auto;font-family:inherit;background:var(--bg);border:1px solid var(--border);border-radius:10px">' +
-      body + "</svg>";
+  // ---------------------------------------------------------------- figure: common clock versus own clock (alap)
+  function figClocks() {
+    var b = lsb(A), x0 = 62, u = 26, s = "", i, x, ck = [[0, 0.5]];
+    s += T(4, 16, "Szinkron: közös órajel", B, "start");
+    for (i = 0; i < 8; i++) ck.push([1, 0.5], [0, 0.5]);
+    s += T(4, 47, "órajel", B + "fill:var(--sig4);", "start") + T(4, 87, "adat", B + "fill:var(--sig1);", "start");
+    s += WAVE(ck, x0, u, 32, 52, "var(--sig4)") + WAVE(b.map(function (v) { return [v, 1]; }), x0, u, 72, 92, "var(--sig1)");
+    for (i = 0; i < 8; i++) {
+      x = x0 + (i + 0.5) * u;
+      s += VL(x, 55, 96, OK, 1.2, "stroke-dasharray:3 3;") + DOT(x, b[i] ? 72 : 92, OK) + T(x, 110, b[i], B);
+    }
+    s += T(4, 146, "Aszinkron: nincs órajelvezeték", B, "start") + T(4, 187, "adat", B + "fill:var(--sig1);", "start");
+    s += WAVE([[1, 0.4], [0, 1]].concat(b.map(function (v) { return [v, 1]; }), [[1, 0.8]]), 38, u, 172, 192, "var(--sig1)");
+    x = 38 + 0.4 * u;
+    s += T(x + u / 2, 164, "START", B + "fill:var(--sig3);");
+    for (i = 0; i < 8; i++) s += DOT(x + (i + 1.5) * u, b[i] ? 172 : 192, OK) + T(x + (i + 1.5) * u, 210, b[i], B);
+    s += T(170, 230, "a vevő a saját óráját nézi", B + "fill:var(--good);");
+    return svg(238, "Felül szinkron átvitel órajellel és adattal, alul aszinkron átvitel egyetlen adatvezetékkel és START bittel", s);
   }
-  function ARROWDEF(id, color) {
-    return '<defs><marker id="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:' + (color || "var(--text)") + '"/></marker></defs>';
-  }
-  function T(x, y, t, o) {
-    o = o || {};
-    return '<text x="' + x + '" y="' + y + '" text-anchor="' + (o.anchor || "middle") + '" dominant-baseline="middle" style="fill:' +
-      (o.color || "var(--text)") + ";font-size:" + (o.size || 13) + "px;font-weight:" + (o.weight || "400") +
-      (o.italic ? ";font-style:italic" : "") + '">' + t + "</text>";
-  }
-  function L(x1, y1, x2, y2, o) {
-    o = o || {};
-    return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" style="stroke:' + (o.color || "var(--text)") +
-      ";stroke-width:" + (o.w || 1.5) + (o.dash ? ";stroke-dasharray:" + o.dash : "") + '"' +
-      (o.arrow ? ' marker-end="url(#' + o.arrow + ')"' : "") + "/>";
-  }
-  function PATH(d, o) {
-    o = o || {};
-    return '<path d="' + d + '" style="fill:none;stroke:' + (o.color || "var(--text)") + ";stroke-width:" + (o.w || 2) +
-      (o.dash ? ";stroke-dasharray:" + o.dash : "") + ';stroke-linejoin:round"' + (o.arrow ? ' marker-end="url(#' + o.arrow + ')"' : "") + "/>";
-  }
-  function BOX(x, y, w, h, lines, o) {
-    o = o || {};
-    var s = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" style="fill:' + (o.fill || "var(--surface)") +
-      ";stroke:" + (o.stroke || "var(--text)") + ";stroke-width:1.5" + (o.dash ? ";stroke-dasharray:" + o.dash : "") + '"/>';
-    var n = lines.length, lh = o.lh || 15, y0 = y + h / 2 - ((n - 1) * lh) / 2;
-    lines.forEach(function (t, i) {
-      s += T(x + w / 2, y0 + i * lh, t, { size: i === 0 ? (o.size || 13) : (o.size2 || 11), weight: i === 0 || o.uniform ? "600" : "400", color: i === 0 || o.uniform ? "var(--text)" : "var(--muted)" });
+
+  // ---------------------------------------------------------------- figure: connecting two devices
+  var PINS = ["TX", "RX", "GND"], PY = [66, 124, 182], WC = ["var(--sig1)", "var(--sig2)", "var(--muted)"], GOOD = [1, 0, 2];
+  function drawLink(w, sel, det) { // w[left pin] = right pin or -1
+    var s = R(6, 14, 92, 200) + R(242, 14, 92, 200) + T(52, 36, "1. eszköz", B) + T(288, 36, "2. eszköz", B);
+    w.forEach(function (j, i) {
+      if (j < 0) return;
+      var ok = GOOD[i] === j, y1 = PY[i], y2 = PY[j], c = !ok ? BAD : i === 0 ? WC[0] : i === 1 ? WC[1] : WC[2], d = Math.sqrt(144 * 144 + (y2 - y1) * (y2 - y1)), ux = 144 / d, uy = (y2 - y1) / d;
+      var ax = ok && i === 1 ? 98 + 7 * ux : 98, ay = ok && i === 1 ? y1 + 7 * uy : y1, bx = ok && i === 0 ? 242 - 7 * ux : 242, by = ok && i === 0 ? y2 - 7 * uy : y2;
+      s += L(ax.toFixed(1) + "," + ay.toFixed(1) + " " + bx.toFixed(1) + "," + by.toFixed(1), c, 3, ok ? "" : "stroke-dasharray:6 5;");
+      if (ok && i === 0) s += HEADA(242, y2, 144, y2 - y1, c);
+      if (ok && i === 1) s += HEADA(98, y1, -144, y1 - y2, c);
     });
+    [0, 1].forEach(function (side) {
+      PINS.forEach(function (p, i) {
+        var x = side ? 242 : 98, on = sel && sel[0] === side && sel[1] === i, m = side ? "start" : "end", tx = side ? x + 10 : x - 10;
+        s += '<g data-p="' + side + i + '"><rect x="' + (side ? 242 : 6) + '" y="' + (PY[i] - 29) + '" width="92" height="58" rx="6" style="fill:' + (on ? ACC : "transparent") + (on ? ";opacity:.25" : "") + '"/>';
+        s += '<circle cx="' + x + '" cy="' + PY[i] + '" r="' + (on ? 6 : 4) + '" style="fill:' + (on ? ACC : "var(--text)") + '"/>' + T(tx, PY[i] + 5, p, B, m) + "</g>";
+        if (det && i < 2) s += T(side ? 328 : 12, PY[i] + 5, i ? "vesz" : "ad", MUT, side ? "end" : "start");
+      });
+    });
+    return svg(220, "Két eszköz TX, RX és GND lábbal" + (w.join() === GOOD.join() ? "; TX és RX keresztben, a GND közös" : ""), s);
+  }
+  function HEADA(x, y, dx, dy, col) { // arrowhead along any direction
+    var a = Math.atan2(dy, dx);
+    function p(d) { return (x - 11 * Math.cos(a + d)).toFixed(1) + "," + (y - 11 * Math.sin(a + d)).toFixed(1); }
+    return '<polygon points="' + x + "," + y + " " + p(0.45) + " " + p(-0.45) + '" style="fill:' + col + '"/>';
+  }
+  function linkText(w, sel) {
+    var a = [], n = 0, one = w[0] === 1, two = w[1] === 0, gnd = w[2] === 2, all = one && two && gnd;
+    w.forEach(function (j, i) {
+      if (j < 0) return;
+      n++;
+      if (GOOD[i] === j) return;
+      if (i === j) a.push(i === 0 ? "TX és TX: két kimenet hajtja ugyanazt a vezetéket, és egyik sem jut el egy RX-hez." : "RX és RX: mindkettő csak figyel, senki sem küld rajta.");
+      else a.push("A GND-re nem szabad " + (i === 0 || j === 0 ? "TX-et" : "RX-et") + " kötni: a GND nem jelvezeték.");
+    });
+    a = a.filter(function (x, i) { return a.indexOf(x) === i; });
+    var s = sel ? "<p><strong>Kiválasztva:</strong> " + (sel[0] ? "a 2." : "az 1.") + " eszköz " + PINS[sel[1]] + " lába. Most koppints a másik eszköz egyik lábára.</p>" : "";
+    if (!n) return s + "<p>Még nincs vezeték. Kösd össze a két eszközt!</p>";
+    if (all) return s + '<p class="t06-ok">Jó a bekötés.</p><p>Mindkét TX a másik eszköz RX lábára megy, és a GND közös. Mindkét irányban mehet adat.</p>';
+    if (a.length) s += '<p class="t06-no">Hibás vezeték:</p><p>' + a.join("</p><p>") + "</p>";
+    else if (!gnd) s += '<p class="t06-no">Hiányzik a közös GND.</p><p>A vevő a feszültséget a saját GND-jéhez méri. Közös GND nélkül nincs közös viszonyítási pont, ezért az átvitel nem megbízható.</p>';
+    if (gnd && !a.length) s += one || two ? "<p><strong>Csak az egyik irány működik:</strong> " + (one ? "az 1. eszköz küldhet a 2.-nak, de választ nem kaphat." : "a 2. eszköz küldhet az 1.-nek, de választ nem kaphat.") + "</p>" : "<p>A GND közös, de adatvezeték még nincs.</p>";
     return s;
   }
-  /* levels: [{v:0|1, w:units}] -> path d */
-  function wavePath(levels, x0, u, yH, yL) {
-    var x = x0, d = "", prevY = null;
-    levels.forEach(function (s) {
-      var y = s.v ? yH : yL;
-      if (prevY === null) d += "M" + x + "," + y;
-      else if (y !== prevY) d += " L" + x + "," + y;
-      x += s.w * u;
-      d += " L" + x + "," + y;
-      prevY = y;
-    });
-    return d;
-  }
-  function frameLevels(bits, idleBefore, idleAfter, stopW) {
-    var lv = [{ v: 1, w: idleBefore }, { v: 0, w: 1 }];
-    bits.forEach(function (b) { lv.push({ v: b, w: 1 }); });
-    lv.push({ v: 1, w: stopW || 1 });
-    if (idleAfter) lv.push({ v: 1, w: idleAfter });
-    return lv;
-  }
-  var BITS_A = [1, 0, 0, 0, 0, 0, 1, 0]; // 'A' = 0x41, LSB first
-
-  /* ---- Figure: sync vs async ---- */
-  function svgSyncAsync() {
-    var b = "";
-    b += T(10, 16, "Szinkron (pl. SPI): külön órajel-vezeték", { anchor: "start", weight: "600" });
-    var x0 = 70, u = 44, dataBits = [1, 0, 1, 1, 0, 0, 1, 0];
-    b += T(10, 46, "CLK", { anchor: "start", color: "var(--sig2)", weight: "600" });
-    b += T(10, 86, "DATA", { anchor: "start", color: "var(--sig1)", weight: "600" });
-    var clk = "M" + x0 + ",56";
-    for (var i = 0; i < 8; i++) {
-      var xs = x0 + i * u;
-      clk += " L" + (xs + u / 2) + ",56 L" + (xs + u / 2) + ",36 L" + (xs + u) + ",36 L" + (xs + u) + ",56";
-      b += L(xs + u / 2, 36, xs + u / 2, 100, { color: "var(--sig3)", w: 1, dash: "3 3" });
-      b += T(xs + u / 2, 110, String(dataBits[i]), { size: 12, color: "var(--muted)" });
-    }
-    b += PATH(clk, { color: "var(--sig2)" });
-    var lv = dataBits.map(function (v) { return { v: v, w: 1 }; });
-    b += PATH(wavePath(lv, x0, u, 74, 96), { color: "var(--sig1)", w: 2.5 });
-    b += T(232, 126, "a vevő az órajel élén (itt: felfutó él) mintavételez", { size: 12, color: "var(--sig3)" });
-
-    b += L(8, 140, 452, 140, { color: "var(--border)", w: 1 });
-    b += T(10, 158, "Aszinkron (UART): nincs órajel, START/STOP keret", { anchor: "start", weight: "600" });
-    b += T(10, 192, "TX→RX", { anchor: "start", color: "var(--sig1)", weight: "600", size: 12 });
-    var ux = 64, uu = 32;
-    var alv = frameLevels(BITS_A, 1, 0.6);
-    b += PATH(wavePath(alv, ux, uu, 178, 206), { color: "var(--sig1)", w: 2.5 });
-    var labels = ["ST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "SP"];
-    for (var k = 0; k < 10; k++) {
-      var cx = ux + (1 + k + 0.5) * uu;
-      b += T(cx, 222, labels[k], { size: 11, color: "var(--muted)" });
-      b += '<circle cx="' + cx + '" cy="236" r="3.5" style="fill:var(--sig4)"/>';
-      b += L(ux + (1 + k) * uu, 172, ux + (1 + k) * uu, 212, { color: "var(--border)", w: 1, dash: "2 3" });
-    }
-    b += T(ux + uu, 170, "↓ lefutó él: szinkronizál", { size: 11, anchor: "start", color: "var(--sig2)" });
-    b += T(232, 254, "● a vevő saját órájával, a bitek közepén mintavételez", { size: 12, color: "var(--sig4)" });
-    return SVG(460, 266, "Szinkron és aszinkron soros átvitel idődiagramja", b);
-  }
-
-  /* ---- Figure: UART block diagram ---- */
-  function svgUartBlock() {
-    var a = "t06m-ub", b = ARROWDEF(a);
-    b += BOX(8, 20, 64, 276, ["CPU /", "adat-", "busz"], { lh: 16, size: 13, size2: 13, uniform: true });
-    b += BOX(92, 30, 128, 46, ["TX adatregiszter", "(TDR / THR, FIFO)"]);
-    b += BOX(240, 30, 150, 46, ["TX léptetőregiszter", "(PISO) + paritásgen."]);
-    b += L(72, 53, 90, 53, { arrow: a });
-    b += L(220, 53, 238, 53, { arrow: a });
-    b += L(390, 53, 428, 53, { arrow: a, color: "var(--sig1)", w: 2.5 });
-    b += T(445, 53, "TX", { weight: "700", color: "var(--sig1)" });
-
-    b += BOX(92, 112, 298, 46, ["Baud-generátor", "f_clk ÷ osztó → mintavételi ütem (pl. 16 × baud)"], { fill: "var(--bg)" });
-    b += L(315, 112, 315, 78, { arrow: a, dash: "4 3" });
-    b += L(315, 158, 315, 192, { arrow: a, dash: "4 3" });
-
-    b += BOX(92, 194, 92, 46, ["RX adatreg.", "(RDR / RBR)"]);
-    b += BOX(196, 194, 92, 46, ["RX léptető-", "reg. (SIPO)"]);
-    b += BOX(300, 194, 104, 46, ["Mintavevő,", "start-detektor"]);
-    b += L(440, 217, 406, 217, { arrow: a, color: "var(--sig2)", w: 2.5 });
-    b += T(445, 232, "RX", { weight: "700", color: "var(--sig2)" });
-    b += L(300, 217, 290, 217, { arrow: a });
-    b += L(196, 217, 186, 217, { arrow: a });
-    b += L(92, 217, 74, 217, { arrow: a });
-
-    b += BOX(92, 256, 312, 40, ["Vezérlő- és státuszregiszterek", "jelzők: TXE, TC, RXNE, FE, PE, ORE · megszakítás"], { fill: "var(--bg)", dash: "5 3" });
-    b += L(92, 286, 74, 286, { arrow: a });
-    b += L(74, 266, 90, 266, { arrow: a });
-    return SVG(460, 306, "Az UART blokkvázlata: adó, vevő, baud-generátor, regiszterek", b);
-  }
-
-  /* ---- Figure: two devices cross-connected ---- */
-  function svgConnect() {
-    var a1 = "t06m-c1", a2 = "t06m-c2";
-    var b = ARROWDEF(a1, "var(--sig1)") + ARROWDEF(a2, "var(--sig2)");
-    b += BOX(10, 20, 120, 210, ["„A” eszköz", "pl. mikrovezérlő"], { lh: 16 });
-    b += BOX(330, 20, 120, 210, ["„B” eszköz", "pl. USB–UART átalakító"], { lh: 16 });
-    // pins A
-    var pinsA = [["TX", 60], ["RX", 100], ["GND", 150], ["RTS", 186], ["CTS", 214]];
-    var pinsB = [["RX", 60], ["TX", 100], ["GND", 150], ["CTS", 186], ["RTS", 214]];
-    pinsA.forEach(function (p) { b += T(124, p[1], p[0], { anchor: "end", size: 12, weight: "600" }); });
-    pinsB.forEach(function (p) { b += T(336, p[1], p[0], { anchor: "start", size: 12, weight: "600" }); });
-    b += L(130, 60, 326, 60, { color: "var(--sig1)", w: 2.5, arrow: a1 });
-    b += L(330, 100, 134, 100, { color: "var(--sig2)", w: 2.5, arrow: a2 });
-    b += T(230, 50, "A.TX → B.RX", { size: 12, color: "var(--sig1)" });
-    b += T(230, 112, "B.TX → A.RX", { size: 12, color: "var(--sig2)" });
-    b += L(130, 150, 330, 150, { color: "var(--muted)", w: 2.5 });
-    b += T(230, 140, "közös GND (referencia)", { size: 12, color: "var(--muted)" });
-    b += L(130, 186, 326, 186, { color: "var(--sig3)", w: 1.5, dash: "5 4", arrow: "t06m-c3" });
-    b += L(330, 214, 134, 214, { color: "var(--sig3)", w: 1.5, dash: "5 4", arrow: "t06m-c3" });
-    b += ARROWDEF("t06m-c3", "var(--sig3)");
-    b += T(230, 200, "opcionális HW folyamvezérlés", { size: 11, color: "var(--sig3)" });
-    b += T(230, 248, "Keresztkötés: mindkét eszköz a saját TX lábán ad, RX lábán vesz.", { size: 12, color: "var(--muted)" });
-    return SVG(460, 262, "Két UART eszköz összekötése: TX-RX keresztkötés és közös föld", b);
-  }
-
-  /* ---- Figure: transmitter block diagram ---- */
-  function svgTxBlock() {
-    var a = "t06m-tx", b = ARROWDEF(a);
-    b += T(10, 22, "adatbusz", { anchor: "start", size: 12, color: "var(--muted)" });
-    b += L(10, 34, 96, 34, { arrow: a });
-    b += BOX(98, 14, 200, 40, ["TX adatregiszter (TDR/THR)", "CPU/DMA írja · üres → TXE=1"]);
-    b += L(198, 54, 198, 72, { arrow: a });
-    b += T(204, 63, "betöltés (load)", { anchor: "start", size: 11, color: "var(--muted)" });
-    for (var i = 0; i < 8; i++) {
-      var x = 98 + i * 25;
-      b += '<rect x="' + x + '" y="74" width="25" height="34" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>';
-      b += T(x + 12.5, 91, "D" + (7 - i), { size: 11, weight: "600" });
-    }
-    b += T(206, 121, "PISO: D0 lép ki először", { size: 11, color: "var(--muted)" });
-    b += L(298, 91, 326, 91, { arrow: a });
-    b += BOX(150, 134, 150, 30, ["Paritásgenerátor (XOR)"], { size: 12 });
-    b += L(300, 149, 326, 149, { arrow: a });
-    b += '<path d="M328,40 L388,58 L388,150 L328,168 Z" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>';
-    b += T(358, 64, "0 START", { size: 10 });
-    b += T(358, 91, "adatbit", { size: 10 });
-    b += T(358, 120, "paritás", { size: 10 });
-    b += T(358, 146, "1 STOP/idle", { size: 10 });
-    b += T(358, 30, "kimeneti választó", { size: 10, color: "var(--muted)" });
-    b += L(388, 104, 430, 104, { arrow: a, color: "var(--sig1)", w: 2.5 });
-    b += T(446, 104, "TX", { weight: "700", color: "var(--sig1)" });
-    b += BOX(98, 190, 352, 48, ["Vezérlő állapotgép + bitszámláló", "IDLE → START → ADAT ×N → (PARITÁS) → STOP → IDLE"], { fill: "var(--bg)", lh: 17 });
-    b += L(118, 190, 118, 110, { arrow: a, dash: "4 3" });
-    b += T(124, 178, "léptet", { anchor: "start", size: 10, color: "var(--muted)" });
-    b += L(370, 190, 370, 165, { arrow: a, dash: "4 3" });
-    b += T(376, 180, "választ", { anchor: "start", size: 10, color: "var(--muted)" });
-    b += BOX(98, 256, 352, 36, ["Baud-generátor: f_clk ÷ osztó → 16× ütem → ÷16 → bitütem"], { fill: "var(--bg)", size: 12 });
-    b += L(274, 256, 274, 240, { arrow: a });
-    return SVG(460, 302, "UART adóegység blokkvázlata", b);
-  }
-
-  /* ---- Figure: transmitter timing diagram ---- */
-  function svgTxTiming() {
-    var x0 = 92, u = 29, b = "";
-    var rows = [["bitütem", 24], ["CPU ír TDR", 54], ["TXE", 84], ["TX", 124], ["TC", 164], ["állapot", 194]];
-    rows.forEach(function (r) { b += T(6, r[1], r[0], { anchor: "start", size: 11, weight: "600", color: "var(--muted)" }); });
-    // bit clock ticks at boundaries 1..11
-    for (var i = 1; i <= 11; i++) {
-      var x = x0 + i * u;
-      b += L(x, 32, x, 16, { color: "var(--sig3)", w: 2 });
-      b += L(x, 16, x, 200, { color: "var(--border)", w: 1, dash: "2 4" });
-    }
-    b += L(x0, 32, x0 + 12 * u, 32, { color: "var(--sig3)", w: 1 });
-    // CPU write pulse at 0.5
-    b += PATH("M" + x0 + ",62 L" + (x0 + 0.5 * u) + ",62 L" + (x0 + 0.5 * u) + ",46 L" + (x0 + 0.75 * u) + ",46 L" + (x0 + 0.75 * u) + ",62 L" + (x0 + 12 * u) + ",62", { color: "var(--sig4)" });
-    // TXE: high, low at write (0.5), high at 1 (moved to shift register)
-    b += PATH("M" + x0 + ",76 L" + (x0 + 0.5 * u) + ",76 L" + (x0 + 0.5 * u) + ",92 L" + (x0 + 1 * u) + ",92 L" + (x0 + 1 * u) + ",76 L" + (x0 + 12 * u) + ",76", { color: "var(--sig2)" });
-    // TX frame: idle 1, start at 1..2, data 2..10, stop 10..11, idle
-    var lv = frameLevels(BITS_A, 1, 1);
-    b += PATH(wavePath(lv, x0, u, 112, 136), { color: "var(--sig1)", w: 2.5 });
-    var labs = ["ST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "SP"];
-    labs.forEach(function (t, k) { b += T(x0 + (1.5 + k) * u, 146, t, { size: 10, color: "var(--muted)" }); });
-    // TC: high initially, low from 1, high at 11
-    b += PATH("M" + x0 + ",156 L" + (x0 + u) + ",156 L" + (x0 + u) + ",172 L" + (x0 + 11 * u) + ",172 L" + (x0 + 11 * u) + ",156 L" + (x0 + 12 * u) + ",156", { color: "var(--sig2)" });
-    // states
-    var st = [["IDLE", 0, 1], ["START", 1, 2], ["ADAT (8 bit)", 2, 10], ["STOP", 10, 11], ["IDLE", 11, 12]];
-    st.forEach(function (s) {
-      b += '<rect x="' + (x0 + s[1] * u + 1) + '" y="186" width="' + ((s[2] - s[1]) * u - 2) + '" height="18" rx="3" style="fill:var(--surface);stroke:var(--border)"/>';
-      b += T(x0 + ((s[1] + s[2]) / 2) * u, 195, s[0], { size: 10 });
-    });
-    b += T(230, 220, "Példa: „A” = 0x41, 8N1 · TXE = 1: az adatregiszter újra írható", { size: 11, color: "var(--muted)" });
-    b += T(230, 236, "TC = 1: az utolsó STOP bit is kiment, nincs több adat", { size: 11, color: "var(--muted)" });
-    return SVG(460, 248, "UART adó idődiagramja: bitütem, TDR-írás, TXE, TX vonal, TC, állapotok", b);
-  }
-
-  /* ---- Figure: receiver timing (static) ---- */
-  function svgRxTiming() {
-    var x0 = 92, u = 29, b = "", i;
-    var rows = [["RX", 24], ["RXNE", 79], ["SW olvas RDR", 106]];
-    rows.forEach(function (r) { b += T(6, r[1], r[0], { anchor: "start", size: 11, weight: "600", color: "var(--muted)" }); });
-    for (i = 1; i <= 11; i++) b += L(x0 + i * u, 12, x0 + i * u, 114, { color: "var(--border)", w: 1, dash: "2 4" });
-    // RX frame 'A' 8N1: idle 0..1, START 1..2, D0..D7 2..10, STOP 10..11, idle
-    b += PATH(wavePath(frameLevels(BITS_A, 1, 1), x0, u, 14, 34), { color: "var(--sig1)", w: 2.5 });
-    var labs = ["ST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "SP"];
-    var lv = [0].concat(BITS_A, [1]);
-    labs.forEach(function (t, k) {
-      var xm = x0 + (1.5 + k) * u;
-      b += T(xm, 45, t, { size: 10, color: "var(--muted)" });
-      b += '<circle cx="' + xm + '" cy="' + (lv[k] ? 14 : 34) + '" r="3.5" style="fill:var(--sig3);stroke:var(--bg);stroke-width:1"/>';
-    });
-    b += T(x0 + 1.5 * u, 56, "8. tick", { size: 9, color: "var(--sig3)" });
-    b += T(x0 + 5.5 * u, 56, "● = minta a bitközépen (16 tickenként)", { size: 9, color: "var(--sig3)" });
-    // STOP sample: RXNE rises, FE/PE evaluated; SW read clears RXNE
-    var xs = x0 + 10.5 * u, xr = x0 + 11.45 * u, xr2 = x0 + 11.7 * u;
-    b += L(xs, 14, xs, 38, { color: "var(--sig2)", w: 1, dash: "3 3" }) + L(xs, 51, xs, 114, { color: "var(--sig2)", w: 1, dash: "3 3" });
-    b += PATH("M" + x0 + ",86 L" + xs + ",86 L" + xs + ",72 L" + xr2 + ",72 L" + xr2 + ",86 L" + (x0 + 12 * u) + ",86", { color: "var(--sig2)" });
-    b += T(xs - 4, 77, "STOP-minta: RXNE = 1, FE/PE kiértékelése", { anchor: "end", size: 9, color: "var(--sig2)" });
-    b += PATH("M" + x0 + ",112 L" + xr + ",112 L" + xr + ",100 L" + xr2 + ",100 L" + xr2 + ",112 L" + (x0 + 12 * u) + ",112", { color: "var(--sig4)" });
-    b += T(xr - 4, 106, "szoftver kiolvassa az adatregisztert → RXNE = 0", { anchor: "end", size: 9, color: "var(--sig4)" });
-    b += L(6, 124, 454, 124, { color: "var(--border)", w: 1 });
-    // Zoom: START bit with 16x ticks, t = -2 .. 26
-    var z0 = 92, ut = 12.4, zx = function (t) { return z0 + (t + 2) * ut; };
-    b += T(6, 136, "A START bit nagyítva (1 bitidő = 16 tick):", { anchor: "start", size: 11, weight: "600", color: "var(--muted)" });
-    b += T(6, 158, "RX", { anchor: "start", size: 11, weight: "600", color: "var(--muted)" });
-    b += T(6, 186, "16× tick", { anchor: "start", size: 11, weight: "600", color: "var(--muted)" });
-    b += T(6, 199, "számláló", { anchor: "start", size: 11, weight: "600", color: "var(--muted)" });
-    b += PATH(wavePath([{ v: 1, w: 2 }, { v: 0, w: 16 }, { v: 1, w: 10 }], z0, ut, 148, 168), { color: "var(--sig1)", w: 2.5 });
-    for (var t = -2; t <= 26; t++) {
-      var big = t % 8 === 0;
-      b += L(zx(t), big ? 178 : 182, zx(t), 190, { color: "var(--sig3)", w: big ? 1.5 : 1 });
-      if (t >= 0 && t % 4 === 0) b += T(zx(t), 200, String(t % 16), { size: 9, color: "var(--muted)" });
-    }
-    b += L(zx(-2), 190, zx(26), 190, { color: "var(--sig3)", w: 1 });
-    b += L(zx(8), 144, zx(8), 190, { color: "var(--sig3)", w: 1, dash: "3 3" });
-    b += L(zx(24), 144, zx(24), 190, { color: "var(--sig3)", w: 1, dash: "3 3" });
-    b += '<circle cx="' + zx(8) + '" cy="168" r="4" style="fill:var(--sig3);stroke:var(--bg);stroke-width:1"/>';
-    b += '<circle cx="' + zx(24) + '" cy="148" r="4" style="fill:var(--sig3);stroke:var(--bg);stroke-width:1"/>';
-    b += T(zx(8), 214, "8. tick: START-ellenőrzés – még 0 → érvényes START", { size: 9, color: "var(--text)" });
-    b += T(z0 - 86, 230, "lefutó él → számláló = 0", { anchor: "start", size: 9, color: "var(--text)" });
-    b += T(454, 230, "+16 tick: D0 közepe → minta", { anchor: "end", size: 9, color: "var(--text)" });
-    return SVG(460, 240, "UART vevő idődiagramja: RX vonal mintavételi pontokkal, RXNE, adatregiszter kiolvasása, a START bit 16-szoros tickjei", b);
-  }
-
-  /* ---- Figure: receiver block diagram ---- */
-  function svgRxBlock() {
-    var a = "t06m-rx", b = ARROWDEF(a);
-    b += T(450, 18, "RX", { anchor: "end", weight: "700", color: "var(--sig2)" });
-    b += L(450, 44, 432, 44, { arrow: a, color: "var(--sig2)", w: 2.5 });
-    b += BOX(346, 22, 84, 44, ["Szinkroni-", "záló (2 FF)"]);
-    b += L(346, 44, 330, 44, { arrow: a });
-    b += BOX(222, 22, 106, 44, ["Mintavevő", "16×, 3-mintás dönt."]);
-    b += L(222, 44, 206, 44, { arrow: a });
-    b += BOX(100, 22, 104, 44, ["Vételi lépt.-", "reg. (SIPO)"]);
-    b += L(100, 44, 84, 44, { arrow: a });
-    b += BOX(8, 22, 74, 44, ["RX adat-", "reg. (RDR)"]);
-    b += L(45, 22, 45, 6, { arrow: a });
-    b += T(54, 10, "→ adatbusz", { anchor: "start", size: 10, color: "var(--muted)" });
-
-    b += BOX(100, 92, 330, 58, ["Vezérlő FSM: startbit-detektálás", "lefutó él + ellenőrzés a bit közepén,", "tick-számláló 0–15, bitszámláló"], { fill: "var(--bg)", lh: 15, size: 12, size2: 11 });
-    b += L(275, 66, 275, 90, { arrow: a, dash: "4 3" });
-    b += L(150, 92, 150, 68, { arrow: a, dash: "4 3" });
-    b += T(156, 82, "léptet a bitközépen", { anchor: "start", size: 10, color: "var(--muted)" });
-    b += BOX(250, 172, 180, 40, ["Baud-generátor", "16 × baud mintavételi ütem"], { fill: "var(--bg)" });
-    b += L(340, 172, 340, 152, { arrow: a, dash: "4 3" });
-    b += BOX(8, 172, 226, 40, ["Paritás- és STOP-ellenőrző", "PE ha paritás ≠; FE ha STOP = 0"]);
-    b += BOX(8, 230, 422, 34, ["Státusz: RXNE, PE, FE, ORE → megszakítás"], { fill: "var(--bg)", dash: "5 3", size: 12 });
-    b += L(120, 212, 120, 228, { arrow: a });
-    return SVG(460, 274, "UART vevőegység blokkvázlata", b);
-  }
-
-  /* ---- Figure: physical levels (context) ---- */
-  function svgLevels() {
-    var x0 = 92, u = 30, b = "";
-    var lv = frameLevels(BITS_A, 1, 0.8);
-    b += T(10, 14, "TTL/CMOS szintű UART (pl. 3,3 V-os MCU)", { anchor: "start", weight: "600", size: 12 });
-    b += T(86, 34, "3,3 V", { anchor: "end", size: 11, color: "var(--muted)" });
-    b += T(86, 70, "0 V", { anchor: "end", size: 11, color: "var(--muted)" });
-    b += L(x0, 70, 448, 70, { color: "var(--border)", w: 1 });
-    b += PATH(wavePath(lv, x0, u, 34, 70), { color: "var(--sig1)", w: 2.5 });
-    b += T(x0 + 15, 26, "idle = 1 = magas", { anchor: "start", size: 10, color: "var(--muted)" });
-
-    b += T(10, 104, "RS-232 vonalon, szintillesztő után – invertált", { anchor: "start", weight: "600", size: 12 });
-    // y: +12V -> 120, 0 -> 160, -12V -> 200 ; band ±3V = 150..170
-    b += '<rect x="' + x0 + '" y="150" width="' + (448 - x0) + '" height="20" style="fill:var(--warn);opacity:.18"/>';
-    b += T(86, 120, "+12 V", { anchor: "end", size: 11, color: "var(--muted)" });
-    b += T(86, 160, "0 V", { anchor: "end", size: 11, color: "var(--muted)" });
-    b += T(86, 200, "−12 V", { anchor: "end", size: 11, color: "var(--muted)" });
-    b += L(x0, 160, 448, 160, { color: "var(--border)", w: 1, dash: "3 3" });
-    b += PATH(wavePath(lv, x0, u, 200, 120), { color: "var(--sig2)", w: 2.5 });
-    b += T(x0 + 15, 210, "idle = mark = 1 = negatív", { anchor: "start", size: 10, color: "var(--muted)" });
-    b += T(230, 230, "Sárga sáv: −3…+3 V, átmeneti (nem definiált) tartomány.", { size: 11, color: "var(--warn)" });
-    b += T(230, 246, "Ugyanaz a keret („A”, 8N1): azonos logikai tartalom, más szint és polaritás.", { size: 11, color: "var(--muted)" });
-    return SVG(460, 258, "Jelszintek: TTL szintű UART és RS-232 összehasonlítása", b);
-  }
-
-  /* ================================================================== */
-  /* WIDGET 1: serial vs parallel                                        */
-  /* ================================================================== */
-  function serialParallelWidget(host, ctx) {
-    ctx = ctx || {};
-    var BYTES = [0x49, 0x6f, 0x54, 0x21, 0x2d, 0x55, 0x41, 0x52, 0x54, 0x21, 0x20, 0x3a];
-    var SKEW = [0, 0.04, 0.13, 0.02, 0.08, 0.17, 0.01, 0.10]; // per-line extra delay, in base clock periods
-    var D = 2, TEND = 12, XL = 84, XR = 396, LEN = XR - XL;
-    var st = { t: 0, f: 1 };
-    var touched = false;
-    function interact() { if (!touched && ctx.onInteract) { touched = true; } if (ctx.onInteract) ctx.onInteract(); }
-
-    host.appendChild(styleEl());
-    var wrap = el("div", { class: "t06-w" });
-    host.appendChild(wrap);
-
-    var svg = sv("svg", { viewBox: "0 0 460 252", class: "t06-svg", role: "img", "aria-label": "Párhuzamos és soros átvitel animációja" });
-    var box = el("div", { class: "t06-svgbox" });
-    box.appendChild(svg);
-
-    // static
-    sv("text", { x: 8, y: 14, style: "fill:var(--text);font-size:13px;font-weight:600", text: "Párhuzamos: 8 adatvezeték + órajel (strobe) + GND" }, svg);
-    sv("rect", { x: 6, y: 24, width: 46, height: 132, rx: 6, style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }, svg);
-    sv("rect", { x: 404, y: 24, width: 50, height: 132, rx: 6, style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }, svg);
-    sv("text", { x: 29, y: 92, "text-anchor": "middle", style: "fill:var(--text);font-size:12px", text: "Adó" }, svg);
-    sv("text", { x: 429, y: 92, "text-anchor": "middle", style: "fill:var(--text);font-size:12px", text: "Vevő" }, svg);
-    for (var i = 0; i < 9; i++) {
-      var y = 34 + i * 14;
-      sv("line", { x1: 52, y1: y, x2: 404, y2: y, style: "stroke:var(--border);stroke-width:1.5" }, svg);
-      sv("text", { x: 56, y: y + 4, style: "fill:" + (i === 8 ? "var(--sig3)" : "var(--muted)") + ";font-size:10px", text: i === 8 ? "CLK" : "D" + i }, svg);
-    }
-    sv("text", { x: 8, y: 180, style: "fill:var(--text);font-size:13px;font-weight:600", text: "Soros: 1 adatvezeték (+ GND), bitek egymás után" }, svg);
-    sv("rect", { x: 6, y: 192, width: 46, height: 40, rx: 6, style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }, svg);
-    sv("rect", { x: 404, y: 192, width: 50, height: 40, rx: 6, style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }, svg);
-    sv("text", { x: 29, y: 216, "text-anchor": "middle", style: "fill:var(--text);font-size:12px", text: "Adó" }, svg);
-    sv("text", { x: 429, y: 216, "text-anchor": "middle", style: "fill:var(--text);font-size:12px", text: "Vevő" }, svg);
-    sv("line", { x1: 52, y1: 212, x2: 404, y2: 212, style: "stroke:var(--border);stroke-width:1.5" }, svg);
-    sv("text", { x: 56, y: 208, style: "fill:var(--muted);font-size:10px", text: "TX" }, svg);
-    sv("text", { x: 230, y: 248, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "● = 1   ○ = 0   piros keret = a bit rossz órajelciklusba csúszott" }, svg);
-    var dyn = sv("g", {}, svg);
-
-    var info = el("div", { class: "t06-msg" });
-    var clkSel = selectField("Órajel-frekvencia (ugyanazzal az ns-ban mért elcsúszással)", [[1, "alap (1×)"], [2, "2×"], [4, "4×"]], 1);
-    clkSel.input.addEventListener("change", function () { st.f = Number(clkSel.input.value); interact(); render(); });
-
-    var player = makePlayer(function (dt) {
-      st.t += dt / 0.9;
-      if (st.t >= TEND) { st.t = TEND; render(); return false; }
-      render();
-    }, function (p) { ctl.setPlaying(p); });
-    var ctl = controls({
-      toggle: function () { interact(); if (player.playing()) player.pause(); else { if (st.t >= TEND) st.t = 0; player.play(); } },
-      step: function () { interact(); player.pause(); st.t = st.t >= TEND ? 0 : Math.min(TEND, Math.floor(st.t + 1e-9) + 1); render(); },
-      reset: function () { interact(); player.pause(); st.t = 0; render(); }
-    });
-    wrap.appendChild(box);
-    wrap.appendChild(ctl.row);
-    wrap.appendChild(el("div", { class: "t06-row" }, [clkSel.wrap]));
-    wrap.appendChild(info);
-    wrap.appendChild(el("p", { class: "t06-note", text: "Az idő ütemekben (órajel-periódusokban) telik; a vezetéken való végighaladás 2 ütem. A vevő a megérkezés után fél ütemmel mintavételez. Egyszerűsített modell: a soros vonal itt ugyanazzal az ütemmel megy, a valóságban jóval nagyobb órajellel hajtható." }));
-
-    function dot(x, y, v, bad, color) {
-      sv("circle", { cx: x, cy: y, r: 5, style: "fill:" + (v ? color : "var(--bg)") + ";stroke:" + (bad ? "var(--bad)" : color) + ";stroke-width:" + (bad ? 3 : 2) }, dyn);
-    }
-    function render() {
-      clear(dyn);
-      var t = st.t, f = st.f, anyBad = false, worst = 0, badLines = [];
-      SKEW.forEach(function (s, i) { var sp = s * f; if (sp > worst) worst = sp; if (sp >= 0.5) { anyBad = true; badLines.push("D" + i); } });
-      // parallel words
-      for (var k = 0; k < BYTES.length; k++) {
-        for (var i = 0; i < 9; i++) {
-          var sk = i < 8 ? SKEW[i] * f : 0;
-          var pos = (t - k - sk) / D;
-          if (pos < 0 || pos > 1) continue;
-          var y = 34 + i * 14;
-          if (i === 8) dot(XL + pos * LEN, y, 1, false, "var(--sig3)");
-          else dot(XL + pos * LEN, y, (BYTES[k] >> i) & 1, sk >= 0.5, "var(--sig1)");
-        }
+  function linkWidget(el, ctx) {
+    var r = root(el), w = [-1, -1, -1], sel = null, bs = [[], []];
+    var pic = h("div", { onclick: function (e) {
+      var g = e.target.closest ? e.target.closest("[data-p]") : null;
+      if (g) { var p = g.getAttribute("data-p"); tap(+p[0], +p[1]); }
+    } });
+    r.appendChild(pic);
+    var grid = h("div", { class: "t06-g t06-g2", role: "group", "aria-label": "Lábak" });
+    [0, 1, 2].forEach(function (i) { [0, 1].forEach(function (side) { var b = btn((side + 1) + ". eszköz " + PINS[i], function () { tap(side, i); }); bs[side].push(b); grid.appendChild(b); }); });
+    r.appendChild(grid);
+    var box = h("div", { class: "t06-box", "aria-live": "polite" });
+    r.appendChild(box);
+    r.appendChild(h("div", { class: "t06-g t06-g2" }, [
+      btn("Jó bekötés", function () { touch(ctx); w = GOOD.slice(); sel = null; draw(); }),
+      btn("Vezetékek törlése", function () { touch(ctx); w = [-1, -1, -1]; sel = null; draw(); })]));
+    r.appendChild(h("p", { class: "t06-note", text: "Egy láb a képen és a gombokkal is kiválasztható. Két összekötött lábra koppintva a vezeték eltűnik. Szaggatott piros vonal: hibás vezeték." }));
+    function tap(side, i) {
+      touch(ctx);
+      if (sel && sel[0] === side) sel = sel[1] === i ? null : [side, i];
+      else if (!sel) sel = [side, i];
+      else {
+        var a = side ? sel[1] : i, b = side ? i : sel[1];
+        if (w[a] === b) w[a] = -1;
+        else { w = w.map(function (x) { return x === b ? -1 : x; }); w[a] = b; }
+        sel = null;
       }
-      // serial bits
-      for (var j = 0; j <= TEND; j++) {
-        var p = (t - j) / D;
-        if (p < 0 || p > 1) continue;
-        var byte = BYTES[Math.floor(j / 8) % BYTES.length];
-        dot(XL + p * LEN, 212, (byte >> (j % 8)) & 1, false, "var(--sig2)");
-      }
-      var nP = Math.max(0, Math.floor(t - D - 0.5 + 1e-9) + 1);
-      var nS = Math.max(0, Math.floor(t - D - 0.5 + 1e-9) + 1);
-      var last = "";
-      if (nP > 0) {
-        var kk = nP - 1, rv = 0;
-        for (var b = 0; b < 8; b++) {
-          var src = SKEW[b] * f >= 0.5 ? kk - 1 : kk;
-          var bit = src >= 0 ? (BYTES[src] >> b) & 1 : 0;
-          rv |= bit << b;
-        }
-        last = " (utolsó: " + hex(rv, 2) + " " + charOf(rv) + (rv !== BYTES[kk] ? ", HIBÁS – küldött: " + hex(BYTES[kk], 2) : "") + ")";
-      }
-      clear(info);
-      info.className = "t06-msg " + (anyBad ? "bad" : "good");
-      info.appendChild(el("div", { text: "t = " + fmt(t, 1) + " ütem" }));
-      info.appendChild(el("div", { text: "Párhuzamos: " + nP + " bájt vett" + last }));
-      info.appendChild(el("div", { text: "Soros: " + nS + " bit vett = " + Math.floor(nS / 8) + " teljes bájt" }));
-      info.appendChild(el("div", { text: "Legnagyobb elcsúszás (skew): " + fmt(worst, 2) + " ütem" + (anyBad ? " ≥ 0,5 → " + badLines.join(", ") + " rossz ciklusban mintavételeződik: hibás vétel!" : " < 0,5 → a szó bitjei még egy ütemen belül érkeznek.") }));
+      draw();
     }
-    if (ctx.reducedMotion) st.t = TEND;
-    render();
-    return function cleanup() { player.pause(); };
+    function draw() {
+      pic.innerHTML = drawLink(w, sel);
+      bs.forEach(function (q, side) { q.forEach(function (b, i) { press(b, !!sel && sel[0] === side && sel[1] === i); }); });
+      box.innerHTML = nb(linkText(w, sel));
+    }
+    draw();
+    return function () {};
   }
 
-  /* ================================================================== */
-  /* WIDGET 2: UART frame builder / animated timing diagram              */
-  /* ================================================================== */
-  function frameWidget(host, ctx) {
-    ctx = ctx || {};
-    var st = { val: 0x41, n: 8, par: "N", stop: 1, baud: 9600, speed: 1.5, cur: 0 };
-    var fields = [], total = 0, info = null;
-    var U = 40, X0 = 8, YH = 34, YL = 90;
-    var cid = uid("clip");
-    function interact() { if (ctx.onInteract) ctx.onInteract(); }
-
-    host.appendChild(styleEl());
-    var wrap = el("div", { class: "t06-w" });
-    host.appendChild(wrap);
-
-    var inVal = el("input", { type: "text", value: "A", maxlength: "12", autocomplete: "off", spellcheck: "false", "aria-label": "Küldendő karakter vagy érték" });
-    var fVal = el("label", { class: "t06-fld" }, ["Karakter / érték (A, 0x41, 0b1000001, 65)", inVal]);
-    var sN = selectField("Adatbitek", [[5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9"]], 8);
-    var sP = selectField("Paritás", [["N", "nincs (N)"], ["E", "páros (E)"], ["O", "páratlan (O)"]], "N");
-    var sS = selectField("STOP bitek", [[1, "1"], [1.5, "1,5"], [2, "2"]], 1);
-    var sB = selectField("Baud rate", [[1200, "1200"], [2400, "2400"], [4800, "4800"], [9600, "9600"], [19200, "19 200"], [38400, "38 400"], [57600, "57 600"], [115200, "115 200"], [230400, "230 400"], [460800, "460 800"], [921600, "921 600"]], 9600);
-    var sV = selectField("Animáció (lassított)", [[0.6, "lassú"], [1.5, "normál"], [4, "gyors"]], 1.5);
-    var narrow = (host.clientWidth || window.innerWidth || 1000) < 560;
-    var sZ = selectField("Nézet", [[1, "teljes keret"], [2, "2× nagyítás"]], narrow ? 2 : 1);
-    st.zoom = narrow ? 2 : 1;
-    sZ.input.addEventListener("change", function () { st.zoom = Number(sZ.input.value); interact(); render(); });
-    wrap.appendChild(el("div", { class: "t06-row" }, [fVal, sN.wrap, sP.wrap]));
-    wrap.appendChild(el("div", { class: "t06-row" }, [sS.wrap, sB.wrap, sV.wrap, sZ.wrap]));
-
-    var valNote = el("p", { class: "t06-note t06-mono" });
-    wrap.appendChild(valNote);
-
-    var svg = sv("svg", { class: "t06-svg", role: "img", "aria-label": "UART adatkeret idődiagramja" });
-    var box = el("div", { class: "t06-svgbox" });
-    box.appendChild(svg);
-    wrap.appendChild(box);
-
-    var player = makePlayer(function (dt) {
-      st.cur += dt * st.speed;
-      if (st.cur >= total) { st.cur = total; render(); return false; }
-      render();
-    }, function (p) { ctl.setPlaying(p); });
-    var ctl = controls({
-      toggle: function () { interact(); if (player.playing()) player.pause(); else { if (st.cur >= total) st.cur = 0; player.play(); } },
-      step: function () {
-        interact(); player.pause();
-        if (st.cur >= total - 1e-9) { st.cur = 0; render(); return; }
-        for (var i = 0; i < fields.length; i++) { if (st.cur < fields[i].e - 1e-9) { st.cur = fields[i].e; break; } }
-        render();
-      },
-      reset: function () { interact(); player.pause(); st.cur = 0; render(); }
+  // ---------------------------------------------------------------- figure: the frame as a timing diagram
+  // o: v byte, par null | 0 | 1, stops, upto (slots shown) or undefined, marks, time, flags: list of 0 empty, 1 sent, 2 received
+  function drawFrame(o) {
+    var x0 = 22, u = 23.6, lead = 1.1, s = "", b = lsb(o.v), names = ["START"], lv = [0], i, x, y;
+    b.forEach(function (v, j) { names.push("D" + j); lv.push(v); });
+    if (o.par !== null) { names.push("P"); lv.push(o.par); }
+    for (i = 0; i < o.stops; i++) { names.push("STOP"); lv.push(1); }
+    var n = names.length, shown = o.upto === undefined ? n : o.upto, xs = x0 + lead * u, xe = xs + n * u, yv = 90;
+    names.forEach(function (q, j) {
+      x = xs + j * u;
+      var c = COL[q[0] === "D" ? "D" : q], on = j < shown;
+      s += '<rect x="' + x.toFixed(1) + '" y="36" width="' + u + '" height="40" style="fill:' + c + ";opacity:" + (on ? 0.16 : 0.05) + '"/>';
+      if (q === "START") s += T(x + u / 2, 15, q, B + "fill:" + c + ";");
+      else if (q === "STOP") { if (j === n - o.stops) s += T(x + u * o.stops / 2, 15, o.stops === 2 ? "2 STOP" : q, B + "fill:" + c + ";"); }
+      else s += T(x + u / 2, 31, q, B + "fill:" + c + ";");
+      if (on) s += T(x + u / 2, yv, lv[j], B);
     });
-    wrap.appendChild(ctl.row);
-
-    var status = el("div", { class: "t06-msg" });
-    wrap.appendChild(status);
-    wrap.appendChild(el("p", { class: "t06-lbl", text: "Adó léptetőregisztere (jobbra léptet, a jobb szélső bit kerül a TX vonalra):" }));
-    var sreg = el("div", { class: "t06-cells", "aria-live": "off" });
-    wrap.appendChild(sreg);
-    var parNote = el("p", { class: "t06-note" });
-    wrap.appendChild(parNote);
-
-    var sNot = stat("Jelölés"), sTb = stat("Bitidő T_bit = 1/baud"), sFb = stat("Keret hossza"), sFt = stat("Keretidő"),
-      sCps = stat("Max. karakter/s"), sUse = stat("Hasznos adatsebesség"), sEff = stat("Hatásfok");
-    wrap.appendChild(el("div", { class: "t06-stats" }, [sNot.box, sTb.box, sFb.box, sFt.box, sCps.box, sUse.box, sEff.box]));
-    wrap.appendChild(el("p", { class: "t06-note", text: "A hasznos adatsebesség folyamatos (szünet nélküli) adást feltételez: adatbitek / keretbitek × baud." }));
-
-    // svg element refs
-    var refs = {};
-
-    function compute() {
-      var mask = (1 << st.n) - 1, v = st.val & mask, bits = [], ones = 0;
-      for (var i = 0; i < st.n; i++) { var b = (v >> i) & 1; bits.push(b); ones += b; }
-      var p = st.par === "N" ? null : (st.par === "E" ? ones % 2 : 1 - (ones % 2));
-      fields = [{ k: "idle", lab: "", v: 1, w: 1.5 }, { k: "start", lab: "ST", v: 0, w: 1 }];
-      bits.forEach(function (b, i) { fields.push({ k: "data", i: i, lab: "D" + i, v: b, w: 1 }); });
-      if (p !== null) fields.push({ k: "par", lab: "P", v: p, w: 1 });
-      fields.push({ k: "stop", lab: "SP", v: 1, w: st.stop });
-      fields.push({ k: "idle", lab: "", v: 1, w: 1.5 });
-      var x = 0;
-      fields.forEach(function (f) { f.s = x; x += f.w; f.e = x; });
-      total = x;
-      info = { v: v, bits: bits, ones: ones, p: p, truncated: st.val > mask };
+    for (i = 0; i <= n; i++) s += VL(xs + i * u, 36, 76, "var(--muted)", 1, "stroke-dasharray:2 3;");
+    s += T(4, 47, "1", MUT, "start") + T(4, 77, "0", MUT, "start");
+    s += WAVE([[1, lead]].concat(lv.slice(0, shown).map(function (v) { return [v, 1]; }), shown === n ? [[1, (336 - xe) / u]] : []), x0, u, 42, 72, "var(--text)", 3);
+    if (o.marks) for (i = 0; i < n; i++) s += DOT((xs + (i + 0.5) * u).toFixed(1), lv[i] ? 42 : 72, OK);
+    y = 96;
+    if (o.time) {
+      x = xs + 2 * u;
+      s += VL(x, 95, 109, "var(--text)", 1.5) + VL(x + u, 95, 109, "var(--text)", 1.5) + L((x - 14) + ",102 " + (x - 8) + ",102", "var(--text)", 1.5) + HEAD(x, 102, "r") + L((x + u + 8) + ",102 " + (x + u + 14) + ",102", "var(--text)", 1.5) + HEAD(x + u, 102, "l") + T(x + u + 20, 107, "1 bitidő", B, "start");
+      y = 114;
     }
-
-    function build() {
-      compute();
-      clear(svg);
-      var W = X0 * 2 + total * U, H = 150;
-      refs.W = W; refs.H = H;
-      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-      var defs = sv("defs", {}, svg);
-      var cp = sv("clipPath", { id: cid }, defs);
-      refs.clip = sv("rect", { x: 0, y: 0, width: 0, height: H }, cp);
-      refs.hl = sv("rect", { x: 0, y: 20, width: 0, height: 80, rx: 4, style: "fill:var(--accent);opacity:.13" }, svg);
-      var first = fields[1].s, last = fields[fields.length - 2].e;
-      fields.forEach(function (f, i) {
-        if (i > 0 && f.s >= first - 1e-9 && f.s <= last + 1e-9) {
-          sv("line", { x1: X0 + f.s * U, y1: 22, x2: X0 + f.s * U, y2: 100, style: "stroke:var(--border);stroke-width:1;stroke-dasharray:3 3" }, svg);
-        }
-        if (f.lab) {
-          var col = f.k === "start" ? "var(--sig2)" : f.k === "stop" ? "var(--sig4)" : f.k === "par" ? "var(--sig3)" : "var(--text)";
-          sv("text", { x: X0 + (f.s + f.w / 2) * U, y: 16, "text-anchor": "middle", style: "fill:" + col + ";font-size:15px;font-weight:600", text: f.lab }, svg);
-          sv("text", { x: X0 + (f.s + f.w / 2) * U, y: 118, "text-anchor": "middle", style: "fill:var(--muted);font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace", text: String(f.v) }, svg);
-        }
-      });
-      sv("text", { x: X0 + 0.75 * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "nyugalmi" }, svg);
-      sv("text", { x: X0 + (total - 0.75) * U, y: 16, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: "nyugalmi" }, svg);
-      var d = wavePath(fields.map(function (f) { return { v: f.v, w: f.w }; }), X0, U, YH, YL);
-      sv("path", { d: d, style: "fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 4;opacity:.7" }, svg);
-      sv("path", { d: d, "clip-path": "url(#" + cid + ")", style: "fill:none;stroke:var(--sig1);stroke-width:4;stroke-linejoin:round" }, svg);
-      // frame span
-      var xa = X0 + first * U, xb = X0 + last * U;
-      sv("line", { x1: xa, y1: 130, x2: xb, y2: 130, style: "stroke:var(--accent);stroke-width:1.5" }, svg);
-      sv("line", { x1: xa, y1: 124, x2: xa, y2: 136, style: "stroke:var(--accent);stroke-width:1.5" }, svg);
-      sv("line", { x1: xb, y1: 124, x2: xb, y2: 136, style: "stroke:var(--accent);stroke-width:1.5" }, svg);
-      var fb = last - first;
-      sv("text", { x: (xa + xb) / 2, y: 146, "text-anchor": "middle", style: "fill:var(--accent);font-size:14px", text: "keret = " + fmt(fb, fb % 1 ? 1 : 0) + " bitidő = " + fmtTime(fb / st.baud) }, svg);
-      refs.cursor = sv("line", { x1: X0, y1: 22, x2: X0, y2: 104, style: "stroke:var(--accent);stroke-width:3" }, svg);
-
-      // value note
-      var v = info.v, n = st.n;
-      var lsbOrder = info.bits.join(" ");
-      valNote.textContent = (info.truncated ? "Figyelem: csak az alsó " + n + " bit kerül át! " : "") +
-        "Érték: " + hex(v, Math.ceil(n / 4)) + " = " + bin(v, n) + "₂ (MSB→LSB) " + charOf(v) +
-        " · a vonalon időrendben (LSB először): " + lsbOrder;
-      if (st.par === "N") parNote.textContent = "Nincs paritásbit.";
-      else parNote.textContent = "Egyesek száma az adatbitekben: " + info.ones + " → " + (st.par === "E" ? "páros" : "páratlan") +
-        " paritás: P = " + info.p + " (így az adatbitek + P egyeseinek száma " + (info.ones + info.p) + ", azaz " + ((info.ones + info.p) % 2 ? "páratlan" : "páros") + ").";
-
-      var Tb = 1 / st.baud, nb = 1 + n + (st.par === "N" ? 0 : 1) + st.stop;
-      sNot.set(n + st.par + (st.stop === 1.5 ? "1,5" : st.stop));
-      sTb.set(fmtTime(Tb));
-      sFb.set(fmt(nb, nb % 1 ? 1 : 0) + " bit (1+" + n + (st.par === "N" ? "" : "+1") + "+" + fmt(st.stop, st.stop % 1 ? 1 : 0) + ")");
-      sFt.set(fmtTime(nb * Tb));
-      sCps.set(fmt(st.baud / nb, 1) + " /s");
-      sUse.set(fmt(n * st.baud / nb, 1) + " bit/s");
-      sEff.set(fmt(100 * n / nb, 1) + " %");
-      render();
+    (o.flags || []).forEach(function (q) {
+      var up = [xs, xe, xe - u / 2][q], end = (336 - x0) / u, a;
+      s += T(x0, y + 14, ["adóregiszter üres", "küldés befejeződött", "vett bájt kész"][q], B, "start");
+      if (q === 0) a = [[1, 0.5], [0, lead - 0.5], [1, end - lead]];
+      else { var t = (up - x0) / u; a = [[0, t], [1, end - t]]; }
+      s += WAVE(a, x0, u, y + 21, y + 37, OK, 2.5) + VL(up, 95, y + 37, OK, 1, "stroke-dasharray:3 3;");
+      y += 40;
+    });
+    return svg(y + 4, "Idődiagram: nyugalmi 1, START 0, D0-tól D7-ig az adatbitek" + (o.par !== null ? ", paritásbit" : "") + ", STOP 1", s);
+  }
+  function charName(v) { return v === 32 ? "szóköz" : v > 32 && v < 127 ? "„" + String.fromCharCode(v) + "”" : "nincs hozzá látható karakter"; }
+  var FMT = [["8N1", null, 1], ["8E1", 0, 1], ["8O1", 1, 1], ["8N2", null, 2]];
+  function parity(v, odd) { return (ones(v) + odd) % 2; }
+  function frameWidget(el, ctx) {
+    var r = root(el), v = A, m = 0, pl = null, err = h("p", { class: "t06-no", role: "status" });
+    var iC = h("input", { type: "text", value: "A", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+    var iB = h("input", { type: "text", inputmode: "numeric", maxlength: 8, value: bin(A), autocomplete: "off", spellcheck: "false" });
+    function bad(i, x) { i.setAttribute("aria-invalid", x ? "true" : "false"); }
+    function put(x, from) {
+      v = x; bad(iC, false); bad(iB, false); err.textContent = "";
+      if (from !== iB) iB.value = bin(v);
+      if (from !== iC) iC.value = v >= 32 && v < 127 ? String.fromCharCode(v) : "";
+      touch(ctx); pl.showAll();
     }
-
-    function render() {
-      var cx = X0 + st.cur * U;
-      var vw = refs.W / (st.zoom || 1), vx = st.zoom > 1 ? Math.max(0, Math.min(refs.W - vw, cx - vw * 0.45)) : 0;
-      svg.setAttribute("viewBox", fmtN(vx) + " 0 " + fmtN(vw) + " " + refs.H);
-      refs.clip.setAttribute("width", Math.max(0, cx));
-      refs.cursor.setAttribute("x1", cx);
-      refs.cursor.setAttribute("x2", cx);
-      var f = fields[fields.length - 1];
-      for (var i = 0; i < fields.length; i++) { if (st.cur < fields[i].e - 1e-9) { f = fields[i]; break; } }
-      if (f.k === "idle") refs.hl.setAttribute("width", 0);
-      else { refs.hl.setAttribute("x", X0 + f.s * U); refs.hl.setAttribute("width", f.w * U); }
-      var Tb = 1 / st.baud, tRel = st.cur - fields[1].s;
-      var name = { idle: "nyugalmi szint (idle, logikai 1)", start: "START bit (mindig 0)", data: "adatbit D" + f.i, par: "paritásbit", stop: "STOP bit (mindig 1)" }[f.k];
-      clear(status);
-      status.appendChild(el("div", { text: "Aktuális: " + name + " · TX vonal = " + f.v }));
-      status.appendChild(el("div", { text: tRel < 0 ? "A keret még nem kezdődött (a vonal nyugalomban)." : "t = " + fmt(tRel, 2) + " · T_bit = " + fmtTime(tRel * Tb) + " a START lefutó élétől" }));
-      // shift register view
-      clear(sreg);
-      var s = 0;
-      if (f.k === "data") s = f.i;
-      else if (f.k === "par" || f.k === "stop" || (f.k === "idle" && st.cur > fields[1].s)) s = st.n;
-      for (var p = st.n - 1; p >= 0; p--) {
-        var idx = p + s, has = idx < st.n;
-        var c = el("div", { class: "t06-cell" + (has ? "" : " gone") + (has && p === 0 && f.k === "data" ? " cur" : "") }, [
-          has ? "D" + idx : "–", el("b", { text: has ? String(info.bits[idx]) : "·" })
-        ]);
-        sreg.appendChild(c);
+    iC.addEventListener("input", function () {
+      var t = iC.value.slice(-1), c = t ? t.charCodeAt(0) : 0;
+      if (iC.value.length > 1) iC.value = t;
+      if (c >= 32 && c < 127) { put(c, iC); return; }
+      bad(iC, true); err.textContent = "Egy ékezet nélküli betűt, számjegyet vagy írásjelet írj be. Az ábra addig az utolsó jó bájtot mutatja.";
+    });
+    iB.addEventListener("input", function () {
+      if (/^[01]{8}$/.test(iB.value)) { put(parseInt(iB.value, 2), iB); return; }
+      bad(iB, true); err.textContent = "Pontosan nyolc jegy kell, mindegyik 0 vagy 1. Az ábra addig az utolsó jó bájtot mutatja.";
+    });
+    r.appendChild(h("div", { class: "t06-g t06-g2" }, [h("label", {}, ["Karakter", iC]), h("label", {}, ["Bitek, D7 … D0", iB])]));
+    r.appendChild(err);
+    var row = h("div", { class: "t06-g t06-g4", role: "group", "aria-label": "Formátum" });
+    var bs = FMT.map(function (q, i) { var b = btn(q[0], function () { m = i; upd(); touch(ctx); pl.showAll(); }); row.appendChild(b); return b; });
+    r.appendChild(row);
+    function upd() { bs.forEach(function (b, i) { press(b, i === m); }); }
+    function par() { return FMT[m][1] === null ? null : parity(v, FMT[m][1]); }
+    function len() { return 9 + (FMT[m][1] === null ? 0 : 1) + FMT[m][2]; }
+    upd();
+    pl = player(ctx, r, {
+      full: true, max: len, ms: 0, every: 900,
+      draw: function (k) { return drawFrame({ v: v, par: par(), stops: FMT[m][2], upto: k }); },
+      text: function (k) {
+        var p = par(), n = len(), s;
+        if (k === 0) s = "<strong>Nyugalom:</strong> a vonal 1.";
+        else if (k === 1) s = "<strong>START:</strong> 0. Az 1 → 0 él jelzi a keret kezdetét.";
+        else if (k < 10) s = "<strong>D" + (k - 2) + ":</strong> " + lsb(v)[k - 2] + "." + (k === 2 ? " A legkisebb helyi értékű bit megy elöl." : k === 9 ? " Ez az utolsó adatbit." : "");
+        else if (p !== null && k === 10) s = "<strong>Paritásbit:</strong> " + p + ".";
+        else if (k < n) s = "<strong>1. STOP bit:</strong> 1.";
+        else s = "<strong>STOP:</strong> 1. A keret kész, " + n + " bit. Utána a vonal 1 marad, vagy rögtön jöhet a következő START.";
+        s = "<p>" + s + "</p><p>" + (v === 32 ? "Szóköz" : v > 32 && v < 127 ? "Karakter: " + charName(v).replace(/&/g, "&amp;").replace(/</g, "&lt;") : "Ehhez a bájthoz nem tartozik látható karakter") + '. Bájt: <span class="t06-mono">' + bin(v) + "</span></p>";
+        if (p === null) return s + "<p>Paritásbit nincs." + (FMT[m][2] === 2 ? " Két STOP bit van." : "") + "</p>";
+        return s + "<p>" + (FMT[m][1] ? "Páratlan" : "Páros") + " paritás: az adatban " + ones(v) + " darab egyes van, ezért a paritásbit " + p + ". Így az egyesek száma összesen " + (ones(v) + p) + ".</p>";
       }
-      sreg.appendChild(el("span", { class: "t06-arrow", text: "→ TX = " + f.v }));
-    }
-
-    inVal.addEventListener("input", function () {
-      var v = parseValue(inVal.value);
-      if (v === null) { valNote.textContent = "Adj meg egy karaktert, 0x.. hex, 0b.. bináris vagy 2–3 jegyű decimális értéket."; return; }
-      st.val = v; interact(); player.pause(); st.cur = ctx.reducedMotion ? 0 : 0; build();
     });
-    [[sN, "n"], [sP, "par"], [sS, "stop"], [sB, "baud"]].forEach(function (pair) {
-      pair[0].input.addEventListener("change", function () {
-        var raw = pair[0].input.value;
-        st[pair[1]] = pair[1] === "par" ? raw : Number(raw);
-        interact(); player.pause(); st.cur = 0; build();
-      });
-    });
-    sV.input.addEventListener("change", function () { st.speed = Number(sV.input.value); interact(); });
-
-    compute();
-    if (ctx.reducedMotion) st.cur = total;
-    build();
-    return function cleanup() { player.pause(); };
+    return function () { pl.stop(); };
   }
 
-  /* ================================================================== */
-  /* WIDGET 3: baud-generator / divisor calculator                       */
-  /* ================================================================== */
-  function baudCalcWidget(host, ctx) {
-    ctx = ctx || {};
-    host.appendChild(styleEl());
-    var wrap = el("div", { class: "t06-w" });
-    host.appendChild(wrap);
-    var sF = selectField("Órajel f_clk", [[1.8432e6, "1,8432 MHz"], [3.6864e6, "3,6864 MHz"], [7.3728e6, "7,3728 MHz"], [8e6, "8 MHz"], [11.0592e6, "11,0592 MHz"], [14.7456e6, "14,7456 MHz"], [16e6, "16 MHz"], [48e6, "48 MHz"], [72e6, "72 MHz"]], 16e6);
-    var sB = selectField("Kívánt baud", [[2400, "2400"], [9600, "9600"], [19200, "19 200"], [38400, "38 400"], [57600, "57 600"], [115200, "115 200"], [230400, "230 400"], [460800, "460 800"]], 115200);
-    var sO = selectField("Túlmintavételezés", [[16, "16×"], [8, "8×"]], 16);
-    wrap.appendChild(el("div", { class: "t06-row" }, [sF.wrap, sB.wrap, sO.wrap]));
-    var formula = el("p", { class: "t06-note t06-mono" });
-    wrap.appendChild(formula);
-    var a = stat("Pontos osztó"), b = stat("Egész osztó"), c = stat("Tényleges baud"), d = stat("Baud-hiba"), e = stat("Bitidő (tényleges)");
-    wrap.appendChild(el("div", { class: "t06-stats" }, [a.box, b.box, c.box, d.box, e.box]));
-    var svg = sv("svg", { viewBox: "0 0 400 70", class: "t06-svg", role: "img", "aria-label": "Baud-hiba skála" });
-    var sb = el("div", { class: "t06-svgbox" }); sb.appendChild(svg); wrap.appendChild(sb);
-    var msg = el("div", { class: "t06-msg" });
-    wrap.appendChild(msg);
-    wrap.appendChild(el("p", { class: "t06-note", text: "Feltételezés: a másik eszköz órája pontos. A két oldal hibája összeadódik; az elméleti határ (8N1, 16×, egyetlen bitközépi minta, ideális élek) kb. ±4,6 %, a gyakorlatban oldalanként ~±2 % alatt célszerű maradni." }));
-
-    var X = function (p) { return 200 + p * 30; }; // -6..+6 %
-    function zone(p1, p2, col, op) { sv("rect", { x: X(p1), y: 14, width: X(p2) - X(p1), height: 22, style: "fill:" + col + ";opacity:" + op }, svg); }
-    function draw(err) {
-      clear(svg);
-      zone(-6, -4.6, "var(--bad)", 0.35); zone(4.6, 6, "var(--bad)", 0.35);
-      zone(-4.6, -2, "var(--warn)", 0.3); zone(2, 4.6, "var(--warn)", 0.3);
-      zone(-2, 2, "var(--good)", 0.3);
-      [-6, -4, -2, 0, 2, 4, 6].forEach(function (p) {
-        sv("line", { x1: X(p), y1: 36, x2: X(p), y2: 42, style: "stroke:var(--muted)" }, svg);
-        sv("text", { x: X(p), y: 54, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: (p > 0 ? "+" : "") + p + "%" }, svg);
-      });
-      var ce = Math.max(-6, Math.min(6, err));
-      sv("path", { d: "M" + X(ce) + ",12 l-7,-10 l14,0 z", style: "fill:var(--text)" }, svg);
-      sv("line", { x1: X(ce), y1: 12, x2: X(ce), y2: 38, style: "stroke:var(--text);stroke-width:2.5" }, svg);
-      sv("text", { x: 200, y: 67, "text-anchor": "middle", style: "fill:var(--text);font-size:11px", text: "zöld ≤ 2 % · sárga ≤ 4,6 % · piros: hibás vétel valószínű" }, svg);
-    }
-    function update() {
-      var f = Number(sF.input.value), baud = Number(sB.input.value), os = Number(sO.input.value);
-      var exact = f / (os * baud), div = Math.max(1, Math.round(exact)), act = f / (os * div), err = (act / baud - 1) * 100;
-      formula.textContent = "osztó = f_clk / (" + os + " · baud) = " + fmt(f, 0) + " / (" + os + " · " + fmt(baud, 0) + ") = " + fmt(exact, 4) +
-        " → " + div + " · tényleges baud = f_clk / (" + os + " · " + div + ")";
-      a.set(fmt(exact, 4)); b.set(String(div) + (os === 16 ? "" : "")); c.set(fmt(act, 1) + " Bd");
-      d.set((err >= 0 ? "+" : "") + fmt(err, 2) + " %"); e.set(fmtTime(1 / act));
-      draw(err);
-      var ae = Math.abs(err);
-      msg.className = "t06-msg " + (ae <= 2 ? "good" : ae <= 4.6 ? "warn" : "bad");
-      msg.textContent = (ae < 0.005 ? "Pontos osztás: az órajel a (túlmintavételezés × baud) egész számú többszöröse („UART-barát” frekvencia)." :
-        ae <= 2 ? "Elfogadható eltérés (ökölszabály: ≤ ~2 %)." :
-        ae <= 4.6 ? "Határeset: csak akkor működhet, ha a másik oldal pontos – nem ajánlott." :
-        "Túl nagy hiba: keretezési hibák / hibás adat várható.") +
-        (exact < 1 ? " Az osztó < 1 lenne: ez a baud ennyi órajelből nem állítható elő." : "") +
-        " (16550: osztó a DLL/DLM regiszterbe; AVR: UBRR = osztó − 1.)";
-    }
-    [sF, sB, sO].forEach(function (s) { s.input.addEventListener("change", function () { if (ctx.onInteract) ctx.onInteract(); update(); }); });
-    update();
-    return function cleanup() {};
+  // ---------------------------------------------------------------- figure: the way of a byte (alap)
+  function figWay() {
+    var s = R(4, 24, 134, 176) + R(202, 24, 134, 176), c = "var(--sig1)";
+    s += T(71, 16, "1. eszköz küld", B) + T(269, 16, "2. eszköz fogad", B);
+    function reg(x, y, a) { return R(x, y, 118, 30, "var(--text)", "var(--bg)", 4, 1.5) + T(x + 59, y + 20, a, B); }
+    s += T(71, 44, "a program írja", MUT) + T(269, 44, "a program olvassa", MUT);
+    s += L("71,49 71,58", "var(--text)") + HEAD(71, 67, "d") + L("269,67 269,58", "var(--text)") + HEAD(269, 49, "u");
+    s += reg(12, 67, "adóregiszter") + reg(210, 67, "vevőregiszter") + reg(12, 151, "léptetőregiszter") + reg(210, 151, "léptetőregiszter");
+    [40, 71, 102].forEach(function (x) { s += L(x + ",97 " + x + ",142", c) + HEAD(x, 151, "d", c) + L((x + 198) + ",151 " + (x + 198) + ",106", c) + HEAD(x + 198, 97, "u", c); });
+    s += R(18, 112, 106, 20, "var(--surface)", "var(--surface)", 0, 1) + T(71, 127, "8 bit egyszerre", MUT) + R(216, 112, 106, 20, "var(--surface)", "var(--surface)", 0, 1) + T(269, 127, "8 bit egyszerre", MUT);
+    s += L("130,166 201,166", c, 3) + HEAD(210, 166, "r", c) + T(156, 158, "TX", B + "fill:var(--sig1);") + T(187, 158, "RX", B + "fill:var(--sig1);") + T(170, 186, "bitek", MUT) + T(170, 200, "egymás", MUT) + T(170, 214, "után", MUT);
+    return svg(220, "Blokkvázlat: adóregiszter, léptetőregiszter, vezeték, léptetőregiszter, vevőregiszter", s);
   }
 
-  /* ================================================================== */
-  /* WIDGET 4: receiver oversampling with baud mismatch                  */
-  /* ================================================================== */
-  function rxWidget(host, ctx) {
-    ctx = ctx || {};
-    var PH = 0.5;             // detection happens PH ticks after the real edge (0<PH<=1)
-    var TMIN = -0.75, TMAX = 11.5, U = 48, X0 = 30, YH = 32, YL = 80;
-    var st = { val: 0x55, err: 0, b2b: false, cur: TMIN };
-    var cid = uid("rxclip");
-    var m = null;
-    function interact() { if (ctx.onInteract) ctx.onInteract(); }
-    function xOf(t) { return X0 + (t - TMIN) * U; }
-
-    host.appendChild(styleEl());
-    var wrap = el("div", { class: "t06-w" });
-    host.appendChild(wrap);
-
-    var inVal = el("input", { type: "text", value: "U", maxlength: "10", autocomplete: "off", spellcheck: "false", "aria-label": "Küldött bájt" });
-    var fVal = el("label", { class: "t06-fld" }, ["Küldött bájt (8N1)", inVal]);
-    var rng = el("input", { type: "range", min: "-8", max: "8", step: "0.5", value: "0", "aria-label": "Vevő baud-eltérése százalékban" });
-    var rngLbl = el("span", { text: "" });
-    var fR = el("label", { class: "t06-fld", style: "flex:2 1 200px" }, [rngLbl, rng]);
-    var chk = el("input", { type: "checkbox", style: "width:22px;height:22px;min-height:0;accent-color:var(--accent)" });
-    var fC = el("label", { class: "t06-fld", style: "flex-direction:row;align-items:center;gap:8px;min-height:44px;flex:1 1 200px;color:var(--text)" }, [chk, "folyamatos adás (a következő START azonnal jön)"]);
-    wrap.appendChild(el("div", { class: "t06-row" }, [fVal, fR]));
-    var presets = [0, 3, 6, -5].map(function (p) {
-      return el("button", { type: "button", class: "t06-btn", text: (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p) + " %", onclick: function () { rng.value = String(p); onRange(); } });
+  // ---------------------------------------------------------------- figure: inside the UART
+  function REG(x, y, w, hh, a, col) { // block with one or two text lines
+    var t = [].concat(a), s = R(x, y, w, hh, col || "var(--text)", "var(--bg)", 5, 1.8);
+    t.forEach(function (q, i) { s += T(x + w / 2, y + hh / 2 + 4.6 + (i - (t.length - 1) / 2) * 15, q, t.length > 1 && q[0] === "(" ? MUT : B); });
+    return s;
+  }
+  function ARR(pts, d, col, w) { // arrow; the last point is the tip
+    var p = pts.split(" "), e = p[p.length - 1].split(","), q = { r: [-7, 0], l: [7, 0], u: [0, 7], d: [0, -7] }[d];
+    p[p.length - 1] = (+e[0] + q[0]) + "," + (+e[1] + q[1]);
+    return L(p.join(" "), col, w || 2) + HEAD(+e[0], +e[1], d, col);
+  }
+  var CT = "var(--sig1)", CR = "var(--sig2)", CK = "var(--sig4)";
+  function figInside() {
+    var s = R(6, 4, 328, 26, "var(--muted)", "var(--surface)", 4, 1.5) + T(170, 22, "adatbusz (a processzorhoz)", B);
+    s += R(4, 48, 104, 219, CT, "transparent", 8, 1.5) + R(232, 48, 104, 219, CR, "transparent", 8, 1.5);
+    s += T(12, 243, "adó-", B + "fill:" + CT + ";", "start") + T(12, 258, "egység", B + "fill:" + CT + ";", "start") + T(240, 243, "vevő-", B + "fill:" + CR + ";", "start") + T(240, 258, "egység", B + "fill:" + CR + ";", "start");
+    s += REG(12, 60, 88, 40, ["adó-", "regiszter"]) + REG(12, 126, 88, 40, ["léptető-", "regiszter"]) + REG(240, 60, 88, 40, ["vevő-", "regiszter"]) + REG(240, 126, 88, 40, ["léptető-", "regiszter"]) + REG(240, 192, 88, 36, ["mintavevő"]);
+    s += REG(122, 60, 96, 56, ["vezérlő- és", "állapot-", "regiszterek"]) + REG(122, 140, 96, 40, ["baud rate", "generátor"], CK);
+    s += ARR("56,30 56,60", "d", CT) + ARR("56,100 56,126", "d", CT) + ARR("84,166 84,284", "d", CT, 3) + T(84, 300, "TX", B + "fill:" + CT + ";");
+    s += ARR("312,284 312,228", "u", CR, 3) + T(312, 300, "RX", B + "fill:" + CR + ";") + ARR("284,192 284,166", "u", CR) + ARR("284,126 284,100", "u", CR) + ARR("284,60 284,30", "u", CR);
+    s += L("170,37 170,53", "var(--text)", 2) + HEAD(170, 30, "u") + HEAD(170, 60, "d");
+    s += ARR("122,150 100,150", "l", CK) + ARR("218,150 240,150", "r", CK) + ARR("218,170 228,170 228,210 240,210", "r", CK) + ARR("170,214 170,180", "u", CK) + T(170, 230, "rendszer-", MUT) + T(170, 245, "órajel", MUT);
+    return svg(306, "Az UART blokkvázlata: adóegység, vevőegység, baud rate generátor, vezérlő- és állapotregiszterek közös adatbuszon", s);
+  }
+  function figDirs() {
+    var s = "";
+    [["szimplex", "csak egy irány"], ["félduplex", "két irány, felváltva"], ["full-duplex", "két irány egyszerre"]].forEach(function (q, i) {
+      var y = 8 + i * 54;
+      s += T(4, y + 14, q[0], B, "start") + T(4, y + 31, q[1], MUT, "start") + R(160, y, 34, 34) + R(300, y, 34, 34) + T(177, y + 22, "1.", B) + T(317, y + 22, "2.", B);
+      if (i !== 1) s += ARR("194," + (y + (i ? 10 : 17)) + " 300," + (y + (i ? 10 : 17)), "r", CT, 2.5);
+      if (i === 2) s += ARR("300," + (y + 25) + " 194," + (y + 25), "l", CR, 2.5);
+      if (i === 1) s += L("201," + (y + 17) + " 293," + (y + 17), "var(--text)", 2.5) + HEAD(300, y + 17, "r") + HEAD(194, y + 17, "l");
     });
-    wrap.appendChild(el("div", { class: "t06-row" }, [el("span", { class: "t06-note", text: "Gyors beállítás:" })].concat(presets)));
-    var narrow = (host.clientWidth || window.innerWidth || 1000) < 560;
-    var sZ = selectField("Nézet", [[1, "teljes keret"], [2, "2× nagyítás"]], narrow ? 2 : 1);
-    st.zoom = narrow ? 2 : 1;
-    sZ.input.addEventListener("change", function () { st.zoom = Number(sZ.input.value); interact(); render(); });
-    wrap.appendChild(el("div", { class: "t06-row" }, [fC, sZ.wrap]));
-
-    var FULLW = X0 + (TMAX - TMIN) * U + 10;
-    var svg = sv("svg", { viewBox: "0 0 " + FULLW + " 140", class: "t06-svg", role: "img", "aria-label": "Vevő túlmintavételezés idődiagram" });
-    var box = el("div", { class: "t06-svgbox" }); box.appendChild(svg); wrap.appendChild(box);
-    wrap.appendChild(el("p", { class: "t06-note", text: "Fent: az adó által küldött jel (adási bitidő = 1 egység). Lent: a vevő 16×-os mintavételi ütemei; a hosszú, színes jelölés a mintavétel (8. tick, majd 16-onként). ● zöld: jó bitből vett minta · sárga: rossz bitből, de véletlenül azonos érték · piros: hibás érték." }));
-
-    var player = makePlayer(function (dt) {
-      st.cur += dt * 0.9;
-      var end = m.end;
-      if (st.cur >= end) { st.cur = end; render(); return false; }
-      render();
-    }, function (p) { ctl.setPlaying(p); });
-    var ctl = controls({
-      toggle: function () { interact(); if (player.playing()) player.pause(); else { if (st.cur >= m.end - 1e-9) st.cur = TMIN; player.play(); } },
-      step: function () {
-        interact(); player.pause();
-        if (st.cur >= m.end - 1e-9) { st.cur = TMIN; render(); return; }
-        var ev = [m.tdet].concat(m.samples.map(function (s) { return s.t; })).concat([m.end]);
-        for (var i = 0; i < ev.length; i++) { if (ev[i] > st.cur + 1e-9) { st.cur = ev[i]; break; } }
-        render();
-      },
-      reset: function () { interact(); player.pause(); st.cur = TMIN; render(); }
-    });
-    wrap.appendChild(ctl.row);
-    var status = el("div", { class: "t06-msg" });
-    wrap.appendChild(status);
-    var cells = el("div", { class: "t06-cells" });
-    wrap.appendChild(cells);
-    var verdict = el("div", { class: "t06-msg" });
-    wrap.appendChild(verdict);
-
-    function level(t) {
-      if (t < 0) return 1;
-      var b = Math.floor(t);
-      if (b === 0) return 0;
-      if (b <= 8) return (st.val >> (b - 1)) & 1;
-      if (b === 9) return 1;
-      if (!st.b2b) return 1;
-      var b2 = b - 10;
-      if (b2 === 0) return 0;
-      if (b2 <= 8) return (st.val >> (b2 - 1)) & 1;
-      return 1;
-    }
-    function bitName(idx) {
-      if (idx < 0) return "idle";
-      if (idx === 0) return "ST";
-      if (idx <= 8) return "D" + (idx - 1);
-      if (idx === 9) return "SP";
-      if (!st.b2b) return "idle";
-      if (idx === 10) return "köv. ST";
-      return "köv. D" + (idx - 11);
-    }
-    var names = ["ST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "SP"];
-    function model() {
-      var Trx = 1 / (1 + st.err / 100), tick = Trx / 16, tdet = PH * tick, samples = [];
-      for (var k = 0; k < 10; k++) {
-        var t = tdet + (8 + 16 * k) * tick;
-        var exp = k === 0 ? 0 : k === 9 ? 1 : (st.val >> (k - 1)) & 1;
-        samples.push({ k: k, t: t, idx: Math.floor(t), v: level(t), exp: exp });
-      }
-      return { Trx: Trx, tick: tick, tdet: tdet, samples: samples, end: Math.min(TMAX, samples[9].t + 0.35) };
-    }
-    var refs = {};
-    function build() {
-      m = model();
-      clear(svg);
-      var W = X0 + (TMAX - TMIN) * U + 10;
-      var defs = sv("defs", {}, svg);
-      var cp = sv("clipPath", { id: cid }, defs);
-      refs.clip = sv("rect", { x: 0, y: 0, width: 0, height: 140 }, cp);
-      // bit boundaries + labels
-      for (var b = 0; b <= 11; b++) {
-        sv("line", { x1: xOf(b), y1: 22, x2: xOf(b), y2: 88, style: "stroke:var(--border);stroke-width:1;stroke-dasharray:2 3" }, svg);
-        if (b <= 10 || st.b2b) {
-          var nm = b < 10 ? names[b] : (st.b2b ? (b === 10 ? "ST" : "D0") : "");
-          if (b >= 10 && !st.b2b) continue;
-          sv("text", { x: xOf(b + 0.5), y: 14, "text-anchor": "middle", style: "fill:" + (b >= 10 ? "var(--muted)" : b === 0 ? "var(--sig2)" : b === 9 ? "var(--sig4)" : "var(--text)") + ";font-size:14px;font-weight:600", text: nm }, svg);
-        }
-      }
-      if (!st.b2b) sv("text", { x: xOf(10.7), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "nyugalmi" }, svg);
-      sv("text", { x: xOf(-0.4), y: 14, "text-anchor": "middle", style: "fill:var(--muted);font-size:13px", text: "nyugalmi" }, svg);
-      // waveform
-      var lv = [], t0 = TMIN, edges = [];
-      for (var t = Math.ceil(TMIN); t <= Math.floor(TMAX); t++) edges.push(t);
-      var pts = [TMIN].concat(edges.filter(function (e) { return e > TMIN && e < TMAX; })).concat([TMAX]);
-      for (var i = 0; i < pts.length - 1; i++) lv.push({ v: level((pts[i] + pts[i + 1]) / 2), w: pts[i + 1] - pts[i] });
-      var d = wavePath(lv, xOf(TMIN), U, YH, YL);
-      sv("path", { d: d, style: "fill:none;stroke:var(--sig1);stroke-width:3;stroke-linejoin:round" }, svg);
-      // ticks (revealed by clip)
-      var g = sv("g", { "clip-path": "url(#" + cid + ")" }, svg);
-      sv("line", { x1: xOf(TMIN), y1: 104, x2: xOf(TMAX), y2: 104, style: "stroke:var(--muted);stroke-width:1" }, g);
-      var mMin = Math.ceil((TMIN - m.tdet) / m.tick), mMax = Math.floor((TMAX - m.tdet) / m.tick);
-      for (var mm = mMin; mm <= mMax; mm++) {
-        var tx = xOf(m.tdet + mm * m.tick), isS = mm >= 8 && (mm - 8) % 16 === 0 && mm <= 152, isD = mm === 0;
-        sv("line", { x1: tx, y1: isS || isD ? 94 : 100, x2: tx, y2: isS || isD ? 114 : 108, style: "stroke:" + (isS ? "var(--sig3)" : isD ? "var(--sig2)" : "var(--muted)") + ";stroke-width:" + (isS || isD ? 2.5 : 1) }, g);
-      }
-      sv("text", { x: xOf(m.tdet), y: 126, "text-anchor": "start", style: "fill:var(--sig2);font-size:11px", text: "él észlelve (tick 0)" }, g);
-      // samples
-      refs.samples = m.samples.map(function (s) {
-        var col = s.v !== s.exp ? "var(--bad)" : s.idx !== s.k ? "var(--warn)" : "var(--good)";
-        var gg = sv("g", { style: "display:none" }, svg);
-        var y = s.v ? YH : YL;
-        sv("line", { x1: xOf(s.t), y1: 94, x2: xOf(s.t), y2: y, style: "stroke:var(--sig3);stroke-width:1.5;stroke-dasharray:3 2" }, gg);
-        sv("circle", { cx: xOf(s.t), cy: y, r: 6, style: "fill:" + col + ";stroke:var(--bg);stroke-width:1.5" }, gg);
-        sv("text", { x: xOf(s.t), y: 136, "text-anchor": "middle", style: "fill:" + col + ";font-size:11px;font-weight:600", text: names[s.k] }, gg);
-        return gg;
-      });
-      refs.cursor = sv("line", { x1: 0, y1: 20, x2: 0, y2: 116, style: "stroke:var(--accent);stroke-width:2.5" }, svg);
-      render();
-    }
-    function render() {
-      var cx = xOf(st.cur);
-      var vw = FULLW / (st.zoom || 1), vx = st.zoom > 1 ? Math.max(0, Math.min(FULLW - vw, cx - vw * 0.45)) : 0;
-      svg.setAttribute("viewBox", fmtN(vx) + " 0 " + fmtN(vw) + " 140");
-      refs.clip.setAttribute("width", Math.max(0, cx));
-      refs.cursor.setAttribute("x1", cx); refs.cursor.setAttribute("x2", cx);
-      var shown = 0;
-      m.samples.forEach(function (s, i) { var vis = s.t <= st.cur + 1e-9; refs.samples[i].style.display = vis ? "" : "none"; if (vis) shown = i + 1; });
-      // status
-      clear(status);
-      var stateTxt;
-      if (st.cur < 0) stateTxt = "IDLE: a vevő 16× ütemmel figyeli az RX vonalat, lefutó élre vár.";
-      else if (st.cur < m.tdet) stateTxt = "A vonal 0-ra váltott – a következő ticknél észleli az élt.";
-      else if (shown === 0) stateTxt = "START észlelve: számlál 8 tickig, hogy a START bit közepén újra ellenőrizze (zajszűrés).";
-      else if (shown < 9) stateTxt = shown === 1 ? "START megerősítve (a bit közepén is 0). Innen 16 tickenként mintavételez." : names[shown - 1] + " mintavételezve és beléptetve. Következő minta 16 tick múlva.";
-      else if (shown === 9) stateTxt = "Az utolsó adatbit is megvan; következik a STOP bit ellenőrzése.";
-      else stateTxt = "STOP-minta kész → a bájt az RX adatregiszterbe kerül (RXNE). Az eszköz újra lefutó élre vár.";
-      var mticks = st.cur >= m.tdet ? Math.floor((st.cur - m.tdet) / m.tick + 1e-9) : null;
-      status.appendChild(el("div", { text: stateTxt }));
-      status.appendChild(el("div", { class: "t06-note", text: "Tick a START-észlelés óta: " + (mticks === null ? "–" : mticks) + " · vevő bitideje: " + fmt(m.Trx, 4) + " adási bitidő · 1 tick = " + fmt(m.Trx / 16, 4) }));
-      // cells
-      clear(cells);
-      cells.appendChild(el("span", { class: "t06-note", text: "Vett:" }));
-      m.samples.forEach(function (s, i) {
-        var vis = i < shown;
-        var cls = !vis ? "" : s.v !== s.exp ? " bad" : s.idx !== s.k ? " warn" : " good";
-        cells.appendChild(el("div", { class: "t06-cell" + cls, title: vis ? "minta a(z) " + bitName(s.idx) + " bitből" : "" }, [names[i], el("b", { text: vis ? String(s.v) : "?" }), vis ? el("span", { text: s.idx !== s.k ? bitName(s.idx) : "✓" }) : el("span", { text: "\u00a0" })]));
-      });
-      // verdict
-      clear(verdict);
-      var s9 = m.samples[9];
-      var delta = s9.t - 9.5;
-      if (shown < 10) {
-        verdict.className = "t06-msg";
-        verdict.appendChild(el("div", { text: "Előrejelzés: a STOP-minta a START éltől " + fmt(s9.t, 3) + " adási bitidőnél lesz (ideálisan 9,5-nél). Eltolódás: Δ = " + (delta >= 0 ? "+" : "") + fmt(delta, 3) + " bitidő; a határ |Δ| < 0,5." }));
-        return;
-      }
-      var rx = 0; for (var k = 1; k <= 8; k++) rx |= m.samples[k].v << (k - 1);
-      var FE = s9.v === 0, dataOk = rx === (st.val & 0xff), allIdx = m.samples.every(function (s) { return s.idx === s.k; });
-      var head = "Vett bájt: " + hex(rx, 2) + " " + charOf(rx) + " · küldött: " + hex(st.val & 0xff, 2) + " · STOP-minta eltolódása Δ = " + (delta >= 0 ? "+" : "") + fmt(delta, 3) + " bitidő.";
-      var txt, cls;
-      if (FE) { cls = "bad"; txt = "Keretezési hiba (framing error, FE): a STOP bit helyén 0-t mintavételezett (a minta a(z) " + bitName(s9.idx) + " bitre esett)." + (dataOk ? "" : " Ráadásul az adat is hibás."); }
-      else if (!dataOk) { cls = "bad"; txt = "Hibás adat, de a vevő NEM jelez keretezési hibát, mert a STOP-minta véletlenül 1-es szintre esett (" + bitName(s9.idx) + ") – rejtett hiba!"; }
-      else if (!allIdx) { cls = "warn"; txt = "Az adat most helyes, de a STOP-minta már nem a STOP bitre esett (hanem: " + bitName(s9.idx) + "). Csak szerencse: más adattal vagy folyamatos adásnál hiba lenne."; }
-      else { cls = "good"; txt = "Helyes vétel: minden minta a saját bitjébe esett. Tartalék a STOP-mintánál: " + fmt(0.5 - Math.abs(delta), 3) + " bitidő."; }
-      verdict.className = "t06-msg " + cls;
-      verdict.appendChild(el("div", { text: head }));
-      verdict.appendChild(el("div", { text: txt }));
-    }
-    function onRange() {
-      st.err = Number(rng.value);
-      rngLbl.textContent = "Vevő baud-eltérése: " + (st.err > 0 ? "+" : st.err < 0 ? "−" : "") + fmt(Math.abs(st.err), 1) + " %" + (st.err > 0 ? " (vevő gyorsabb)" : st.err < 0 ? " (vevő lassabb)" : " (pontos)");
-      interact(); player.pause(); st.cur = ctx.reducedMotion ? 99 : st.cur; build(); if (ctx.reducedMotion) { st.cur = m.end; render(); }
-    }
-    rng.addEventListener("input", onRange);
-    chk.addEventListener("change", function () { st.b2b = chk.checked; interact(); build(); if (st.cur > m.end) { st.cur = m.end; render(); } });
-    inVal.addEventListener("input", function () {
-      var v = parseValue(inVal.value);
-      if (v === null) return;
-      st.val = v & 0xff; interact(); build();
-    });
-    rngLbl.textContent = "Vevő baud-eltérése: 0,0 % (pontos)";
-    m = model();
-    if (ctx.reducedMotion) st.cur = m.end;
-    build();
-    return function cleanup() { player.pause(); };
+    return svg(156, "Szimplex: egy nyíl. Félduplex: egy vezeték két irányban felváltva. Full-duplex: két ellentétes nyíl", s);
   }
 
-  /* ================================================================== */
-  /* CONTENT                                                             */
-  /* ================================================================== */
-  var sections = [
-    {
-      id: "soros-parhuzamos",
-      title: "Soros és párhuzamos adatátvitel",
-      html: [
-        "<p><strong>Párhuzamos átvitel</strong> (parallel transmission): egy adategység (pl. egy bájt) összes bitje <em>egyszerre</em>, bitenként külön vezetéken halad. Egy n bites szóhoz n adatvezeték, általában egy ütemező/érvényesítő jel (órajel vagy <em>strobe</em>) és közös föld (GND) kell; egy ütem alatt egy teljes szó megy át.</p>",
-        "<p><strong>Soros átvitel</strong> (serial transmission): a bitek <em>időben egymás után</em> haladnak egyetlen adatvezetéken (vagy egyetlen differenciális éren). Egy n bites szó átviteléhez legalább n bitidő kell, és kell egy megállapodás arról, melyik bit jön először (UART-nál a legkisebb helyiértékű, LSB).</p>",
-        "<table><thead><tr><th>Szempont</th><th>Párhuzamos</th><th>Soros</th></tr></thead><tbody>",
-        "<tr><td>Vezetékszám</td><td>sok (n adat + vezérlő + GND)</td><td>kevés (1 adat / irány + GND, esetleg órajel)</td></tr>",
-        "<tr><td>Átvitel ütemenként</td><td>n bit</td><td>1 bit</td></tr>",
-        "<tr><td>Elcsúszás (skew)</td><td>a vezetékek eltérő késleltetése miatt a bitek nem egyszerre érkeznek – nagy órajelnél ez korlátoz</td><td>nincs vezetékek közötti elcsúszás</td></tr>",
-        "<tr><td>Áthallás (crosstalk), EMI</td><td>sok szomszédos, egyszerre kapcsoló vezeték → erős</td><td>kisebb; differenciális jelzéssel tovább csökkenthető</td></tr>",
-        "<tr><td>Távolság, költség</td><td>rövid távolság, drága kábel/csatlakozó</td><td>nagyobb távolság, olcsó kábel</td></tr>",
-        "<tr><td>Példák</td><td>Centronics/IEEE 1284 nyomtatóport, PATA (IDE), régi PCI; ma főleg chipen/NYÁK-on belüli buszok (pl. DDR memória adatbusza)</td><td>UART/RS-232, SPI, I²C, CAN, USB, Ethernet, SATA, PCI Express</td></tr>",
-        "</tbody></table>",
-        "<p><strong>Miért szorította ki nagy sebességen a soros átvitel a párhuzamosat?</strong> A párhuzamos busz órajelét az elcsúszás és az áthallás korlátozza: ha a vezetékek késleltetés-különbsége összemérhető a bitidővel, egy szó bitjei különböző órajelciklusban érkeznek. A soros kapcsolatnál nincs ilyen probléma, ezért sokkal nagyobb bitsebességgel hajtható (gyakran differenciális jelzéssel és órajel-visszanyeréssel). Így váltotta a PATA-t a SATA, a PCI-t a PCI Express, a párhuzamos nyomtatóportot az USB.</p>",
-        "<p><strong>Irányok szerint</strong>: <em>simplex</em> – csak egy irány; <em>félduplex</em> (half-duplex) – mindkét irány, de felváltva (pl. kétvezetékes RS-485); <em>duplex</em> (full-duplex) – egyszerre mindkét irány (pl. UART külön TX és RX vezetékkel).</p>",
-        "<p>Az animációban egy párhuzamos és egy soros kapcsolat fut egymás mellett. Növeld az órajelet: ugyanaz a nanoszekundumban mért elcsúszás nagyobb hányada lesz az ütemnek, és egy ponton a párhuzamos vétel elromlik.</p>"
-      ].join(""),
-      widget: serialParallelWidget,
-      keyPoints: [
-        "Párhuzamos: n bit egyszerre n vezetéken; soros: bitek egymás után egy vezetéken.",
-        "A párhuzamos busz sebességét az elcsúszás (skew) és az áthallás korlátozza, ezért rövid távra való.",
-        "Nagy sebességen és távolságon a soros átvitel nyert (SATA, PCIe, USB).",
-        "Simplex / félduplex / duplex: az UART külön TX és RX vezetékkel duplex."
-      ]
-    },
-    {
-      id: "szinkron-aszinkron",
-      title: "Szinkron és aszinkron átvitel",
-      html: [
-        "<p>A vevőnek tudnia kell, <em>mikor</em> vegyen mintát a jelből. Ennek két alapvető módja van.</p>",
-        "<h3>Szinkron átvitel (synchronous)</h3>",
-        "<ul><li>Az adó és a vevő <strong>közös időzítést</strong> használ: vagy külön órajel-vezetéken (pl. SPI: SCK, I²C: SCL, USART szinkron módban: CK láb), vagy az órajel a jelbe van kódolva, és a vevő visszanyeri (órajel-visszanyerés, clock recovery – pl. Manchester-kódolás a 10BASE-T Etherneten, NRZI bitbeszúrással az USB-n).</li>",
-        "<li>A vevő minden bitet az órajel egy meghatározott élén mintavételez, így hosszú, folyamatos bitfolyam vagy blokk vihető át karakterenkénti keretezés nélkül; a többlet (overhead) kicsi.</li>",
-        "<li>Ára: plusz órajel-vezeték, vagy bonyolultabb kódolás és vevő (PLL).</li></ul>",
-        "<h3>Aszinkron (start-stop) átvitel (asynchronous)</h3>",
-        "<ul><li><strong>Nincs közös órajel.</strong> A két fél előre megállapodik a bitsebességben (baud rate) és a keretformátumban; mindkettő a <em>saját</em>, független órájából (kvarc, kerámia rezonátor vagy belső RC-oszcillátor) állítja elő az időzítést.</li>",
-        "<li>Minden karakter keretbe van zárva: a <strong>START bit</strong> lefutó éle jelzi a keret kezdetét, és erre szinkronizál a vevő; a <strong>STOP bit</strong> visszaviszi a vonalat a nyugalmi szintre, hogy a következő START él felismerhető legyen.</li>",
-        "<li>A karakterek között tetszőleges hosszú szünet lehet. Mivel a vevő minden START élnél újraszinkronizál, a két óra eltérése csak egy kereten belül halmozódik – ezért rövid a keret (5–9 adatbit), és néhány százalékos óraeltérés még tűrhető.</li>",
-        "<li>Ára: keretezési többlet, pl. 8N1-nél 10 bitből 2 nem adat → 20 % többlet, 80 % hatásfok.</li></ul>",
-        "<p><em>Pontosítás:</em> az „aszinkron” itt karakterszintű: a karakterek bármikor kezdődhetnek, de egy kereten belül mindkét fél ugyanazt a <em>névleges</em> bitidőt használja.</p>",
-        "<figure>", svgSyncAsync(), "<figcaption>Szinkron: a vevő az órajel élén mintavételez. Aszinkron: nincs órajel, a START lefutó éle indítja a vevő saját időzítését, a vevő a bitek közepén mintavételez.</figcaption></figure>"
-      ].join(""),
-      keyPoints: [
-        "Szinkron: közös órajel (külön vezeték vagy a jelbe kódolva, clock recovery); folyamatos adatfolyam, kis többlet.",
-        "Aszinkron: nincs órajel; előre egyeztetett baud és formátum; a START él minden karakternél újraszinkronizál.",
-        "Az óraeltérés csak egy kereten belül halmozódik → rövid keret, néhány % tűrés.",
-        "Az UART aszinkron; az USART szinkron módban külön órajelet is kiad."
-      ]
-    },
-    {
-      id: "uart-felepites",
-      title: "Az UART felépítése, a TX és RX vezeték szerepe",
-      html: [
-        "<p>Az <strong>UART</strong> (Universal Asynchronous Receiver-Transmitter) hardveres periféria: a processzor felől párhuzamosan (adatbuszon, regisztereken keresztül) kapott adatot sorosítja és aszinkron kerettel kiküldi, illetve a beérkező soros keretből visszaállítja a párhuzamos adatot. Lehet a mikrovezérlőbe integrált periféria vagy önálló IC (klasszikus példa: a 16550 típusú UART). Az <strong>USART</strong> (Universal Synchronous/Asynchronous Receiver-Transmitter) szinkron módot is tud (külön órajel-kimenettel).</p>",
-        "<h3>Fő egységei</h3>",
-        "<ul>",
-        "<li><strong>Busz-illesztés és regiszterek</strong>: adatregiszter(ek) (adáshoz pl. TDR / THR – Transmit Holding Register, vételhez RDR / RBR – Receive Buffer Register), vezérlőregiszterek (keretformátum, baud, engedélyezés, megszakítások), státuszregiszter (jelzőbitek, pl. TXE, TC, RXNE, FE, PE, ORE).</li>",
-        "<li><strong>Baud-generátor</strong> (baud rate generator): programozható frekvenciaosztó, amely a rendszer- vagy perifériaórajelből előállítja a mintavételi ütemet (tipikusan 16 × baud) és ebből a bitütemet.</li>",
-        "<li><strong>Adóegység</strong> (transmitter): adatregiszter → párhuzamos bemenetű, soros kimenetű léptetőregiszter (PISO, parallel-in serial-out), paritásgenerátor, vezérlő állapotgép → <strong>TX</strong> láb.</li>",
-        "<li><strong>Vevőegység</strong> (receiver): <strong>RX</strong> láb → szinkronizáló, mintavevő (túlmintavételezés), start-detektor → soros bemenetű, párhuzamos kimenetű léptetőregiszter (SIPO) → adatregiszter; paritás- és STOP-ellenőrzés → hibajelzők.</li>",
-        "<li>Opcionálisan: FIFO pufferek (a 16550-ben 16 bájtos adó- és vevő-FIFO), DMA-kérés, megszakítás-logika, hardveres folyamvezérlés (RTS/CTS).</li>",
-        "</ul>",
-        "<p><strong>TX</strong> (transmit) – az eszköz soros <em>kimenete</em>: ezen ad. <strong>RX</strong> (receive) – az eszköz soros <em>bemenete</em>: ezen vesz. Mivel az adó és a vevő két független egység, külön vezetéken, az UART egyszerre tud adni és venni (duplex).</p>",
-        "<figure>", svgUartBlock(), "<figcaption>Az UART blokkvázlata. Az adó- és vevőág független; a közös baud-generátor mindkettőt ütemezi.</figcaption></figure>"
-      ].join(""),
-      keyPoints: [
-        "UART = párhuzamos↔soros átalakító aszinkron kerettel; részei: regiszterek, baud-generátor, adó (PISO), vevő (SIPO + mintavevő).",
-        "TX: az eszköz kimenete (ad), RX: az eszköz bemenete (vesz).",
-        "Független adó- és vevőág → duplex működés.",
-        "Állapotjelzők: TXE, TC, RXNE és hibák (FE, PE, ORE); lehet FIFO, DMA, megszakítás."
-      ]
-    },
-    {
-      id: "osszekotes",
-      title: "Két eszköz összekötése (blokkvázlat)",
-      html: [
-        "<ul>",
-        "<li><strong>Keresztkötés</strong> (cross-over): „A” eszköz TX-e → „B” eszköz RX-e, „B” TX-e → „A” RX-e. A lábnevek mindig az adott eszköz saját szemszögéből értendők, ezért TX-et TX-szel összekötni hiba (két kimenet ütközik, és nincs kommunikáció).</li>",
-        "<li><strong>Közös föld (GND)</strong>: a jel egyvégű (single-ended), a feszültségszint a földhöz képest értelmezett. Közös GND nélkül nincs közös referencia, a vett szint bizonytalan.</li>",
-        "<li><strong>Nincs órajel-vezeték</strong>; a két oldalt azonosan kell beállítani: baud, adatbitek, paritás, STOP bitek (pl. 115200 8N1).</li>",
-        "<li>Csak egyirányú kommunikációhoz (pl. naplóüzenetek kiírása) elég a TX→RX vezeték és a GND.</li>",
-        "<li>Opcionális <strong>hardveres folyamvezérlés</strong> (flow control): RTS (Request To Send) → a másik oldal CTS (Clear To Send) bemenetére, szintén keresztben. Ha a vevő nem tud több adatot fogadni, jelzi, és az adó vár.</li>",
-        "<li>Az UART alapesetben <strong>pont-pont</strong> kapcsolat két eszköz között. Több eszközt egy vonalra kötni csak külön megoldással lehet (pl. RS-485 meghajtók, kilencbites címzéses mód).</li>",
-        "<li><strong>Jelszintek</strong>: a két oldal logikai szintjeinek kompatibilisnek kell lennie (pl. 5 V-os kimenet 3,3 V-os bemenetre csak szintillesztéssel; RS-232 vonal nem köthető közvetlenül mikrovezérlő lábára – lásd a jelszintekről szóló kontextusrészt).</li>",
-        "</ul>",
-        "<figure>", svgConnect(), "<figcaption>Két UART eszköz összekötése: TX–RX keresztkötés, közös GND, opcionálisan RTS/CTS keresztben.</figcaption></figure>",
-        "<p><em>Kontextus (RS-232):</em> ott a PC (DTE, Data Terminal Equipment) és a modem (DCE, Data Circuit-terminating Equipment) lábnevei a DTE szemszögéből vannak elnevezve, ezért DTE–DCE között egyenes kábel kell; két DTE (pl. két PC) között a TX/RX-et keresztező <em>null-modem</em> kábel. A 9 pólusú (DE-9) DTE csatlakozón: 2 = RxD, 3 = TxD, 5 = GND.</p>"
-      ].join(""),
-      keyPoints: [
-        "TX → RX és RX ← TX (keresztkötés), plusz közös GND – órajel-vezeték nincs.",
-        "Mindkét oldalon azonos baud és keretformátum kell (pl. 115200 8N1).",
-        "RTS/CTS opcionális hardveres folyamvezérlés, szintén keresztben.",
-        "Pont-pont kapcsolat; a jelszinteknek kompatibilisnek kell lenniük."
-      ]
-    },
-    {
-      id: "adatkeret",
-      title: "Az UART adatkeret: START, adatbitek, paritás, STOP",
-      html: [
-        "<ul>",
-        "<li><strong>Nyugalmi szint</strong> (idle): adás nélkül a vonal logikai 1 szinten áll (régi távírós elnevezéssel <em>mark</em>); TTL/CMOS szintű UART-nál ez magas feszültség. Ennek történeti oka a távíró/áramhurok: ott a megszakadt hurok jelentett space-t (0). Ma egy szakadt vonal nem feltétlenül látszik 0-nak (a felhúzóellenállásos TTL RX bemenet nyitva 1-et olvas, a nyitott RS-232 vevőbemenetet a vevő mark-nak, azaz 1-nek veszi); ami felismerhető, az a földre zárt vagy tartósan alacsonyan tartott vonal (folyamatos 0 = break).</li>",
-        "<li><strong>START bit</strong>: mindig pontosan 1 bit, logikai 0 (<em>space</em>). Az 1→0 átmenet (lefutó él) jelzi a keret kezdetét, erre szinkronizál a vevő.</li>",
-        "<li><strong>Adatbitek</strong>: 5–9 bit (leggyakrabban 8), <strong>LSB-first</strong> sorrendben: először a legkisebb helyiértékű bit (D0) megy ki.</li>",
-        "<li><strong>Paritásbit</strong> (parity, opcionális): <em>páros</em> (even) paritásnál a paritásbitet úgy választjuk, hogy az adatbitek és a paritásbit egyeseinek száma <em>páros</em> legyen; <em>páratlan</em> (odd) paritásnál páratlan. Csak páratlan számú bithibát jelez, kettőt nem; javítani nem tud. (Ritkábban: <em>mark</em>/<em>space</em> paritás – mindig 1 / mindig 0.)</li>",
-        "<li><strong>STOP bit(ek)</strong>: logikai 1, hossza 1, 1,5 vagy 2 bitidő. Lezárja a keretet, és garantálja, hogy a következő START előtt a vonal legalább ennyi ideig nyugalmi szinten legyen (így a következő lefutó él felismerhető). A vevő ellenőrzi: ha a STOP bit helyén 0-t lát → keretezési hiba (több STOP bitnél a vevők jellemzően csak az elsőt ellenőrzik, pl. 16550, ATmega328P). Az 1,5 STOP bit implementációfüggő (pl. a 16550-nél csak 5 adatbites keretnél választható).</li>",
-        "</ul>",
-        "<p><strong>Jelölés:</strong> <code>adatbitek–paritás–STOP bitek</code>, pl. <code>8N1</code> = 8 adatbit, nincs paritás, 1 STOP; <code>7E1</code> = 7 adatbit, páros paritás, 1 STOP; <code>8O2</code>. A keret hossza bitidőben: <code>1 (START) + N (adat) + P (0 vagy 1) + S (1; 1,5; 2)</code>; 8N1 → 10, 8E1 → 11, 8E2 → 12.</p>",
-        "<p><strong>Példa:</strong> „A” = 0x41 = 0100 0001₂. 8N1 kerettel időrendben: idle (1) · START 0 · adat <code>1 0 0 0 0 0 1 0</code> (D0…D7) · STOP 1 · idle. Két egyes van benne, így páros paritásnál P = 0, páratlannál P = 1. Vigyázz: az oszcilloszkóp képén az LSB van <em>balra</em> (időben előbb), tehát a bitsorrend a megszokott írásmód tükörképe.</p>",
-        "<p><strong>Kilencbites mód</strong> (multiprocessor communication): a 9. bit jelzi, hogy a keret cím vagy adat; így egy vonalon több vevő közül a megcímzett veszi az adatot.</p>",
-        "<p>Építsd fel a keretet mezőről mezőre: írj be egy karaktert, válaszd ki a formátumot és a baud rate-et, majd játszd le vagy léptesd bitenként.</p>"
-      ].join(""),
-      widget: frameWidget,
-      keyPoints: [
-        "Idle = 1 (magas); START = egy 0 bit, lefutó éle szinkronizál; STOP = 1 (1; 1,5 vagy 2 bitidő).",
-        "5–9 adatbit, LSB-first; „A” (0x41) a vonalon: 1 0 0 0 0 0 1 0.",
-        "Páros paritás: az adat + P egyeseinek száma páros; csak páratlan számú bithibát jelez.",
-        "Keret = 1 + N + P + S bitidő; 8N1 = 10 bitidő."
-      ]
-    },
-    {
-      id: "baud-bitido",
-      title: "Baud rate, bitidő, hasznos adatsebesség – példaszámítások",
-      html: [
-        "<p><strong>Baud rate</strong> (jelzési sebesség, mértékegysége a baud, Bd): másodpercenkénti szimbólumok (jelállapotok) száma. A <strong>bitsebesség</strong> (bit/s) = baud × (bit/szimbólum). Az UART kétállapotú (bináris, NRZ) jelet használ, egy szimbólum = 1 bit, ezért nála a baud számértéke megegyezik a vonali bitsebességgel (a START, paritás és STOP bitekkel együtt). Többszintű modulációnál (pl. modemek) a kettő eltér.</p>",
-        "<p><strong>Bitidő</strong> (bit time): <code>T_bit = 1 / baud</code>. <strong>Keretidő</strong>: <code>T_keret = (1 + N + P + S) · T_bit</code>. Folyamatos adásnál a <strong>karaktersebesség</strong> <code>baud / (1+N+P+S)</code>, a <strong>hasznos adatsebesség</strong> <code>N · baud / (1+N+P+S)</code>, a hatásfok <code>N / (1+N+P+S)</code>.</p>",
-        "<table><thead><tr><th>Beállítás</th><th>T_bit</th><th>Keret</th><th>T_keret</th><th>Max. bájt/s</th><th>Hasznos bit/s</th><th>Hatásfok</th></tr></thead><tbody>",
-        "<tr><td>9600 8N1</td><td>104,17 µs</td><td>10 bit</td><td>1,0417 ms</td><td>960</td><td>7680</td><td>80 %</td></tr>",
-        "<tr><td>115 200 8N1</td><td>8,68 µs</td><td>10 bit</td><td>86,81 µs</td><td>11 520</td><td>92 160</td><td>80 %</td></tr>",
-        "<tr><td>9600 8E1</td><td>104,17 µs</td><td>11 bit</td><td>1,1458 ms</td><td>872,7</td><td>6981,8</td><td>72,7 %</td></tr>",
-        "<tr><td>115 200 8E2</td><td>8,68 µs</td><td>12 bit</td><td>104,17 µs</td><td>9600</td><td>76 800</td><td>66,7 %</td></tr>",
-        "</tbody></table>",
-        "<p><strong>Kidolgozott példa:</strong> mennyi idő 1 KiB (1024 bájt) átvitele 115 200 baud, 8N1 mellett, szünet nélkül? 1024 · 10 bit = 10 240 bit; 10 240 / 115 200 ≈ 88,9 ms. Ugyanez 9600 baudon 10 240 / 9600 ≈ 1,067 s.</p>",
-        "<p><strong>Szabványos baud-értékek</strong>: 300, 1200, 2400, 4800, 9600, 19 200, 38 400, 57 600, 115 200, (230 400, 460 800, 921 600 …).</p>",
-        "<h3>Baud-generátor és a baud-hiba</h3>",
-        "<p>A baud-generátor egy osztó: <code>osztó = f_clk / (k · baud)</code>, ahol k a túlmintavételezés (tipikusan 16, egyes UART-oknál választhatóan 8). Az osztó egész (vagy véges törtrészű), ezért a tényleges baud eltérhet a kívánttól:</p>",
-        "<ul>",
-        "<li>16550: 1,8432 MHz, k = 16 → 1 843 200 / 16 = 115 200, tehát 115 200 baudhoz az osztó 1, 9600 baudhoz 12 – pontosan.</li>",
-        "<li>16 MHz, k = 16, 115 200 baud: 16 000 000 / (16 · 115 200) ≈ 8,68 → 9 → 111 111 Bd, hiba ≈ −3,5 % (túl nagy). k = 8 (AVR „U2X”): ≈ 17,36 → 17 → 117 647 Bd, hiba ≈ +2,1 %. (AVR-en a regiszterbe <code>UBRR = osztó − 1</code> kerül.)</li>",
-        "<li>Törtrészes osztó (pl. STM32: 4 bites törtrész 16× módban): 16 MHz-ből 8,6875 → ≈ 115 108 Bd, hiba ≈ −0,08 %.</li>",
-        "<li>„UART-barát” kvarcok (1,8432; 3,6864; 7,3728; 11,0592; 14,7456 MHz): ezek az 1,8432 MHz egész számú többszörösei, így velük a szokásos 300 … 115 200 Bd sor minden értéke pontosan (hiba nélkül) előállítható (a ritka 110, 134,5 és 56 000 Bd nem) (pl. 11,0592 MHz / (16 · 115 200) = 6). E fölött csak ott pontos, ahol f_clk / (16 · baud) egész szám (pl. 14,7456 MHz → 230 400 / 460 800 / 921 600 Bd); a 11,0592 MHz-ből 460 800 Bd-hez 16×-os mintavételnél 1,5-ös osztó kellene.</li>",
-        "</ul>",
-        "<p><strong>Mekkora eltérés tűrhető?</strong> A vevő a START élre szinkronizál, és onnan a saját órája szerint mintavételez a bitek közepén. 8N1 keretnél az utolsó (STOP) minta ideálisan 9,5 bitidővel a START él után van; ennek a STOP biten belül kell maradnia, azaz legfeljebb ±0,5 bitidőt csúszhat. <em>Egyszerűsített</em> számítás (egyetlen bitközépi minta, ideális élek): ±0,5 / 9,5 ≈ ±5,3 %; ha a START él észlelésének 1/16 bitnyi bizonytalanságát is figyelembe vesszük, kb. ±4,6 %. Ez a két oldal <em>együttes</em> eltérése; zaj, lassú élek és a többmintás döntés miatt a gyakorlatban oldalanként kb. ±2 % alatt célszerű maradni (a keret hosszától függően jellemzően ±1,5…3 % az elfogadott érték).</p>"
-      ].join(""),
-      widget: baudCalcWidget,
-      keyPoints: [
-        "T_bit = 1/baud: 9600 Bd → 104,17 µs; 115 200 Bd → 8,68 µs.",
-        "8N1: 10 bitidő/bájt → 9600 Bd: 960 bájt/s (7680 bit/s hasznos), 115 200 Bd: 11 520 bájt/s (92 160 bit/s), hatásfok 80 %.",
-        "UART-nál baud = vonali bit/s (bináris jelzés), de a hasznos adatsebesség kisebb.",
-        "Osztó = f_clk / (16 · baud); kerekítési hiba → a két oldal együtt legfeljebb néhány % eltérést tűr."
-      ]
-    },
-    {
-      id: "adas-vetel",
-      title: "Az adatküldés és az adatfogadás folyamata",
-      html: [
-        "<h3>Adás lépései</h3>",
-        "<ol>",
-        "<li><strong>Inicializálás</strong>: lábak beállítása UART funkcióra, baud (osztó), keretformátum, adó engedélyezése (pl. TE bit).</li>",
-        "<li>A szoftver (vagy DMA) megvárja, hogy az adatregiszter üres legyen (<strong>TXE</strong>, AVR-en UDRE = 1), majd beírja a bájtot (TDR/THR/UDR). Az írás törli a TXE-t.</li>",
-        "<li>Ha a léptetőregiszter szabad, a hardver átmásolja bele az adatot, és a TXE újra 1 lesz: a következő bájt már beírható, miközben az előző még megy ki (kettős pufferelés → szünet nélküli, folyamatos adás).</li>",
-        "<li>Az adóegység bitütemenként kiadja a START bitet, az adatbiteket LSB-vel kezdve, az esetleges paritásbitet és a STOP bit(ek)et.</li>",
-        "<li>Ha a STOP bit végéig nem érkezett új adat, a <strong>TC</strong> (Transmission Complete; AVR: TXC) jelző 1 lesz, a vonal nyugalmi (1) szinten marad. A TC-t akkor kell figyelni, ha biztosan tudni kell, hogy az utolsó bit is kiment (pl. RS-485 adásirány visszakapcsolása vagy alvó mód előtt).</li>",
-        "</ol>",
-        "<h3>Vétel lépései</h3>",
-        "<ol>",
-        "<li><strong>Inicializálás</strong>: ugyanaz a baud és formátum, vevő engedélyezése (RE), igény szerint vételi megszakítás engedélyezése.</li>",
-        "<li>A vevő a mintavételi ütemmel (pl. 16 × baud) figyeli az RX vonalat; lefutó élnél elindítja a számlálót, és a START bit közepén ellenőrzi, hogy a vonal még mindig 0-e.</li>",
-        "<li>Ezután bitidőnként, a bitek közepén mintavételez, és a biteket belépteti a vételi léptetőregiszterbe (az LSB érkezik először).</li>",
-        "<li>A paritásbitet (ha van) ellenőrzi (→ PE), a STOP bit helyén 1-et vár (→ FE, ha 0).</li>",
-        "<li>A kész bájt átkerül a vételi adatregiszterbe, az <strong>RXNE</strong> (AVR: RXC) jelző 1 lesz → megszakítás vagy lekérdezés. A szoftver kiolvassa az adatot (ez általában törli a jelzőt). Ha nem olvassa ki, mielőtt a következő karakter is beérkezik → túlcsordulás (ORE).</li>",
-        "</ol>",
-        "<h3>Kezelési módok</h3>",
-        "<ul><li><strong>Lekérdezéses</strong> (polling): a CPU ciklusban figyeli a jelzőket – egyszerű, de foglalja a CPU-t.</li>",
-        "<li><strong>Megszakításos</strong> (interrupt): TXE/RXNE megszakítás, a kiszolgáló rutin tipikusan körpufferbe (ring buffer) ír/olvas.</li>",
-        "<li><strong>DMA</strong>: nagyobb adatblokkokat a DMA-vezérlő mozgat a memória és az UART adatregisztere között, CPU-beavatkozás nélkül.</li></ul>",
-        "<p><em>Kontextus – folyamvezérlés:</em> hardveres (RTS/CTS vezetékek) vagy szoftveres (XON/XOFF: a vevő a 0x11 (XON) és 0x13 (XOFF) vezérlőkarakterekkel kéri a folytatást / szünetet).</p>"
-      ].join(""),
-      keyPoints: [
-        "Adás: TXE=1 → írás az adatregiszterbe → léptetőregiszter → START, adat (LSB először), paritás, STOP → TC=1.",
-        "Kettős pufferelés: TXE már akkor 1, amikor az előző bájt még megy ki.",
-        "Vétel: lefutó él → START ellenőrzés a bit közepén → bitközépi mintavétel → paritás/STOP ellenőrzés → RXNE.",
-        "Kezelés: polling, megszakítás (körpuffer) vagy DMA."
-      ]
-    },
-    {
-      id: "ado-egyseg",
-      title: "Az UART adóegység működése (blokkvázlat és idődiagram)",
-      html: [
-        "<p>Az adóegység feladata a párhuzamos adat sorosítása és a keret előállítása. Részei:</p>",
-        "<ul>",
-        "<li><strong>Adatregiszter</strong> (TDR/THR, esetleg FIFO): ide írja a CPU a következő bájtot.</li>",
-        "<li><strong>Léptetőregiszter</strong> (shift register, PISO): a vezérlő a keret elején párhuzamosan betölti az adatregiszterből, majd minden bitütemre egy helyet jobbra léptet; a kilépő bit (először D0) a TX vonalra kerül.</li>",
-        "<li><strong>Paritásgenerátor</strong>: az adatbitek kizáró VAGY (XOR) kapcsolata adja a páros paritásbitet (páratlan paritásnál ennek negáltját).</li>",
-        "<li><strong>Kimeneti választó</strong>: állapottól függően 0-t (START), adatbitet, paritásbitet vagy 1-et (STOP és idle) ad a TX lábra.</li>",
-        "<li><strong>Vezérlő állapotgép és bitszámláló</strong>: IDLE → START → ADAT (N-szer) → (PARITÁS) → STOP → IDLE (vagy azonnal új START, ha az adatregiszterben vár a következő bájt).</li>",
-        "<li><strong>Baud-generátor</strong>: az f_clk-ból osztással 16× ütemet állít elő; az adónak ebből minden 16. ütem, azaz bitidőnként egy ütem kell (az adó nem túlmintavételez, csak bitidőnként vált).</li>",
-        "</ul>",
-        "<figure>", svgTxBlock(), "<figcaption>Az adóegység blokkvázlata: adatregiszter → léptetőregiszter (PISO) → kimeneti választó → TX; a vezérlést a baud-generátor ütemezi.</figcaption></figure>",
-        "<p><strong>Idődiagram:</strong> a CPU beírja a bájtot (TXE → 0); a következő bitütemnél az adat a léptetőregiszterbe kerül (TXE → 1), a TX vonal 0-ra vált (START). Ezután minden bitütemnél a következő adatbit kerül ki, majd a STOP bit (1). A STOP bit végén – ha nincs új adat – a TC jelző 1 lesz. <em>Egyszerűsítés:</em> a jelzők pontos időzítése és törlési módja típusonként eltér (lásd az adott eszköz referencia-kézikönyvét).</p>",
-        "<figure>", svgTxTiming(), "<figcaption>Az adó idődiagramja egy bájt („A”, 8N1) kiküldésekor.</figcaption></figure>"
-      ].join(""),
-      keyPoints: [
-        "Adó: adatregiszter → PISO léptetőregiszter (jobbra léptet, D0 megy ki először) → TX.",
-        "A vezérlő állapotgép sorrendje: IDLE → START → N adatbit → (paritás) → STOP → IDLE.",
-        "Paritásgenerátor: XOR az adatbitekre (páros paritás), páratlannál negálva.",
-        "A baud-generátor bitidőnként egy ütemet ad az adónak; TXE = adatregiszter üres, TC = adás befejeződött."
-      ]
-    },
-    {
-      id: "vevo-egyseg",
-      title: "Az UART vevőegység: startbit-detektálás és túlmintavételezés",
-      html: [
-        "<p>A vevőnek nincs órajele az adótól, ezért a bitidőt a saját baud-generátorából méri, és a pontos fázist a START bit lefutó éléből állapítja meg. Ehhez <strong>túlmintavételezést</strong> (oversampling) használ: az RX vonalat a baud többszörösével, tipikusan <strong>16 × baud</strong> frekvenciával mintavételezi (egyes UART-ok 8× módot is ismernek: nagyobb baud érhető el, de kisebb a tűrés).</p>",
-        "<h3>Működés lépésről lépésre</h3>",
-        "<ol>",
-        "<li><strong>IDLE</strong>: a vevő 16× ütemmel figyeli a vonalat, 1→0 átmenetre (lefutó élre) vár. Mivel az él két ütem között bárhol lehet, az észlelés bizonytalansága legfeljebb 1/16 bitidő.</li>",
-        "<li><strong>START-ellenőrzés</strong>: az él után elindul egy 0–15-ig számoló tick-számláló. Kb. 8 tick (fél bitidő) múlva, a START bit <em>közepén</em> újra mintát vesz: ha a vonal még 0, érvényes a START bit; ha már 1, csak zajtüske volt (hamis START), és visszatér IDLE-be.</li>",
-        "<li><strong>Adatbitek</strong>: ettől kezdve minden 16. ticknél – vagyis mindig a következő bit <em>közepén</em> – mintát vesz, és a bitet belépteti a vételi léptetőregiszterbe. Sok UART a bitközép körüli 3 mintából többségi döntéssel (majority voting) határoz (pl. ATmega328P: a 8., 9. és 10. minta), ez szűri a rövid zajt.</li>",
-        "<li><strong>Paritás és STOP</strong>: a paritásbitet összeveti a vett adatbitekből számolttal (eltérés → paritáshiba), a STOP bit közepén 1-et vár (0 → keretezési hiba).</li>",
-        "<li><strong>Átadás</strong>: a bájt az RX adatregiszterbe kerül, RXNE = 1; a vevő újra lefutó élre vár. Minden új START élnél újraszinkronizál, ezért az óraeltérés nem halmozódik kereteken át.</li>",
-        "</ol>",
-        "<p><strong>Miért a bit közepén?</strong> Ott a legnagyobb a távolság mindkét bitváltástól (±0,5 bitidő), így ott a legnagyobb a tartalék az óraeltéréssel, az élek bizonytalanságával (jitter) és a lassú fel- és lefutással szemben. <strong>Miért 16×?</strong> Mert így a START él helye 1/16 bitidő pontossággal ismert, és a bit közepe 8 tick-kel később jól megtalálható.</p>",
-        "<p>Az RX bemenet aszinkron a vevő órajeléhez képest, ezért a mintavevő előtt tipikusan egy kétfokozatú flip-flopos szinkronizáló áll (a metastabilitás ellen).</p>",
-        "<figure>", svgRxBlock(), "<figcaption>A vevőegység blokkvázlata: RX → szinkronizáló → mintavevő (16×) → SIPO léptetőregiszter → adatregiszter; a vezérlő FSM a tick- és bitszámlálóval dönti el a mintavételi pillanatokat.</figcaption></figure>",
-        "<figure>", svgRxTiming(), "<figcaption>A vevő idődiagramja egy bájt („A”, 8N1) vételekor. Fent: az RX vonal a bitközepi mintavételi pontokkal (●); a STOP bit közepén vett mintánál RXNE = 1 lesz, és itt értékelődik ki a keretezési hiba (FE) és – ha van paritásbit – a paritáshiba (PE); RXNE akkor törlődik, amikor a szoftver kiolvassa az adatregisztert. Lent: a START bit nagyítva, a 16×-os tickekkel: a lefutó él elindítja a számlálót, a 8. ticknél (a START bit közepén) a vevő ellenőrzi, hogy a vonal még 0; ezután 16 tickenként, mindig a következő bit közepén vesz mintát.</figcaption></figure>",
-        "<p>Az alábbi idődiagramon a vevő 16×-os ütemeit és a mintavételi pontokat látod. Állíts be baud-eltérést: a minták fokozatosan elcsúsznak a bitek közepéről, és kb. ±5 % körül a STOP-minta kicsúszik a STOP bitből. <em>A modell egyszerűsített:</em> 8N1 keret, bitenként egyetlen minta (a 8. ticknél), az élészlelés fél tick késéssel.</p>"
-      ].join(""),
-      widget: rxWidget,
-      keyPoints: [
-        "16× túlmintavételezés: lefutó él észlelése 1/16 bitidő pontossággal.",
-        "START ellenőrzés a bit közepén (8. tick) → hamis START (zajtüske) kiszűrése.",
-        "Ezután 16 tickenként, a bitek közepén mintavételez (gyakran 3 mintás többségi döntéssel).",
-        "Minden START él újraszinkronizál; az óraeltérés hatása a keret végén (STOP-minta) a legnagyobb."
-      ]
-    },
-    {
-      id: "hibak",
-      title: "Vételi hibák: keretezési, paritás- és túlcsordulási hiba",
-      html: [
-        "<table><thead><tr><th>Hiba</th><th>Mikor keletkezik?</th><th>Tipikus ok</th></tr></thead><tbody>",
-        "<tr><td><strong>Keretezési hiba</strong> (framing error, FE)</td><td>A STOP bit helyén 0-t mintavételez a vevő.</td><td>eltérő baud vagy keretformátum, túl nagy órajel-eltérés, zaj, break, vagy a vevő keret közben csatlakozott és rossz élre szinkronizált</td></tr>",
-        "<tr><td><strong>Paritáshiba</strong> (parity error, PE)</td><td>A vett paritásbit nem egyezik a vett adatbitekből számolttal.</td><td>zaj miatt átbillent bit (páratlan számú), eltérő paritásbeállítás</td></tr>",
-        "<tr><td><strong>Túlfutási (túlcsordulási) hiba</strong> (overrun error, ORE/OE/DOR)</td><td>Új karakter érkezett be teljesen, de az előzőt a szoftver még nem olvasta ki a vételi adatregiszterből (vagy megtelt a FIFO).</td><td>lassú vagy letiltott megszakítás-kiszolgálás, túl nagy adatsebesség</td></tr>",
-        "</tbody></table>",
-        "<ul>",
-        "<li>Túlcsordulásnál egy karakter mindenképp elvész; hogy melyik, az implementációfüggő (pl. a 16550 FIFO nélküli módban az előző karakter felülíródik; az STM32 USART-nál az adatregiszter tartalma megmarad, az új karakter vész el).</li>",
-        "<li><strong>Break</strong> (szünetjel): a vonal egy teljes keretnél (START + adat + paritás + STOP) hosszabb ideig 0. A vevő csupa 0 adatot és keretezési hibát lát; sok UART külön jelzi (16550: BI). Szándékosan is használják, pl. a LIN-busz szinkronizáló „break” mezője.</li>",
-        "<li>Egyes UART-ok <strong>zajjelzőt</strong> is adnak (pl. STM32: NF), ha a bitközép körüli minták nem egyeznek.</li>",
-        "<li><strong>Rejtett hibák:</strong> a paritás páros számú bithibát nem vesz észre, és nagy baud-eltérésnél a STOP-minta véletlenül egy 1-es adatbitre is eshet – ilyenkor hibás az adat, mégsincs FE. Ezért az UART fölötti protokollok saját ellenőrzőösszeget/CRC-t használnak (pl. Modbus RTU: CRC-16).</li>",
-        "<li>Az UART maga nem nyugtáz és nem ismétel; a hibajelzőket a szoftvernek kell kezelnie (eldobás, újrakérés a felsőbb protokollban).</li>",
-        "</ul>"
-      ].join(""),
-      keyPoints: [
-        "FE: a STOP bit helyén 0 (baud-eltérés, formátumhiba, zaj, break).",
-        "PE: a paritás nem egyezik – csak páratlan számú bithibát jelez.",
-        "ORE: új karakter jött, mielőtt az előzőt kiolvasták – adatvesztés.",
-        "Az UART nem nyugtáz és nem ismétel: ellenőrzőösszeg/CRC a felsőbb rétegben kell."
-      ]
-    },
-    {
-      id: "fizikai-szintek",
-      title: "Kontextus: fizikai jelszintek (TTL-szintű UART, RS-232, RS-485)",
-      html: [
-        "<p><em>Ez a rész kontextus: az UART a keretet és az időzítést határozza meg, a vonali feszültségszinteket a fizikai réteg (szintillesztő / meghajtó IC) adja.</em></p>",
-        "<ul>",
-        "<li><strong>TTL/CMOS szintű UART</strong> (a mikrovezérlő lábán): logikai 0 ≈ 0 V, logikai 1 ≈ a tápfeszültség (pl. 3,3 V vagy 5 V); nyugalmi szint magas. Rövid, NYÁK-on belüli vagy néhány 10 cm-es kapcsolatokra való.</li>",
-        "<li><strong>RS-232</strong>: <em>invertált</em>, bipoláris jelzés. Logikai 1 (mark) = negatív feszültség, logikai 0 (space) = pozitív. A vevő +3…+15 V-ot 0-nak, −3…−15 V-ot 1-nek értelmez; a −3…+3 V közötti sáv átmeneti (nem definiált). Az adó terhelve legalább ±5 V-ot ad. Nyugalmi szinten tehát a vonal negatív. Mikrovezérlőhöz szintillesztő kell (pl. MAX232 5 V-ról, MAX3232 3–5,5 V-ról, töltéspumpával), ami egyben invertál is. Közvetlenül MCU-lábra kötni tilos (a ±12 V károsíthatja). Távolság: néhány 10 m, kis sebességen (a megengedett terhelőkapacitás korlátozott, kb. 2500 pF).</li>",
-        "<li><strong>RS-485</strong>: differenciális (A/B érpár) jelzés, a vevő ±200 mV különbséget érzékel; többpontos (multidrop) busz, egységterhelésben mérve 32 vevőig, nagy távolság (kb. 1200 m-ig, kis sebességen); kétvezetékes változata félduplex, az adásirányt egy meghajtó-engedélyező jel kapcsolja (ehhez kell a TC jelző). Az UART kerete ugyanaz, csak a fizikai réteg más.</li>",
-        "<li><strong>USB–UART átalakítók</strong> (pl. FT232R, CP2102, CH340): a PC-n virtuális soros portként (COM / ttyUSB) látszanak, a másik oldalon TTL szintű TX/RX/GND.</li>",
-        "</ul>",
-        "<figure>", svgLevels(), "<figcaption>Ugyanaz a keret TTL szintű UART-on és RS-232 vonalon: RS-232-n a polaritás fordított, a nyugalmi szint negatív.</figcaption></figure>"
-      ].join(""),
-      keyPoints: [
-        "TTL szintű UART: 0 V = 0, V_CC = 1, idle magas.",
-        "RS-232: invertált, ±3…±15 V; mark (1) negatív, space (0) pozitív; szintillesztő (MAX232/MAX3232) kell.",
-        "RS-485: differenciális, többpontos, nagy távolság; a keret ugyanaz.",
-        "A keret és az időzítés az UART dolga; a feszültségszint a fizikai rétegé."
-      ]
+  // ---------------------------------------------------------------- figure: when the receiver looks at the line
+  function figSample() {
+    var u = 92, x0 = 6, e = x0 + 0.42 * u, s = "", i, x, v = [0, 1, 0];
+    ["START", "D0", "D1"].forEach(function (q, j) { s += T(e + (j + 0.5) * u, 16, q, B + "fill:" + (j ? COL.D : COL.START) + ";"); });
+    for (i = 0; i < 4; i++) s += VL(e + i * u, 24, 84, "var(--muted)", 1, "stroke-dasharray:2 3;");
+    s += WAVE([[1, 0.42], [0, 1], [1, 1], [0, 1]], x0, u, 32, 76, "var(--text)", 3);
+    v.forEach(function (q, j) { x = e + (j + 0.5) * u; s += VL(x, 76, 122, OK, 1.5, "stroke-dasharray:3 3;") + DOT(x, q ? 32 : 76, OK); });
+    s += VL(e, 84, 122, "var(--sig3)", 1.5, "stroke-dasharray:3 3;");
+    function dim(a, b, t) { return L((a + 8) + ",108 " + (b - 8) + ",108", "var(--text)", 1.5) + HEAD(a, 108, "l") + HEAD(b, 108, "r") + T((a + b) / 2, 101, t, B); }
+    s += dim(e, e + u / 2, "52 µs") + dim(e + u / 2, e + 1.5 * u, "104 µs") + dim(e + 1.5 * u, e + 2.5 * u, "104 µs");
+    s += T(e, 138, "él", B + "fill:var(--sig3);") + T(e + u / 2, 138, "még 0?", B + "fill:var(--good);") + T(e + 1.5 * u, 138, "D0 = 1", B + "fill:var(--good);") + T(e + 2.5 * u, 138, "D1 = 0", B + "fill:var(--good);");
+    return svg(146, "Mintavétel 9600 baudon: az él után 52 mikroszekundummal a START közepén, majd 104 mikroszekundumonként", s);
+  }
+
+  // ---------------------------------------------------------------- figure: baud calculator
+  var RATES = [4800, 9600, 19200, 38400, 57600, 115200];
+  function sig3(x) { return x >= 1000 ? num(x) : x >= 100 ? num(x, 1) : x >= 10 ? num(x, 1) : num(x, 2); }
+  function calcWidget(el, ctx) {
+    var r = root(el), b = 1, m = 0, pic = h("div"), box = h("div", { class: "t06-box", "aria-live": "polite" });
+    var g1 = h("div", { class: "t06-g t06-g3", role: "group", "aria-label": "Baud rate" }), g2 = h("div", { class: "t06-g t06-g4", role: "group", "aria-label": "Formátum" });
+    var b1 = RATES.map(function (q, i) { var x = btn(num(q), function () { touch(ctx); b = i; draw(); }); g1.appendChild(x); return x; });
+    var b2 = FMT.map(function (q, i) { var x = btn(q[0], function () { touch(ctx); m = i; draw(); }); g2.appendChild(x); return x; });
+    [g1, g2, pic, box].forEach(function (x) { r.appendChild(x); });
+    function draw() {
+      b1.forEach(function (x, i) { press(x, i === b); }); b2.forEach(function (x, i) { press(x, i === m); });
+      var n = 9 + (FMT[m][1] === null ? 0 : 1) + FMT[m][2], rate = RATES[b], bit = 1e6 / rate, fr = n * bit, by = rate / n, w = 328 / 11, s = "", i, c, q, exact = rate % n === 0;
+      for (i = 0; i < n; i++) {
+        q = i === 0 ? "START" : i < 9 ? "D" : FMT[m][1] !== null && i === 9 ? "P" : "STOP"; c = COL[q];
+        s += CELL(6 + i * w, 22, w, 28, q === "D" ? "D" + (i - 1) : q === "P" ? "P" : q === "START" ? "0" : "1", c, q === "D");
+      }
+      s += T(6, 15, "START", B + "fill:" + COL.START + ";", "start") + T(6 + 5 * w, 15, "8 hasznos bit", B + "fill:" + COL.D + ";") + T(6 + (n - FMT[m][2] / 2) * w, 15, "STOP", B + "fill:" + COL.STOP + ";");
+      var xe = 6 + n * w;
+      s += L("14,64 " + (xe - 8).toFixed(1) + ",64", "var(--text)", 1.5) + HEAD(6, 64, "l") + HEAD(+xe.toFixed(1), 64, "r") + T((6 + xe) / 2, 81, "keretidő: " + n + " bitidő", B);
+      pic.innerHTML = svg(88, "A keret bitjei: 8 hasznos bit, összesen " + n + " bit", s);
+      box.innerHTML = nb("<p><strong>Bitidő:</strong> 1 / " + num(rate) + " s " + "≈ " + sig3(bit) + " µs</p><p><strong>Keretidő:</strong> " + n + " bitidő ≈ " + (fr >= 1000 ? num(fr / 1000, 2) + " ms" : sig3(fr) + " µs") + "</p><p><strong>Hasznos adat:</strong> " + num(rate) + " / " + n + (exact ? " = " : " ≈ ") + num(by) + " bájt/s</p><p>A keret bitjeinek " + (n === 10 ? "80 %-a" : "kb. 73 %-a") + " adat.</p>");
     }
-  ];
+    r.appendChild(h("p", { class: "t06-note", text: "A bájt/s érték akkor igaz, ha a keretek szünet nélkül követik egymást." }));
+    draw();
+    return function () {};
+  }
 
-  var cards = [
-    { q: "Mi a különbség a soros és a párhuzamos átvitel között?", a: "Párhuzamos: egy szó összes bitje egyszerre, külön vezetékeken megy (n adatvezeték + órajel/strobe + GND), egy ütem alatt egy szó. Soros: a bitek időben egymás után, egy adatvezetéken haladnak; egy n bites szó legalább n bitidő." },
-    { q: "Miért szorította ki nagy sebességen a soros átvitel a párhuzamosat?", a: "A párhuzamos buszt az elcsúszás (skew: a vezetékek eltérő késleltetése) és az áthallás korlátozza; ha a késleltetés-különbség összemérhető a bitidővel, a bitek rossz ciklusba esnek. Egyetlen soros vonalon nincs vezetékek közötti elcsúszás, ezért nagy órajellel hajtható (pl. PATA→SATA, PCI→PCIe). A többsávos soros kapcsolatoknál (pl. PCIe x4) van sávok közötti elcsúszás, ezt sávonkénti órajel-visszaállítás és deskew (sávkiegyenlítés) kezeli." },
-    { q: "Simplex, félduplex, duplex?", a: "Simplex: csak egy irány. Félduplex: mindkét irány, de felváltva (pl. kétvezetékes RS-485). Duplex (full-duplex): egyszerre mindkét irány (pl. UART külön TX és RX vezetékkel)." },
-    { q: "Mi jellemzi a szinkron átvitelt?", a: "Közös időzítés: külön órajel-vezeték (SPI SCK, I²C SCL) vagy a jelbe kódolt órajel, amit a vevő visszanyer (Manchester, NRZI+bitbeszúrás). Folyamatos bitfolyam, kis keretezési többlet." },
-    { q: "Mi jellemzi az aszinkron (start-stop) átvitelt?", a: "Nincs közös órajel; előre egyeztetett baud és formátum, mindkét fél saját órával. Minden karakter START és STOP bit közé van zárva; a START lefutó éle szinkronizál, így az óraeltérés csak egy kereten belül halmozódik." },
-    { q: "Mit jelent az UART és az USART?", a: "UART: Universal Asynchronous Receiver-Transmitter – párhuzamos↔soros átalakító aszinkron kerettel. USART: Universal Synchronous/Asynchronous Receiver-Transmitter – szinkron módot is tud, külön órajel-kimenettel." },
-    { q: "Melyek az UART fő blokkjai?", a: "Busz-illesztés és regiszterek (adat-, vezérlő-, státuszregiszter), baud-generátor, adóegység (adatregiszter + PISO léptetőregiszter + paritásgenerátor + FSM), vevőegység (szinkronizáló + mintavevő + start-detektor + SIPO léptetőregiszter + adatregiszter + hibadetektálás), opcionálisan FIFO, DMA, megszakítás, RTS/CTS." },
-    { q: "Hogyan kell két UART eszközt összekötni?", a: "Keresztben: A.TX → B.RX és B.TX → A.RX, plusz közös GND. Opcionálisan RTS→CTS is keresztben. Órajel-vezeték nincs; mindkét oldalon azonos baud és formátum kell." },
-    { q: "Miért kell a közös GND az UART kapcsolatban?", a: "Mert a jel egyvégű: a logikai szintet a földhöz mért feszültség adja. Közös referencia nélkül a vevő nem tudja értelmezni a szintet." },
-    { q: "Mi az UART vonal nyugalmi (idle) szintje TTL-szinten?", a: "Logikai 1 (mark), azaz magas feszültség (pl. 3,3 V vagy 5 V). A START bit 0, ezért a keret kezdete egy lefutó él." },
-    { q: "Mi a START bit szerepe?", a: "Pontosan 1 bit, logikai 0. Az idle (1) → 0 lefutó él jelzi a keret kezdetét; erre szinkronizál a vevő, és innen méri a bitidőket." },
-    { q: "Mi a STOP bit szerepe és hossza?", a: "Logikai 1, hossza 1, 1,5 vagy 2 bitidő. Lezárja a keretet, biztosítja, hogy a következő START előtt a vonal nyugalmi szinten legyen (felismerhető lefutó él), és a vevő ellenőrzi (0 → keretezési hiba)." },
-    { q: "Hány adatbit lehet, és milyen sorrendben megy?", a: "5–9 adatbit (leggyakrabban 8), LSB-first: először a legkisebb helyiértékű bit (D0)." },
-    { q: "Páros és páratlan paritás – mit tud jelezni?", a: "Páros: az adatbitek + paritásbit egyeseinek száma páros; páratlan: páratlan. Csak páratlan számú bithibát jelez, a páros számút nem; javítani nem tud." },
-    { q: "Mit jelent a 8N1, és hány bitidő a keret?", a: "8 adatbit, nincs paritás, 1 STOP bit. Keret: 1 START + 8 adat + 1 STOP = 10 bitidő (hatásfok 80 %)." },
-    { q: "Baud rate vs. bit/s?", a: "Baud = szimbólum/s; bit/s = baud × bit/szimbólum. UART-nál bináris jelzés, 1 szimbólum = 1 bit, így a baud számértéke = vonali bit/s (START/STOP/paritás bitekkel együtt). A hasznos adatsebesség ennél kisebb." },
-    { q: "Mekkora a bitidő 9600 és 115 200 baudon?", a: "T_bit = 1/baud: 9600 Bd → ≈ 104,17 µs; 115 200 Bd → ≈ 8,68 µs." },
-    { q: "Mennyi a hasznos adatsebesség 115 200 baud, 8N1 mellett?", a: "Keret 10 bit → 11 520 bájt/s; hasznos: 8 · 11 520 = 92 160 bit/s (80 %). 9600 baudon: 960 bájt/s, 7680 bit/s." },
-    { q: "Hogyan állítja elő a baud-generátor a baud-ot? (16550 példa)", a: "Osztó = f_clk / (16 · baud). 16550-nél 1,8432 MHz órajellel 115 200 baudhoz az osztó 1, 9600 baudhoz 12. Egész osztó → kerekítési hiba lehet (pl. 16 MHz-ből 115 200: ≈ −3,5 %)." },
-    { q: "Hogyan működik az UART adó?", a: "A CPU az adatregiszterbe ír; a vezérlő betölti a PISO léptetőregiszterbe; bitütemenként kiadja a START (0), az adatbiteket (jobbra léptetés, D0 először), a paritást és a STOP-ot (1). A paritást XOR-kapu-lánc állítja elő." },
-    { q: "Mi a különbség a TXE és a TC jelző között?", a: "TXE (adatregiszter üres): az adatregiszter újra írható – az előző bájt átkerült a léptetőregiszterbe, de még megy ki. TC (adás kész): a léptetőregiszterből az utolsó STOP bit is kiment, és nincs új adat." },
-    { q: "Hogyan detektálja a vevő a START bitet 16×-os túlmintavételezéssel?", a: "16 × baud ütemmel figyeli az RX-et; lefutó élnél indítja a tick-számlálót; 8 tick múlva (a START bit közepén) újra mintavételez: ha 0 → érvényes START, ha 1 → zajtüske (hamis START), vissza IDLE-be. Ezután 16 tickenként mintavételez." },
-    { q: "Miért a bit közepén mintavételez a vevő?", a: "Mert ott a legnagyobb a távolság mindkét bitváltástól (±0,5 bitidő), így ott a legnagyobb a tartalék az óraeltérés, a jitter, a lassú élek és a zaj ellen." },
-    { q: "Mi a keretezési hiba (framing error)?", a: "A vevő a STOP bit helyén 0-t mintavételez. Okai: eltérő baud vagy formátum, túl nagy óraeltérés, zaj, break, rossz élre szinkronizálás." },
-    { q: "Mi a túlfutási (túlcsordulási) hiba (overrun error)?", a: "Új karakter érkezett be teljesen, mielőtt a szoftver kiolvasta volna az előzőt a vételi adatregiszterből (vagy megtelt a FIFO) – egy karakter elvész." },
-    { q: "Mekkora órajel-eltérést tűr egy 8N1 UART kapcsolat?", a: "Egyszerűsített számítás: a STOP-minta 9,5 bitidőnél van, és legfeljebb 0,5 bitidőt csúszhat → ≈ ±5,3 % (1/16 bites élészlelési bizonytalansággal ≈ ±4,6 %), a két oldal együtt. A gyakorlatban oldalanként ~±2 % alatt célszerű maradni." },
-    { q: "TTL szintű UART vs. RS-232 jelszintek?", a: "TTL/CMOS: 0 V = 0, V_CC = 1, idle magas. RS-232: invertált: 1 (mark) = −3…−15 V, 0 (space) = +3…+15 V, ±3 V között átmeneti sáv; idle negatív. Szintillesztő kell (MAX232/MAX3232)." },
-    { q: "Mi a break állapot?", a: "A vonal egy teljes keretnél hosszabb ideig 0 szinten van. A vevő csupa 0 adatot és keretezési hibát lát; sok UART külön jelzi (16550: BI); szándékosan is használják (pl. LIN break)." }
-  ];
+  // ---------------------------------------------------------------- figure: transmitter, block diagram
+  function figTx() {
+    var s = "";
+    s += T(6, 28, "adatbusz", MUT, "start") + ARR("6,40 92,40", "r", "var(--text)") + REG(92, 22, 118, 36, "adóregiszter", CT);
+    s += REG(246, 16, 90, 48, ["paritás-", "képző"], CT) + ARR("210,40 246,40", "r", CT);
+    s += ARR("132,58 132,118", "d", CT, 3) + T(124, 82, "8 bit", MUT, "end") + T(124, 97, "egyszerre", MUT, "end") + ARR("291,64 291,92 184,92 184,118", "d", CT) + T(238, 86, "paritásbit", MUT);
+    s += REG(92, 118, 118, 36, "léptetőregiszter", CT) + ARR("210,136 304,136", "r", CT, 3) + T(322, 141, "TX", B + "fill:" + CT + ";") + T(254, 128, "bitenként", MUT);
+    s += REG(6, 214, 96, 44, ["baud rate", "generátor"], CK) + REG(142, 214, 96, 44, ["adásvezérlő"], CK) + ARR("102,236 142,236", "r", CK) + T(122, 206, "ütem", MUT);
+    s += ARR("170,214 170,154", "u", CK) + T(178, 176, "START és STOP,", MUT, "start") + T(178, 191, "léptetés bitidőnként", MUT, "start");
+    s += ARR("238,236 268,236", "r", OK) + T(274, 233, "két", B + "fill:var(--good);", "start") + T(274, 248, "jelzés", B + "fill:var(--good);", "start");
+    return svg(264, "Az adóegység blokkvázlata: adóregiszter, léptetőregiszter, TX; mellette paritásképző, adásvezérlő és baud rate generátor", s);
+  }
 
-  var quiz = [
-    { q: "Hány bájt vihető át legfeljebb másodpercenként 9600 baud, 8N1 beállítással, folyamatos adásnál?", options: ["1200", "960", "9600", "872"], answer: 1, explain: "8N1 keret = 1 + 8 + 1 = 10 bitidő, így 9600 / 10 = 960 bájt/s. A 1200 a START/STOP nélküli 9600/8 lenne; a 872 a 11 bites (8E1) kerethez tartozik." },
-    { q: "Mekkora a bitidő 115 200 baudon?", options: ["8,68 µs", "86,8 µs", "1,15 µs", "104 µs"], answer: 0, explain: "T_bit = 1 / 115 200 s ≈ 8,68 µs. A 86,8 µs egy teljes 8N1 keret (10 bit) ideje; a 104 µs a 9600 baud bitideje." },
-    { q: "Milyen sorrendben jelennek meg a vonalon az „A” (0x41 = 0100 0001₂) karakter adatbitjei 8N1 keretben?", options: ["0 1 0 0 0 0 0 1", "1 0 0 0 0 0 1 0", "1 0 1 1 1 1 1 0", "0 0 0 1 0 1 0 0"], answer: 1, explain: "Az UART LSB-first: először D0 = 1, majd D1…D7 = 0 0 0 0 0 1 0. Ez az írásmód tükörképe." },
-    { q: "Mi az UART vonal nyugalmi (idle) szintje TTL szinten?", options: ["Logikai 0 (0 V)", "Logikai 1 (magas)", "Nagyimpedanciás (lebegő)", "Váltakozó 0/1 (órajel)"], answer: 1, explain: "Idle = logikai 1 (mark), magas feszültség. Ezért a START bit (0) lefutó éllel kezdődik, ami egyértelműen felismerhető." },
-    { q: "7 adatbit, páros paritás (7E1): mi lesz a paritásbit a 0x41 adatnál (100 0001₂)?", options: ["0, mert az egyesek száma már páros", "1, mert az egyesek száma páros", "0, mert az MSB 1", "A paritás a STOP bitekből számolódik"], answer: 0, explain: "0x41-ben két egyes van. Páros paritásnál az adat + P egyeseinek száma legyen páros → P = 0. Páratlan paritásnál P = 1 lenne." },
-    { q: "Mit jelez a keretezési hiba (framing error)?", options: ["A paritásbit nem egyezik", "A STOP bit helyén 0-t mintavételezett a vevő", "Az adatregiszter nem volt kiolvasva", "A START bit 1 volt"], answer: 1, explain: "FE: a STOP bit közepén a vonal 0. Tipikus ok a baud- vagy formátumeltérés, zaj vagy break. Az adatregiszter ki nem olvasása túlcsordulás (ORE)." },
-    { q: "Mikor keletkezik túlcsordulási hiba (overrun)?", options: ["Ha a vevő a paritásbit értékét páratlannak mérte", "Ha új karakter érkezik, mielőtt az előzőt kiolvasták", "Ha a baud rate túl kicsire van állítva a vevőn", "Ha a TX és RX vezeték nincs keresztbe kötve"], answer: 1, explain: "Overrun: a szoftver nem olvasta ki időben a vett adatot (vagy megtelt a FIFO), és megérkezett a következő karakter – egy karakter elvész." },
-    { q: "Miért használ a vevő túlmintavételezést (pl. 16× baud)?", options: ["Hogy a keret átvitelét a vonalon 16-szor gyorsabbá tegye", "Hogy a START élt 1/16 bit pontossággal megtalálja, és bitközépen mintavételezzen", "Hogy a paritásbitet a beérkező bitekből előre kiszámolja és ellenőrizze", "Hogy az adónak külön órajelet küldjön vissza a szinkronizáláshoz"], answer: 1, explain: "A vevőnek nincs órajele az adótól; a 16×-os mintavétellel az él 1/16 bitidő pontossággal ismert, és a bitközép (8 tick múlva) megtalálható. A bitsebességet nem növeli." },
-    { q: "Hogyan kell két UART eszközt helyesen összekötni?", options: ["TX–TX, RX–RX, GND–GND", "TX–RX, RX–TX, GND–GND", "TX–RX, RX–TX, GND nem kell", "TX–RX, plusz órajel-vezeték"], answer: 1, explain: "Keresztkötés: mindkét eszköz a saját TX-én ad, a másik RX-én vesz; közös GND kell referenciának. UART-nál nincs órajel-vezeték." },
-    { q: "Az RS-232 vonalon mi felel meg a logikai 1-nek (mark), és így a nyugalmi szintnek?", options: ["+3…+15 V", "−3…−15 V", "0 V", "+5 V (TTL)"], answer: 1, explain: "Az RS-232 invertált: mark (1) = negatív, space (0) = pozitív feszültség; a ±3 V közötti sáv átmeneti. Ezért kell szintillesztő (és invertáló) IC, pl. MAX232." },
-    { q: "Melyik állítás igaz az aszinkron (UART) átvitelre?", options: ["Csak félduplex lehet, mert a TX és az RX ugyanazon a vezetéken osztozik", "A vevő minden START élnél újraszinkronizál, saját órájával mintavételez", "Külön órajel-vezetéken szinkronizálja a vevőt és az adót", "Nem kell előre egyeztetni a baud rate-et, mert a START bit hossza mindig fix"], answer: 1, explain: "Nincs órajel-vezeték; a baudot előre egyeztetni kell; a START él minden keretnél újraszinkronizál. Külön TX/RX-szel duplex." },
-    { q: "Mi korlátozza elsősorban a párhuzamos buszok sebességét nagy órajelnél?", options: ["A STOP bitek hossza és a keretek közötti szünet", "Az elcsúszás (skew) és az áthallás a vezetékek között", "A túlmintavételezés hiánya és a rossz osztóérték", "A paritásbitek száma és a páros/páratlan beállítás"], answer: 1, explain: "A vezetékek eltérő késleltetése miatt egy szó bitjei nem egyszerre érkeznek; nagy órajelnél ez összemérhető a bitidővel. Ehhez jön az áthallás és az EMI." },
-    { q: "Hány bitidő egy 8E2 keret?", options: ["10", "11", "12", "13"], answer: 2, explain: "1 START + 8 adat + 1 paritás + 2 STOP = 12 bitidő." },
-    { q: "A 16550 UART 1,8432 MHz-es órajellel, 16× túlmintavételezéssel működik. Mekkora osztó kell 9600 baudhoz?", options: ["6", "12", "96", "192"], answer: 1, explain: "Osztó = 1 843 200 / (16 · 9600) = 1 843 200 / 153 600 = 12. (115 200 baudhoz: 1.)" },
-    { q: "Miért mintavételez a vevő a START él után kb. 8 tick-kel (a START bit közepén) újra?", options: ["Hogy visszajelezze az adónak, hogy a vétel megkezdődött", "Hogy kiszűrje a zajtüskét: ha a vonal már 1, nem kezd vételbe", "Hogy kiszámolja a paritást a START bit közepén", "Hogy a START bit hosszából beállítsa a baud rate-et"], answer: 1, explain: "A bit közepén megerősíti a START bitet; ha a vonal ott már 1, csak egy rövid zajimpulzus volt, és a vevő visszatér IDLE-be. Ugyanez a pont a további bitközepek referenciája." },
-    { q: "Mekkora a 8N1 keret hatásfoka (hasznos bit / összes bit)?", options: ["100 %", "88,9 %", "80 %", "72,7 %"], answer: 2, explain: "8 / 10 = 80 %. A 72,7 % a 8E1 (8/11), a 88,9 % pedig 8/9 lenne, ami nem UART keret." },
-    { q: "Egyszerűsített számítással (bitközépi egyetlen minta, ideális élek) mekkora együttes órajel-eltérést tűr el egy 8N1 kapcsolat, mielőtt a STOP-minta kicsúszik a STOP bitből?", options: ["≈ 0,5 %", "≈ 5 %", "≈ 20 %", "≈ 50 %"], answer: 1, explain: "A STOP-minta 9,5 bitidőnél van, és ±0,5 bitidőt csúszhat: 0,5 / 9,5 ≈ 5,3 % (élészlelési bizonytalansággal ≈ 4,6 %). A gyakorlatban oldalanként ~2 % alatt célszerű maradni." },
-    { q: "Mit jelez az adó TXE jelzője?", options: ["Az utolsó STOP bit is kiment, a léptetőregiszter is üres", "Az adatregiszter üres, a következő bájt már beírható", "Keretezési hiba történt a legutóbbi vételnél", "A vevő adatot kapott, és az kiolvasható a vételi regiszterből"], answer: 1, explain: "A TXE (transmit data register empty) jelzi, hogy az adóregiszter üres. Az adás teljes befejezését a TC (Transmission Complete) jelzi; a vétel kész jelzője az RXNE." }
-  ];
+  // ---------------------------------------------------------------- figure: transmitter step by step
+  // Step k: 0 idle, 1 byte written, 2 START, 3..10 data, 11 STOP, then idle or the second frame. ld: step in which byte 2 was written, or null.
+  var T1 = 65, T2 = 66;
+  function txMax(ld) { return ld === null ? 12 : 22; }
+  function txAt(k, ld) {
+    var o = { reg: null, sh: [], line: 1, name: "nyugalom", empty: true, done: false, copy: false };
+    if (k === 1) { o.reg = T1; }
+    if (k >= 2 && k <= 21 && (k < 12 || ld !== null)) {
+      var j = k < 12 ? k - 2 : k - 12, v = k < 12 ? T1 : T2;
+      o.copy = j === 0; o.name = j === 0 ? "START" : j < 9 ? "D" + (j - 1) : "STOP";
+      o.line = j === 0 ? 0 : j < 9 ? lsb(v)[j - 1] : 1;
+      o.sh = lsb(v).slice(Math.min(j, 8));
+      if (ld !== null && k >= ld && k < 12) o.reg = T2;
+    }
+    o.empty = o.reg === null;
+    o.done = k === txMax(ld);
+    return o;
+  }
+  function drawTx(k, ld) {
+    var o = txAt(k, ld), s = "", i, u = 14, x0 = 9, w = [], c = o.name[0] === "D" ? COL.D : COL[o.name] || COL.idle, y;
+    var rb = o.reg === null ? null : bin(o.reg);
+    s += T(8, 16, "adóregiszter", B, "start") + T(8, 116, "léptetőregiszter", B, "start");
+    for (i = 0; i < 8; i++) {
+      s += CELL(8 + i * 17, 23, 17, 24, rb ? rb[i] : "", CT, true);
+      s += CELL(8 + i * 17, 76, 17, 24, i >= 8 - o.sh.length ? o.sh[7 - i] : "", CT, true);
+    }
+    s += ARR("76,47 76,76", "d", o.copy ? ACC : "var(--muted)", o.copy ? 5 : 2) + (o.copy ? T(88, 66, "átmásolva", B + "fill:var(--accent);", "start") : "");
+    s += LAMP(178, 28, o.empty, "adóregiszter üres") + LAMP(178, 52, o.done, "küldés befejeződött");
+    s += L("144,88 176,88", c, 3) + R(176, 74, 88, 28, c, o.name === "nyugalom" ? "var(--surface)" : c, 5, 2) + T(220, 93, o.name + (o.name === "nyugalom" ? ": 1" : " = " + o.line), o.name === "nyugalom" ? B : BW) + ARR("264,88 306,88", "r", c, 3) + T(322, 93, "TX", B);
+    // timing diagram below
+    y = 150;
+    for (i = 0; i <= k; i++) w.push([txAt(i, ld).line, 1]);
+    [[2, "1. keret"], [12, "2. keret"]].forEach(function (q) {
+      if (q[0] === 12 && ld === null) return;
+      s += '<rect x="' + (x0 + q[0] * u) + '" y="' + (y - 6) + '" width="' + 10 * u + '" height="36" style="fill:' + CT + ';opacity:.12"/>' + T(x0 + (q[0] + 5) * u, y - 10, q[1], B);
+    });
+    s += T(8, y - 10, "TX", B, "start") + WAVE(w, x0, u, y, y + 24, CT);
+    for (i = 2; i <= k; i++) if (i < 12 || (ld !== null && i < 22)) s += T(x0 + (i + 0.5) * u, y + 42, txAt(i, ld).line, MUT);
+    var e = [], d = [];
+    for (i = 0; i <= k; i++) {
+      var a = txAt(i, ld);
+      if (i === ld) e.push([1, 0.5], [0, 0.5]); else e.push([a.empty ? 1 : 0, 1]);
+      d.push([a.done ? 1 : 0, 1]);
+    }
+    s += T(8, y + 64, "adóregiszter üres", B, "start") + WAVE(e, x0, u, y + 71, y + 87, OK);
+    s += T(8, y + 106, "küldés befejeződött", B, "start") + WAVE(d, x0, u, y + 113, y + 129, OK);
+    [[-6, 30], [68, 90], [110, 132]].forEach(function (q) { s += VL(x0 + (k + 1) * u, y + q[0], y + q[1], ACC, 2, "opacity:.6;"); });
+    return svg(y + 136, "Az adóegység működése: fölül a két regiszter és a TX, alatta az idődiagram a két jelzéssel", s);
+  }
+  function txWidget(el, ctx) {
+    var r = root(el), ld = null, pl = null, bLoad = btn("A program beírja a 2. bájtot", function () { touch(ctx); if (ld === null && pl.at() >= 2 && pl.at() <= 11) { ld = pl.at(); pl.redraw(); } });
+    pl = player(ctx, r, {
+      max: function () { return txMax(ld); }, ms: 0, every: 1100,
+      before: function (k) { if (ld !== null && k < ld) ld = null; },
+      after: function (k) { bLoad.disabled = !(ld === null && k >= 2 && k <= 11); },
+      draw: function (k) { return drawTx(k, ld); },
+      text: function (k) {
+        var o = txAt(k, ld), s, two = k >= 12 && ld !== null;
+        if (k === 0) s = "<strong>Nyugalom:</strong> a TX 1. Az adóregiszter üres, a program írhat bele.";
+        else if (k === 1) s = "<strong>Írás:</strong> a program beírta az 1. bájtot: 01000001. Az adóregiszter most foglalt.";
+        else if (o.done) s = "<strong>Kész:</strong> a teljes keret kiment, és nincs újabb bájt. Most jelez a „küldés befejeződött”. A TX 1 marad.";
+        else if (o.name === "START") s = "<strong>START:</strong> a bájt átkerült a léptetőregiszterbe, a TX egy bitidőre 0. Az adóregiszter " + (k === ld ? "" : "újra ") + "üres." + (two ? " A 2. keret rögtön az 1. STOP bitje után indult." : "");
+        else if (o.name === "STOP") s = "<strong>STOP:</strong> a TX egy bitidőre 1.";
+        else s = "<strong>" + o.name + ":</strong> a léptetőregiszter kiadta a következő bitet: " + o.line + ".";
+        if (k === ld) s = s.replace(" Az adóregiszter üres.", "") + " <strong>Közben a program beírta a 2. bájtot</strong> (01000010). Ez az adóregiszterben vár.";
+        return "<p>" + s + "</p>" + (k >= 2 && k <= 11 ? "<p>" + (ld === null ? (k === 2 ? "" : "Az adóregiszter üres. ") + "Már most jöhet a 2. bájt." : "A 2. bájt az 1. keret végéig vár.") + "</p>" : k === 12 && ld === null ? "<p>A 2. bájtot már a START és a STOP bit között bármikor beírhattad volna. Lépj vissza, és próbáld ki!</p>" : "");
+      }
+    });
+    r.insertBefore(h("div", { class: "t06-g" }, [bLoad]), r.lastChild);
+    r.appendChild(h("p", { class: "t06-note", text: "Formátum: 8N1. Egy lépés a START-tól kezdve egy bitidő. A két bájt példa: „A” és „B” betű. A léptetést a baud rate generátor ütemezi, ezt az ábra nem rajzolja ki." }));
+    return function () { pl.stop(); };
+  }
 
-  /* Spread the correct answers over all positions (options are rotated, content unchanged). */
-  var TARGET = [2, 0, 3, 1, 0, 3, 2, 0, 1, 3, 2, 0, 3, 1, 2, 0, 3, 1];
-  quiz.forEach(function (q, i) {
-    var n = q.options.length, r = ((q.answer - TARGET[i % TARGET.length]) % n + n) % n, old = q.options;
-    q.options = old.map(function (_, j) { return old[(j + r) % n]; });
-    q.answer = ((q.answer - r) % n + n) % n;
-  });
+  // ---------------------------------------------------------------- figure: receiver, block diagram with sampling points
+  function figRx() {
+    var s = "", u = 78, x0 = 14, e = x0 + 0.5 * u, y = 236, i, x;
+    s += T(16, 41, "RX", B + "fill:" + CR + ";") + ARR("30,36 60,36", "r", CR, 3) + REG(60, 18, 96, 36, "mintavevő", CR) + ARR("156,36 208,36", "r", CR, 3) + REG(208, 18, 126, 36, "léptetőregiszter", CR) + T(182, 28, "bitek", MUT);
+    s += ARR("300,54 300,100", "d", CR, 3) + T(292, 74, "8 bit", MUT, "end") + T(292, 89, "egyszerre", MUT, "end") + REG(224, 100, 110, 36, "vevőregiszter", CR) + ARR("279,136 279,164", "d", "var(--text)") + T(279, 179, "adatbusz", MUT);
+    s += ARR("222,54 222,76 184,76 184,100", "d", CR) + REG(120, 100, 90, 44, ["paritás-", "ellenőrző"], CR) + ARR("120,112 104,112", "l", CR);
+    s += REG(4, 100, 100, 44, ["vételvezérlő"], CK) + ARR("84,100 84,54", "u", CK) + T(76, 82, "mikor?", MUT, "end") + REG(4, 172, 100, 40, ["baud rate", "generátor"], CK) + ARR("54,172 54,144", "u", CK) + T(62, 163, "ütem", MUT, "start");
+    s += ARR("104,134 112,134 112,190 130,190", "r", OK) + T(134, 187, "vett bájt", B + "fill:var(--good);", "start") + T(134, 202, "kész", B + "fill:var(--good);", "start");
+    ["START", "D0", "D1"].forEach(function (q, j) { s += T(e + (j + 0.5) * u, y, q, B + "fill:" + (j ? COL.D : COL.START) + ";"); });
+    for (i = 0; i < 4; i++) s += VL(e + i * u, y + 6, y + 40, "var(--muted)", 1, "stroke-dasharray:2 3;");
+    s += WAVE([[1, 0.5], [0, 1], [1, 1], [0, 1], [0, 0.2]], x0, u, y + 10, y + 34, "var(--text)", 3);
+    for (i = 0; i <= 48; i++) s += VL(e + i * u / 16, y + 44, y + 49, "var(--muted)", 1);
+    [8, 24, 40].forEach(function (q, j) { x = e + q * u / 16; s += DOT(x, j === 1 ? y + 10 : y + 34, OK) + VL(x, y + 34, y + 54, OK, 2) + T(x, y + 68, q + ".", B + "fill:var(--good);"); });
+    s += T(e, y + 68, "0.", B);
+    return svg(y + 76, "A vevőegység blokkvázlata: RX, mintavevő, léptetőregiszter, vevőregiszter; vételvezérlő, paritás-ellenőrző, baud rate generátor. Alatta a mintavételi pontok a 8., 24. és 40. ütemnél", s);
+  }
 
-  var sources = [
-    "Texas Instruments: PC16550D Universal Asynchronous Receiver/Transmitter with FIFOs, adatlap (SNLS378)",
-    "Microchip: ATmega328P adatlap, USART0 fejezet (keretformátum, baud-osztó, adat- és órajel-visszanyerés, hibajelzők)",
-    "STMicroelectronics: RM0090 referencia-kézikönyv (STM32F4), USART fejezet (túlmintavételezés, törtrészes baud-osztó, TXE/TC/RXNE/ORE/NF/FE/PE jelzők)",
-    "Analog Devices (Maxim Integrated): Application Note 2141 – Determining Clock Accuracy Requirements for UART Communications",
-    "Analog Devices: E. Peña, M. G. Legaspi – UART: A Hardware Communication Protocol Understanding Universal Asynchronous Receiver/Transmitter, Analog Dialogue 54-4 (2020)",
-    "Texas Instruments: Interface Circuits for TIA/EIA-232-F (alkalmazási jegyzet, SLLA037); TI: RS-485 Design Guide (SLLA272)",
-    "TIA/EIA-232-F és TIA/EIA-485-A szabványok (fizikai jelszintek – kontextus)",
-    "A. S. Tanenbaum, T. Austin: Structured Computer Organization, 6. kiadás (soros/párhuzamos I/O, UART)",
-    "Hivatalos tételsor: Beágyazott eszközök programozása, kommunikációs protokollok – 6. tétel (data/syllabus.js)"
-  ];
+  // ---------------------------------------------------------------- figure: receiver step by step, 8E1, 16 ticks per bit
+  // Step 0 idle, 1 falling edge, 2 START check at tick 8, 3..10 data, 11 parity, 12 STOP.
+  var SC = [["Jó keret", 65, 0, 1], ["Rövid zavar", null, 0, 1], ["Hibás adatbit", 73, 0, 1], ["STOP helyén 0", 65, 0, 0]];
+  function rxLevels(sc) { // one entry per slot, slot 0 = idle; each entry: list of [level, width]
+    if (sc === 1) { var a = [[[1, 1]], [[0, 0.25], [1, 0.75]]]; while (a.length < 13) a.push([[1, 1]]); return a; }
+    var q = SC[sc], v = [1, 0].concat(lsb(q[1]), [q[2], q[3], 1]);
+    return v.map(function (x) { return [[x, 1]]; });
+  }
+  function rxMax(sc) { return sc === 1 ? 2 : 12; }
+  function drawRx(sc, k) {
+    var lv = rxLevels(sc), s = "", i, j, u = 25, x0 = 8, names = ["", "START"], all = [], y;
+    for (i = 0; i < 8; i++) names.push("D" + i);
+    names.push("P", "STOP");
+    lv.forEach(function (q) { all = all.concat(q); });
+    var cur = k < 2 ? 1 : k - 1; // slot under the lens
+    s += '<rect x="' + (x0 + (cur - 1) * u) + '" y="20" width="' + 2 * u + '" height="46" style="fill:var(--accent);opacity:.16"/>';
+    if (sc !== 1) names.forEach(function (q, n) { if (q) s += T(x0 + (n + (n === 1 ? 0.92 : n === 11 ? 0.08 : 0.5)) * u, 14, q, (n === cur ? B : "") + "fill:" + (COL[q[0] === "D" ? "D" : q]) + ";", n === 1 ? "end" : n === 11 ? "start" : "middle"); });
+    else s += T(170, 14, "rövid zavar a nyugalmi vonalon", MUT);
+    s += WAVE(all, x0, u, 28, 58, "var(--text)", 2.5);
+    for (i = 2; i <= k; i++) { j = i - 1; s += DOT(x0 + (j + 0.5) * u, lv[j][lv[j].length - 1][0] ? 28 : 58, sc === 1 || (sc === 3 && j === 11) ? BAD : OK); }
+    // lens: two slots, 32 ticks
+    var X = 12, t = 9.9, g = [], ref = k <= 2 ? 16 : 8, to = k <= 1 ? 16 : 24;
+    s += L((x0 + (cur - 1) * u) + ",68 " + X + ",92", ACC, 1) + L((x0 + (cur + 1) * u) + ",68 " + (X + 32 * t) + ",92", ACC, 1) + R(X, 92, 32 * t, 84, ACC, "transparent", 0, 1.5);
+    g = lv[cur - 1].concat(lv[cur]).map(function (q) { return [q[0], q[1] * 16]; });
+    s += WAVE(g, X, t, 116, 146, "var(--text)", 3) + VL(X + 16 * t, 94, 150, "var(--muted)", 1, "stroke-dasharray:3 3;");
+    s += T(X + 8 * t, 108, cur === 1 ? "nyugalom" : names[cur - 1], MUT) + T(X + 24 * t, 108, sc === 1 ? "START?" : names[cur], B);
+    for (i = 0; i <= 32; i++) s += VL(X + i * t, 154, 162, k && i >= ref && i <= to ? ACC : "var(--border)", k && i >= ref && i <= to ? 2 : 1);
+    if (k) s += T(X + ref * t, 175, "0", B) + (to > ref ? T(X + to * t, 175, to - ref, B) + VL(X + to * t, 112, 154, OK, 2) + DOT((X + to * t).toFixed(1), lv[cur][lv[cur].length - 1][0] ? 116 : 146, sc === 1 || (sc === 3 && cur === 11) ? BAD : OK) : "");
+    // registers
+    var n = Math.max(0, Math.min(8, k - 2)), fin = k === 12, got = sc === 1 ? 0 : SC[sc][1], b = lsb(got || 0);
+    s += T(8, 198, "léptetőregiszter", B, "start") + T(196, 198, "vevőregiszter", B, "start");
+    for (i = 0; i < 8; i++) s += CELL(8 + i * 17, 205, 17, 24, i < n ? b[n - 1 - i] : "", CR, true) + CELL(196 + i * 17, 205, 17, 24, fin ? b[7 - i] : "", CR, true);
+    s += ARR("146,217 194,217", "r", fin ? ACC : "var(--muted)", fin ? 4 : 2);
+    s += LAMP(16, 250, fin, "vett bájt kész") + LAMP(166, 250, fin && sc > 1, fin && sc === 2 ? "paritáshiba" : fin && sc === 3 ? "keretezési hiba" : "hibajelzés", BAD);
+    return svg(264, "A vevőegység működése: fölül a vett jel, középen nagyítva az éppen figyelt bit 16 ütemmel, alul a regiszterek és a jelzések", s);
+  }
+  function rxWidget(el, ctx) {
+    var r = root(el), sc = 0, pl = null, row = h("div", { class: "t06-g t06-g2", role: "group", "aria-label": "Mi érkezik?" });
+    var bs = SC.map(function (q, i) { var b = btn(q[0], function () { touch(ctx); sc = i; upd(); pl.restart(); }); row.appendChild(b); return b; });
+    function upd() { bs.forEach(function (b, i) { press(b, i === sc); }); }
+    r.appendChild(row); upd();
+    pl = player(ctx, r, {
+      max: function () { return rxMax(sc); }, ms: 0, every: 1700,
+      draw: function (k) { return drawRx(sc, k); },
+      text: function (k) {
+        var v = SC[sc][1], b = v === null ? [] : lsb(v);
+        if (k === 0) return "<p><strong>Figyelés:</strong> a vonal 1, a vevő a lefutó élt várja.</p>";
+        if (k === 1) return "<p><strong>Lefutó él:</strong> a vonal 0-ra váltott. Innen számolja a vevő az ütemeket. Egy bit 16 ütem.</p>";
+        if (k === 2) return sc === 1 ? '<p><strong>8. ütem:</strong> a vonal már újra 1.</p><p class="t06-no">Ez nem START, csak rövid zavar volt.</p><p>A vevő eldobja, és tovább figyel.</p>' : "<p><strong>8. ütem, a START közepe:</strong> a vonal még mindig 0, tehát valóban START jött.</p>";
+        if (k < 11) return "<p><strong>D" + (k - 3) + " közepe:</strong> 16 ütemmel az előző minta után a vonal " + b[k - 3] + ". A bit belép a léptetőregiszterbe." + (sc === 2 && k === 6 ? " Itt egy zavar miatt 0 helyett 1 érkezett, de ezt a vevő még nem tudja." : "") + "</p>";
+        if (k === 11) return "<p><strong>Paritásbit:</strong> " + SC[sc][2] + ". Az adatban " + ones(v) + " egyes van, a paritásbittel együtt is " + (ones(v) + SC[sc][2]) + ". " + (sc === 2 ? '<span class="t06-no">Ez páratlan, pedig párosnak kellene lennie: paritáshiba.</span>' : '<span class="t06-ok">Ez páros, rendben.</span>') + "</p>";
+        return "<p><strong>STOP közepe:</strong> a vonal " + SC[sc][3] + ". " + (sc === 3 ? '<span class="t06-no">Itt 1-nek kellene lennie: keretezési hiba.</span>' : '<span class="t06-ok">Rendben, a keret lezárult.</span>') + "</p><p>A bájt átkerült a vevőregiszterbe, jelez a „vett bájt kész”: " + bin(v) + "." + (sc > 1 ? " A hibajelzésből tudja a program, hogy ebben a bájtban nem bízhat." : "") + "</p>";
+      }
+    });
+    r.appendChild(h("p", { class: "t06-note", text: "Formátum: 8E1, vagyis páros paritás. Ahol keret érkezik, az elküldött bájt mindig 01000001. A színes sáv a nagyított két bitet jelöli, alatta a kis vonalak az ütemek." }));
+    return function () { pl.stop(); };
+  }
 
-  (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["06"] = {
+  // ---------------------------------------------------------------- figure: baud generator
+  var CLK = [[8e6, "8 MHz"], [11059200, "11,0592 MHz"]];
+  function gen(f, b) { var ex = f / (16 * b) - 1, n = Math.round(ex), real = f / (16 * (n + 1)); return { ex: ex, n: n, real: real, dev: (real / b - 1) * 100 }; }
+  function pct(d) { return Math.abs(d) < 0.05 ? "0 %" : (d > 0 ? "+" : "") + num(d, 1) + " %"; }
+  function genFig(r, ctx) {
+    var c = 0, b = 1, pic = h("div"), box = h("div", { class: "t06-box", "aria-live": "polite" });
+    var g0 = h("div", { class: "t06-g t06-g2", role: "group", "aria-label": "Rendszerórajel" }), g1 = h("div", { class: "t06-g t06-g3", role: "group", "aria-label": "Baud rate" });
+    var b0 = CLK.map(function (q, i) { var x = btn(q[1], function () { touch(ctx); c = i; draw(); }); g0.appendChild(x); return x; });
+    var b1 = RATES.map(function (q, i) { var x = btn(num(q), function () { touch(ctx); b = i; draw(); }); g1.appendChild(x); return x; });
+    r.appendChild(h("h4", { text: "1. Az N kiszámítása" }));
+    [g0, g1, pic, box].forEach(function (x) { r.appendChild(x); });
+    function draw() {
+      b0.forEach(function (x, i) { press(x, i === c); }); b1.forEach(function (x, i) { press(x, i === b); });
+      var f = CLK[c][0], q = gen(f, RATES[b]), a = Math.abs(q.dev), good = a <= 2, s = "", z = function (p) { return 170 + p * 16; }, exact = Math.abs(q.ex - q.n) < 1e-9;
+      s += REG(4, 24, 98, 44, [CLK[c][1]], CK) + ARR("102,46 134,46", "r", CK) + REG(134, 24, 72, 44, "÷ " + (q.n + 1), CK) + ARR("206,46 238,46", "r", CK) + REG(238, 24, 98, 44, "÷ 16", CK);
+      s += T(53, 16, "rendszerórajel", MUT) + T(170, 16, "osztó: N + 1", MUT) + T(287, 16, "egy bit 16 ütem", MUT) + ARR("287,68 287,92", "d", CK) + T(280, 88, "valódi: " + num(q.real) + " baud", B, "end");
+      s += '<rect x="' + z(-10) + '" y="122" width="320" height="16" style="fill:var(--bad);opacity:.25"/><rect x="' + z(-3) + '" y="122" width="96" height="16" style="fill:var(--surface)"/><rect x="' + z(-3) + '" y="122" width="96" height="16" style="fill:var(--warn);opacity:.45"/><rect x="' + z(-2) + '" y="122" width="64" height="16" style="fill:var(--good);opacity:.8"/>';
+      s += HEAD(+z(q.dev).toFixed(1), 121, "d") + T(Math.max(30, Math.min(310, z(q.dev))).toFixed(1), 109, nb(pct(q.dev)), B);
+      [-10, -5, 0, 5, 10].forEach(function (p) { s += T(z(p), 154, (p > 0 ? "+" : p < 0 ? "\u2212" : "") + Math.abs(p), MUT, p === 10 ? "end" : p === -10 ? "start" : "middle"); });
+      s += T(170, 172, "eltérés %-ban; zöld: ±2 %-ig, sárga: ±3 %-ig", MUT);
+      pic.innerHTML = svg(178, "A rendszerórajelből osztással lesz a baud rate; alatta az eltérés skálája", nb(s));
+      box.innerHTML = nb("<p>N = " + (c ? "11 059 200" : "8 000 000") + " / (16 · " + num(RATES[b]) + ") − 1 " + (exact ? "= " + q.n + ", pontosan egész." : "≈ " + num(q.ex, 2) + ", kerekítve <strong>" + q.n + "</strong>.") + "</p><p>Eltérés: <strong>" + pct(q.dev) + "</strong>. " +
+        (good ? '<span class="t06-ok">Jól használható.</span>' : '<span class="t06-no">' + (a > 5 ? "Nem használható" : "Kívül van az ajánlott ±2–3 %-on") + ".</span> Másik baud rate vagy másik rendszerórajel kell.") + "</p>");
+    }
+    draw();
+  }
+
+  // ---------------------------------------------------------------- figure: clock deviation
+  // d: the receiver's baud rate differs from the sender's by d percent. Sample i is taken at (i + 0.5) / (1 + d/100) bit times.
+  var DV = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]; // START, D0..D7 = 10101010, STOP, next START
+  function drift(d) {
+    var a = [];
+    for (var i = 0; i < 10; i++) {
+      var t = (i + 0.5) / (1 + d / 100), near = Math.round(t), edge = Math.abs(t - near) < 1e-6;
+      a.push({ t: t, slot: Math.floor(t + 1e-9), state: edge ? "edge" : Math.floor(t) === i ? "ok" : "bad" });
+    }
+    return a;
+  }
+  function drawDrift(d) {
+    var u = 27.5, x0 = 32, s = "", names = ["START", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "STOP"], i;
+    names.forEach(function (q, j) { s += T(x0 + (j + 0.5) * u, j === 0 || j === 9 ? 14 : 30, q, B + "fill:" + COL[q[0] === "D" ? "D" : q] + ";"); });
+    s += '<rect x="' + (x0 + 10 * u) + '" y="36" width="' + (336 - x0 - 10 * u) + '" height="40" style="fill:' + COL.START + ';opacity:.16"/>' + T(336, 30, "új", MUT, "end");
+    for (i = 0; i <= 10; i++) s += VL(x0 + i * u, 36, 80, "var(--muted)", 1, "stroke-dasharray:2 3;");
+    s += WAVE([[1, 0.4]].concat(DV.map(function (v, j) { return [v, j === 10 ? (336 - x0) / u - 10 : 1]; })), x0 - 0.4 * u, u, 42, 72, "var(--text)", 3);
+    drift(d).forEach(function (q, j) {
+      var x = x0 + q.t * u, c = q.state === "ok" ? OK : BAD;
+      s += VL(x, 42, 96, c, 2) + '<circle cx="' + x.toFixed(1) + '" cy="' + (q.state === "edge" ? 57 : DV[q.slot] ? 42 : 72) + '" r="4.5" style="fill:' + c + '"/>' + T(x.toFixed(1), 110, q.state === "edge" ? "?" : DV[q.slot], B + "fill:" + c + ";");
+    });
+    s += T(170, 130, "a vevő mintái és a leolvasott bitek", MUT);
+    return svg(136, "Az adó jele és a vevő mintavételi pontjai " + num(d, 1) + " százalék eltérésnél", s);
+  }
+  function driftText(d) {
+    var a = drift(d), bad = a.map(function (q, i) { return q.state === "bad" ? i : -1; }).filter(function (i) { return i >= 0; }), edge = a.some(function (q) { return q.state === "edge"; }), m = Math.abs(d);
+    var s = d === 0 ? "<p>A két óra egyforma: minden minta a bit közepén van.</p>" : "<p>A vevő " + (d > 0 ? "gyorsabb, ezért egyre korábban" : "lassabb, ezért egyre később") + " olvas, mint kellene.</p>";
+    if (bad.length) {
+      var n = bad.map(function (i) { return i === 9 ? "STOP" : "D" + (i - 1); });
+      return s + '<p class="t06-no">Hibás olvasás: ' + n.join(", ") + ".</p><p>" + (n.length > 1 ? "Ezek a minták" : "Ez a minta") + " már a szomszédos bitre " + (n.length > 1 ? "esnek." : "esik.") + "</p>";
+    }
+    if (edge) return s + '<p class="t06-no">A STOP mintája éppen a bit végére esik.</p><p>Itt az élen a leolvasott érték már bizonytalan.</p>';
+    return s + (m <= 2 ? '<p class="t06-ok">Minden bit jó, és bőven van tartalék.</p>' : m <= 3 ? '<p class="t06-ok">Minden bit jó.</p><p>Ez már az ajánlott ±2–3 % határán van.</p>' : "<p><strong>Az ábrán még minden bit jó, de alig van tartalék.</strong> Valódi kapcsolatnál ekkora eltérés nem ajánlott.</p>");
+  }
+  function driftFig(r, ctx) {
+    var i = h("input", { type: "range", min: -9, max: 9, step: 0.5, value: 0 }), out = h("span"), pic = h("div"), box = h("div", { class: "t06-box", "aria-live": "polite" });
+    r.appendChild(h("h4", { text: "2. Az eltérés hatása" }));
+    r.appendChild(h("label", {}, [out, i])); r.appendChild(pic); r.appendChild(box);
+    r.appendChild(h("p", { class: "t06-note", text: "Formátum: 8N1, a bitek a D0-tól: 1\u00a00\u00a01\u00a00\u00a01\u00a00\u00a01\u00a00. Az „új” a rögtön következő keret START bitje. A vevő a START élnél pontosan indul." }));
+    function draw() { var d = +i.value; out.textContent = nb("A vevő baud rate-jének eltérése: " + pct(d)); i.setAttribute("aria-valuetext", pct(d)); pic.innerHTML = drawDrift(d); box.innerHTML = nb(driftText(d)); }
+    i.addEventListener("input", function () { touch(ctx); draw(); });
+    draw();
+  }
+  function baudWidget(el, ctx) { var r = root(el); genFig(r, ctx); driftFig(r, ctx); return function () {}; }
+
+  // ---------------------------------------------------------------- static figures used in the text
+  var FIG_PAIR = fig(drawLink(GOOD, null, true), "TX és RX keresztben, közös GND. Órajelvezeték nincs. A nyíl az adó felől a vevő felé mutat.");
+  var FIG_TX = fig(figTx(), "Fölül lép be a bájt, jobbra, a TX-en megy ki bitenként. A két jelzés: „adóregiszter üres” és „küldés befejeződött”.");
+  var FIG_RX = fig(figRx(), "Zöld pont: mintavétel. Az ütemeket a START élétől számoljuk; a kis vonalak az ütemek.");
+
+  // ---------------------------------------------------------------- module
+  var TOPIC = {
     id: "06",
-    sections: sections,
-    cards: cards,
-    quiz: quiz,
-    sources: sources
+    sections: [
+      // ============================== ALAP
+      {
+        id: "soros-parhuzamos", level: "alap", title: "Egy bájt átvitele: egymás után vagy egyszerre?", src: "A1; P1",
+        html: "<p>Két elektronikus eszköz bitekkel beszélget. Egy <strong>bit</strong> egyetlen 0 vagy 1, nyolc bit neve <strong>bájt</strong>. Aki küld, az az <strong>adó</strong>, aki fogad, az a <strong>vevő</strong>. Egy adatvezetéken egyszerre egy bit fér el. A nyolc bit kétféleképpen juthat át:</p>" +
+          "<ul><li><strong>Soros átvitel:</strong> a bitek <strong>egymás után</strong> mennek, ugyanazon a vezetéken.</li><li><strong>Párhuzamos átvitel:</strong> a nyolc bit <strong>egyszerre</strong> megy, nyolc vezetéken.</li></ul>" +
+          "<h3>Hasonlat: átkelés a patakon</h3><p>Nyolc ember megy át egy patakon. Ha egy palló van, egymás után mennek. Ha nyolc palló van egymás mellett, egyszerre indulhatnak. Az ember a bit, a palló a vezeték.</p>" +
+          "<p>Legyen egy bit ideje 1 µs (mikroszekundum, a másodperc milliomod része). Ekkor a bájt párhuzamosan <strong>1 µs</strong>, sorosan <strong>8 µs</strong> alatt ér át. Cserébe a soros átvitelhez egyetlen adatvezeték elég. Lépj végig rajta:</p>",
+        widget: raceWidget,
+        keyPoints: ["Soros: a bitek egymás után, egy adatvezetéken.", "Párhuzamos: egy bájt 8 bitje egyszerre, 8 adatvezetéken.", "1 µs-os bitekkel egy bájt párhuzamosan 1 µs, sorosan 8 µs."]
+      },
+      {
+        id: "orajel-alap", level: "alap", title: "Közös órajel vagy saját óra?", src: "A2; P2",
+        html: "<p>A vevőnek tudnia kell, <strong>mikor</strong> olvassa le a vezetéket. Erre is két megoldás van:</p>" +
+          "<ul><li><strong>Szinkron adatátvitel:</strong> az adat mellett egy külön vezetéken közös <strong>órajel</strong> jár. Ez egyenletesen váltakozik 0 és 1 között, és minden ütése egy bit leolvasását jelzi.</li>" +
+          "<li><strong>Aszinkron adatátvitel:</strong> nincs közös órajel. Mindkét fél a <strong>saját óráját</strong> használja, előre megbeszélt sebességgel. Azt, hogy mikor kezdődik az adat, egy külön kezdőbit, a <strong>START bit</strong> jelzi.</li></ul>" +
+          fig(figClocks(), "Mindkét rajzon ugyanaz a nyolc bit érkezik. Zöld pont: a vevő itt olvas.") +
+          "<h3>Hasonlat: két zenész</h3><p>Ha van karmester, mindketten az ő kezét figyelik. Ha nincs, előre megbeszélik a tempót, az egyikük beint, és onnantól mindenki magában számol. A karmester keze a közös órajel, a tempó a beállított sebesség, a beintés a START bit.</p>",
+        keyPoints: ["Szinkron: közös órajel mutatja, mikor kell olvasni.", "Aszinkron: nincs közös órajel, mindkét fél a saját óráját használja.", "Az aszinkron átvitelnél a sebességet előre egyeztetni kell, a kezdést a START bit jelzi."]
+      },
+      {
+        id: "osszekotes", level: "alap", title: "Mi az UART, és hogyan kötünk össze két eszközt?", src: "A2, A3; P5, P6",
+        html: "<p>Az <strong>UART</strong> (Universal Asynchronous Receiver Transmitter) magyarul univerzális aszinkron adó-vevő. Olyan áramkör, amely bájtokat küld és fogad, <strong>sorosan és aszinkron módon</strong>. Szinte minden mikrovezérlőben (kis, egy tokba épített számítógépben) benne van. Ezzel beszélget a mikrovezérlő egy másik mikrovezérlővel, egy számítógéppel vagy egy érzékelővel, és hibakereséshez is használják.</p>" +
+          "<p>Az eszköz a <strong>lábain</strong> (kivezetésein) át csatlakozik. Három láb kell:</p>" +
+          "<ul><li><strong>TX</strong> (adás): ezen az eszköz <strong>küld</strong>.</li><li><strong>RX</strong> (vétel): ezen az eszköz <strong>fogad</strong>.</li><li><strong>GND</strong> (föld): közös viszonyítási pont, ehhez mérik a feszültséget.</li></ul>" +
+          "<p>A vezetéken a 0 és az 1 két különböző feszültség, ez a <strong>jelszint</strong>. A 0 rendszerint 0 V, az 1 pedig 3,3 V vagy 5 V.</p>" +
+          "<p>Amit az egyik elküld, azt a másiknak fogadnia kell. Ezért a TX és az RX <strong>keresztben</strong> van összekötve, mint két telefonnál: az egyik mikrofonja a másik hangszórójához vezet.</p>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy a TX a másik eszköz TX lábára megy. Valójában a TX a másik RX lábára csatlakozik.</p><p>Kösd össze a két eszközt: koppints egy bal oldali, aztán egy jobb oldali lábra.</p>",
+        widget: linkWidget,
+        keyPoints: ["UART: soros, aszinkron adó-vevő áramkör.", "TX: ezen küld az eszköz. RX: ezen fogad.", "Bekötés: TX → RX mindkét irányban, és közös GND. Órajelvezeték nincs."]
+      },
+      {
+        id: "keret-alap", level: "alap", title: "Az adatkeret: figyelem – adat – kész", src: "A4, A5; P7–P9; H52, H53",
+        html: "<p>Az UART a bájtot nem csupaszon küldi. Elé és mögé jelzőbiteket tesz. Az így kapott csomag az <strong>adatkeret</strong>. Olyan, mint egy rádióüzenet: „Figyelem!”, aztán a mondanivaló, végül „Vége.”</p>" +
+          fig(drawFrame({ v: A, par: null, stops: 1, time: true }), "Minden betűnek egyezményes száma van; az „A” betűé bájtként 01000001. Ez látszik a vonalon. Balról jobbra telik az idő. A vonal a keret előtt és után 1.") +
+          "<ul><li><strong>Nyugalom:</strong> amikor nincs adás, a vonal 1.</li><li><strong>START bit:</strong> mindig 0. Az 1 → 0 váltás jelzi: „figyelem, jön egy bájt”.</li><li><strong>Adatbitek:</strong> általában nyolc, D0-tól D7-ig. A bájt jobb szélső bitje, a D0 megy elöl.</li><li><strong>Paritásbit:</strong> nem kötelező ellenőrző bit az adat után. Néhány hibát észre lehet venni vele.</li><li><strong>STOP bit:</strong> mindig 1. Lezárja a keretet.</li></ul>" +
+          "<h3>Milyen gyorsan?</h3><p>A <strong>baud rate</strong> azt mondja meg, hány bit megy át másodpercenként. A <strong>bitidő</strong> az az idő, amíg egy bit a vonalon van. Például 9600 baudnál 1 / 9600 s, vagyis kb. <strong>104 µs</strong>. A két eszközön ugyanazt a sebességet és ugyanazt a <strong>formátumot</strong> (hány adatbit, van-e paritás, hány STOP bit) kell beállítani, különben a vevő rossz pillanatban olvas.</p>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy a START 1, a STOP pedig 0. Valójában fordítva van: a nyugalmi szint 1, ezért a kezdést csak egy 0 tudja jelezni, a STOP pedig visszaállítja az 1-et.</p>",
+        keyPoints: ["Sorrend: START (0), adatbitek a D0-tól, paritásbit (ha van), STOP (1).", "Nyugalomban a vonal 1.", "Baud rate: bit másodpercenként. Bitidő = 1 / baud rate.", "9600 baudnál egy bit kb. 104 µs."]
+      },
+      {
+        id: "belso-ut", level: "alap", title: "Hogyan jut ki és be egy bájt?", src: "A6–A8; P11–P15",
+        html: "<p>A program egyszerre egy egész bájtot ad az UART-nak, a vezetéken viszont bitenként kell mennie. Az átalakítást a <strong>léptetőregiszter</strong> végzi. A <strong>regiszter</strong> nyolc rekesz egymás mellett, mindegyikben egy bit. A léptetőregiszterben a bitek ütemre egy rekesszel arrébb lépnek.</p>" +
+          fig(figWay(), "Blokkvázlat: a dobozok az áramkör részei, a nyilak a bitek útja.") +
+          "<h3>Adatküldés</h3><ol><li>A program beírja a bájtot az <strong>adóregiszterbe</strong>.</li><li>A bájt átkerül az <strong>adóegység</strong> léptetőregiszterébe.</li><li>Onnan bitidőnként egy bit megy ki a TX-re: START, nyolc adatbit, STOP.</li></ol>" +
+          "<h3>Adatfogadás</h3><ol><li>A <strong>vevőegység</strong> az RX-et figyeli, és a START bitre indul.</li><li>Minden bitet a <strong>közepén</strong> olvas le, mert ott van a legmesszebb a két szintváltástól. A bitek a léptetőregiszterbe lépnek.</li><li>A kész bájt a <strong>vevőregiszterbe</strong> kerül. Egy jelzés szól a programnak, hogy kiolvashatja.</li></ol>" +
+          fig(drawFrame({ v: A, par: null, stops: 1, marks: true, flags: [2] }), "Idődiagram: a zöld pontoknál olvas a vevő. A „vett bájt kész” jelzés a STOP bit közepén vált 1-re."),
+        keyPoints: ["Küldés: adóregiszter → léptetőregiszter → TX.", "Fogadás: RX → léptetőregiszter → vevőregiszter.", "A vevő a START-ra indul, és minden bitet a közepén olvas."]
+      },
+
+      // ============================== HALADO
+      {
+        id: "szinkron-aszinkron", level: "halado", title: "Az átviteli módok részletes összehasonlítása", src: "A1, A2; P1, P2; H57, H62",
+        html: "<h3>Soros és párhuzamos</h3>" +
+          table(["Szempont", "Soros", "Párhuzamos"], [
+            ["Bitek", "egymás után", "egy bájt bitjei egyszerre"],
+            ["Adat~vezeték", "1 irányon~ként", "8"],
+            ["Egy bájt ideje (1 bit: 1 µs)", "8 µs", "1 µs"],
+            ["Előny", "olcsó, nagyobb távra is jó", "ütemenként nyolcszor annyi adat"],
+            ["Hátrány", "azonos bitidővel lassabb", "sok vezeték, drága, rövid távra való"]
+          ]) +
+          "<p>A párhuzamos átvitelhez a nyolc adatvezeték mellé szinkronizáló vagy vezérlő vezeték is kell. Nagy sebességnél két dolog korlátozza:</p><ul><li><strong>Elcsúszás:</strong> a nyolc vezeték késleltetése nem teljesen egyforma, ezért a bitek nem egyszerre érnek oda.</li><li><strong>Áthallás:</strong> az egymás mellett futó vezetékek zavarják egymást.</li></ul>" +
+          "<p>A soros átvitel akár több méterre is könnyen megoldható. Ipari soros szabványok: RS-232, RS-422, RS-485.</p>" +
+          "<h3>Szinkron és aszinkron</h3>" +
+          table(["Szempont", "Szinkron", "Aszinkron"], [
+            ["Közös órajel", "van, külön vezetéken", "nincs"],
+            ["Mikor olvas a vevő?", "az órajel szerint", "a saját órája szerint, a START-tól számolva"],
+            ["Bájtonkénti START és STOP bit", "nem kell", "kell"],
+            ["Előny", "nem kell előre azonos sebes~séget beállítani", "egy vezetékkel kevesebb"],
+            ["Példa", "SPI, I²C", "UART"]
+          ]) +
+          "<p>Az SPI és az I²C két másik soros átviteli mód, mindkettőhöz tartozik órajelvezeték. (Az I²C-nél is van START és STOP nevű jelzés, de az nem bájtonkénti bit, hanem az egész üzenet elejét és végét jelzi.)</p>" +
+          "<p>Az aszinkron átvitelnél a két óra soha nem teljesen egyforma. Ezért a vevő <strong>minden keret elején</strong>, a START élénél újra a kerethez igazodik. Az <strong>él</strong> a szintváltás pillanata; az 1 → 0 váltás a <strong>lefutó él</strong>. Így az eltérés nem gyűlik össze keretről keretre.</p>" +
+          "<p>Az <strong>USART</strong> nevű változat egy S betűvel több (Synchronous). <strong>Gyakori tévedés</strong>, hogy az USART csak szinkron módban működik. Valójában szinkron és aszinkron módban is; az UART csak aszinkronban. Szinkron módban egy negyedik vezeték is kell, az órajel.</p>",
+        keyPoints: ["Soros: kevés vezeték, olcsó, nagyobb távra jó. Párhuzamos: gyors ütemenként, de sok vezeték és rövid táv.", "A párhuzamos átvitelt az elcsúszás és az áthallás korlátozza.", "Szinkron: órajelvezeték kell. Aszinkron: START és STOP bit és egyeztetett sebesség kell.", "A vevő minden START élnél újra igazodik."]
+      },
+      {
+        id: "uart-felepites", level: "halado", title: "Az UART interfész felépítése és összekapcsolása", src: "A3, A8; P3–P6",
+        html: "<p>Az <strong>interfész</strong> az a csatlakozási felület, amelyen át egy eszköz másik eszközzel kommunikál. Az UART önálló áramköri egység, vagyis <strong>periféria</strong> a mikrovezérlőn belül. A <strong>processzortól</strong> (a mikrovezérlő programot végrehajtó részétől) párhuzamosan, egyszerre kapja a bájt nyolc bitjét, és sorosan küldi ki. Vételnél fordítva: a sorosan érkező bitekből rak össze egy bájtot. Közben a processzor mással foglalkozhat. Az UART szabályai egyszerűek, ezért programból, két digitális lábbal is megvalósíthatók, de csak kisebb sebességgel.</p>" +
+          "<h3>Blokkvázlat</h3>" + fig(figInside(), "A küldendő bájtok és a beállítások az adatbuszon át jutnak az UART-ba, a vett bájtok és a jelzések ugyanott ki. A baud rate generátor adja az ütemet az adó- és a vevőegységnek.") +
+          "<ul><li><strong>Adatbusz:</strong> közös belső vezetékköteg, ezen mennek a bájtok a processzor és az egységek között.</li><li><strong>Baud rate generátor:</strong> a rendszerórajelből (a mikrovezérlő saját, gyors órajeléből) osztással állítja elő az adás és a vétel ütemét.</li><li><strong>Adóegység:</strong> adóregiszter, léptetőregiszter, TX.</li><li><strong>Vevőegység:</strong> RX, mintavevő, léptetőregiszter, vevőregiszter.</li><li><strong>Vezérlő- és állapotregiszterek:</strong> itt állítja be a program a formátumot, és itt olvassa ki a jelzéseket.</li></ul>" +
+          "<h3>Két eszköz összekapcsolása</h3>" + FIG_PAIR +
+          "<p>A TX és az RX neve mindig az <strong>adott eszköz szemszögéből</strong> értendő. A kapcsolat <strong>pont–pont</strong>, vagyis két eszköz között jön létre. A két oldalon egyeznie kell a baud rate-nek, az adatbitek számának, a paritásnak és a STOP bitek számának. A jelszinteknek is össze kell illeniük.</p>" +
+          "<h3>Irányok</h3>" + fig(figDirs(), "Az UART külön TX és RX vezetékkel full-duplex.") +
+          "<h3>A kapcsolat öt rétege</h3>" +
+          table(["Réteg", "Mit határoz meg?"], [
+            ["fizikai", "csatlakozó, három vezeték"],
+            ["elektromos", "feszültségszint: 3,3 V vagy 5 V"],
+            ["logikai", "melyik feszültség a 0 és az 1: 0 V = 0; 3,3 V vagy 5 V = 1"],
+            ["adat", "sebesség, adatbitek, paritás, STOP bitek"],
+            ["alkal~mazási", "a bájtok sorrendje és jelentése, üzenetek"]
+          ]),
+        keyPoints: ["Részei: baud rate generátor, adóegység, vevőegység, vezérlő- és állapotregiszterek.", "Párhuzamos ↔ soros átalakítás, a processzortól függetlenül.", "Összekapcsolás: TX–RX keresztben, közös GND, azonos beállítások.", "Külön TX és RX vezetékkel full-duplex."]
+      },
+      {
+        id: "adatkeret", level: "halado", title: "Az adatkeret bitről bitre, paritással", src: "A4; P7, P8; H52, H53, H55, H56",
+        html: table(["Bit", "Darab", "Szint", "Szerep"], [
+            ["<strong>START</strong>", "1", "0", "az 1 → 0 él indítja a vevőt"],
+            ["<strong>adat</strong>", "5–9, általában 8", "0 vagy 1", "a hasznos adat, D0 elöl"],
+            ["<strong>paritás</strong>", "0 vagy 1", "0 vagy 1", "hibajelzés"],
+            ["<strong>STOP</strong>", "1 vagy 2", "1", "lezárja a keretet"]
+          ]) +
+          "<p>A <strong>D0</strong> a legkisebb helyi értékű bit, röviden <strong>LSB</strong>. Ez megy elöl, ezért a vonalon a bitek a leírthoz képest fordított sorrendben látszanak. A STOP azért 1, hogy a következő START-nál <strong>legyen lefutó él</strong>.</p>" +
+          "<h3>A formátum rövid jele</h3><p>A <strong>8N1</strong> a leggyakoribb: 8 adatbit, nincs paritás (N), 1 STOP bit. A START-tal együtt ez <strong>10 bit</strong>. A <strong>8E1</strong> páros (E), a <strong>8O1</strong> páratlan (O) paritást jelent, ezek 11 bitesek.</p>" +
+          "<h3>Paritásbit</h3><p>Az adó úgy választja meg, hogy az adatbitekben és a paritásbitben az egyesek <strong>együttes száma</strong> páros paritásnál páros, páratlan paritásnál páratlan legyen. A vevő újraszámolja.</p>" +
+          "<ul><li>Példa: „A” = 01000001. Két egyes van benne, ezért a páros paritásbit 0, a páratlan 1.</li><li>Ha <strong>páratlan számú</strong> bit sérül meg (például egy), a paritás elromlik, a hiba látszik.</li><li>Ha <strong>páros számú</strong> bit sérül meg (például kettő), a hiba rejtve marad.</li><li>Javítani nem tud, csak jelez.</li></ul>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy paritásbit mindig van a keretben. Valójában elhagyható, és a 8N1-ben nincs is.</p><p>Rakj össze egy keretet a saját betűddel:</p>",
+        widget: frameWidget,
+        keyPoints: ["START: 1 bit, 0. Adat: 5–9 bit, LSB elöl. Paritás: 0 vagy 1 bit. STOP: 1 vagy 2 bit, 1.", "8N1: 8 adatbit, nincs paritás, 1 STOP; összesen 10 bit.", "Páros paritás: az egyesek száma a paritásbittel együtt páros.", "A paritás páratlan számú hibás bitet jelez, javítani nem tud."]
+      },
+      {
+        id: "baud-bitido", level: "halado", title: "Baud rate, bitidő és hasznos adatsebesség", src: "A4, A5; P9, P10; H54, H61",
+        html: "<p>A <strong>baud rate</strong> pontosan: a másodpercenkénti <strong>jelváltások</strong> (szimbólumok) száma. Az UART-nál egy szimbólum egy bit, ezért itt a baud rate számra megegyezik a bit/s értékkel.</p>" +
+          "<p><strong>Bitidő = 1 / baud rate.</strong> 9600 baudnál 1 / 9600 s = 104,2 µs, kerekítve 104 µs.</p>" +
+          "<h3>Mennyi ebből a hasznos adat?</h3><p>8N1 formátumnál egy bájthoz <strong>10 bitet</strong> kell elküldeni. Tehát 9600 baudnál:</p><ul><li>egy keret ideje 10 × 104,2 µs ≈ <strong>1,04 ms</strong>;</li><li>9600 / 10 = <strong>960 bájt/s</strong>;</li><li>a bitek 80 %-a hasznos.</li></ul>" +
+          table(["Baud rate", "Bitidő", "Hasznos adat (8N1)"], [["4800", "208,3 µs", "480 bájt/s"], ["9600", "104,2 µs", "960 bájt/s"], ["19 200", "52,1 µs", "1920 bájt/s"], ["38 400", "26,0 µs", "3840 bájt/s"], ["57 600", "17,4 µs", "5760 bájt/s"], ["115 200", "8,68 µs", "11 520 bájt/s"]]) +
+          "<p><strong>Gyakori tévedés</strong>, hogy a 9600 baud 8N1 formátumnál 1200 bájt/s. Valójában 960 bájt/s, mert a START és a STOP bit is időt foglal. Az 1200 a 9600 / 8, vagyis csak nyolc bittel számol.</p><p>Számolj más értékekkel:</p>",
+        widget: calcWidget,
+        keyPoints: ["Baud rate: jelváltások száma másodpercenként; UART-nál egyenlő a bit/s értékkel.", "Bitidő = 1 / baud rate; 9600 → 104,2 µs; 115 200 → 8,68 µs.", "8N1: 10 bit bájtonként, 9600 baudnál 960 bájt/s, 1,04 ms keretidő."]
+      },
+      {
+        id: "adas-vetel", level: "halado", title: "Az adatküldés és az adatfogadás lépései", src: "A6, A7; P11, P12, P15",
+        html: "<h3>Adatküldés</h3><ol><li>A program megnézi, hogy az <strong>adóregiszter üres</strong>-e. Ha igen, beírja a bájtot.</li><li>Az UART a bájtot a léptetőregiszterbe teszi át.</li><li>A TX-et egy bitidőre 0-ra viszi: ez a <strong>START</strong>.</li><li>Kiadja a nyolc adatbitet, D0-val kezdve, mindegyiket egy bitidőre.</li><li>Ha be van állítva, kiadja a <strong>paritásbitet</strong>.</li><li>Legalább egy bitidőre 1-et ad: ez a <strong>STOP</strong>.</li><li>A vonal 1 marad, vagy rögtön jön a következő START.</li></ol>" +
+          "<h3>Adatfogadás 9600 baudnál</h3>" + fig(figSample(), "A keret eleje, D0 = 1 és D1 = 0 esetén.") +
+          "<ol><li>A vevő figyeli az RX-et. A <strong>lefutó él</strong> jelzi, hogy START jöhet.</li><li>Vár <strong>fél bitidőt, 52 µs-ot</strong>, és újra megnézi a vonalat. Ha még 0, valóban START jött. Ha már 1, csak zavar volt.</li><li>Ezután <strong>bitidőnként, 104 µs-onként</strong> vesz mintát, azaz leolvassa a vonalat. Így mindig egy bit közepén jár.</li><li>A biteket a léptetőregiszterbe lépteti.</li><li>Ha van paritásbit, ellenőrzi. Megnézi, hogy a STOP helyén 1 van-e.</li><li>A bájtot a <strong>vevőregiszterbe</strong> teszi, és jelez: <strong>vett bájt kész</strong>.</li></ol>" +
+          "<p><strong>Miért a bit közepén?</strong> Ott van a legmesszebb mindkét éltől. Ha a két óra kicsit eltér, a minta akkor is a jó bitre esik.</p>",
+        keyPoints: ["Küldés: adóregiszter üres → írás → léptetőregiszter → START, adat, paritás, STOP.", "Fogadás: lefutó él, fél bitidő múlva START-ellenőrzés, majd bitidőnként egy minta.", "9600 baudnál fél bitidő 52 µs, egy bitidő 104 µs.", "A bit közepe van a legmesszebb az élektől."]
+      },
+
+      // ============================== INTENZIV
+      {
+        id: "ado-egyseg", level: "intenziv", title: "Az adóegység: blokkvázlat és idődiagram", src: "A6, A8; P11, P13; G6; H58",
+        html: FIG_TX +
+          "<ul><li><strong>Adóregiszter:</strong> ide írja a program a bájtot. Várakozóhely.</li><li><strong>Léptetőregiszter:</strong> egyszerre kapja meg a nyolc bitet, és egyenként adja ki. Tehát <strong>párhuzamos be, soros ki</strong>.</li><li><strong>Paritásképző:</strong> az adatbitekből kiszámolja a paritásbitet, ha kell.</li><li><strong>Adásvezérlő:</strong> a baud rate generátor ütemére bitidőnként egyet léptet, és beilleszti a START és a STOP bitet.</li></ul>" +
+          "<h3>A két jelzés</h3>" + fig(drawFrame({ v: A, par: null, stops: 1, time: true, flags: [0, 1] }), "8N1 keret. A „küldés befejeződött” itt azért vált, mert nincs újabb bájt.") +
+          "<ul><li><strong>Adóregiszter üres:</strong> 1, ha írható. Íráskor 0 lesz, és <strong>már a START elején</strong> újra 1, mert a bájt átkerült a léptetőregiszterbe.</li><li><strong>Küldés befejeződött:</strong> akkor vált 1-re, amikor a STOP bit is kiment, és nem vár új bájt.</li></ul>" +
+          "<p>A következő bájthoz tehát elég az „adóregiszter üres” jelzés. Nem kell megvárni, hogy a keret kimenjen. Így a keretek szünet nélkül követhetik egymást. Próbáld ki: írd be a 2. bájtot, miközben az első még megy.</p>",
+        widget: txWidget,
+        keyPoints: ["Adóregiszter → léptetőregiszter (párhuzamos be, soros ki) → TX.", "Mellette paritásképző, adásvezérlő, baud rate generátor.", "Adóregiszter üres: már a START elején újra írható.", "Küldés befejeződött: az utolsó STOP bit is kiment."]
+      },
+      {
+        id: "vevo-egyseg", level: "intenziv", title: "A vevőegység: blokkvázlat és mintavétel", src: "A7, A8; P12, P14, P15; G6",
+        html: FIG_RX +
+          "<ul><li><strong>Mintavevő:</strong> figyeli az RX-et, és a megfelelő ütemben leolvassa.</li><li><strong>Léptetőregiszter:</strong> bitenként telik meg, és egyszerre adja tovább a bájtot. Tehát <strong>soros be, párhuzamos ki</strong>.</li><li><strong>Vevőregiszter:</strong> innen olvassa ki a program a kész bájtot.</li><li><strong>Paritás-ellenőrző:</strong> összeveti a paritásbitet a beérkezett adatbitekkel.</li><li><strong>Vételvezérlő:</strong> megadja, mikor kell mintát venni, ellenőrzi a START és a STOP bitet, majd jelez.</li></ul>" +
+          "<h3>16-szoros túlmintavételezés</h3><p>A vevő nem tudja előre, mikor jön a START. Ezért sűrűn figyel: jellemzően a baud rate <strong>16-szorosával</strong>. Egy bitidő így 16 apró ütem.</p>" +
+          "<ol><li>A lefutó élnél elkezd számolni.</li><li>A <strong>8. ütemnél</strong>, a START közepén ellenőriz: ha a vonal még 0, valódi START jött.</li><li>Innen <strong>16 ütemenként</strong> vesz mintát: a 24., a 40., az 56. ütemnél és így tovább, mindig bitközépen.</li></ol>" +
+          "<h3>Idődiagram</h3>" + fig(drawFrame({ v: A, par: 0, stops: 1, marks: true, flags: [2] }), "8E1 keret, páros paritásbittel. Zöld pont: mintavétel. A „vett bájt kész” a STOP bit mintája után vált 1-re.") +
+          "<p>Nézd meg bitről bitre, és próbáld ki a zavart és a hibákat is:</p>",
+        widget: rxWidget,
+        keyPoints: ["RX → mintavevő → léptetőregiszter (soros be, párhuzamos ki) → vevőregiszter.", "Túlmintavételezés: egy bitidő 16 ütem.", "START-ellenőrzés a 8. ütemnél, utána 16 ütemenként egy minta.", "Vett bájt kész: a STOP bit mintája után."]
+      },
+      {
+        id: "baud-eloallitas", level: "intenziv", title: "A baud rate előállítása és a megengedett eltérés", src: "A5; P15; H60, H63",
+        html: "<p>A baud rate generátor a mikrovezérlő <strong>rendszerórajelét</strong> osztja le. A beállítható egész szám <strong>N</strong>; a generátor az órajelet (N + 1)-gyel, a mintavétel miatt pedig még 16-tal osztja:</p>" +
+          "<p><strong>baud = f / (16 · (N + 1))</strong>, ebből <strong>N = f / (16 · baud) − 1</strong></p><p>Itt f a rendszerórajel frekvenciája, a 16 a túlmintavételezés ütemszáma. Az N csak <strong>egész</strong> lehet, ezért kerekíteni kell, és maradhat eltérés:</p>" +
+          table(["f", "Baud rate", "N", "Eltérés"], [["8 MHz", "9600", "51", "+0,2 %, jó"], ["8 MHz", "115 200", "3", "+8,5 %, rossz"], ["11,0592 MHz", "115 200", "5", "0 %, pontos"]]) +
+          "<p>Akkor nincs eltérés, ha a rendszerórajel a baud rate <strong>16-szorosának egész számú többszöröse</strong>. A pontos órajelhez külső <strong>kvarcot</strong> szokás használni, mert a beépített oszcillátor (órajelet előállító áramkör) frekvenciája kevésbé stabil.</p>" +
+          "<h3>Mekkora eltérés fér bele?</h3><p>A vevő csak a START élnél igazodik. Ha a két óra eltér, a minták bitről bitre egyre messzebb csúsznak a bit közepétől. 8N1 keretnél az utolsó minta kb. 9,5 bitidővel az él után van. Itt legfeljebb fél bitidő csúszás fér el: 0,5 / 9,5 ≈ 5 %. Ez az elvi határ a két fél közt <strong>összesen</strong>. Tartalék is kell, ezért a gyakorlatban legfeljebb <strong>±2–3 %</strong> ajánlott.</p>",
+        widget: baudWidget,
+        keyPoints: ["N = f / (16 · baud) − 1, egészre kerekítve.", "8 MHz, 9600: N = 51, +0,2 %. 8 MHz, 115 200: N = 3, +8,5 %, nem használható.", "11,0592 MHz, 115 200: N = 5, 0 % eltérés.", "Elvi határ kb. 5 %, ajánlott legfeljebb ±2–3 %."]
+      },
+      {
+        id: "hibak", level: "intenziv", title: "Vételi hibák, lekérdezés és megszakítás", src: "A7; P12, P15; H59",
+        html: table(["Hiba", "Mit lát a vevő?", "Jellemző ok"], [
+            ["<strong>keretezési</strong>", "a STOP helyén 0 van", "eltérő baud rate vagy formátum, zavar"],
+            ["<strong>paritás-</strong>", "az egyesek száma nem felel meg a paritásnak", "egy bit megsérült"],
+            ["<strong>túlcsor~dulási</strong>", "új bájt érkezett, de az előzőt még nem olvasta ki a program", "lassú kiolvasás"]
+          ]) +
+          "<p>Túlcsorduláskor <strong>egy bájt elvész</strong>. Hogy a régi vagy az új, az az eszköztől függ. 9600 baudnál, 8N1 formátumnál folyamatos vételnél kb. 1 ms-onként jön új bájt, ennyi idő van a kiolvasásra.</p>" +
+          "<h3>Honnan tudja a program, hogy bájt érkezett?</h3><ul><li><strong>Lekérdezés</strong> (polling): a program újra és újra megnézi a „vett bájt kész” jelzést. Egyszerű, de leköti a processzort.</li><li><strong>Megszakítás</strong> (interrupt): a kész bájt félbeszakítja a futó programot, egy rövid kiszolgáló rutin kiolvassa, majd a program folytatódik. Két bájt érkezése között a processzor mással foglalkozhat.</li></ul>",
+        keyPoints: ["Keretezési hiba: a STOP helyén 0.", "Paritáshiba: nem stimmel az egyesek száma.", "Túlcsordulás: a program nem olvasta ki időben a bájtot, adat vész el.", "Lekérdezés: a program figyel. Megszakítás: a kész bájt szól."]
+      },
+      {
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "A1–A8; P1–P15; G6",
+        html: "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. A szöveg kimondva kb. 6 perc, a négy rajz egyenként kb. egy perc, együtt tehát nagyjából 10 perc. Ha sürget az idő, a dőlt betűvel megjelölt három pontot kihagyhatod, ezzel kb. fél percet nyersz.</p>" +
+          "<h3>1. Soros és párhuzamos adatátvitel</h3><ul><li><strong>Soros:</strong> a bitek egymás után mennek, egy adatvezetéken. Kevés vezeték kell, olcsó, és nagyobb távolságra is jó.</li><li><strong>Párhuzamos:</strong> egy bájt nyolc bitje egyszerre megy, nyolc adatvezetéken. Ha egy bit 1 µs, a bájt 1 µs alatt ér át, sorosan 8 µs alatt.</li><li>A párhuzamos ára a sok vezeték. Nagy sebességnél a vezetékek eltérő késleltetése és az áthallás korlátozza, ezért rövid távra való.</li></ul>" +
+          "<h3>2. Szinkron és aszinkron adatátvitel</h3><ul><li><strong>Szinkron:</strong> külön vezetéken közös órajel jelzi, mikor kell olvasni. Ilyen az SPI és az I²C.</li><li><strong>Aszinkron:</strong> nincs közös órajel. Mindkét fél a saját óráját használja, előre egyeztetett, azonos sebességgel. A vevő minden keret elején a START élhez igazodik. Eggyel kevesebb vezeték kell. Ilyen az UART.</li><li>Az USART mindkét módot tudja. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
+          "<h3>3. Az UART felépítése, TX és RX, két eszköz összekapcsolása</h3><p>Az UART univerzális aszinkron adó-vevő (Universal Asynchronous Receiver Transmitter), a mikrovezérlő önálló egysége: a párhuzamosan kapott bájtot sorosan kiküldi, a sorosan érkezőt párhuzamossá alakítja. Három fő része a baud rate generátor, az adóegység és a vevőegység. Ezekhez vezérlő- és állapotregiszterek tartoznak.</p><p><strong>Első rajz:</strong> két eszköz összekapcsolása.</p>" + FIG_PAIR +
+          "<ul><li>A <strong>TX</strong> az eszköz adókimenete, az <strong>RX</strong> a vevőbemenete.</li><li>Az egyik TX-e a másik RX-ére megy, tehát keresztben kötjük őket. A GND közös, mert ehhez mérjük a jelszinteket. Órajelvezeték nincs.</li><li>Pont–pont kapcsolat, két külön adatvezetékkel, ezért full-duplex: egyszerre mehet adat mindkét irányban.</li><li>A két oldalon azonos baud rate, adatbitszám, paritás és STOP-bitszám kell.</li></ul>" +
+          "<h3>4. Az adatkeret</h3><p><strong>Második rajz, idődiagram:</strong> a keret, a mintavételi pontok és a jelzések.</p>" + fig(drawFrame({ v: A, par: 0, stops: 1, marks: true, time: true, flags: [0, 2] }), "„A” betű, 01000001, páros paritással (8E1).") +
+          "<ul><li>Nyugalomban a vonal 1.</li><li><strong>START:</strong> egy bit, 0. Az 1 → 0 él indítja a vevőt.</li><li><strong>Adatbitek:</strong> 5–9, általában 8, a legkisebb helyi értékű elöl.</li><li><strong>Paritásbit:</strong> elhagyható. Páros paritásnál az egyesek száma a paritásbittel együtt páros. Egy hibás bitet jelez, kettőt nem, és javítani nem tud.</li><li><strong>STOP:</strong> egy vagy két bit, 1. Visszaállítja a nyugalmi szintet, hogy a következő START éle látszódjon.</li><li>A leggyakoribb a <strong>8N1</strong>: 8 adatbit, nincs paritás, 1 STOP, összesen 10 bit.</li></ul>" +
+          "<h3>5. Baud rate és bitidő</h3><ul><li>A <strong>baud rate</strong> a másodpercenkénti jelváltások száma. UART-nál ez egyenlő a bit/s értékkel.</li><li>A <strong>bitidő</strong> ennek a reciproka: 9600 baudnál 1 / 9600 s, kb. 104 µs.</li><li>8N1 formátumnál egy bájt 10 bit, ezért 9600 baudnál 960 bájt/s a hasznos sebesség, nem 1200.</li><li>A baud rate-et a rendszerórajel osztásával állítjuk elő: N = f / (16 · baud) − 1. 8 MHz-nél és 9600 baudnál N = 51, az eltérés 0,2 %. Legfeljebb ±2–3 % eltérés ajánlott. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
+          "<h3>6. Az adatküldés és az adóegység</h3><p><strong>Harmadik rajz, blokkvázlat:</strong> az adóegység.</p>" + FIG_TX +
+          "<ul><li>A program megvárja, hogy az adóregiszter üres legyen, és beírja a bájtot.</li><li>A bájt átkerül a léptetőregiszterbe. Az adóregiszter ekkor, már a START elején újra írható.</li><li>A léptetőregiszter bitidőnként egy bitet ad a TX-re. Az adásvezérlő beilleszti a START és a STOP bitet, a paritásképző a paritásbitet.</li><li>A „küldés befejeződött” jelzés akkor jön, amikor a STOP bit is kiment, és nincs újabb bájt.</li></ul>" +
+          "<h3>7. Az adatfogadás és a vevőegység</h3><p><strong>Negyedik rajz, blokkvázlat:</strong> a vevőegység és a mintavételi pontok.</p>" + FIG_RX +
+          "<ul><li>A vevő a baud rate 16-szorosával figyeli az RX-et. A lefutó élnél kezd számolni.</li><li>A 8. ütemnél, a START közepén ellenőrzi, hogy a vonal még mindig 0-e. Ha nem, csak zavar volt.</li><li>Innen 16 ütemenként, mindig a bit közepén vesz mintát. 9600 baudnál ez 52 µs, majd 104 µs-onként. A bit közepe van a legmesszebb az élektől, ezért itt tűri legjobban az órák eltérését.</li><li>A bitek a léptetőregiszterbe lépnek. A vevő ellenőrzi a paritást és a STOP bitet.</li><li>A bájt a vevőregiszterbe kerül, és a „vett bájt kész” jelzés 1-re vált. A program lekérdezéssel vagy megszakítással veszi észre.</li><li><strong>Hibák:</strong> keretezési hiba, ha a STOP helyén 0 van; paritáshiba; túlcsordulás, ha a program nem olvassa ki időben a bájtot. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
+          "<h3>Zárómondat</h3><p>Az UART tehát órajelvezeték nélkül, három vezetéken köt össze két eszközt. A START bit adja a kezdést, az egyeztetett baud rate az ütemet, a STOP bit a lezárást.</p>",
+        keyPoints: ["Sorrend: soros és párhuzamos, szinkron és aszinkron, felépítés és bekötés, adatkeret, baud rate és bitidő, adó, vevő.", "Négy rajz: két eszköz, a keret idődiagramja, adóegység, vevőegység.", "Fejből: START 0, STOP 1; 8N1 = 10 bit; 9600 → 104 µs, 960 bájt/s; 8 ütem, majd 16 ütemenként."]
+      }
+    ],
+
+    cards: [
+      { level: "alap", q: "Mi a különbség a soros és a párhuzamos átvitel között?", a: "Soros: a bitek egymás után mennek egy adatvezetéken. Párhuzamos: egy bájt nyolc bitje egyszerre megy, nyolc adatvezetéken." },
+      { level: "alap", q: "Egy bit 1 µs. Mennyi idő alatt ér át egy bájt sorosan és párhuzamosan?", a: "Sorosan 8 µs, párhuzamosan 1 µs." },
+      { level: "alap", q: "Mi a szinkron és az aszinkron adatátvitel?", a: "Szinkron: közös órajel jelzi, mikor kell olvasni. Aszinkron: nincs közös órajel, mindkét fél a saját óráját használja, előre egyeztetett sebességgel." },
+      { level: "alap", q: "Mi az UART?", a: "Univerzális aszinkron adó-vevő: áramkör, amely bájtokat küld és fogad sorosan, közös órajel nélkül." },
+      { level: "alap", q: "Mi a TX, az RX és a GND szerepe?", a: "TX: ezen küld az eszköz. RX: ezen fogad. GND: közös viszonyítási pont, ehhez mérik a feszültséget." },
+      { level: "alap", q: "Hogyan kell összekötni két UART eszközt?", a: "Az egyik TX-ét a másik RX-ével, mindkét irányban, és a két GND-t egymással." },
+      { level: "alap", q: "Milyen részei vannak az adatkeretnek, sorrendben?", a: "START bit, adatbitek (D0-val kezdve), paritásbit (ha van), STOP bit." },
+      { level: "alap", q: "Milyen szintű a nyugalmi vonal, a START és a STOP bit?", a: "Nyugalom: 1. START: 0. STOP: 1." },
+      { level: "alap", q: "Mi a baud rate és a bitidő?", a: "Baud rate: UART-nál a másodpercenként átvitt bitek száma. Bitidő: egy bit ideje a vonalon, 1 / baud rate." },
+      { level: "alap", q: "Milyen úton megy ki egy bájt, és milyen úton jön be?", a: "Ki: adóregiszter → léptetőregiszter → TX. Be: RX → léptetőregiszter → vevőregiszter." },
+
+      { level: "halado", q: "Mi korlátozza a párhuzamos átvitelt nagy sebességnél?", a: "Az elcsúszás (a vezetékek késleltetése nem egyforma) és az áthallás (a szomszédos vezetékek zavarják egymást)." },
+      { level: "halado", q: "Mi az aszinkron átvitel előnye és hátránya?", a: "Előny: eggyel kevesebb vezeték. Hátrány: a sebességet előre egyeztetni kell, és bájtonként START és STOP bit kell." },
+      { level: "halado", q: "Miben tér el az USART az UART-tól?", a: "Az USART szinkron és aszinkron módban is működik, az UART csak aszinkronban." },
+      { level: "halado", q: "Melyek az UART fő részei?", a: "Baud rate generátor, adóegység, vevőegység, valamint vezérlő- és állapotregiszterek." },
+      { level: "halado", q: "Mit jelent a szimplex, a félduplex és a full-duplex?", a: "Szimplex: csak egy irány. Félduplex: két irány, felváltva. Full-duplex: két irány egyszerre. Az UART külön TX és RX vezetékkel full-duplex." },
+      { level: "halado", q: "Mit kell azonosra állítani a két UART eszközön?", a: "A baud rate-et, az adatbitek számát, a paritást és a STOP bitek számát. A jelszinteknek is össze kell illeniük." },
+      { level: "halado", q: "Mi a kapcsolat öt rétege?", a: "Fizikai, elektromos, logikai, adat- és alkalmazási réteg." },
+      { level: "halado", q: "Mit jelent a 8N1, és hány bites a keret?", a: "8 adatbit, nincs paritás, 1 STOP bit. A START-tal együtt 10 bit." },
+      { level: "halado", q: "Hogyan kapjuk meg a páros paritásbitet? Példa: 01000001.", a: "Úgy, hogy az egyesek száma a paritásbittel együtt páros legyen. Itt két egyes van, ezért a paritásbit 0." },
+      { level: "halado", q: "Mit vesz észre a paritásbit, és mit nem?", a: "Páratlan számú hibás bitet jelez, páros számút nem. Javítani nem tud." },
+      { level: "halado", q: "Rajzold le az „A” betűt (01000001) 8N1 formátumban! Milyen bitek mennek ki?", a: "0, majd 1 0 0 0 0 0 1 0, végül 1. Előtte és utána a vonal 1." },
+      { level: "halado", q: "Mennyi a bitidő 9600 és 115 200 baudnál?", a: "9600: 104,2 µs. 115 200: 8,68 µs." },
+      { level: "halado", q: "Miért 960 és nem 1200 bájt/s a hasznos sebesség 9600 baudnál, 8N1 formátumnál?", a: "Mert egy bájthoz a START és a STOP bittel együtt 10 bit megy ki: 9600 / 10 = 960." },
+      { level: "halado", q: "Mondd el az adatküldés lépéseit!", a: "Az adóregiszter üres → a program beírja a bájtot → átkerül a léptetőregiszterbe → START, adatbitek, paritás (ha van), STOP megy ki a TX-re." },
+      { level: "halado", q: "Mikor vesz mintát a vevő 9600 baudnál?", a: "A lefutó él után 52 µs-mal ellenőrzi a START-ot, utána 104 µs-onként vesz mintát, mindig a bit közepén." },
+      { level: "halado", q: "Miért a bit közepén vesz mintát a vevő?", a: "Mert ott van a legmesszebb mindkét éltől, így tűri a legjobban a két óra eltérését." },
+
+      { level: "intenziv", q: "Milyen blokkokból áll az adóegység?", a: "Adóregiszter, léptetőregiszter (párhuzamos be, soros ki), TX; mellette paritásképző, adásvezérlő és baud rate generátor." },
+      { level: "intenziv", q: "Mi a különbség az „adóregiszter üres” és a „küldés befejeződött” jelzés között?", a: "Az első már a START elején jelez: írható a következő bájt. A második csak akkor, amikor a STOP bit is kiment, és nincs újabb bájt." },
+      { level: "intenziv", q: "Milyen blokkokból áll a vevőegység?", a: "RX, mintavevő, léptetőregiszter (soros be, párhuzamos ki), vevőregiszter; mellette vételvezérlő, paritás-ellenőrző és baud rate generátor." },
+      { level: "intenziv", q: "Hogyan működik a 16-szoros túlmintavételezés?", a: "Egy bitidő 16 ütem. A lefutó él után a 8. ütemnél ellenőrzi a START-ot, onnan 16 ütemenként vesz mintát." },
+      { level: "intenziv", q: "Hogyan kapjuk meg a baud rate generátor N beállítási értékét, és mennyi 8 MHz-nél, 9600 baudnál?", a: "N = f / (16 · baud) − 1, egészre kerekítve. Itt N = 51, az eltérés +0,2 %." },
+      { level: "intenziv", q: "Miért nem jó 8 MHz-ről 115 200 baud 16-szoros túlmintavételezésnél?", a: "Mert N csak egész lehet: N = 3 mellett az eltérés +8,5 %, jóval több az ajánlott ±2–3 %-nál." },
+      { level: "intenziv", q: "Miért kb. 5 % a két óra eltérésének elvi határa 8N1 keretnél?", a: "Az utolsó minta kb. 9,5 bitidővel a START éle után van, és legfeljebb fél bitidőt csúszhat: 0,5 / 9,5 ≈ 5 %." },
+      { level: "intenziv", q: "Mi a három vételi hiba?", a: "Keretezési hiba: a STOP helyén 0 van. Paritáshiba: nem stimmel az egyesek száma. Túlcsordulás: a program nem olvasta ki időben az előző bájtot." },
+      { level: "intenziv", q: "Miben tér el a lekérdezés és a megszakítás?", a: "Lekérdezésnél a program folyton figyeli a jelzést. Megszakításnál a kész bájt félbeszakítja a programot, és egy rövid rutin kiolvassa." }
+    ],
+
+    quiz: [
+      { level: "alap", q: "Hogyan megy át egy bájt soros átvitelnél?", options: ["Nyolc vezetéken, minden bit ugyanakkor", "Egy vezetéken, a bitek egymás után", "Két vezetéken, négy-négy bit felváltva", "Nyolc vezetéken, a bitek egymás után"], answer: 1, explain: "Soros átvitelnél egyetlen adatvezeték van, és a bitek sorban követik egymást rajta. A nyolc vezetéken egyszerre küldött bájt párhuzamos átvitel." },
+      { level: "alap", q: "Miből tudja a vevő aszinkron átvitelnél, mikor kezdődik az adat?", options: ["Az adó órajelének első üteméből", "A GND vezeték szintváltásából", "A saját TX lábának a jelzéséből", "A vonalon érkező START bitből"], answer: 3, explain: "Aszinkron átvitelnél nincs közös órajel. A START bit 1 → 0 váltása jelzi a kezdetet, onnan a vevő a saját óráját nézi." },
+      { level: "alap", q: "Két UART eszköz adatot cserél. Hová kell kötni az 1. eszköz TX lábát?", options: ["A 2. eszköz RX lábára", "A 2. eszköz TX lábára", "A 2. eszköz GND lábára", "A saját RX lábára"], answer: 0, explain: "Amit az egyik eszköz a TX-en küld, azt a másik az RX-en fogadja. Ezért van keresztben a két adatvezeték." },
+      { level: "alap", q: "Milyen szintű a vonal nyugalomban, a START alatt és a STOP alatt?", options: ["Nyugalom 0, START 1, STOP 0", "Nyugalom 1, START 1, STOP 0", "Nyugalom 1, START 0, STOP 1", "Nyugalom 0, START 0, STOP 1"], answer: 2, explain: "A nyugalmi szint 1, ezért a kezdést egy 0 tudja jelezni. A STOP visszaállítja az 1-et." },
+      { level: "alap", q: "Mit ad meg a bitidő?", options: ["Hány bit megy át a vonalon egy másodperc alatt", "Mennyi ideig van egy bit a vonalon", "Mennyi idő telik el két keret között", "Hány bitből áll egy teljes adatkeret"], answer: 1, explain: "A bitidő a baud rate reciproka. 9600 baudnál kb. 104 µs." },
+      { level: "alap", q: "Mi a léptetőregiszter feladata az adóegységben?", options: ["Tárolja a program következő utasítását", "Összeszámolja, hány keret ment már ki", "Kiválasztja, melyik eszköz kapja a bájtot", "Az egyszerre kapott bájtot bitenként adja ki"], answer: 3, explain: "A bájt egyszerre kerül bele, majd bitidőnként egy bit lép ki belőle a TX-re." },
+      { level: "alap", q: "Két eszköz TX és RX vezetéke jól van bekötve, de a GND-jük nincs összekötve. Mi a baj?", options: ["Nincs közös pont, amelyhez a jelszintet mérni lehet", "Nincs órajel, amely megmutatná a bitek határát", "Az adatbitek fordított sorrendben érkeznek meg", "Csak az egyik eszköz tud küldeni, a másik nem"], answer: 0, explain: "A vevő a feszültséget a saját GND-jéhez méri. Ha a két GND nincs összekötve, a jelszint nem értelmezhető megbízhatóan." },
+
+      { level: "halado", q: "Melyik állítás igaz az USART-ra?", options: ["Szinkron módban működik, aszinkronban nem", "Aszinkron módban működik, szinkronban nem", "Szinkron és aszinkron módban is működik", "Aszinkron módban is kell hozzá órajelvezeték"], answer: 2, explain: "Az USART mindkét módot tudja. Az UART csak aszinkron módban működik. Órajelvezeték csak a szinkron módhoz kell." },
+      { level: "halado", q: "Az „A” betű bájtja 01000001. Milyen sorrendben küldi ki az UART az adatbitjeit?", options: ["1 0 0 0 0 0 1 0", "0 1 0 0 0 0 0 1", "1 0 1 1 1 1 1 0", "0 0 0 0 0 0 1 1"], answer: 0, explain: "A legkisebb helyi értékű bit, a D0 megy elöl, ezért a leírt bájtot jobbról balra kell olvasni." },
+      { level: "halado", q: "Az adat 01101001, a paritás páratlan. Mennyi a paritásbit?", options: ["0, mert az adatban páros számú egyes van", "0, mert az adat első bitje is 0", "1, mert az adat utolsó bitje is 1", "1, mert az adatban négy egyes van"], answer: 3, explain: "Négy egyes páros szám. Páratlan paritásnál a paritásbittel együtt páratlan számú egyes kell, ezért a paritásbit 1, így összesen öt lesz." },
+      { level: "halado", q: "19 200 baud, 8N1 formátum, a keretek szünet nélkül követik egymást. Mennyi a hasznos sebesség?", options: ["2400 bájt/s", "1920 bájt/s", "1745 bájt/s", "2133 bájt/s"], answer: 1, explain: "8N1-nél egy bájthoz 10 bit kell: 19 200 / 10 = 1920. A 2400 csak a nyolc adatbittel számol." },
+      { level: "halado", q: "Mit tesz a vevő fél bitidővel a keretet kezdő lefutó él után?", options: ["Beolvassa az első adatbitet a léptetőregiszterbe", "Átmásolja a bájtot a vevőregiszterbe", "Újra megnézi, hogy a vonal még mindig 0-e", "Visszajelez az adónak, hogy kész a vételre"], answer: 2, explain: "Ez a START közepe. Ha a vonal még 0, valódi START jött; ha már 1, csak rövid zavar volt." },
+      { level: "halado", q: "Két UART eszköz külön TX és RX vezetékkel van összekötve. Milyen a kapcsolat?", options: ["Full-duplex: egyszerre két irányban mehet adat", "Félduplex: felváltva mehet adat a két irányban", "Szimplex: az 1. eszköztől a 2. felé mehet adat", "Szimplex: a 2. eszköztől az 1. felé mehet adat"], answer: 0, explain: "Mindkét iránynak saját vezetéke van, ezért a két eszköz egyszerre is küldhet." },
+      { level: "halado", q: "Miért a bitek közepén vesz mintát a vevő?", options: ["Ott a legnagyobb a vonal feszültsége", "Ott van a legmesszebb az élektől", "Ott küldi ki az adó a következő bitet", "Ott vált szintet az adó közös órajele"], answer: 1, explain: "Az éleknél vált a szint. A bit közepén van a legtöbb tartalék, ha a két óra kissé eltér." },
+
+      { level: "intenziv", q: "Legkorábban mikor írhatja be a program a következő bájtot az adóregiszterbe?", options: ["Amikor az előző bájt STOP bitje is kiment", "Amikor a vevő nyugtázta az előző bájtot", "Amikor az előző bájt utolsó adatbitje kiment", "Amikor az előző bájt a léptetőregiszterbe került"], answer: 3, explain: "Ekkor az adóregiszter már üres, és ezt jelzés mutatja. A keret végét nem kell megvárni." },
+      { level: "intenziv", q: "A vevő bitenként 16 ütemmel figyel. Hányadik ütemnél vesz mintát a D0-ból, ha a START élétől számolunk?", options: ["A 8. ütemnél", "A 16. ütemnél", "A 24. ütemnél", "A 32. ütemnél"], answer: 2, explain: "A 8. ütem a START közepe. Innen egy teljes bitidő, vagyis 16 ütem kell a D0 közepéig: 8 + 16 = 24." },
+      { level: "intenziv", q: "baud = f / (16 · (N + 1)). A rendszerórajel 8 MHz, a cél 9600 baud. Melyik egész N adja a legkisebb eltérést?", options: ["51", "52", "103", "832"], answer: 0, explain: "N = 8 000 000 / (16 · 9600) − 1 ≈ 51,08, kerekítve 51. Az eltérés +0,2 %." },
+      { level: "intenziv", q: "Miért romlik el a vétel, ha a két fél órája túlságosan eltér?", options: ["Mert a START bit szintje az eltérés miatt 1 lesz", "Mert a minták bitről bitre távolodnak a bitközéptől", "Mert a paritásbit az eltérés miatt kimarad a keretből", "Mert a vevő az adó órajelére vár, és az késve jön"], answer: 1, explain: "A vevő csak a START élnél igazodik. Onnan az eltérés bitről bitre összeadódik, és a keret végén a minta már a szomszédos bitre eshet." },
+      { level: "intenziv", q: "Milyen hibát jelez a vevő, ha a STOP bit helyén 0-t olvas?", options: ["Paritáshibát", "Túlcsordulási hibát", "Keretezési hibát", "Hamis START-ot"], answer: 2, explain: "A STOP bitnek 1-nek kell lennie. A 0 oka lehet eltérő baud rate, eltérő formátum vagy zavar." },
+      { level: "intenziv", q: "Mi történik megszakításos vételnél, amikor elkészül egy bájt?", options: ["A program folyton nézi a jelzést, és így veszi észre", "Az adó megáll, amíg a program ki nem olvassa a bájtot", "A vevő leáll, amíg a program újra el nem indítja", "Egy rövid kiszolgáló rutin azonnal kiolvassa a bájtot"], answer: 3, explain: "A megszakításnál a kész bájt szól a processzornak. A jelzés folyamatos figyelése a lekérdezés." }
+    ],
+
+    sources: ["docs/forras/NKXBP1HBNF.md: A1–A8, P1–P15, G6, H52–H63"]
   };
+  TOPIC.sections.forEach(function (s) { s.html = nb(s.html); s.keyPoints = s.keyPoints.map(nb); });
+  TOPIC.cards.forEach(function (c) { c.q = nb(c.q); c.a = nb(c.a); });
+  TOPIC.quiz.forEach(function (q) { q.q = nb(q.q); q.options = q.options.map(nb); q.explain = nb(q.explain); });
+  (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["06"] = TOPIC;
 })();
