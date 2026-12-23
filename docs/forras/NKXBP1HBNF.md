@@ -1,12 +1,12 @@
 # Beágyazott eszközök programozása, kommunikációs protokollok – tudásbázis a 6–10. tételhez
 
-Ez a fájl a tárgy (`NKXBP1HBNF`) hat **hivatalos jegyzetének** rendszerezett, saját szavas kivonata, tankönyvi pótlásokkal. A 6–10. tétel tananyaga ebből készül; a PDF-eket nem kell újra elolvasni.
+Ez a fájl a tárgy (`NKXBP1HBNF`) hét **hivatalos jegyzetének** és egy diasorának (UART) rendszerezett, saját szavas kivonata, tankönyvi pótlásokkal. A 6–10. tétel tananyaga ebből készül; a PDF-eket nem kell újra elolvasni.
 
 **Belső munkaanyag.** A tanulói oldalakon a forrásra, oldalszámra nem hivatkozunk.
 
 ## Konvenciók
 
-- **Hivatkozás:** `(SPI 4)` = az SPI-jegyzet 4. oldala. Jelek: `1W` = 1-Wire (a fájl neve „UART-_Wire protokoll”), `SPI`, `I2C`, `SZI` = kimenetek, TTL/CMOS, szintillesztés, `LIN` = LIN és CAN bevezetés, `CAN`.
+- **Hivatkozás:** `(SPI 4)` = az SPI-jegyzet 4. oldala. Jelek: `1W` = 1-Wire (a fájl neve „UART-_Wire protokoll”), `SPI`, `I2C`, `SZI` = kimenetek, TTL/CMOS, szintillesztés, `LIN` = LIN és CAN bevezetés, `CAN`, `UJ` = UART-jegyzet, `UD` = UART-diasor (a dia sorszáma).
 - **A–F fejezet:** a jegyzetek tartalma, tömörítve. **G fejezet (P1, P2 …):** pótlás a tételszöveg azon részeihez, amelyek a jegyzetekből hiányoznak.
 - **`⚠ Hn`:** a jegyzet hibás vagy pontatlan helye, lásd a hibatáblázatot. A tananyagba a javított változat kerül.
 - A jegyzet hivatalos: **számértékeknél és szóhasználatnál, ha nem hibás, a jegyzet az irányadó.** Ahol a jegyzet téved, a tananyag a helyeset tanítja, és „gyakori tévedés” formában megemlíti a másikat, hogy a tanuló a vizsgán ne lepődjön meg. **Csak valódi hiba kaphat „gyakori tévedés” címkét**; a táblázatban *(pontosítás)* jelű soroknál a jegyzet állítása elfogadható, csak kiegészítjük.
@@ -16,11 +16,12 @@ Ez a fájl a tárgy (`NKXBP1HBNF`) hat **hivatalos jegyzetének** rendszerezett,
 
 | Tétel, tételrész | Hely | Mélység |
 |---|---|---|
-| **6** soros–párhuzamos, szinkron–aszinkron | SPI 3, 5; I2C 3 (egy-egy mondat) | **alig** → P1–P3 |
-| **6** UART felépítése, TX/RX, összekapcsolás | 1W 7 (említés) | **nincs** → P4–P6 |
-| **6** adatkeret, START/STOP/adat/paritás | 1W 7–8 (START, 8 adat, STOP, szintek) | részleges → P7–P8 |
-| **6** baud rate, bitidő | 1W 7–8 (egy példa) | részleges → P9–P10 |
-| **6** adás, vétel, adó- és vevőegység | – | **nincs** → P11–P15, rajzok: G6 |
+| **6** soros–párhuzamos, szinkron–aszinkron | UJ 3, 10; UD 3–4 | teljes (⚠ H57, H62) → P1–P3 |
+| **6** UART felépítése, TX/RX, összekapcsolás | UJ 3–4, 7; UD 2–6 | teljes → P4–P6 |
+| **6** adatkeret, START/STOP/adat/paritás | UJ 4–6; UD 5–8 | teljes (⚠ H52, H53, H55, H56) → P7–P8 |
+| **6** baud rate, bitidő | UJ 4–6, 9; UD 9–12, 22 | teljes (⚠ H54, H60, H61) → P9–P10 |
+| **6** adás, vétel folyamata | UJ 5–8; UD 7–8, 14, 17–18, 24–25, 30 | teljes (⚠ H58, H59) → P11–P12 |
+| **6** adó- és vevőegység, blokkvázlat, idődiagram | UJ 5, 7; UD 7–8, 16 | teljes → P13–P15, rajzok: G6 |
 | **7** elv, szinkron, master–slave, jelek | SPI 3–4 | teljes (⚠ H1, H46, H47) |
 | **7** full-duplex, léptetőregiszterek | SPI 4–5 | teljes |
 | **7** küldés, fogadás menete | SPI 4–5, 8 | jó (⚠ H2) → P16–P18 |
@@ -44,19 +45,84 @@ Ez a fájl a tárgy (`NKXBP1HBNF`) hat **hivatalos jegyzetének** rendszerezett,
 | **10** CRC, ACK | CAN 8–10 | teljes (⚠ H34, H35) |
 | **10** hibakeret, túlterhelési keret | CAN 10–12; LIN 5 (bitbeszúrás) | teljes (⚠ H36–H42, H50) → P49–P52 |
 
-**Nem tételanyag** (a jegyzetben van, de a 6–10. tétel nem kérdezi): az 1-Wire protokoll, a LIN busz, az AVR SPI-regiszterei. Rövid kivonatuk az F fejezetben; a tananyagba nem kerül be.
+**Nem tételanyag** (a jegyzetben van, de a 6–10. tétel nem kérdezi): az 1-Wire protokoll, a LIN busz, az AVR SPI- és USART-regiszterei, a C-kódok. Rövid kivonatuk az F fejezetben; a tananyagba nem kerül be.
 
 ---
 
-# A) UART-tal kapcsolatos tartalom (6. tétel)
+# A) UART (6. tétel)
 
-- Az UART aszinkron: nincs közös órajel, a két félnek azonos baudrate-et kell beállítania. (SPI 3, 5; 1W 3)
-- Nincs master–slave viszony: bármelyik fél bármikor küldhet, a vevő a megfelelő mintavételezéssel olvas. (SPI 5)
-- Alap adatkeret: **1 START bit, 8 adatbit, 1 STOP bit**. A START mindig logikai LOW, a STOP mindig logikai HIGH. (1W 7)
-- Baudrate = bit/s (UART-nál). Példa: 9600 bit/s-nál 1 bit = 1/9600 s ≈ 104,2 µs. (1W 7–8)
-- Az UART kimenete nem open-drain (szemben az I²C-vel). (I2C 5)
-- Az UART perifériája bonyolultabb, mint az SPI-é, amely egy léptetőregiszterrel megvalósítható. (SPI 4)
-- A 0. adatbit (LSB) megy ki elsőként: a rajzokon a START után 0, 1, … 7. (1W 7–8)
+## A1. Soros és párhuzamos átvitel (UJ 3, 10)
+
+- Az adat bájtokban, bájtokból álló csomagokban jut el az adótól a vevőig.
+- **Soros:** a bitek egymás után, ugyanazon a vezetéken mennek. Kevés vezeték, akár több méteres távolság is könnyen áthidalható. Ipari soros szabványok: RS-232, RS-422, RS-485.
+- **Párhuzamos:** egy bájt 8 bitje egyszerre, 8 adatvezetéken megy. Gyorsabb, de 8 adatvezeték és még szinkronizáló/vezérlő vezeték is kell.
+- Példa: ha egy bit 1 µs, egy bájt sorosan 8 µs, párhuzamosan 1 µs.
+
+## A2. Szinkron és aszinkron átvitel (UJ 3, 10; UD 2–4)
+
+- **Szinkron:** közös órajelvezeték van az eszközök között. **Aszinkron:** nincs közös órajel.
+- Az aszinkron előnye: egy vezeték megspórolható. Hátránya: a küldés és a mintavételezés frekvenciáját előre egyeztetni kell, és azonosnak kell lennie.
+- **UART:** Universal Asynchronous Receiver Transmitter. **USART:** szinkron módot is tud ⚠ H57. Vezetékek: UART: RxD, TxD, GND (3); USART szinkron módban még egy órajel (4).
+- Szinte minden mikrovezérlőben megvan, külön áramköri egységként (periféria). Használat: mikrovezérlő ↔ mikrovezérlő, számítógép, szenzor; hibakeresés.
+
+## A3. Két eszköz összekapcsolása, rétegek (UJ 3–4; UD 4–6)
+
+- **Tx** (küldő) és **Rx** (fogadó) keresztben: az 1. eszköz Tx-e a 2. eszköz Rx-ére, és fordítva; a **GND** közös. Rajz: két doboz Tx, Rx, Gnd lábbal, két keresztező nyíl, egyenes földvezeték.
+- Egy UART-kapcsolat két eszköz között jön létre. Irányonként egy adatvezeték kell, mellé közös GND.
+- A protokoll egyszerű, ezért szoftverből, két digitális lábbal is megvalósítható, de csak kisebb sebességgel; a külön periféria a processzortól függetlenül küld és fogad. (UJ 6; UD 3)
+- Öt réteg: **fizikai** (csatlakozók, három vezeték), **elektromos** (feszültségszint, itt TTL-jelszint: 3,3 V vagy 5 V), **logikai** (melyik feszültség a 0 és az 1: 0 V = 0, 3,3 V vagy 5 V = 1), **adat** (sebesség, adatbitek, STOP bitek, paritás), **alkalmazási** (a csomagok sorrendje, üzenetté alakítása).
+
+## A4. Adatkeret (UJ 4–6; UD 5–8)
+
+- Leggyakoribb: **8N1**: 1 START, 8 adatbit, 1 STOP = **10 bit**. Sorrend: START, D0 … D7, (paritás), STOP.
+
+| Bit | Darab | Szint | Szerep |
+|---|---|---|---|
+| nyugalom | – | 1 | adásszünet |
+| START | mindig 1 | 0 | a keret kezdete, a vevő erre készül fel |
+| adat | 5–9 ⚠ H56 | 0 vagy 1 | D0 (LSB) elöl |
+| paritás | 0 vagy 1 ⚠ H55 | 0 vagy 1 | hibajelzés, elhagyható |
+| STOP | 1 vagy 2 | 1 ⚠ H53 | lezárja a keretet |
+
+- A két eszközön ugyanazt a formátumot és sebességet kell beállítani.
+- Idődiagram (UJ 5): felül a keret (START, D0–D7, PB, STOP), alatta impulzusok: a START-nál az 1 → 0 élnél (éldetektálás), az adat-, paritás- és STOP bitnél a bit közepén. Idődiagram (UD 7–8): START 0, adat **1 0 0 1 1 0 1 1** (D0-tól), STOP (a rajzon hibásan 0 ⚠ H53); 0xD9 = 11011001; a mintavételi pontok a bitek közepén, a START közepén is.
+
+## A5. Baud rate és bitidő (UJ 4–6, 9; UD 9–12, 22)
+
+- **Bitidő = 1 / baud rate.** 9600 bit/s: 1/9600 s ≈ **104 µs**, a fele **52 µs**.
+
+| Baud rate | Bitidő | Hasznos bájt/s 8N1-nél ⚠ H54 |
+|---|---|---|
+| 4800 | 208,3 µs | 480 |
+| 9600 | 104,2 µs | 960 |
+| 19 200 | 52,1 µs | 1920 |
+| 38 400 | 26,0 µs | 3840 |
+| 57 600 | 17,4 µs | 5760 |
+| 115 200 | 8,68 µs | 11 520 |
+
+- A baud rate-et a rendszerórajel leosztásával állítják elő: **baud = f / (16 · (N + 1))**, ahol N az osztóregiszter egész értéke (AVR-nél UBRR), vagyis **N = f / (16 · baud) − 1**.
+- N csak egész lehet, ezért eltérés maradhat. Példák: 8 MHz, 9600: N = 51, eltérés +0,2 %. 8 MHz, 115 200: N = 3, eltérés +8,5 %: nem használható. 11,0592 MHz, 115 200: N = 5, eltérés 0 %.
+- Ideális, ha a rendszerórajel a baud rate 16-szorosának egész számú többszöröse (ekkor N pontosan egész) ⚠ H63. Ajánlott legnagyobb eltérés: **±2–3 %**. Nagyobb eltérésnél a vevő elcsúszik, és hibás bitet olvas.
+- A pontos órajelhez külső kvarcot szokás használni, mert a belső oszcillátor nem elég stabil ⚠ H60.
+
+## A6. Az adatküldés folyamata (UJ 5–8; UD 7, 14, 17–18, 24)
+
+- Nyugalomban a Tx 1. A küldő egy bitidőre 0-ra viszi (START), kiadja a 8 adatbitet, a beállított paritásbitet, majd legalább egy bitidőre 1-et (STOP). Utána a vonal 1 marad, vagy rögtön jöhet a következő START.
+- A periféria a processzortól függetlenül dolgozik. A program a bájtot az **adóregiszterbe** írja, miután ellenőrizte, hogy az üres. A bájt átkerül a küldő **léptetőregiszterbe**, onnan bitenként a Tx-re.
+- Két jelzés: az **adóregiszter üres** (új bájt írható), és a **küldés befejeződött** (az utolsó bit is kiment) ⚠ H58.
+
+## A7. Az adatfogadás folyamata (UJ 5–8; UD 8, 14, 17–18, 25, 30)
+
+- A vevő figyeli az Rx vonalat. 1 → 0 váltás után **fél bitidőt** vár (52 µs), és újra megnézi: ha még mindig 0, valóban START jött.
+- Ezután **bitidőnként** (104 µs) vesz mintát, így mindig a bitek közepén, egészen a STOP bitig.
+- A bitek a fogadó **léptetőregiszterbe** kerülnek; a teljes bájt átkerül a **vevőregiszterbe**, és egy jelzőbit mutatja, hogy kiolvasható.
+- Ha a program nem olvassa ki időben, adat vész el ⚠ H59. 9600 baudon kb. 1 ms-onként jön új bájt.
+- Két mód: **lekérdezés** (a program folyton figyeli a jelzőbitet, ez leköti) és **megszakítás** (a kész bájt félbeszakítja a programot, egy rövid kiszolgáló rutin olvassa ki).
+
+## A8. Blokkvázlat (UJ 7–8; UD 15–17)
+
+- Három rész egy közös adatbuszon: **órajel-előállító** (osztóregiszter + baud rate generátor a rendszerórajelből), **adó** (adóregiszter → léptetőregiszter → Tx; paritásképző; adásvezérlő), **vevő** (Rx → adat-visszanyerő, azaz mintavevő → léptetőregiszter → vevőregiszter; órajel-visszanyerő; paritás-ellenőrző; vételvezérlő). Mellettük vezérlő- és állapotregiszterek.
+- Az adó- és a vevőregiszter két külön regiszter, közös néven és címen (AVR-nél UDR).
 
 # B) SPI (7. tétel)
 
@@ -332,6 +398,18 @@ Ez a fájl a tárgy (`NKXBP1HBNF`) hat **hivatalos jegyzetének** rendszerezett,
 | H49 | SZI 7, 10 | az 5 V-tűrő láb két diódája ugyanaz, mint a 3,3 V-ra kötött határoló | az 5 V-tűrő lábnál a felső dióda külön pontra (VDD_FT) megy, ezért 5 V-nál nem vezet; a 3,3 V-ra kötött dióda vezetne, ezért kell oda soros ellenállás |
 | H50 | CAN 11 | passzív állapotból visszatérve nullázódik a számláló | nem nullázódik: sikeres átvitelenként csökken; TEC ≤ 127 és REC ≤ 127 esetén újra aktív |
 | H51 | CAN 8 | control field = „ellenőrző mező” | **vezérlőmező**; ellenőrzésre a CRC való |
+| H52 | UJ 4, UD 7 | az adó elsőnek a STOP bitet küldi (0 szint) | elírás: a keret a **START** bittel (0) kezdődik |
+| H53 | UD 7–8 | a rajzon a STOP bit 0; „AVR esetén” 1 | a STOP bit minden UART-nál logikai 1 (a dia szövege is jelzi, hogy a rajz rossz) |
+| H54 | UJ 6 | 9600 baud = 1200 bájt/s, 115 200 = 14 400 bájt/s | az 1200 a 9600 / 8, vagyis csak a biteket váltja bájtra; a START és a STOP bittel egy bájt 10 bit, ezért a tényleges adatsebesség 9600 / 10 = 960 bájt/s (115 200-nál 11 520) |
+| H55 | UJ 6 | paritásbit: mindig 1 db | elhagyható: 0 vagy 1 db (a jegyzet ábrája is „optional”-nek írja, és a 8N1-ben nincs) |
+| H56 | UJ 6 | adat: 5, 7, 8, 9 bit | a 6 is lehetséges: 5–9 bit (a jegyzet a 8–9. oldalon maga is felsorolja a 6-ot) |
+| H57 | UJ 3 | az USART az UART szinkron változata | az USART szinkron és aszinkron módban is működik; az UART csak aszinkronban |
+| H58 | UJ 8, UD 18, 24 | a „küldés befejeződött” jelzés után lehet új adatot írni | *(pontosítás)* igaz, de nem kell megvárni: új bájt már akkor írható, amikor az **adóregiszter üres**; a „küldés befejeződött” azt jelzi, hogy a teljes keret kiment |
+| H59 | UD 25, 30 | a következő adat felülírja a ki nem olvasottat | *(pontosítás)* adat vész el (túlcsordulás); hogy a régi vagy az új, az az eszköztől függ |
+| H60 | UD 11 | „belső illetve külső RC oszcillátor” | *(pontosítás)* a belső az RC-oszcillátor; külsőként a pontos időzítéshez kvarcot szokás használni |
+| H61 | UJ 10 | a baud rate mértékegysége bit/s | *(pontosítás)* a baud a másodpercenkénti jelváltások (szimbólumok) száma; UART-nál egy szimbólum egy bit, ezért itt számra egyezik |
+| H62 | UD 4 | a két eszköz nincs szinkronizálva | *(pontosítás)* közös órajel nincs, de a vevő minden START élnél újra a kerethez igazodik |
+| H63 | UD 9 | ideális, ha a rendszerórajel a soros kommunikáció egész számú többszöröse | *(pontosítás)* a baud rate **16-szorosának** kell egész többszörösének lennie |
 
 ---
 
@@ -355,7 +433,7 @@ A tételszöveg azon részei, amelyek a jegyzetekből hiányoznak vagy pontosít
 - **P12.** **Vétel:** a vevő figyeli az RX vonalat; a START élre indul; a bitek közepén mintát vesz; ellenőrzi a paritást és a STOP bitet; a bájtot a vevőregiszterbe teszi, és jelez (lekérdezés vagy megszakítás). Ha a program nem olvassa ki időben, a következő bájt túlcsordulást okoz.
 - **P13.** **Adóegység:** adóregiszter → léptetőregiszter (párhuzamos be, soros ki) → TX; mellette paritásképző, vezérlő és baud-generátor. Bitidőnként egy léptetés.
 - **P14.** **Vevőegység:** RX → mintavevő → léptetőregiszter (soros be, párhuzamos ki) → vevőregiszter; vezérlő, amely a START-ot, a paritást és a STOP-ot figyeli. **Túlmintavételezés:** jellemzően a baud 16-szorosával. A START él után 8 ütemmel (a bit közepén) ellenőrzi, hogy a vonal még 0-e; onnan 16 ütemenként, mindig bitközépen vesz mintát.
-- **P15.** **Miért bitközépen?** Ott van legmesszebb a két éltől, ezért itt tűri legjobban az órák eltérését. 8N1-nél az utolsó minta kb. 9,5 bitidőre van, ezért elvben összesen kb. 5 %, a gyakorlatban oldalanként kb. 2 % eltérés fér bele. **Vételi hibák:** keretezési (a STOP helyén 0), paritás-, túlcsordulási hiba.
+- **P15.** **Miért bitközépen?** Ott van legmesszebb a két éltől, ezért itt tűri legjobban az órák eltérését. 8N1-nél az utolsó minta kb. 9,5 bitidőre van, ezért elvben összesen kb. 5 %, a gyakorlatban legfeljebb ±2–3 % eltérés ajánlott. **Vételi hibák:** keretezési (a STOP helyén 0), paritás-, túlcsordulási hiba.
 
 ## G2. SPI (7. tétel)
 
@@ -419,7 +497,7 @@ A tételszöveg azon részei, amelyek a jegyzetekből hiányoznak vagy pontosít
 
 **Mélyebb részletek, csak intenzív szinten:** P25 (órajelek összehangolása), P43 (vevőküszöbök), P47, P51.
 
-- **6. tétel:** (1) két UART: TX–RX keresztben, közös GND; (2) adó: adóregiszter → léptetőregiszter → TX, baud-generátorral és vezérlővel; (3) vevő: RX → mintavevő → léptetőregiszter → vevőregiszter; (4) idődiagram: nyugalmi 1, START 0, D0 … D7, paritás, STOP 1, bejelölt bitidővel és bitközépi mintavételi pontokkal.
+- **6. tétel:** (1) két UART: TX–RX keresztben, közös GND; (2) adó: adóregiszter → léptetőregiszter → TX, baud-generátorral, paritásképzővel és vezérlővel; (3) vevő: RX → mintavevő → léptetőregiszter → vevőregiszter, paritás-ellenőrzővel (A8); (4) idődiagram: nyugalmi 1, START 0, D0 … D7, paritás, STOP 1, bejelölt bitidővel és bitközépi mintavételi pontokkal (a START közepén is), alatta két jelzés: adóregiszter üres (amint a bájt a léptetőregiszterbe kerül) és vett bájt kész (a STOP mintavétele után).
 - **7. tétel:** master–slave négy vezetékkel; körregiszter (B3); közvetlen kiválasztás; daisy-chain.
 - **8. tétel:** busz két felhúzóval; open-drain kapcsolás (C3); START, STOP, Sr; teljes átvitel. **Írás:** START, cím + W, ACK, adat, ACK, STOP. **Olvasás regiszterből:** START, cím + W, ACK, regisztercím, ACK, REPEATED START, cím + R, ACK, adat (a slave adja), NACK (a master adja), STOP. **Arbitráció:** M1 címe 1010000, M2 címe 1001000; a 3. bitnél M1 1-et küld, de 0-t lát, kiesik; M2 zavartalanul folytatja.
 - **9. tétel:** a négy kimenet; szintsávok egymás mellett; Schmitt-trigger: lassú, zajos bemenő jel, két vízszintes küszöb (VT+, VT−), alatta egyetlen tiszta váltás; osztó, tranzisztoros, Zener-diódás, MOSFET-es illesztő.
@@ -433,7 +511,7 @@ Minden oldal **alap → halado → intenziv** létrát kap, a végén szóbeli f
 
 | Tétel | Marad, átírva | Rövidül | Kimarad |
 |---|---|---|---|
-| **6** | soros–párhuzamos, szinkron–aszinkron, felépítés, összekötés, keret, bitidő, adó, vevő, a G6 négy rajza | vételi hibák (P15); baud-eltérés (egy bekezdés) | RS-232, RS-485, USB-átalakító, null-modem, 9 bites mód, baud-kvarcok és osztószámítás, FIFO/DMA, XON/XOFF, 16550 és STM32 részletek |
+| **6** | soros–párhuzamos, szinkron–aszinkron, felépítés, összekötés, keret, bitidő, adás és vétel menete, adó- és vevőegység blokkvázlata (A8), idődiagram, paritás, full-duplex, két jelzés (adóregiszter üres, vett bájt kész) | öt réteg (egy táblázat), baud rate előállítása (egy képlet, egy jó és egy rossz példa), lekérdezés és megszakítás (két mondat), vételi hibák (P15), RS-232/422/485 (egy említés) | C-kód, AVR-regiszterek és bitek nevei, fuse bitek, lábkiosztás, RS-232 jelszintek, USB-átalakító, null-modem, 9 bites mód, FIFO/DMA, XON/XOFF, típusszámok |
 | **7** | elv, jelek, 1 master–1 slave, léptetőregiszter-kör, küldés–fogadás, közvetlen kiválasztás, daisy-chain | négy mód (P17), előny–hátrány, háromvezetékes bekötés, más jelnevek (SO, SI, CS) | C-kód, AVR-regiszterek, BME280-tranzakció, QSPI, közös adatvonalú (SDIO) változat, nevek története, PIC-eltérések, képletek C-jelöléssel |
 | **8** | felépítés, topológia, címzés, open-drain, START/STOP/Sr, ACK/NACK, arbitráció, órajelnyújtás, fizikai korlátok | felhúzó méretezése (P27), eltérő tápú eszközök (felhúzó az alacsonyabb tápra), általános hívás és fenntartott címek (egy-egy mondat), 10 bites cím és gyorsabb módok (említés) | időzítési táblázat, Hs- és UFm-mód, START bájt, CBUS, Device ID, SMBus-időtúllépés, buszfelszabadítás, 8 bites címcsapda |
 | **9** | négy kimenettípus, szintek, kompatibilitás, tiltott tartomány, jelváltozási idők, Schmitt-trigger, osztó, tranzisztor, Zener, MOSFET | zajtávolság, választási összefoglaló, 5 V-tűrő bemenet, kétdiódás határoló | IC-típusszámok, családtáblázat (74HC/HCT/LS), fan-out, komparátoros Schmitt-trigger, bus-hold, földpattogás, TXS/TXB-fordítók, telítési töltés |
