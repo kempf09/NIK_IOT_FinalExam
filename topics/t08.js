@@ -1,1624 +1,821 @@
-/* 8. tétel: I²C busz — topic module (lásd docs/topic-module-spec.md) */
+/* Topic 08 – I²C. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NKXBP1HBNF.md only (C, G3 P22–P28, P31, G6), corrected by H5–H12, H45.
+   Every drawing is a pure function of its state (SVG string), so label, control and picture cannot drift apart. */
 (function () {
   "use strict";
 
-  /* ------------------------------------------------------------------ *
-   *  Segédfüggvények
-   * ------------------------------------------------------------------ */
-  var SVGNS = "http://www.w3.org/2000/svg";
-
-  function build(doc, ns, tag, attrs, kids) {
-    var e = ns ? doc.createElementNS(ns, tag) : doc.createElement(tag);
-    if (attrs) {
-      Object.keys(attrs).forEach(function (k) {
-        var v = attrs[k];
-        if (v === null || v === undefined || v === false) return;
-        if (k === "text") e.textContent = v;
-        else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
-        else e.setAttribute(k, v === true ? "" : String(v));
-      });
-    }
-    (kids || []).forEach(function (c) {
-      if (c === null || c === undefined) return;
-      e.appendChild(typeof c === "string" ? doc.createTextNode(c) : c);
+  // ---------------------------------------------------------------- helpers
+  function setAttrs(e, a) {
+    if (!a) return;
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v; // only strings built in this file
+      else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
     });
+  }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    setAttrs(e, attrs);
+    (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
-  function h(tag, attrs, kids) { return build(document, null, tag, attrs, kids); }
-  function s(tag, attrs, kids) { return build(document, SVGNS, tag, attrs, kids); }
+  function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  function az(n) { return n === 1 || n === 5 ? "az " + n : "a " + n; } // Hungarian article before a number below 10
+  function glue(s) { return s.replace(/([A-Z0-9])-([a-zé]{1,2})(?![a-zé])/g, "$1-\u2060$2"); } // keeps "SDA-n" on one line
+  function num(x, d) { return x.toFixed(d).replace(".", ","); }
 
-  function fmt(x, d) { return Number(x).toFixed(d).replace(".", ","); }
-  function fmtR(ohm) {
-    if (ohm >= 1000) return fmt(ohm / 1000, ohm >= 10000 ? 1 : 2) + " kΩ";
-    return Math.round(ohm) + " Ω";
+  // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
+  var CSS =
+    ".t08w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
+    ".t08w *{box-sizing:border-box}" +
+    ".t08w .t08-g{display:grid;gap:8px;margin:8px 0}" +
+    ".t08w .t08-g2{grid-template-columns:1fr 1fr}" +
+    ".t08w .t08-g3{grid-template-columns:repeat(3,1fr)}" +
+    ".t08w button{min-height:44px;min-width:44px;padding:6px 4px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
+    ".t08w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t08w button:disabled{opacity:.45;cursor:default}" +
+    ".t08w svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}" +
+    ".t08w .t08-box{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t08w .t08-box p{margin:0 0 4px}" +
+    ".t08w .t08-note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t08w .t08-ok{color:var(--good);font-weight:700}" +
+    ".t08w .t08-no{color:var(--bad);font-weight:700}" +
+    ".t08w label{display:block;font-weight:600;font-size:14px}" +
+    ".t08w input{display:block;width:100%;min-height:44px;font-family:monospace;font-size:17px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);margin:4px 0 0}" +
+    ".t08w input[aria-invalid=true]{border:2px solid var(--bad)}";
+
+  function root(el) {
+    el.textContent = "";
+    el.appendChild(h("style", { text: CSS }));
+    var r = h("div", { class: "t08w" });
+    el.appendChild(r);
+    return r;
   }
-  function fmtT(ns) { return ns >= 1000 ? fmt(ns / 1000, 2) + " µs" : Math.round(ns) + " ns"; }
-  function hex2(v) { return "0x" + (v < 16 ? "0" : "") + v.toString(16).toUpperCase(); }
-  function hex3(v) { var x = v.toString(16).toUpperCase(); while (x.length < 3) x = "0" + x; return "0x" + x; }
-  function bin(v, n) { var r = ""; for (var i = n - 1; i >= 0; i--) r += (v >> i) & 1; return r; }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function parseHexList(str, max) {
-    return String(str).split(/[\s,;]+/).filter(Boolean).slice(0, max).map(function (t) {
-      var v = parseInt(t.replace(/^0x/i, ""), 16);
-      return isNaN(v) ? null : clamp(v, 0, 255);
-    }).filter(function (v) { return v !== null; });
-  }
 
-  var CSS = [
-    ".t08w{color:var(--text);font-size:14px;line-height:1.45;max-width:100%;}",
-    ".t08w *{box-sizing:border-box;}",
-    ".t08w svg{display:block;width:100%;height:auto;}",
-    ".t08w h4{margin:14px 0 4px;font-size:15px;}",
-    ".t08-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}",
-    ".t08-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0;}",
-    ".t08w button{min-height:44px;min-width:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;}",
-    ".t08w button.on,.t08w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent);font-weight:600;}",
-    ".t08w label{display:flex;align-items:center;gap:8px;min-height:44px;}",
-    ".t08w label.t08-field{flex-direction:column;align-items:stretch;gap:2px;font-size:13px;color:var(--muted);}",
-    ".t08w input[type=range]{flex:1 1 140px;min-width:0;height:44px;accent-color:var(--accent);}",
-    ".t08w input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);}",
-    ".t08w input[type=text]{min-height:44px;width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;}",
-    ".t08-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:8px;background:var(--bg);max-width:100%;}",
-    ".t08-scroll svg{width:auto;max-width:none;}",
-    ".t08-panel{border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg);}",
-    ".t08-info{margin:8px 0;padding:8px 10px;border-left:4px solid var(--accent);background:var(--surface);border-radius:6px;min-height:3.2em;}",
-    ".t08-info.good{border-left-color:var(--good);}.t08-info.bad{border-left-color:var(--bad);}.t08-info.warn{border-left-color:var(--warn);}",
-    ".t08-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;}",
-    ".t08-chip{font-size:12px;padding:3px 7px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--muted);}",
-    ".t08-chip.m{border-color:var(--sig1);}.t08-chip.s{border-color:var(--sig2);}",
-    ".t08-chip.cur{outline:2px solid var(--accent);color:var(--text);font-weight:600;}",
-    ".t08-chip.done{color:var(--text);}",
-    ".t08-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin:4px 0;}",
-    ".t08-legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px;}",
-    ".t08-mono{font-family:ui-monospace,Menlo,Consolas,monospace;}",
-    ".t08-small{font-size:12px;color:var(--muted);}",
-    ".t08w table{border-collapse:collapse;width:100%;font-size:12px;}",
-    ".t08w td,.t08w th{border:1px solid var(--border);padding:3px 5px;text-align:left;}",
-    ".t08w tr.hit td{background:var(--surface);outline:2px solid var(--accent);font-weight:600;}",
-    ".t08-flow{stroke-dasharray:5 6;animation:t08flow .7s linear infinite;}",
-    "@keyframes t08flow{to{stroke-dashoffset:-11;}}",
-    "@media (prefers-reduced-motion:reduce){.t08-flow{animation:none;}}",
-    ".t08-hot{cursor:pointer;}"
-  ].join("\n");
-
-  function mount(host) {
-    host.textContent = "";
-    host.appendChild(h("style", { text: CSS }));
-    var root = h("div", { class: "t08w" });
-    host.appendChild(root);
-    return root;
-  }
-  function noop() {}
-  function interact(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
-
-  /* Szegmentált gombsor (egy választható) */
-  function seg(options, value, onChange) {
-    var row = h("div", { class: "t08-row", role: "group" });
-    var btns = options.map(function (o) {
-      var b = h("button", { type: "button", text: o.label, onclick: function () { set(o.v); onChange(o.v); } });
-      row.appendChild(b);
-      return b;
-    });
-    function set(v) {
-      value = v;
-      btns.forEach(function (b, i) { b.setAttribute("aria-pressed", options[i].v === v ? "true" : "false"); });
+  // Step player shared by every figure with time in it. The state is one integer k = 0..o.max();
+  // o.draw(k, f) draws the picture (f < 1: on the way from k-1 to k), o.text(k) returns the html of the status box.
+  function player(ctx, r, o) {
+    var still = !!ctx.reducedMotion, k = still ? o.max() : 0, playing = false, timer = 0, raf = 0;
+    var pic = h("div"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    var bPlay = btn("Lejátszás", function () { touch(ctx); if (playing) pause(); else play(); });
+    var bBack = btn("Vissza", function () { touch(ctx); pause(); go(k - 1); });
+    var bNext = btn("Tovább", function () { touch(ctx); pause(); go(k + 1, true); });
+    var bReset = btn("Elölről", function () { touch(ctx); pause(); go(0); });
+    r.appendChild(pic);
+    r.appendChild(h("div", { class: "t08-g t08-g2" }, [bPlay, bNext, bBack, bReset]));
+    if (o.stops) {
+      var bJump = btn(o.jumpLabel, function () {
+        touch(ctx); pause();
+        var t = o.stops.filter(function (x) { return x > k; })[0];
+        if (t !== undefined) go(t);
+      });
+      r.appendChild(h("div", { class: "t08-g" }, [bJump]));
     }
-    set(value);
-    return { el: row, set: set };
-  }
-
-  /* Lejátszó: Play/Pause/Step/Back/Reset/End. t folytonos 0..max */
-  function Player(o) {
-    var t = 0, playing = false, raf = 0, last = 0;
-    var row = h("div", { class: "t08-row", role: "group", "aria-label": "Animáció vezérlése" });
-    var bPlay = h("button", { type: "button", text: "▶ Lejátszás", onclick: function () { interact(o.ctx); if (playing) pause(); else play(); } });
-    var bBack = h("button", { type: "button", text: "⏮ Vissza", title: "Vissza egy lépést", "aria-label": "Vissza egy lépést", onclick: function () { interact(o.ctx); pause(); set(o.prev ? o.prev(t) : Math.ceil(t) - 1); } });
-    var bStep = h("button", { type: "button", text: "⏭ Lépés", onclick: function () { interact(o.ctx); pause(); set(o.next ? o.next(t) : Math.floor(t) + 1); } });
-    var bReset = h("button", { type: "button", text: "⟲ Elejére", onclick: function () { interact(o.ctx); pause(); set(0); } });
-    var bEnd = h("button", { type: "button", text: "⇥ Végére", onclick: function () { interact(o.ctx); pause(); set(o.max()); } });
-    [bPlay, bBack, bStep, bReset, bEnd].forEach(function (b) { row.appendChild(b); });
-    function set(v) { t = clamp(v, 0, o.max()); o.onChange(t); }
+    r.appendChild(box);
+    function endTween() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+    function go(to, anim) {
+      endTween();
+      k = Math.max(0, Math.min(o.max(), to));
+      box.innerHTML = glue(o.text(k));
+      bBack.disabled = k === 0;
+      bNext.disabled = k === o.max();
+      if (bJump) bJump.disabled = k === o.max();
+      if (!anim || still || !o.ms || k === 0) { pic.innerHTML = o.draw(k, 1); return; }
+      var t0 = null;
+      pic.innerHTML = o.draw(k, 0);
+      raf = requestAnimationFrame(function frame(ts) {
+        if (t0 === null) t0 = ts;
+        var f = Math.min(1, (ts - t0) / o.ms);
+        pic.innerHTML = o.draw(k, f);
+        raf = f < 1 ? requestAnimationFrame(frame) : 0;
+      });
+    }
+    function pause() { playing = false; clearTimeout(timer); timer = 0; bPlay.textContent = "Lejátszás"; press(bPlay, false); }
     function play() {
-      if (t >= o.max()) set(0);
-      playing = true; bPlay.textContent = "⏸ Szünet"; last = 0;
-      raf = requestAnimationFrame(frame);
+      if (k >= o.max()) go(0);
+      playing = true; bPlay.textContent = "Szünet"; press(bPlay, true);
+      timer = setTimeout(tick, 350);
     }
-    function pause() {
-      playing = false; bPlay.textContent = "▶ Lejátszás";
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
+    function tick() {
+      go(k + 1, true);
+      if (k >= o.max()) pause(); else timer = setTimeout(tick, o.every);
     }
-    function frame(ts) {
-      if (!playing) return;
-      if (!last) last = ts;
-      var dt = Math.min(100, ts - last); last = ts;
-      var nt = t + dt / o.msPerUnit;
-      if (nt >= o.max()) { set(o.max()); pause(); return; }
-      set(nt);
-      raf = requestAnimationFrame(frame);
-    }
-    return { el: row, set: set, get: function () { return t; }, pause: pause, isPlaying: function () { return playing; } };
+    go(k);
+    return {
+      restart: function () { pause(); go(0); },
+      end: function () { pause(); go(o.max()); },
+      stop: function () { clearTimeout(timer); endTween(); }
+    };
   }
 
-  /* Hullámforma-útvonal: levels = [[x, level], ...], hi/lo y */
-  function wavePath(points, yHi, yLo, slope) {
-    slope = slope || 0;
-    var d = "", cur = null;
-    points.forEach(function (p, i) {
-      var y = p[1] ? yHi : yLo;
-      if (i === 0) { d = "M" + p[0] + " " + y; cur = p[1]; return; }
-      if (p[1] !== cur) {
-        var yc = cur ? yHi : yLo;
-        d += " L" + p[0] + " " + yc + " L" + (p[0] + slope) + " " + y;
-        cur = p[1];
-      }
+  // ---------------------------------------------------------------- SVG string helpers
+  var B = "font-weight:700;", MUT = "fill:var(--muted);";
+  function T(x, y, s, st, anchor) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" style="font-size:13px;fill:var(--text);pointer-events:none;' + (st || "") + '">' + s + "</text>"; }
+  function L(pts, col, w, extra) { return '<polyline points="' + pts + '" style="fill:none;stroke:' + (col || "var(--text)") + ";stroke-width:" + (w || 2) + ";stroke-linejoin:round;" + (extra || "") + '"/>'; }
+  function R(x, y, w, hh, col, fill, rx, sw) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (rx === undefined ? 8 : rx) + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--muted)") + ";stroke-width:" + (sw || 2) + '"/>'; }
+  function DOT(x, y, col) { return '<circle cx="' + x + '" cy="' + y + '" r="4" style="fill:' + (col || "var(--text)") + '"/>'; }
+  function HEAD(x, y, d, col) { // arrowhead with its tip at x, y; d: r l u d
+    var p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d];
+    return '<polygon points="' + x + "," + y + " " + (x + p[0]) + "," + (y + p[1]) + " " + (x + p[2]) + "," + (y + p[3]) + '" style="fill:' + (col || "var(--text)") + '"/>';
+  }
+  function svg(hh, label, inner) { return '<svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>"; }
+  function fig(s, cap) { return '<div style="margin:14px 0">' + s + '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p></div>"; }
+  function table(head, rows) {
+    var c = ' style="padding:6px 5px;font-size:.84rem"';
+    return ("<table><thead><tr>" + head.map(function (x) { return "<th" + c + ">" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>").replace(/~/g, "\u00ad");
+  }
+  var SIG = { M: "var(--sig1)", S: "var(--sig2)", M2: "var(--sig3)", SCL: "var(--sig4)" };
+  function RES(x, y, col) { return R(x - 6, y, 12, 28, col || "var(--text)", "var(--bg)", 0); } // resistor, 28 high
+  function GND(x, y) { return L((x - 10) + "," + y + " " + (x + 10) + "," + y) + L((x - 6) + "," + (y + 4) + " " + (x + 6) + "," + (y + 4)) + L((x - 2) + "," + (y + 8) + " " + (x + 2) + "," + (y + 8)); }
+  function BAND(x, y, w, hh, col, op) { return '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' + hh + '" style="fill:' + col + ";opacity:" + (op || 0.18) + '"/>'; }
+
+  // ---------------------------------------------------------------- figure: the bus with two pull-ups
+  function drawBus() {
+    var dev = [["Master", ""], ["1. slave", "1001000"], ["2. slave", "1001001"], ["3. slave", "1010000"]], s = "";
+    s += L("4,22 44,22", "var(--text)", 3) + T(50, 26, "+3,3 V táp", B, "start");
+    [[12, 104, SIG.SCL], [34, 80, SIG.M]].forEach(function (p) { s += L(p[0] + ",22 " + p[0] + ",34") + RES(p[0], 34) + L(p[0] + ",62 " + p[0] + "," + p[1] + " 336," + p[1], p[2], 3) + DOT(p[0], 22); });
+    s += T(50, 53, "két felhúzó ellenállás (Rp)", "", "start") + T(334, 74, "SDA", B + "fill:var(--sig1);", "end") + T(334, 98, "SCL", B + "fill:var(--sig4);", "end");
+    dev.forEach(function (d, i) {
+      var x = 48 + i * 73;
+      s += L((x + 18) + ",80 " + (x + 18) + ",136", SIG.M) + DOT(x + 18, 80, SIG.M) + L((x + 50) + ",104 " + (x + 50) + ",136", SIG.SCL) + DOT(x + 50, 104, SIG.SCL);
+      s += R(x, 136, 68, 72, i ? null : "var(--text)", null, 6) + T(x + 18, 151, "SDA") + T(x + 50, 151, "SCL") + T(x + 34, 174, d[0], B) + T(x + 34, 195, i ? d[1] : "indít", MUT);
+      s += L((x + 34) + ",208 " + (x + 34) + ",226", "var(--muted)") + DOT(x + 34, 226, "var(--muted)");
     });
-    return d;
+    s += L("20,226 301,226", "var(--muted)") + GND(20, 226) + T(170, 246, "közös GND (föld)", MUT);
+    return svg(252, "I²C busz: egy master és három slave közös SDA és SCL vonalon, mindkét vonalon felhúzó ellenállás a tápra, közös föld", s);
   }
 
-  var MODES = {
-    sm: { name: "Standard-mode (Sm)", short: "Sm", rate: "100 kbit/s", trMax: 1000, cbMax: 400, iol: 3, yMax: 12000 },
-    fm: { name: "Fast-mode (Fm)", short: "Fm", rate: "400 kbit/s", trMax: 300, cbMax: 400, iol: 3, yMax: 6000 },
-    fmp: { name: "Fast-mode Plus (Fm+)", short: "Fm+", rate: "1 Mbit/s", trMax: 120, cbMax: 550, iol: 20, yMax: 2000 }
-  };
-  var LN73 = Math.log(0.7 / 0.3); // 0,8473
-
-  /* ------------------------------------------------------------------ *
-   *  1. widget: open-drain + felhúzó, wired-AND, RC felfutás
-   * ------------------------------------------------------------------ */
-  function wCircuit(host, ctx) {
-    var root = mount(host);
-    var VDD = 3.3;
-    var devs = [{ name: "Master", sub: "MCU", on: false }, { name: "Slave 1", sub: "szenzor", on: false }, { name: "Slave 2", sub: "EEPROM", on: false }];
-    var state = { R: 4700, C: 200, mode: "sm" };
-
-    root.appendChild(h("p", { class: "t08-small", text: "Koppints egy eszközre (vagy a gombjára): BE = a tranzisztor vezet és lehúzza a vonalat, KI = nagyimpedanciás (elenged)." }));
-    var schem = h("div", { class: "t08-panel" });
-    root.appendChild(schem);
-    var btnRow = h("div", { class: "t08-row" });
-    root.appendChild(btnRow);
-    var btns = devs.map(function (d, i) {
-      var b = h("button", { type: "button", onclick: function () { toggle(i); } });
-      btnRow.appendChild(b);
-      return b;
+  // ---------------------------------------------------------------- figure: one open-drain line, three switches
+  var DEV = ["Master", "1. slave", "2. slave"];
+  function drawLine(on, rp) {
+    var low = on.some(Boolean), s = "", c = low ? "var(--sig3)" : rp ? "var(--good)" : "var(--muted)", last = 0;
+    s += L("8,22 52,22", "var(--text)", 3) + T(58, 26, "+3,3 V", B, "start");
+    if (rp) s += L("30,22 30,38") + RES(30, 38) + L("30,66 30,90") + T(42, 57, "Rp = 4,7 kΩ", "", "start");
+    else s += '<rect x="24" y="38" width="12" height="28" style="fill:none;stroke:var(--muted);stroke-dasharray:3 3"/>' + L("30,22 30,32") + L("30,72 30,90") + T(42, 57, "nincs felhúzó", B + "fill:var(--bad);", "start");
+    s += L("30,90 332,90", c, 4, low || rp ? "" : "stroke-dasharray:6 5;") + T(332, 80, "SDA: " + (low ? "LOW" : rp ? "HIGH" : "bizonytalan"), B + "fill:" + c + ";", "end");
+    DEV.forEach(function (d, i) {
+      var x = 100 + i * 94, o = on[i];
+      s += R(x - 42, 108, 84, 88, o ? "var(--sig3)" : null, null, 8, o ? 3.5 : 2) + L(x + ",90 " + x + ",128") + DOT(x, 90) + DOT(x, 128) + DOT(x, 158);
+      s += o ? L(x + ",128 " + x + ",158", "var(--text)", 4) : L(x + ",158 " + (x - 17) + ",131", "var(--text)", 4);
+      s += L(x + ",158 " + x + ",176") + GND(x, 176) + T(x, 214, d, B) + T(x, 231, o ? "lehúzza" : "elengedi", o ? B + "fill:var(--sig3);" : MUT);
+      if (o) last = x;
     });
-    var status = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(status);
-
-    function toggle(i) { devs[i].on = !devs[i].on; drawSchem(); interact(ctx); }
-
-    function ground(x, y) {
-      return s("g", {}, [
-        s("line", { x1: x - 10, y1: y, x2: x + 10, y2: y, style: "stroke:var(--text);stroke-width:2" }),
-        s("line", { x1: x - 6, y1: y + 4, x2: x + 6, y2: y + 4, style: "stroke:var(--text);stroke-width:2" }),
-        s("line", { x1: x - 2, y1: y + 8, x2: x + 2, y2: y + 8, style: "stroke:var(--text);stroke-width:2" })
-      ]);
+    if (low && rp) {
+      s += L("30,26 30,90 " + last + ",90", "var(--warn)", 3, "stroke-dasharray:5 4;");
+      on.forEach(function (o, i) { if (o) s += L((100 + i * 94) + ",90 " + (100 + i * 94) + ",168", "var(--warn)", 3, "stroke-dasharray:5 4;") + HEAD(100 + i * 94, 175, "d", "var(--warn)"); });
+      s += T(42, 73, "áram útja", B + "fill:var(--warn);", "start");
     }
-
-    function drawSchem() {
-      var low = devs.some(function (d) { return d.on; });
-      var busCol = low ? "var(--sig4)" : "var(--sig1)";
-      var svg = s("svg", { viewBox: "0 0 360 250", role: "img", "aria-label": "Open-drain busz kapcsolási vázlata három eszközzel" });
-      var ink = "stroke:var(--text);stroke-width:2;fill:none";
-      // VDD sín
-      svg.appendChild(s("line", { x1: 20, y1: 18, x2: 345, y2: 18, style: "stroke:var(--warn);stroke-width:3" }));
-      svg.appendChild(s("text", { x: 22, y: 12, "font-size": 11, style: "fill:var(--text)", text: "VDD = 3,3 V" }));
-      // Rp
-      var zz = "M36 18 L36 28";
-      for (var i = 0; i < 8; i++) zz += " L" + (i % 2 ? 30 : 42) + " " + (30 + i * 4);
-      zz += " L36 62 L36 80";
-      svg.appendChild(s("path", { d: zz, style: ink }));
-      svg.appendChild(s("text", { x: 46, y: 42, "font-size": 12, "font-weight": 700, style: "fill:var(--text)", text: "Rp" }));
-      svg.appendChild(s("text", { x: 46, y: 56, "font-size": 11, style: "fill:var(--muted)", text: fmtR(state.R) }));
-      // busz
-      svg.appendChild(s("line", { x1: 36, y1: 80, x2: 346, y2: 80, style: "stroke:" + busCol + ";stroke-width:5" }));
-      svg.appendChild(s("circle", { cx: 36, cy: 80, r: 3.5, style: "fill:var(--text)" }));
-      svg.appendChild(s("text", { x: 100, y: 73, "font-size": 12, "font-weight": 700, style: "fill:" + busCol, text: low ? "SDA = 0 (ALACSONY ≈ 0 V)" : "SDA = 1 (MAGAS ≈ 3,3 V)" }));
-      // Cb (parazita)
-      svg.appendChild(s("line", { x1: 336, y1: 80, x2: 336, y2: 150, style: "stroke:var(--muted);stroke-width:2;stroke-dasharray:4 3" }));
-      svg.appendChild(s("line", { x1: 324, y1: 150, x2: 348, y2: 150, style: "stroke:var(--muted);stroke-width:3" }));
-      svg.appendChild(s("line", { x1: 324, y1: 157, x2: 348, y2: 157, style: "stroke:var(--muted);stroke-width:3" }));
-      svg.appendChild(s("line", { x1: 336, y1: 157, x2: 336, y2: 200, style: "stroke:var(--muted);stroke-width:2;stroke-dasharray:4 3" }));
-      svg.appendChild(ground(336, 200));
-      svg.appendChild(s("text", { x: 352, y: 138, "font-size": 11, "text-anchor": "end", style: "fill:var(--muted)", text: "Cb" }));
-      // eszközök
-      var xs = [88, 172, 256];
-      devs.forEach(function (d, i) {
-        var cx = xs[i];
-        var g = s("g", { class: "t08-hot", role: "button", tabindex: 0, "aria-label": d.name + " tranzisztorának kapcsolása" });
-        g.addEventListener("click", function () { toggle(i); });
-        g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(i); } });
-        g.appendChild(s("rect", { x: cx - 39, y: 96, width: 78, height: 140, rx: 8, style: "fill:var(--surface);stroke:" + (d.on ? "var(--accent)" : "var(--border)") + ";stroke-width:2" }));
-        var wx = cx - 22;
-        g.appendChild(s("text", { x: cx + 8, y: 112, "font-size": 12, "font-weight": 700, "text-anchor": "middle", style: "fill:var(--text)", text: d.name }));
-        g.appendChild(s("text", { x: cx + 8, y: 125, "font-size": 10, "text-anchor": "middle", style: "fill:var(--muted)", text: "(" + d.sub + ")" }));
-        // lecsatlakozás
-        g.appendChild(s("line", { x1: wx, y1: 80, x2: wx, y2: 156, style: "stroke:" + busCol + ";stroke-width:2" }));
-        g.appendChild(s("circle", { cx: wx, cy: 80, r: 3.5, style: "fill:var(--text)" }));
-        // bemeneti puffer
-        g.appendChild(s("line", { x1: wx, y1: 142, x2: wx + 12, y2: 142, style: ink }));
-        g.appendChild(s("path", { d: "M" + (wx + 12) + " 136 L" + (wx + 12) + " 148 L" + (wx + 22) + " 142 Z", style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }));
-        g.appendChild(s("text", { x: wx + 25, y: 146, "font-size": 9, style: "fill:var(--muted)", text: "be" }));
-        // kapcsoló (N-MOSFET egyszerűsítve)
-        g.appendChild(s("circle", { cx: wx, cy: 158, r: 2.5, style: "fill:var(--text)" }));
-        g.appendChild(s("circle", { cx: wx, cy: 188, r: 2.5, style: "fill:var(--text)" }));
-        if (d.on) g.appendChild(s("line", { x1: wx, y1: 158, x2: wx, y2: 188, style: "stroke:var(--accent);stroke-width:4" }));
-        else g.appendChild(s("line", { x1: wx, y1: 188, x2: wx + 13, y2: 162, style: "stroke:var(--text);stroke-width:3" }));
-        g.appendChild(s("text", { x: wx + 20, y: 180, "font-size": 12, "font-weight": 700, style: "fill:" + (d.on ? "var(--accent)" : "var(--muted)"), text: d.on ? "BE" : "KI" }));
-        g.appendChild(s("line", { x1: wx, y1: 188, x2: wx, y2: 200, style: ink }));
-        g.appendChild(ground(wx, 200));
-        g.appendChild(s("text", { x: cx + 8, y: 226, "font-size": 10, "text-anchor": "middle", style: "fill:var(--text)", text: "olvas: " + (low ? "0" : "1") }));
-        svg.appendChild(g);
-      });
-      // áramút
-      if (low && !ctx.reducedMotion) {
-        var last = 0;
-        devs.forEach(function (d, i) { if (d.on) last = xs[i] - 22; });
-        var fp = "M36 62 L36 80 L" + last + " 80";
-        devs.forEach(function (d, i) { if (d.on) fp += " M" + (xs[i] - 22) + " 80 L" + (xs[i] - 22) + " 200"; });
-        svg.appendChild(s("path", { d: fp, class: "t08-flow", style: "stroke:var(--warn);stroke-width:2.5;fill:none" }));
-      }
-      schem.textContent = "";
-      schem.appendChild(svg);
-      btns.forEach(function (b, i) {
-        b.textContent = devs[i].name + (devs[i].on ? ": LEHÚZ (BE)" : ": elenged (KI)");
-        b.setAttribute("aria-pressed", devs[i].on ? "true" : "false");
-      });
-      if (low) {
-        var who = devs.filter(function (d) { return d.on; }).map(function (d) { return d.name; }).join(", ");
-        status.className = "t08-info";
-        status.textContent = "SDA = 0. Vezet: " + who + ". Egyetlen lehúzó eszköz is elég (wired-AND). Az Rp-n folyó áram ≈ VDD / Rp = 3,3 V / " +
-          fmtR(state.R) + " ≈ " + fmt(VDD / state.R * 1000, 2) + " mA (VOL ≈ 0 V közelítéssel). Nincs rövidzár, mert magasra senki sem hajt aktívan.";
-      } else {
-        status.className = "t08-info good";
-        status.textContent = "SDA = 1. Egyik tranzisztor sem vezet, a vonalat csak Rp húzza fel VDD-re (statikus áram ≈ 0). A vonal = Master ∧ Slave 1 ∧ Slave 2, ahol 1 = elenged.";
-      }
-    }
-
-    /* ---- RC felfutás ---- */
-    root.appendChild(h("h4", { text: "Felfutó él: a buszkapacitás Rp-n keresztül töltődik" }));
-    var modeSeg = seg([{ v: "sm", label: "Sm 100 kHz" }, { v: "fm", label: "Fm 400 kHz" }, { v: "fmp", label: "Fm+ 1 MHz" }], state.mode, function (v) { state.mode = v; interact(ctx); drawWave(); });
-    root.appendChild(modeSeg.el);
-    var rLab = h("span", { class: "t08-mono" }), cLab = h("span", { class: "t08-mono" });
-    var rIn = h("input", { type: "range", min: 0.5, max: 10, step: 0.1, value: 4.7, "aria-label": "Felhúzó ellenállás kΩ-ban" });
-    var cIn = h("input", { type: "range", min: 20, max: 600, step: 10, value: 200, "aria-label": "Buszkapacitás pF-ban" });
-    rIn.addEventListener("input", function () { state.R = Number(rIn.value) * 1000; interact(ctx); drawWave(); drawSchem(); });
-    cIn.addEventListener("input", function () { state.C = Number(cIn.value); interact(ctx); drawWave(); });
-    root.appendChild(h("label", {}, ["Rp", rIn, rLab]));
-    root.appendChild(h("label", {}, ["Cb", cIn, cLab]));
-    var wave = h("div", { class: "t08-panel" });
-    root.appendChild(wave);
-    var waveInfo = h("p", { class: "t08-info", "aria-live": "polite" });
-    var player = Player({ ctx: ctx, max: function () { return 100; }, msPerUnit: 30, next: function (t) { return Math.floor(t / 10) * 10 + 10; }, prev: function (t) { return Math.ceil(t / 10) * 10 - 10; }, onChange: function () { drawWave(); } });
-    root.appendChild(player.el);
-    root.appendChild(waveInfo);
-
-    function drawWave() {
-      var m = MODES[state.mode];
-      var R = state.R, C = state.C * 1e-12;
-      var tau = R * C * 1e9; // ns
-      var tr = LN73 * tau;
-      var T = 4 * m.trMax, t0 = 0.1 * T;
-      var X0 = 44, X1 = 350, Y1 = 22, Y0 = 132;
-      function X(t) { return X0 + (t / T) * (X1 - X0); }
-      function Y(v) { return Y0 - (v / VDD) * (Y0 - Y1); }
-      function V(t) { return t < t0 ? 0 : VDD * (1 - Math.exp(-(t - t0) / tau)); }
-      var u = player.get() / 100 * T;
-      rLab.textContent = fmtR(R);
-      cLab.textContent = state.C + " pF";
-      var svg = s("svg", { viewBox: "0 0 360 172", role: "img", "aria-label": "Felfutó él az idő függvényében" });
-      // tengelyek, szintek
-      svg.appendChild(s("line", { x1: X0, y1: Y0, x2: X1, y2: Y0, style: "stroke:var(--border);stroke-width:1" }));
-      svg.appendChild(s("line", { x1: X0, y1: Y1 - 6, x2: X0, y2: Y0, style: "stroke:var(--border);stroke-width:1" }));
-      [[1, "VDD"], [0.7, "0,7·VDD"], [0.3, "0,3·VDD"], [0, "0 V"]].forEach(function (l) {
-        var y = Y(l[0] * VDD);
-        svg.appendChild(s("line", { x1: X0, y1: y, x2: X1, y2: y, style: "stroke:var(--muted);stroke-width:0.8;stroke-dasharray:" + (l[0] === 0.7 || l[0] === 0.3 ? "4 3" : "1 3") }));
-        svg.appendChild(s("text", { x: X0 - 3, y: y + 3, "font-size": 8.5, "text-anchor": "end", style: "fill:var(--muted)", text: l[1] }));
-      });
-      // ideális él
-      svg.appendChild(s("path", { d: "M" + X0 + " " + Y0 + " L" + X(t0) + " " + Y0 + " L" + X(t0) + " " + Y1 + " L" + X1 + " " + Y1, style: "stroke:var(--muted);stroke-width:1;fill:none;stroke-dasharray:2 3" }));
-      var ok = tr <= m.trMax;
-      var col = ok ? "var(--good)" : "var(--bad)";
-      // tr,max jelölő
-      var t30 = t0 + tau * Math.log(1 / 0.7), t70 = t0 + tau * Math.log(1 / 0.3);
-      var xm = X(t30 + m.trMax);
-      if (xm <= X1) {
-        svg.appendChild(s("line", { x1: xm, y1: Y1 - 8, x2: xm, y2: Y0, style: "stroke:var(--warn);stroke-width:1.5;stroke-dasharray:5 3" }));
-        svg.appendChild(s("text", { x: xm + 2, y: Y1 - 10 + 8, "font-size": 9, style: "fill:var(--warn)", text: "tr,max " + m.short }));
-      }
-      // görbe (felfedve u-ig) + szellem
-      var ghost = "", solid = "";
-      for (var i = 0; i <= 160; i++) {
-        var t = (i / 160) * T;
-        var p = (i ? " L" : "M") + X(t).toFixed(1) + " " + Y(V(t)).toFixed(1);
-        ghost += p;
-        if (t <= u) solid += p;
-      }
-      svg.appendChild(s("path", { d: ghost, style: "stroke:" + col + ";stroke-width:1.5;fill:none;opacity:.25" }));
-      if (solid) svg.appendChild(s("path", { d: solid, style: "stroke:" + col + ";stroke-width:2.5;fill:none" }));
-      // 30% / 70% pontok és tr nyíl
-      if (t70 <= T) {
-        svg.appendChild(s("circle", { cx: X(t30), cy: Y(0.3 * VDD), r: 3, style: "fill:var(--text)" }));
-        svg.appendChild(s("circle", { cx: X(t70), cy: Y(0.7 * VDD), r: 3, style: "fill:var(--text)" }));
-        svg.appendChild(s("line", { x1: X(t30), y1: 146, x2: X(t70), y2: 146, style: "stroke:" + col + ";stroke-width:2" }));
-        svg.appendChild(s("line", { x1: X(t30), y1: 140, x2: X(t30), y2: 152, style: "stroke:" + col + ";stroke-width:1.5" }));
-        svg.appendChild(s("line", { x1: X(t70), y1: 140, x2: X(t70), y2: 152, style: "stroke:" + col + ";stroke-width:1.5" }));
-        svg.appendChild(s("text", { x: Math.min(X(t70) + 4, 300), y: 166, "font-size": 10, style: "fill:" + col, text: "tr = " + fmtT(tr) }));
-      } else {
-        svg.appendChild(s("text", { x: 200, y: 160, "font-size": 10, "text-anchor": "middle", style: "fill:var(--bad)", text: "a 70%-os szintet az ablakon belül el sem éri!" }));
-      }
-      // kurzor
-      var vu = V(u);
-      svg.appendChild(s("circle", { cx: X(u), cy: Y(vu), r: 4, style: "fill:var(--accent)" }));
-      svg.appendChild(s("text", { x: X0 + 4, y: 12, "font-size": 10, style: "fill:var(--text)", text: "t = " + fmtT(u) + ", U = " + fmt(vu, 2) + " V" }));
-      svg.appendChild(s("text", { x: X1, y: 12, "font-size": 9, "text-anchor": "end", style: "fill:var(--muted)", text: "időablak: " + fmtT(T) }));
-      wave.textContent = "";
-      wave.appendChild(svg);
-      var cbOk = state.C <= m.cbMax;
-      waveInfo.className = "t08-info " + (ok && cbOk ? "good" : "bad");
-      waveInfo.textContent = "τ = Rp·Cb = " + fmtT(tau) + "; tr (30 % → 70 %) = 0,8473·Rp·Cb = " + fmtT(tr) + ". " + m.name + " határ: tr ≤ " + m.trMax + " ns → " +
-        (ok ? "megfelel." : "TÚL LASSÚ – kisebb Rp vagy kisebb Cb kell.") + " Cb = " + state.C + " pF (max. " + m.cbMax + " pF) " + (cbOk ? "✓" : "✗ túllépve") + ". A lefutó élt a tranzisztor aktívan, gyorsan húzza le; a felfutó él passzív.";
-    }
-
-    drawSchem();
-    player.set(100);
-    return function cleanup() { player.pause(); };
+    return svg(238, "Közös SDA vonal egy felhúzó ellenállással és három, a földre kapcsoló eszközzel", s);
   }
-
-  /* ------------------------------------------------------------------ *
-   *  2. widget: címbájt-építő (7 / 10 bit, R/W, fenntartott címek)
-   * ------------------------------------------------------------------ */
-  var RESERVED = [
-    { bits: "0000 000", rw: "0", txt: "általános hívás (general call)", test: function (a, r) { return a === 0 && r === 0; } },
-    { bits: "0000 000", rw: "1", txt: "START bájt", test: function (a, r) { return a === 0 && r === 1; } },
-    { bits: "0000 001", rw: "X", txt: "CBUS-cím", test: function (a) { return a === 1; } },
-    { bits: "0000 010", rw: "X", txt: "más buszformátumnak fenntartva", test: function (a) { return a === 2; } },
-    { bits: "0000 011", rw: "X", txt: "jövőbeli célra fenntartva", test: function (a) { return a === 3; } },
-    { bits: "0000 1XX", rw: "X", txt: "Hs-módú master-kód", test: function (a) { return a >= 4 && a <= 7; } },
-    { bits: "1111 1XX", rw: "1", txt: "eszközazonosító (Device ID)", test: function (a, r) { return a >= 0x7c && r === 1; } },
-    { bits: "1111 0XX", rw: "X", txt: "10 bites címzés előtagja", test: function (a) { return a >= 0x78 && a <= 0x7b; } }
-  ];
-
-  function wAddress(host, ctx) {
-    var root = mount(host);
-    var st = { ten: false, a7: 0x48, a10: 0x1A5, rw: 0 };
-    var modeSeg = seg([{ v: false, label: "7 bites cím" }, { v: true, label: "10 bites cím" }], false, function (v) { st.ten = v; interact(ctx); draw(); });
-    root.appendChild(modeSeg.el);
-    var slider = h("input", { type: "range", min: 0, max: 127, step: 1, value: st.a7, "aria-label": "Slave-cím" });
-    slider.addEventListener("input", function () { if (st.ten) st.a10 = Number(slider.value); else st.a7 = Number(slider.value); interact(ctx); draw(); });
-    var minus = h("button", { type: "button", text: "−", "aria-label": "Cím csökkentése", onclick: function () { bump(-1); } });
-    var plus = h("button", { type: "button", text: "+", "aria-label": "Cím növelése", onclick: function () { bump(1); } });
-    var addrLab = h("strong", { class: "t08-mono" });
-    root.appendChild(h("div", { class: "t08-row" }, [minus, slider, plus, addrLab]));
-    var rwSeg = seg([{ v: 0, label: "R/W = 0 (írás)" }, { v: 1, label: "R/W = 1 (olvasás)" }], 0, function (v) { st.rw = v; interact(ctx); draw(); });
-    root.appendChild(rwSeg.el);
-    var presets = h("div", { class: "t08-row" });
-    [[0x3C, "0x3C OLED (SSD1306)"], [0x48, "0x48 TMP102"], [0x50, "0x50 EEPROM"], [0x68, "0x68 RTC / IMU"], [0x76, "0x76 BME280"], [0x00, "0x00"], [0x7A, "0x7A"]].forEach(function (p) {
-      presets.appendChild(h("button", { type: "button", text: p[1], onclick: function () { st.ten = false; modeSeg.set(false); st.a7 = p[0]; interact(ctx); draw(); } }));
-    });
-    root.appendChild(presets);
-    var pic = h("div", { class: "t08-panel" });
-    root.appendChild(pic);
-    var info = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(info);
-    var tbl = h("table", {});
-    root.appendChild(tbl);
-    root.appendChild(h("p", { class: "t08-small", text: "Fenntartott címek a 0000 XXX és 1111 XXX tartományban. A példacímek a gyártók által megadott alapértelmezések (sok IC-nél címlábakkal módosítható)." }));
-
-    function bump(d) {
-      if (st.ten) st.a10 = clamp(st.a10 + d, 0, 1023); else st.a7 = clamp(st.a7 + d, 0, 127);
-      interact(ctx); draw();
-    }
-
-    function boxes(svg, y, bits, labels, colors, title) {
-      svg.appendChild(s("text", { x: 4, y: y - 6, "font-size": 11, "font-weight": 700, style: "fill:var(--text)", text: title }));
-      bits.forEach(function (b, i) {
-        var x = 8 + i * 43;
-        svg.appendChild(s("rect", { x: x, y: y, width: 39, height: 34, rx: 5, style: "fill:" + colors[i] + ";fill-opacity:" + (b ? 0.35 : 0.08) + ";stroke:" + colors[i] + ";stroke-width:2" }));
-        svg.appendChild(s("text", { x: x + 19.5, y: y + 23, "font-size": 17, "font-weight": 700, "text-anchor": "middle", style: "fill:var(--text)", text: String(b) }));
-        svg.appendChild(s("text", { x: x + 19.5, y: y + 47, "font-size": 10, "text-anchor": "middle", style: "fill:var(--muted)", text: labels[i] }));
-      });
-    }
-
+  function lineWidget(el, ctx) {
+    var r = root(el), on = [false, false, false], rp = true;
+    var pic = h("div"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    r.appendChild(pic);
+    var bs = DEV.map(function (d, i) { return btn("", function () { touch(ctx); on[i] = !on[i]; draw(); }); });
+    var bR = btn("", function () { touch(ctx); rp = !rp; draw(); });
+    r.appendChild(h("div", { class: "t08-g t08-g3" }, bs));
+    r.appendChild(h("div", { class: "t08-g" }, [bR]));
+    r.appendChild(box);
     function draw() {
-      slider.max = st.ten ? 1023 : 127;
-      slider.value = st.ten ? st.a10 : st.a7;
-      var svg, i;
-      if (!st.ten) {
-        var a = st.a7, byte = (a << 1) | st.rw;
-        addrLab.textContent = hex2(a) + " = " + bin(a, 7) + "b";
-        svg = s("svg", { viewBox: "0 0 360 76", role: "img", "aria-label": "Címbájt bitjei" });
-        var bits = [], labs = [], cols = [];
-        for (i = 6; i >= 0; i--) { bits.push((a >> i) & 1); labs.push("A" + i); cols.push("var(--sig1)"); }
-        bits.push(st.rw); labs.push("R/W"); cols.push("var(--sig2)");
-        boxes(svg, 18, bits, labs, cols, "Az első bájt a START után (MSB megy elöl): " + hex2(byte));
-        var hit = -1;
-        RESERVED.forEach(function (r, k) { if (hit < 0 && r.test(a, st.rw)) hit = k; });
-        var resTxt = hit >= 0 ? RESERVED[hit].txt : (a >= 0x78 ? "az 1111 XXX tartomány része; az 1111 1XX címet csak R/W = 1-gyel (Device ID) nevesítik külön" : null);
-        info.className = "t08-info " + (resTxt ? "warn" : "good");
-        info.textContent = "7 bites cím " + hex2(a) + " + R/W = " + st.rw + " → címbájt " + hex2(byte) + " (" + bin(byte, 8) + "b). " +
-          "Egyes gyártók ezt „8 bites címként” adják meg: írás " + hex2(a << 1) + ", olvasás " + hex2((a << 1) | 1) + ". " +
-          (resTxt ? "FENNTARTOTT cím: " + resTxt + " – normál slave nem kaphatja." : "Normál, kiosztható slave-cím (0x08…0x77 tartomány).");
-        tbl.textContent = "";
-        tbl.appendChild(h("tr", {}, [h("th", { text: "Cím (bitek)" }), h("th", { text: "R/W" }), h("th", { text: "Jelentés" })]));
-        RESERVED.forEach(function (r, k) {
-          tbl.appendChild(h("tr", { class: k === hit ? "hit" : null }, [h("td", { class: "t08-mono", text: r.bits }), h("td", { text: r.rw }), h("td", { text: r.txt })]));
-        });
-        tbl.hidden = false;
-      } else {
-        var A = st.a10;
-        addrLab.textContent = hex3(A) + " = " + bin(A, 10) + "b";
-        svg = s("svg", { viewBox: "0 0 360 150", role: "img", "aria-label": "10 bites cím két bájtja" });
-        var b1 = [1, 1, 1, 1, 0, (A >> 9) & 1, (A >> 8) & 1, st.rw];
-        var l1 = ["1", "1", "1", "1", "0", "A9", "A8", "R/W"];
-        var c1 = ["var(--sig3)", "var(--sig3)", "var(--sig3)", "var(--sig3)", "var(--sig3)", "var(--sig1)", "var(--sig1)", "var(--sig2)"];
-        boxes(svg, 18, b1, l1, c1, "1. bájt: 11110 + A9 A8 + R/W = " + hex2(0xF0 | (((A >> 8) & 3) << 1) | st.rw));
-        var b2 = [], l2 = [], c2 = [];
-        for (i = 7; i >= 0; i--) { b2.push((A >> i) & 1); l2.push("A" + i); c2.push("var(--sig1)"); }
-        boxes(svg, 92, b2, l2, c2, "2. bájt: A7…A0 = " + hex2(A & 0xFF));
-        info.className = "t08-info";
-        info.textContent = st.rw === 0
-          ? "Írás 10 bites címre: S · 11110XX0 · A · A7…A0 · A · adat · A … · P. Az első bájtra több 10 bites slave is nyugtázhat (azonos A9–A8), a második bájt után már csak egy."
-          : "Olvasás 10 bites címről: előbb írási irányban kell a teljes címet kiküldeni (S · 11110XX0 · A · A7…A0 · A), majd REPEATED START után csak az első bájtot R/W = 1-gyel: Sr · 11110XX1 · A · adat… · P. A slave megjegyzi, hogy őt címezték.";
-        tbl.hidden = true;
-      }
-      pic.textContent = "";
-      pic.appendChild(svg);
+      pic.innerHTML = drawLine(on, rp);
+      bs.forEach(function (b, i) { b.textContent = DEV[i] + (on[i] ? ": lehúzza" : ": elengedte"); press(b, on[i]); });
+      bR.textContent = rp ? "Vedd ki a felhúzó ellenállást" : "Tedd vissza a felhúzó ellenállást";
+      var who = DEV.filter(function (d, i) { return on[i]; });
+      var W = who.length ? "<p><strong>LOW:</strong> lehúzza " + who.map(function (d) { return (d === "1. slave" ? "az " : "a ") + d.replace("Master", "master"); }).join(", ").replace(/, ([^,]*)$/, " és $1") + ". " + (who.length < 3 ? "Egyetlen lehúzó eszköz is elég, hiába engedi el a többi." : "Ettől sem lesz baj: mindhárom ugyanarra a szintre húz.") + "</p>" : "";
+      box.innerHTML = glue(who.length ? W + (rp ? "<p>Az áram a tápról a felhúzó ellenálláson át a földbe folyik, összesen kb. 0,7 mA (a 3,3 V tápfeszültség osztva a 4,7 kΩ ellenállással, ha a LOW szintet 0 V-nak vesszük). Az ellenállás korlátozza, ezért nincs rövidzár.</p>" : "<p>Felhúzó ellenállás nélkül áram nem folyik, de ha mindenki elengedi a vonalat, nem lesz, ami HIGH-ra vigye.</p>")
+        : rp ? '<p><span class="t08-ok">HIGH:</span> mindenki elengedte a vonalat, a felhúzó ellenállás a tápfeszültségre húzza. Senki sem hajtja HIGH-ra.</p>'
+        : '<p><span class="t08-no">Bizonytalan szint:</span> mindenki elengedte a vonalat, és nincs, ami felhúzza. Ezért kötelező a felhúzó ellenállás.</p>');
     }
     draw();
-    return noop;
+    r.appendChild(h("p", { class: "t08-note", text: "A kapcsoló az eszköz kimeneti tranzisztorát jelképezi. A pötty összekötést jelent. Az értékek példák." }));
+    return function () {};
   }
 
-  /* ------------------------------------------------------------------ *
-   *  3. widget: lépésenkénti I²C tranzakció idődiagram
-   * ------------------------------------------------------------------ */
-  function buildTxn(cfg) {
-    var ev = [], groups = [];
-    function group(label, who) { groups.push({ label: label, who: who }); return groups.length - 1; }
-    var ga = cfg.addr;
-    ev.push({ k: "idle", g: -1, lab: "", d: "Szabad busz: SDA = SCL = 1. Senki sem húzza le a vonalakat, a felhúzók tartják magasan." });
-    function start(rep) {
-      var g = group(rep ? "Sr" : "S", "m");
-      ev.push({ k: rep ? "Sr" : "S", g: g, lab: rep ? "Sr" : "S", drv: "m", d: rep
-        ? "REPEATED START: STOP nélkül új START. SCL alacsony alatt a master elengedi SDA-t (magas), felengedi SCL-t, majd SCL magas alatt lehúzza SDA-t. A busz foglalt marad, a master megtartja, és irányt vált."
-        : "START: a master lehúzza SDA-t, miközben SCL magas. Minden slave figyelni kezd, a busz foglalt." });
-    }
-    function addrByte(rw) {
-      var byte = (ga << 1) | rw;
-      var g = group("Cím+" + (rw ? "R" : "W") + " " + hex2(byte), "m");
-      for (var i = 6; i >= 0; i--) {
-        var v = (ga >> i) & 1;
-        ev.push({ k: "bit", v: v, drv: "m", lab: "A" + i, g: g, d: "Címbit A" + i + " = " + v + " (cím " + hex2(ga) + " = " + bin(ga, 7) + "b). A master SCL alacsony szakaszában teszi ki, a slave-ek SCL magas szakaszában mintavételeznek. Az MSB megy elöl." });
-      }
-      ev.push({ k: "bit", v: rw, drv: "m", lab: rw ? "R" : "W", g: g, d: rw ? "R/W = 1 → olvasás: a cím után a SLAVE fog adni, a master vesz." : "R/W = 0 → írás: a cím után is a master ad, a slave vesz." });
-    }
-    function ack(drv, isAck, ctxTxt) {
-      var g = group(isAck ? "A" : "N", drv);
-      ev.push({ k: "ack", v: isAck ? 0 : 1, drv: isAck ? drv : "r", who: drv, lab: isAck ? "ACK" : "NACK", g: g, d: ctxTxt });
-    }
-    function dataByte(b, drv, idx) {
-      var g = group((drv === "m" ? "M→S " : "S→M ") + hex2(b), drv);
-      for (var i = 7; i >= 0; i--) {
-        var v = (b >> i) & 1;
-        ev.push({ k: "bit", v: v, drv: drv, lab: "D" + i, g: g, d: "D" + i + " = " + v + " a(z) " + hex2(b) + " bájtból (" + (idx === 0 && cfg.type !== "r" && drv === "m" ? "tipikusan regisztercím; " : "") +
-          (drv === "m" ? "a master hajtja SDA-t)." : "most a SLAVE hajtja SDA-t, a master csak az órajelet adja).") });
-      }
-    }
-    function stop() {
-      var g = group("P", "m");
-      ev.push({ k: "P", g: g, lab: "P", drv: "m", d: "STOP: SCL alacsony alatt a master lehúzza SDA-t, felengedi SCL-t, majd SCL magas alatt felengedi SDA-t (felfutó él). A busz tBUF idő után ismét szabad." });
-      ev.push({ k: "idle", g: -1, lab: "", d: "A busz újra szabad (SDA = SCL = 1)." });
-    }
-    function addrAck() {
-      if (cfg.nack) { ack("s", false, "NACK a cím után: a 9. órajel alatt senki sem húzza le SDA-t (nincs " + hex2(ga) + " című eszköz, vagy foglalt). A master STOP-ot (vagy Sr-t) ad."); return false; }
-      ack("s", true, "ACK (9. órajel): a master elengedi SDA-t, a megcímzett slave (" + hex2(ga) + ") lehúzza, és SCL magas ideje alatt lent tartja: „itt vagyok”.");
-      return true;
-    }
-    start(false);
-    if (cfg.type === "w") {
-      addrByte(0);
-      if (addrAck()) {
-        cfg.mBytes.forEach(function (b, i) {
-          dataByte(b, "m", i);
-          ack("s", true, "ACK: a slave-vevő nyugtázza a(z) " + hex2(b) + " bájtot. (Ha több bájtot nem tudna fogadni, itt NACK-elne.)");
-        });
-      }
-      stop();
-    } else if (cfg.type === "r") {
-      addrByte(1);
-      if (addrAck()) {
-        cfg.sBytes.forEach(function (b, i) {
-          dataByte(b, "s", i);
-          var lastB = i === cfg.sBytes.length - 1;
-          if (lastB) ack("m", false, "NACK a mastertől: „ez volt az utolsó bájt”. A slave-adó erre elengedi SDA-t, így a master STOP-ot (vagy Sr-t) adhat.");
-          else ack("m", true, "ACK a mastertől: „kérem a következő bájtot”. Olvasáskor a MASTER nyugtáz.");
-        });
-      }
-      stop();
-    } else {
-      addrByte(0);
-      if (addrAck()) {
-        cfg.mBytes.forEach(function (b, i) {
-          dataByte(b, "m", i);
-          ack("s", true, "ACK: a slave nyugtázza a regisztermutatót (" + hex2(b) + "). A slave belső mutatója most erre a regiszterre áll.");
-        });
-        start(true);
-        addrByte(1);
-        ack("s", true, "ACK: ugyanaz a slave most olvasási irányban nyugtáz.");
-        cfg.sBytes.forEach(function (b, i) {
-          dataByte(b, "s", i);
-          var lastB = i === cfg.sBytes.length - 1;
-          if (lastB) ack("m", false, "NACK a mastertől az utolsó bájtnál → a slave elengedi SDA-t, jöhet a STOP.");
-          else ack("m", true, "ACK a mastertől: kéri a következő bájtot (sok eszköz ilyenkor automatikusan lépteti a regisztermutatót – eszközfüggő).");
-        });
-      }
-      stop();
-    }
-    return { ev: ev, groups: groups };
-  }
-
-  // egy időrés SCL/SDA alakja: [[frac, level]]
-  function slotShape(e) {
-    switch (e.k) {
-      case "idle": return { scl: [[0, 1]], sda: [[0, 1]] };
-      case "S": return { scl: [[0, 1], [0.8, 0]], sda: [[0, 1], [0.4, 0]] };
-      case "Sr": return { scl: [[0, 0], [0.3, 1], [0.85, 0]], sda: [[0.06, 1], [0.58, 0]] };
-      case "P": return { scl: [[0, 0], [0.3, 1]], sda: [[0.06, 0], [0.62, 1]] };
-      default: return { scl: [[0, 0], [0.28, 1], [0.76, 0]], sda: [[0.06, e.v]] };
-    }
-  }
-
-  function wTiming(host, ctx) {
-    var root = mount(host);
-    var cfg = { type: "rr", addr: 0x48, mBytes: [0x00], sBytes: [0x19, 0x60], nack: false };
-    var typeSeg = seg([{ v: "w", label: "Írás" }, { v: "r", label: "Olvasás" }, { v: "rr", label: "Regiszter-olvasás (Sr)" }], cfg.type, function (v) { cfg.type = v; interact(ctx); rebuild(); });
-    root.appendChild(typeSeg.el);
-    var inAddr = h("input", { type: "text", value: "48", "aria-label": "7 bites slave-cím hexában" });
-    var inM = h("input", { type: "text", value: "00", "aria-label": "Master által küldött bájtok hexában" });
-    var inS = h("input", { type: "text", value: "19 60", "aria-label": "Slave által küldött bájtok hexában" });
-    var cbN = h("input", { type: "checkbox" });
-    var fM = h("label", { class: "t08-field" }, ["Master küldi (hex, max. 3)", inM]);
-    var fS = h("label", { class: "t08-field" }, ["Slave küldi (hex, max. 3)", inS]);
-    root.appendChild(h("div", { class: "t08-grid" }, [h("label", { class: "t08-field" }, ["Slave-cím (7 bit, hex)", inAddr]), fM, fS]));
-    root.appendChild(h("label", {}, [cbN, "Nincs ilyen című slave (a cím NACK-et kap)"]));
-    [inAddr, inM, inS].forEach(function (inp) { inp.addEventListener("change", function () { interact(ctx); rebuild(); }); });
-    cbN.addEventListener("change", function () { cfg.nack = cbN.checked; interact(ctx); rebuild(); });
-    root.appendChild(h("div", { class: "t08-legend" }, [
-      h("span", {}, [h("i", { style: "background:var(--sig3)" }), "SCL (master)"]),
-      h("span", {}, [h("i", { style: "background:var(--sig1)" }), "SDA – master hajtja"]),
-      h("span", {}, [h("i", { style: "background:var(--sig2)" }), "SDA – slave hajtja"]),
-      h("span", {}, [h("i", { style: "background:var(--muted)" }), "elengedve (felhúzó)"])
-    ]));
-    var chips = h("div", { class: "t08-chips", "aria-label": "Keretmezők" });
-    root.appendChild(chips);
-    var scroller = h("div", { class: "t08-scroll" });
-    root.appendChild(scroller);
-    root.appendChild(h("p", { class: "t08-small", text: "● = mintavétel (SCL magas). SDA csak SCL alacsony alatt változik – kivéve START, Sr és STOP. A diagram vízszintesen görgethető." }));
-    var tx = null;
-    var player = Player({ ctx: ctx, max: function () { return tx ? tx.ev.length - 1 : 0; }, msPerUnit: 650, onChange: function () { draw(); } });
-    root.appendChild(player.el);
-    var info = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(info);
-    var SL = 34, LEFT = 40, H = 164;
-
-    function rebuild() {
-      var a = parseInt(String(inAddr.value).replace(/^0x/i, ""), 16);
-      cfg.addr = isNaN(a) ? 0x48 : clamp(a, 0, 127);
-      inAddr.value = cfg.addr.toString(16).toUpperCase();
-      var m = parseHexList(inM.value, 3), sB = parseHexList(inS.value, 3);
-      cfg.mBytes = m.length ? m : [0x00];
-      cfg.sBytes = sB.length ? sB : [0x5A];
-      fM.style.opacity = cfg.type === "r" ? 0.45 : 1;
-      fS.style.opacity = cfg.type === "w" ? 0.45 : 1;
-      tx = buildTxn(cfg);
-      chips.textContent = "";
-      tx.groups.forEach(function (g) { chips.appendChild(h("span", { class: "t08-chip " + g.who, text: g.label })); });
-      player.pause();
-      player.set(0);
-    }
-
-    function draw() {
-      if (!tx) return;
-      var cur = Math.floor(player.get());
-      var ev = tx.ev, n = ev.length;
-      var W = LEFT + n * SL + 6;
-      var svg = s("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "I²C idődiagram" });
-      var yS1 = 26, yS0 = 52, yD1 = 80, yD0 = 106;
-      svg.appendChild(s("text", { x: 4, y: 43, "font-size": 12, "font-weight": 700, style: "fill:var(--sig3)", text: "SCL" }));
-      svg.appendChild(s("text", { x: 4, y: 97, "font-size": 12, "font-weight": 700, style: "fill:var(--text)", text: "SDA" }));
-      var x0c = LEFT + cur * SL;
-      svg.appendChild(s("rect", { x: x0c, y: 2, width: SL, height: H - 4, rx: 4, style: "fill:var(--accent);opacity:.14" }));
-      var sclLevel = 1, sdaLevel = 1;
-      ev.forEach(function (e, i) {
-        var x0 = LEFT + i * SL, sh = slotShape(e);
-        var op = i <= cur ? 1 : 0.18;
-        // SCL
-        var pts = [[x0, sclLevel]];
-        sh.scl.forEach(function (p) { pts.push([x0 + p[0] * SL, p[1]]); });
-        sclLevel = sh.scl[sh.scl.length - 1][1];
-        pts.push([x0 + SL, sclLevel]);
-        var dS = wavePath(pts, yS1, yS0, 2) + " L" + (x0 + SL) + " " + (sclLevel ? yS1 : yS0);
-        svg.appendChild(s("path", { d: dS, style: "stroke:var(--sig3);stroke-width:2.2;fill:none;opacity:" + op }));
-        // SDA
-        var dp = [[x0, sdaLevel]];
-        sh.sda.forEach(function (p) { dp.push([x0 + p[0] * SL, p[1]]); });
-        sdaLevel = sh.sda[sh.sda.length - 1][1];
-        var dD = wavePath(dp, yD1, yD0, 2) + " L" + (x0 + SL) + " " + (sdaLevel ? yD1 : yD0);
-        var col = e.drv === "m" ? "var(--sig1)" : e.drv === "s" ? "var(--sig2)" : "var(--muted)";
-        if (e.k === "idle") col = "var(--muted)";
-        svg.appendChild(s("path", { d: dD, style: "stroke:" + col + ";stroke-width:2.6;fill:none;opacity:" + op + (e.drv === "r" || e.k === "idle" ? ";stroke-dasharray:4 3" : "") }));
-        // címkék
-        if (e.lab) svg.appendChild(s("text", { x: x0 + SL / 2, y: 13, "font-size": 10, "text-anchor": "middle", style: "fill:" + (e.k === "ack" ? (e.v ? "var(--bad)" : "var(--good)") : "var(--text)") + ";opacity:" + op, text: e.lab }));
-        if (e.k === "bit" || e.k === "ack") {
-          svg.appendChild(s("text", { x: x0 + SL / 2, y: 97, "font-size": 12, "font-weight": 700, "text-anchor": "middle", style: "fill:var(--text);opacity:" + op, text: String(e.v) }));
-          if (i <= cur) svg.appendChild(s("circle", { cx: x0 + 0.52 * SL, cy: e.v ? yD1 : yD0, r: 2.6, style: "fill:var(--text)" }));
-        }
-        if (e.k === "S" || e.k === "Sr" || e.k === "P") {
-          svg.appendChild(s("text", { x: x0 + SL / 2, y: 128, "font-size": 9, "text-anchor": "middle", style: "fill:var(--accent);opacity:" + op, text: e.k === "P" ? "SDA↑" : "SDA↓" }));
-        }
-      });
-      // bájtcsoport zárójelek
-      var spans = {};
-      ev.forEach(function (e, i) { if (e.g >= 0) { if (!spans[e.g]) spans[e.g] = [i, i]; spans[e.g][1] = i; } });
-      Object.keys(spans).forEach(function (k) {
-        var g = tx.groups[k], sp = spans[k];
-        var xa = LEFT + sp[0] * SL + 3, xb = LEFT + (sp[1] + 1) * SL - 3;
-        var op = sp[0] <= cur ? 1 : 0.25;
-        var col = g.who === "m" ? "var(--sig1)" : "var(--sig2)";
-        svg.appendChild(s("path", { d: "M" + xa + " 136 L" + xa + " 142 L" + xb + " 142 L" + xb + " 136", style: "stroke:" + col + ";stroke-width:1.5;fill:none;opacity:" + op }));
-        if (sp[1] > sp[0]) svg.appendChild(s("text", { x: (xa + xb) / 2, y: 158, "font-size": 11, "text-anchor": "middle", style: "fill:var(--text);opacity:" + op, text: g.label }));
-      });
-      scroller.textContent = "";
-      scroller.appendChild(svg);
-      // görgetés
-      var target = x0c - scroller.clientWidth / 2 + SL / 2;
-      scroller.scrollLeft = Math.max(0, target);
-      // chipek
-      var curG = ev[cur].g;
-      Array.prototype.forEach.call(chips.children, function (c, gi) {
-        var firstIdx = spans[gi] ? spans[gi][0] : 0;
-        c.className = "t08-chip " + tx.groups[gi].who + (gi === curG ? " cur" : firstIdx <= cur ? " done" : "");
-      });
-      info.textContent = (cur + 1) + "/" + n + " – " + ev[cur].d;
-    }
-
-    rebuild();
-    player.set(tx.ev.length - 1); // kezdőállapot: a teljes diagram; ⟲ / ▶ / ⏭ léptet
-
-    return function cleanup() { player.pause(); };
-  }
-
-  /* ------------------------------------------------------------------ *
-   *  4. widget: buszarbitráció
-   * ------------------------------------------------------------------ */
-  function arbCols(A, B) {
-    var SLAVE_DATA = 0x3C;
-    var cols = [{ lab: "S", kind: "S" }];
-    var i;
-    for (i = 6; i >= 0; i--) cols.push({ lab: "A" + i, kind: "addr", i: i });
-    cols.push({ lab: "R/W", kind: "rw" });
-    cols.push({ lab: "ACK", kind: "ack1" });
-    for (i = 7; i >= 0; i--) cols.push({ lab: "D" + i, kind: "data", i: i });
-    cols.push({ lab: "ACK", kind: "ack2" });
-    var lost = { A: -1, B: -1 };
-    cols.forEach(function (c, ci) {
-      function out(M, key) {
-        if (lost[key] >= 0 && lost[key] < ci) return { v: 1, drive: false, out: true };
-        switch (c.kind) {
-          case "S": return { v: 0, drive: true };
-          case "addr": return { v: (M.addr >> c.i) & 1, drive: true };
-          case "rw": return { v: M.rw, drive: true };
-          case "ack1": return { v: 1, drive: false };
-          case "data": return M.rw ? { v: 1, drive: false } : { v: (M.data >> c.i) & 1, drive: true };
-          default: return { v: 1, drive: false };
-        }
-      }
-      var a = out(A, "A"), b = out(B, "B");
-      var win = lost.A >= 0 ? B : A; // akinek az üzenete él
-      var sv = 1;
-      if (c.kind === "ack1") sv = 0;
-      if (c.kind === "data" && win.rw === 1) sv = (SLAVE_DATA >> c.i) & 1;
-      if (c.kind === "ack2" && win.rw === 0) sv = 0;
-      var bus = Math.min(a.v, b.v, sv);
-      c.a = a; c.b = b; c.sv = sv; c.bus = bus;
-      c.slaveData = c.kind === "data" && win.rw === 1;
-      c.lossA = a.drive && a.v === 1 && bus === 0 && lost.A < 0;
-      c.lossB = b.drive && b.v === 1 && bus === 0 && lost.B < 0;
-      if (c.lossA) lost.A = ci;
-      if (c.lossB) lost.B = ci;
+  // ---------------------------------------------------------------- figure: open-drain output with a FET, two states
+  function drawFet() {
+    var s = "";
+    [0, 170].forEach(function (o, i) {
+      var on = i === 0, x = o + 85, c = on ? "var(--sig3)" : "var(--good)", y = 144;
+      s += '<rect x="' + (o + 6) + '" y="104" width="154" height="100" rx="8" style="fill:var(--surface);stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4"/>' + T(o + 154, 198, "eszköz", MUT, "end");
+      s += L((x - 22) + ",24 " + (x + 22) + ",24", "var(--text)", 3) + T(x, 16, "+3,3 V", B) + L(x + ",24 " + x + ",36") + RES(x, 36) + T(x - 12, 55, "Rp", B, "end");
+      s += L(x + ",64 " + x + ",88") + L(x + ",88 " + (o + 160) + ",88", c, 3.5) + DOT(x, 88) + T(o + 160, 80, "SDA", B, "end") + T(x - 10, 93, on ? "LOW" : "HIGH", B + "fill:" + c + ";", "end");
+      s += L(x + ",88 " + x + "," + (y - 15) + " " + (x - 18) + "," + (y - 15)); // drain
+      s += L((x - 18) + "," + (y + 15) + " " + x + "," + (y + 15) + " " + x + ",182") + GND(x, 182); // source
+      [-15, 0, 15].forEach(function (d) { s += L((x - 18) + "," + (y + d - 5) + " " + (x - 18) + "," + (y + d + 5), "var(--text)", 3); });
+      s += L((x - 10) + "," + y + " " + x + "," + y + " " + x + "," + (y + 15), "var(--text)", 1.5) + HEAD(x - 17, y, "l");
+      s += L((x - 25) + "," + (y - 18) + " " + (x - 25) + "," + (y + 18), "var(--text)", 3) + L((o + 14) + "," + (y + 14) + " " + (x - 25) + "," + (y + 14));
+      s += T(x + 8, y - 11, "D (drain)", "", "start") + T(x + 8, y + 20, "S (source)", "", "start") + T(o + 14, y + 4, "G", B, "start") + T(o + 12, y + 32, on ? "HIGH" : "LOW", B + "fill:" + (on ? "var(--good)" : "var(--sig3)") + ";", "start");
+      if (on) s += L(x + ",27 " + x + "," + (y - 15) + " " + (x - 18) + "," + (y - 15) + " " + (x - 18) + "," + (y + 15) + " " + x + "," + (y + 15) + " " + x + ",174", "var(--warn)", 2.5, "stroke-dasharray:4 4;") + HEAD(x, 181, "d", "var(--warn)");
+      s += T(x, 222, on ? "a FET vezet:" : "a FET zár:", B) + T(x, 239, on ? "a vonal LOW" : "a vonal HIGH", B + "fill:" + c + ";");
     });
-    return { cols: cols, lost: lost, slaveData: SLAVE_DATA };
+    return svg(246, "Open-drain kimenet két állapotban. Balra: gate HIGH, a FET vezet, a vonal LOW. Jobbra: gate LOW, a FET zár, a felhúzó ellenállás miatt a vonal HIGH", s);
   }
 
-  function wArbitration(host, ctx) {
-    var root = mount(host);
-    var A = { addr: 0x4C, rw: 0, data: 0xA5 }, B = { addr: 0x48, rw: 0, data: 0xA5 };
-    var presets = h("div", { class: "t08-row" });
-    [["Eltérő cím", 0x4C, 0, 0xA5, 0x48, 0, 0xA5], ["Azonos cím, más adat", 0x50, 0, 0xA7, 0x50, 0, 0xA3], ["Ugyanaz a cím: olvas vs. ír", 0x50, 1, 0x00, 0x50, 0, 0x12], ["Teljesen azonos üzenet", 0x20, 0, 0x55, 0x20, 0, 0x55]].forEach(function (p) {
-      presets.appendChild(h("button", { type: "button", text: p[0], onclick: function () {
-        A = { addr: p[1], rw: p[2], data: p[3] }; B = { addr: p[4], rw: p[5], data: p[6] };
-        syncInputs(); interact(ctx); recompute();
-      } }));
+  // ---------------------------------------------------------------- waveforms
+  // Slot: { t: "S" | "b" | "Sr" | "P", v: 0|1, by: "M" | "S" | "" }. SDA changes at a slot border, where SCL is LOW;
+  // in S, Sr and P the marked SDA edge lies inside the HIGH part of SCL.
+  function wave(slots, x0, w, ySCL, ySDA, H, sda0) {
+    var c = "", d = "", prev = sda0 === undefined ? 1 : sda0;
+    function lv(y, v) { return v ? y : y + H; }
+    slots.forEach(function (q, i) {
+      var x = x0 + i * w, col = SIG[q.by || "M"], p;
+      var f = { S: [[0, 1], [0.72, 0], [1, 0]], b: [[0, 0], [0.3, 1], [0.7, 0], [1, 0]], Sr: [[0, 0], [0.3, 1], [0.85, 0], [1, 0]], P: [[0, 0], [0.3, 1], [1, 1]] }[q.t];
+      f.forEach(function (e, j) { c += (j ? (x + e[0] * w).toFixed(1) + "," + lv(ySCL, f[j - 1][1]) + " " : "") + (x + e[0] * w).toFixed(1) + "," + lv(ySCL, e[1]) + " "; });
+      p = { S: [[0, 1], [0.36, 0], [1, 0]], b: [[0, q.v], [1, q.v]], Sr: [[0, prev], [0.1, 1], [0.58, 0], [1, 0]], P: [[0, 0], [0.65, 1], [1, 1]] }[q.t];
+      var s = x.toFixed(1) + "," + lv(ySDA, i || q.t !== "b" ? prev : q.v) + " ";
+      p.forEach(function (e, j) { s += (j ? (x + e[0] * w).toFixed(1) + "," + lv(ySDA, p[j - 1][1]) + " " : "") + (x + e[0] * w).toFixed(1) + "," + lv(ySDA, e[1]) + " "; });
+      d += L(s.trim(), q.by === "" ? "var(--muted)" : col, 3, q.by === "" ? "stroke-dasharray:4 3;" : "");
+      prev = p[p.length - 1][1];
     });
-    root.appendChild(presets);
-    function masterBox(name, col) {
-      var ia = h("input", { type: "text", "aria-label": name + " címe hexában" });
-      var id = h("input", { type: "text", "aria-label": name + " adatbájtja hexában" });
-      var rw = h("button", { type: "button" });
-      var box = h("div", { class: "t08-panel", style: "border-color:" + col }, [
-        h("strong", { style: "color:" + col, text: name }),
-        h("label", { class: "t08-field" }, ["Cím (7 bit, hex)", ia]),
-        h("label", { class: "t08-field" }, ["Adatbájt (hex)", id]),
-        rw
-      ]);
-      return { box: box, ia: ia, id: id, rw: rw };
-    }
-    var mA = masterBox("„A” master", "var(--sig1)"), mB = masterBox("„B” master", "var(--sig2)");
-    root.appendChild(h("div", { class: "t08-grid" }, [mA.box, mB.box]));
-    function wire(m, getM) {
-      m.ia.addEventListener("change", function () { var v = parseInt(m.ia.value.replace(/^0x/i, ""), 16); getM().addr = isNaN(v) ? 0 : clamp(v, 0, 127); syncInputs(); interact(ctx); recompute(); });
-      m.id.addEventListener("change", function () { var v = parseInt(m.id.value.replace(/^0x/i, ""), 16); getM().data = isNaN(v) ? 0 : clamp(v, 0, 255); syncInputs(); interact(ctx); recompute(); });
-      m.rw.addEventListener("click", function () { getM().rw ^= 1; syncInputs(); interact(ctx); recompute(); });
-    }
-    wire(mA, function () { return A; });
-    wire(mB, function () { return B; });
-    function syncInputs() {
-      [[mA, A], [mB, B]].forEach(function (p) {
-        p[0].ia.value = hex2(p[1].addr).slice(2);
-        p[0].id.value = hex2(p[1].data).slice(2);
-        p[0].rw.textContent = p[1].rw ? "R/W = 1 (olvas)" : "R/W = 0 (ír)";
-      });
-    }
-    var pic = h("div", { class: "t08-panel" });
-    root.appendChild(pic);
-    var res = null;
-    var player = Player({ ctx: ctx, max: function () { return res ? res.cols.length - 1 : 0; }, msPerUnit: 750, onChange: function () { draw(); } });
-    root.appendChild(player.el);
-    var info = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(info);
+    return L(c.trim(), SIG.SCL, 2.5) + d;
+  }
+  function bitsOf(str, by) { return str.split("").map(function (b) { return { t: "b", v: +b, by: by }; }); }
+  var ADDR = "1001000";
+  function drawByte() { // START, address + W, ACK, STOP
+    var sl = [{ t: "S" }].concat(bitsOf(ADDR + "0", "M"), [{ t: "b", v: 0, by: "S" }, { t: "P" }]), w = 26.5, x0 = 44, s = "";
+    s += BAND(x0 + 9 * w, 22, w, 118, SIG.S);
+    s += T(x0 + w / 2, 14, "S", B) + T(x0 + 4.5 * w, 14, "7 címbit", B) + T(x0 + 8.5 * w, 14, "W", B) + T(x0 + 9.5 * w, 14, "A", B + "fill:var(--sig2);") + T(x0 + 10.5 * w, 14, "P", B);
+    s += wave(sl, x0, w, 34, 92, 28) + T(2, 53, "SCL", B + "fill:var(--sig4);", "start") + T(2, 111, "SDA", B + "fill:var(--sig1);", "start");
+    sl.forEach(function (q, i) { if (q.t === "b") s += T((x0 + (i + 0.5) * w).toFixed(1), 78, i, MUT) + T((x0 + (i + 0.5) * w).toFixed(1), 111, q.v, B); });
+    s += L((x0 + 9 * w) + ",120 " + (x0 + 9 * w) + ",92 " + (x0 + 10 * w) + ",92 " + (x0 + 10 * w) + ",120", "var(--muted)", 2.5, "stroke-dasharray:4 3;") + T(338, 156, "szaggatott: NACK, HIGH marad", MUT, "end");
+    return svg(162, "Idődiagram: START, hét címbit, írás bit, a slave nyugtája, STOP. Nyugta (ACK) esetén az SDA a 9. órajelen LOW, NACK esetén HIGH marad. Az SDA adatbitje csak az SCL LOW szintje alatt vált", s);
+  }
+  function drawConds() { // START, STOP, REPEATED START side by side
+    var s = "";
+    [["START", { t: "S" }, 1, 0.36], ["STOP", { t: "P" }, 0, 0.65], ["REPEATED", { t: "Sr" }, 0, 0.58]].forEach(function (p, i) {
+      var x = 42 + i * 101, w = 92;
+      s += T(x + w / 2, i === 2 ? 14 : 22, p[0], B) + (i === 2 ? T(x + w / 2, 30, "START (Sr)", B) : "");
+      s += BAND(x + (i ? 0.3 : 0) * w, 40, ({ S: 0.72, P: 0.7, Sr: 0.55 })[p[1].t] * w, 100, "var(--good)", 0.14);
+      s += wave([p[1]], x, w, 46, 104, 30, p[2]) + L((x + p[3] * w) + ",38 " + (x + p[3] * w) + ",142", "var(--bad)", 1.5, "stroke-dasharray:3 3;") + HEAD(x + p[3] * w, i === 1 ? 112 : 126, i === 1 ? "u" : "d", "var(--bad)");
+      s += T(x + w / 2, 158, i === 1 ? "SDA felfut" : "SDA lefut", B);
+    });
+    s += T(2, 66, "SCL", B + "fill:var(--sig4);", "start") + T(2, 124, "SDA", B + "fill:var(--sig1);", "start");
+    return svg(164, "START: SCL HIGH mellett az SDA lefut. STOP: SCL HIGH mellett az SDA felfut. REPEATED START: STOP nélkül új START", s);
+  }
+  function drawValid() { // two data bits with the "may change" and "must be stable" zones
+    var x0 = 44, w = 140, s = "";
+    [[0, 0.3], [0.7, 1.3], [1.7, 2]].forEach(function (z) { s += BAND(x0 + z[0] * w, 28, (z[1] - z[0]) * w, 104, "var(--warn)"); });
+    [0.3, 1.3].forEach(function (z) { s += BAND(x0 + z * w, 28, 0.4 * w, 104, "var(--good)") + T(x0 + (z + 0.2) * w, 20, "stabil", B + "fill:var(--good);"); });
+    s += T(x0 + w, 20, "válthat", B + "fill:var(--warn);") + wave(bitsOf("10", "M"), x0, w, 36, 92, 30) + T(2, 56, "SCL", B + "fill:var(--sig4);", "start") + T(2, 112, "SDA", B + "fill:var(--sig1);", "start");
+    s += T(x0 + w / 2, 112, "1", B) + T(x0 + 1.5 * w, 112, "0", B);
+    return svg(138, "Adatérvényesség: az SDA stabil, amíg az SCL HIGH, és csak az SCL LOW szintje alatt vált", s);
+  }
 
-    function recompute() { res = arbCols(A, B); player.pause(); player.set(0); }
+  // ---------------------------------------------------------------- figure: field strips
+  // Field: [label, width, origin]; origin M: filled, sent by the master; S: outlined, sent by the slave.
+  function strip(y, f, cur, x0) {
+    var x = x0 || 4, s = "";
+    f.forEach(function (q, i) {
+      var c = q[2] === "" ? "var(--muted)" : SIG[q[2]], fill = q[2] === "M";
+      s += R(x + 1, y, q[1] - 2, 28, c, fill ? c : "var(--surface)", 3, 2) + T(x + q[1] / 2, y + 19, q[0], B + "fill:" + (fill ? "var(--surface)" : c) + ";");
+      if (i === cur) s += L((x + 1) + "," + (y + 34) + " " + (x + q[1] - 1) + "," + (y + 34), "var(--accent)", 4);
+      x += q[1];
+    });
+    return s;
+  }
+  function drawStrips() {
+    var M = "M", S = "S", s = "";
+    s += T(4, 16, "Írás", B, "start") + strip(24, [["S", 24, M], ["cím (7)", 74, M], ["W", 26, M], ["A", 26, S], ["adat (8)", 90, M], ["A", 26, S], ["P", 24, M]]);
+    s += T(4, 78, "Olvasás regiszterből", B, "start") + strip(86, [["S", 24, M], ["cím (7)", 74, M], ["W", 26, M], ["A", 26, S], ["regisztercím (8)", 120, M], ["A", 26, S]]) + T(306, 105, "…", B, "start");
+    s += T(4, 137, "…", B, "start") + strip(122, [["Sr", 28, M], ["cím (7)", 74, M], ["R", 26, M], ["A", 26, S], ["adat (8)", 90, S], ["N", 26, M], ["P", 24, M]], -1, 20);
+    s += R(4, 164, 16, 16, SIG.M, SIG.M, 3) + T(26, 177, "a master adja", "", "start") + R(150, 164, 16, 16, SIG.S, null, 3) + T(172, 177, "a slave adja", "", "start");
+    return svg(188, "Írás: START, cím, W, ACK, adat, ACK, STOP. Regiszter olvasása: START, cím, W, ACK, regisztercím, ACK, REPEATED START, cím, R, ACK, adat a slave-től, NACK a mastertől, STOP", s);
+  }
 
-    function draw() {
-      var cur = Math.floor(player.get());
-      var cols = res.cols, n = cols.length;
-      var LEFT = 52, CW = 16, W = LEFT + n * CW + 4;
-      var svg = s("svg", { viewBox: "0 0 " + W + " 176", role: "img", "aria-label": "Arbitráció bitenként" });
-      var rows = [
-        { y: 22, lab: "SCL", col: "var(--sig3)" },
-        { y: 58, lab: "A ki", col: "var(--sig1)", key: "a" },
-        { y: 94, lab: "B ki", col: "var(--sig2)", key: "b" },
-        { y: 130, lab: "SDA", col: "var(--text)", key: "bus" }
-      ];
-      // aktuális oszlop
-      svg.appendChild(s("rect", { x: LEFT + cur * CW, y: 2, width: CW, height: 156, style: "fill:var(--accent);opacity:.14" }));
-      cols.forEach(function (c, ci) {
-        var x = LEFT + ci * CW;
-        var op = ci <= cur ? 1 : 0.15;
-        if ((c.lossA || c.lossB) && ci <= cur) svg.appendChild(s("rect", { x: x, y: 50, width: CW, height: 108, style: "fill:var(--bad);opacity:.22" }));
-        svg.appendChild(s("text", { x: x + CW / 2, y: 12, "font-size": c.lab.length > 2 ? 6.5 : 8.5, "text-anchor": "middle", style: "fill:var(--text);opacity:" + op, text: c.lab }));
-        // SCL impulzus
-        var sp = c.kind === "S" ? "M" + x + " " + 22 + " L" + (x + CW * 0.8) + " 22 L" + (x + CW * 0.8) + " 40 L" + (x + CW) + " 40"
-          : "M" + x + " 40 L" + (x + CW * 0.3) + " 40 L" + (x + CW * 0.3) + " 22 L" + (x + CW * 0.75) + " 22 L" + (x + CW * 0.75) + " 40 L" + (x + CW) + " 40";
-        svg.appendChild(s("path", { d: sp, style: "stroke:var(--sig3);stroke-width:1.6;fill:none;opacity:" + op }));
-        rows.slice(1).forEach(function (r) {
-          var o = r.key === "bus" ? { v: c.bus, drive: true } : c[r.key];
-          var released = !o.drive;
-          var v = o.v;
-          var yv = v ? r.y : r.y + 18;
-          var st2 = "stroke:" + (released ? "var(--muted)" : r.col) + ";stroke-width:" + (r.key === "bus" ? 2.6 : 2) + ";fill:none;opacity:" + op + (released ? ";stroke-dasharray:2 2" : "");
-          if (c.kind === "S") {
-            svg.appendChild(s("path", { d: "M" + x + " " + r.y + " L" + (x + CW * 0.4) + " " + r.y + " L" + (x + CW * 0.4) + " " + (r.y + 18) + " L" + (x + CW) + " " + (r.y + 18), style: st2 }));
-          } else {
-            svg.appendChild(s("line", { x1: x + 1, y1: yv, x2: x + CW - 1, y2: yv, style: st2 }));
-            svg.appendChild(s("text", { x: x + CW / 2, y: v ? r.y + 13 : r.y + 13, "font-size": 9, "text-anchor": "middle", style: "fill:" + (released ? "var(--muted)" : "var(--text)") + ";opacity:" + op, text: released ? (o.out ? "–" : "z") : String(v) }));
-          }
-        });
-        if (ci <= cur && c.lossA) svg.appendChild(s("text", { x: x + CW / 2, y: 172, "font-size": 9, "font-weight": 700, "text-anchor": "middle", style: "fill:var(--bad)", text: "A✗" }));
-        if (ci <= cur && c.lossB) svg.appendChild(s("text", { x: x + CW / 2, y: 172, "font-size": 9, "font-weight": 700, "text-anchor": "middle", style: "fill:var(--bad)", text: "B✗" }));
-      });
-      rows.forEach(function (r) { svg.appendChild(s("text", { x: 2, y: r.y + 13, "font-size": 10, "font-weight": 700, style: "fill:" + r.col, text: r.lab })); });
-      svg.appendChild(s("text", { x: 2, y: 172, "font-size": 7.5, style: "fill:var(--muted)", text: "z = elengedve" }));
-      pic.textContent = "";
-      pic.appendChild(svg);
-
-      var c = cols[cur], t;
-      var who = function (k) { return k === "A" ? "„A”" : "„B”"; };
-      if (c.kind === "S") t = "START: mindkét master szabadnak látta a buszt, és (majdnem) egyszerre adott STARTot. Mindketten azt hiszik, övék a busz; az SCL-t wired-AND szinkronizálja.";
-      else if (c.kind === "ack1") t = "ACK (9. órajel): a masterek elengedik SDA-t, a megcímzett slave lehúzza. A nyugtázás nem része a versenynek.";
-      else if (c.kind === "ack2") t = "9. órajel: " + ((res.lost.A >= 0 ? B : A).rw ? "olvasásnál az utolsó bájtot a master NACK-eli." : "a slave nyugtázza az adatbájtot.");
+  // ---------------------------------------------------------------- figure: transaction, bit by bit
+  var DATA = "00011010", REG = "00000101";
+  function buildTx(mode, there) { // frames: { f: strip fields, s: slots, page }
+    var sl = [], strips = [], page = 0;
+    function add(q, txt) { q.fld = strips.length - 1; q.page = page; q.txt = txt; sl.push(q); }
+    function field(lab, w, by) { strips.push([lab, w, by]); }
+    function addr(rw) {
+      field("cím+" + (rw ? "R" : "W"), 52, "M");
+      ADDR.split("").forEach(function (b, i) { add({ t: "b", v: +b, by: "M", n: i + 1 }, "<strong>" + (i + 1) + ". címbit: " + b + ".</strong> A master adja, a legnagyobb helyi értékű bit (MSB) megy elöl. Minden slave figyeli."); });
+      add({ t: "b", v: rw, by: "M", n: 8 }, "<strong>R/W bit: " + rw + ".</strong> " + (rw ? "Olvasás: a cím nyugtája után a slave adja az adatot." : "Írás: a cím után is a master ad."));
+      field(there ? "A" : "N", 18, there ? "S" : "");
+      if (there) add({ t: "b", v: 0, by: "S", n: 9 }, "<strong>ACK:</strong> a master elengedi az SDA-t, a megcímzett slave LOW-ra húzza. Tehát van ilyen című eszköz, és figyel.");
+      else add({ t: "b", v: 1, by: "", n: 9 }, "<strong>NACK:</strong> a master elengedi az SDA-t, de senki sem húzza le, ezért HIGH marad. Nincs ilyen című eszköz.");
+    }
+    function byte(str, by, lab, w, name, ackBy, ack, ackTxt) {
+      page++; field(lab, w, by);
+      str.split("").forEach(function (b, i) { add({ t: "b", v: +b, by: by, n: i + 1 }, "<strong>" + name + " " + (i + 1) + ". bitje: " + b + ".</strong> " + (by === "M" ? "A master adja, a slave olvassa." : "A slave adja, a master olvassa. Az órajel most is a masteré.")); });
+      field(ack ? "N" : "A", 18, ackBy); add({ t: "b", v: ack, by: ackBy, n: 9 }, ackTxt);
+    }
+    function stop() { field("P", 18, "M"); add({ t: "P" }, "<strong>STOP:</strong> SCL HIGH mellett az SDA felfut. " + (there ? "Az átvitel kész, a busz szabad." : "A master lezárja a sikertelen átvitelt, a busz szabad.")); }
+    field("S", 18, "M"); add({ t: "S" }, "<strong>START:</strong> SCL HIGH mellett az SDA lefut. A master lefoglalta a buszt.");
+    addr(mode === 1 ? 1 : 0);
+    if (there) {
+      var sAck = "<strong>ACK:</strong> most a slave a vevő, ezért ő húzza LOW-ra az SDA-t.", mN = "<strong>NACK:</strong> most a master a vevő. HIGH-on hagyja az SDA-t, így jelzi, hogy nem kér több bájtot.";
+      if (mode === 0) byte(DATA, "M", "adat", 60, "Az adat", "S", 0, sAck);
       else {
-        var aTxt = c.a.drive ? String(c.a.v) : "elenged", bTxt = c.b.drive ? String(c.b.v) : "elenged";
-        t = c.lab + ": A → " + aTxt + ", B → " + bTxt + (c.slaveData ? ", slave → " + c.sv : "") + " ⇒ SDA = " + c.bus + " (wired-AND). ";
-        if (c.lossA || c.lossB) {
-          var L = c.lossA ? "A" : "B", Wn = c.lossA ? "B" : "A";
-          t += who(L) + " 1-et küldött, de 0-t olvas vissza → ELVESZTETTE az arbitrációt" +
-            (c.kind === "addr" || c.kind === "rw"
-              ? " a címzési szakaszban: azonnal elengedi SDA-t, és (ha slave-funkciója is van) rögtön slave-vevő módba vált, hiszen lehet, hogy épp őt címzi a győztes. "
-              : " az adatszakaszban: abbahagyja az adást és elengedi SDA-t, de a bájt végéig tovább generálja az órajelet; slave-módba váltani itt nem kell, mert a címzési szakasz már lezárult. ") +
-            who(Wn) + " semmit sem észlel: az ő üzenete bitre sértetlen (nem roncsoló arbitráció).";
-        } else if (res.lost.A >= 0 && res.lost.A < cur || res.lost.B >= 0 && res.lost.B < cur) {
-          t += "Már csak a nyertes ad; a vesztes figyel (és újrapróbálja, ha a busz szabad).";
-        } else if (c.kind === "data" && A.rw === 1 && B.rw === 1) {
-          t += "Mindkét master ugyanazt a slave-et olvassa: az adatot a slave adja, az arbitráció a masterek ACK-bitjein folytatódna.";
-        } else {
-          t += "Mindkét master azt látja, amit küldött → mindkettő folytatja" + (c.kind === "data" ? " (azonos cím → a verseny az adatbiteken folytatódik)." : ".");
+        if (mode === 2) {
+          byte(REG, "M", "reg.", 38, "A regisztercím", "S", 0, sAck);
+          page++; field("Sr", 22, "M"); add({ t: "Sr" }, "<strong>REPEATED START:</strong> a master újra kezd, de STOP nélkül, így a busz nála marad. Azért kell, mert most irányt vált.");
+          addr(1);
         }
+        byte(DATA, "S", "adat", mode === 2 ? 40 : 60, "Az adat", "M", 1, mN);
       }
-      if (cur === n - 1) {
-        if (res.lost.A < 0 && res.lost.B < 0) t += " EREDMÉNY: a két üzenet bitre azonos volt – egyik master sem vesztett, és nincs adatsérülés.";
-        else {
-          var Ls = res.lost.A >= 0 ? "A" : "B", Ws = Ls === "A" ? B : A;
-          t += " EREDMÉNY: " + who(Ls === "A" ? "B" : "A") + " nyert (cím " + hex2(Ws.addr) + ", R/W = " + Ws.rw + "); " + who(Ls) + " a(z) " + cols[res.lost[Ls]].lab + " bitnél esett ki. Az első eltérő bitnél a 0 (lehúzás) győz.";
-        }
-      }
-      info.textContent = t;
-      info.className = "t08-info" + (c.lossA || c.lossB ? " bad" : "");
     }
-
-    syncInputs();
-    recompute();
-    player.set(res.cols.length - 1);
-    return function cleanup() { player.pause(); };
+    stop();
+    return { s: sl, f: strips };
   }
-
-  /* ------------------------------------------------------------------ *
-   *  5. widget: órajelnyújtás (clock stretching)
-   * ------------------------------------------------------------------ */
-  function simStretch(stretch, bitLevel) {
-    var tL = 6, tH = 5;
-    var md = [], sd = [], scl = [], sda = [], wt = [], bi = [];
-    var bits = [1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0]; // 0xA4, ACK, 0x3C, ACK
-    function rec(m, sv, d, b) { md.push(m); sd.push(sv); scl.push(m & sv); sda.push(d); wt.push(m === 1 && (m & sv) === 0 ? 1 : 0); bi.push(b); }
-    var i;
-    for (i = 0; i < 4; i++) rec(1, 1, 1, -1);
-    for (i = 0; i < 4; i++) rec(1, 1, 0, -2);
-    var phase = "low", cnt = 0, b = 0, holdUntil = 0, sdaV = 0, fallAt = md.length;
-    function onFall(bb) {
-      var n = md.length, hu = 0;
-      if (bb === 9 && stretch > 0) hu = n + stretch;
-      if (bitLevel && bb >= 9 && bb < 18) hu = Math.max(hu, n + tL + 4);
-      holdUntil = hu;
-    }
-    onFall(0);
-    while (b < 18 && md.length < 3000) {
-      var n = md.length;
-      if (n === fallAt + 1) sdaV = bits[b];
-      var m = phase === "low" ? 0 : 1;
-      var sv = n < holdUntil ? 0 : 1;
-      rec(m, sv, sdaV, b);
-      var line = m & sv;
-      if (phase === "low") { cnt++; if (cnt >= tL) phase = "rel"; }
-      else if (phase === "rel") { if (line) { phase = "high"; cnt = 1; } }
-      else cnt++;
-      if (phase === "high" && cnt >= tH) { phase = "low"; cnt = 0; b++; fallAt = md.length; if (b < 18) onFall(b); }
-    }
-    // STOP
-    rec(0, 1, sdaV, 18);
-    for (i = 0; i < 3; i++) rec(0, 1, 0, 18);
-    for (i = 0; i < 3; i++) rec(1, 1, 0, 18);
-    for (i = 0; i < 6; i++) rec(1, 1, 1, 19);
-    return { md: md, sd: sd, scl: scl, sda: sda, wt: wt, bi: bi, N: md.length };
-  }
-
-  function wStretch(host, ctx) {
-    var root = mount(host);
-    var st = { on: true, len: 22, bit: false };
-    var cbOn = h("input", { type: "checkbox", checked: true });
-    var slen = h("input", { type: "range", min: 0, max: 40, step: 1, value: st.len, "aria-label": "Nyújtás hossza" });
-    var lenLab = h("span", { class: "t08-mono" });
-    var cbBit = h("input", { type: "checkbox" });
-    root.appendChild(h("label", {}, [cbOn, "Slave bájtszintű nyújtása az 1. bájt ACK-ja után"]));
-    root.appendChild(h("label", {}, ["Hossz", slen, lenLab]));
-    root.appendChild(h("label", {}, [cbBit, "Lassú slave: bitszintű nyújtás a 2. bájt minden bitjénél"]));
-    cbOn.addEventListener("change", function () { st.on = cbOn.checked; interact(ctx); resim(); });
-    slen.addEventListener("input", function () { st.len = Number(slen.value); interact(ctx); resim(); });
-    cbBit.addEventListener("change", function () { st.bit = cbBit.checked; interact(ctx); resim(); });
-    root.appendChild(h("div", { class: "t08-legend" }, [
-      h("span", {}, [h("i", { style: "background:var(--sig1)" }), "master SCL-kimenete"]),
-      h("span", {}, [h("i", { style: "background:var(--sig2)" }), "slave SCL-kimenete"]),
-      h("span", {}, [h("i", { style: "background:var(--warn)" }), "master vár"])
-    ]));
-    var pic = h("div", { class: "t08-panel" });
-    root.appendChild(pic);
-    var sim = null;
-    function changeAt(i) { return i > 0 && (sim.md[i] !== sim.md[i - 1] || sim.sd[i] !== sim.sd[i - 1] || sim.scl[i] !== sim.scl[i - 1] || sim.sda[i] !== sim.sda[i - 1]); }
-    var player = Player({
-      ctx: ctx, msPerUnit: 45,
-      max: function () { return sim ? sim.N - 1 : 0; },
-      next: function (t) { for (var i = Math.floor(t) + 1; i < sim.N; i++) if (changeAt(i)) return i; return sim.N - 1; },
-      prev: function (t) { for (var i = Math.ceil(t) - 1; i > 0; i--) if (changeAt(i)) return i; return 0; },
-      onChange: function () { draw(); }
+  function drawTx(tx, k) {
+    var i = Math.max(0, k - 1), cur = tx.s[i], pg = tx.s.filter(function (q) { return q.page === cur.page; }), at = pg.indexOf(cur), w = 26.5, x0 = 44, s = "", tot = 0;
+    tx.f.forEach(function (q) { tot += q[1]; });
+    s += strip(4, tx.f, k ? cur.fld : -1, (340 - tot) / 2);
+    var first = tx.s.indexOf(pg[0]), sda0 = first ? (tx.s[first - 1].t === "b" ? tx.s[first - 1].v : 0) : 1;
+    if (k) s += BAND(x0 + at * w, 52, w, 116, "var(--accent)", 0.2);
+    var W = wave(pg, x0, w, 74, 128, 28, sda0), id = "t08clip" + (++clipN);
+    s += '<defs><clipPath id="' + id + '"><rect x="0" y="0" width="' + (k ? x0 + (at + 1) * w : 0) + '" height="180"/></clipPath></defs><g style="opacity:.3">' + W + '</g><g clip-path="url(#' + id + ')">' + W + "</g>";
+    s += T(2, 93, "SCL", B + "fill:var(--sig4);", "start") + T(2, 147, "SDA", B, "start");
+    pg.forEach(function (q, j) {
+      var x = (x0 + (j + 0.5) * w).toFixed(1);
+      s += T(x, 66, q.t === "b" ? q.n : q.t, q.t === "b" ? MUT : B);
+      if (k && j <= at && q.t === "b") s += T(x, 147, q.v, B);
     });
-    root.appendChild(player.el);
-    var info = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(info);
-
-    function resim() {
-      lenLab.textContent = st.len + " egység";
-      slen.disabled = !st.on;
-      sim = simStretch(st.on ? st.len : 0, st.bit);
-      player.pause();
-      player.set(sim.N - 1);
+    return svg(174, "Átvitel bitenként az SCL és az SDA idődiagramján", s);
+  }
+  var clipN = 0;
+  function txWidget(el, ctx) {
+    var r = root(el), mode = 0, there = true, tx = buildTx(0, true), pl = null;
+    var row = h("div", { class: "t08-g t08-g3", role: "group", "aria-label": "Átvitel fajtája" }), r2 = h("div", { class: "t08-g t08-g2", role: "group", "aria-label": "Megcímzett eszköz" });
+    var bm = ["Írás", "Olvasás", "Regiszter olvasása"].map(function (t, i) { var b = btn(t, function () { touch(ctx); mode = i; upd(); }); row.appendChild(b); return b; });
+    var bt = ["Van ilyen eszköz", "Nincs ilyen eszköz"].map(function (t, i) { var b = btn(t, function () { touch(ctx); there = i === 0; upd(); }); r2.appendChild(b); return b; });
+    r.appendChild(row); r.appendChild(r2);
+    function mark() { bm.forEach(function (b, i) { press(b, i === mode); }); bt.forEach(function (b, i) { press(b, (i === 0) === there); }); }
+    function upd() {
+      tx = buildTx(mode, there); mark();
+      opt.stops = jumps(); pl.restart();
     }
-
-    function draw() {
-      var N = sim.N, cur = Math.floor(player.get());
-      var LEFT = 76, X1 = 354, sx = (X1 - LEFT) / N;
-      var svg = s("svg", { viewBox: "0 0 360 178", role: "img", "aria-label": "Órajelnyújtás idődiagramja" });
-      var rows = [
-        { y: 16, lab: "Master SCL", arr: sim.md, col: "var(--sig1)" },
-        { y: 54, lab: "Slave SCL", arr: sim.sd, col: "var(--sig2)" },
-        { y: 92, lab: "SCL (busz)", arr: sim.scl, col: "var(--sig3)" },
-        { y: 130, lab: "SDA (busz)", arr: sim.sda, col: "var(--text)" }
-      ];
-      // várakozás sávok
-      var i = 0, total = 0, firstRun = null;
-      while (i < N) {
-        if (sim.wt[i]) {
-          var j = i; while (j < N && sim.wt[j]) j++;
-          total += j - i;
-          if (!firstRun || j - i > firstRun[1] - firstRun[0]) firstRun = [i, j];
-          svg.appendChild(s("rect", { x: LEFT + i * sx, y: 8, width: (j - i) * sx, height: 150, style: "fill:var(--warn);opacity:" + (i <= cur ? 0.28 : 0.1) }));
-          i = j;
-        } else i++;
+    function jumps() { var o = []; tx.s.forEach(function (q, i) { if (i === tx.s.length - 1 || tx.s[i + 1].fld !== q.fld) o.push(i + 1); }); return o; }
+    var opt = {
+      max: function () { return tx.s.length; }, ms: 0, every: 1100, stops: jumps(), jumpLabel: "Ugrás a mező végére",
+      draw: function (k) { return drawTx(tx, k); },
+      text: function (k) {
+        if (!k) return "<p><strong>A busz szabad:</strong> SDA és SCL is HIGH. A master " + ["egy bájtot ír a slave-be.", "egy bájtot olvas a slave-ből.", "a slave 5. számú regiszterét olvassa ki."][mode] + "</p>";
+        var q = tx.s[k - 1], who = q.by === "S" ? "a slave" : "a master";
+        if (q.by === "") return "<p>" + q.txt + "</p><p>Az SDA-t most <strong>senki</strong> sem húzza le.</p>";
+        return "<p>" + q.txt + '</p><p>Az SDA jelét most <strong style="color:' + (q.by === "" ? "var(--muted)" : SIG[q.by || "M"]) + '">' + who + "</strong> adja.</p>";
       }
-      if (firstRun && firstRun[1] - firstRun[0] > 4) svg.appendChild(s("text", { x: LEFT + (firstRun[0] + firstRun[1]) / 2 * sx, y: 172, "font-size": 9, "text-anchor": "middle", style: "fill:var(--warn)", text: "órajelnyújtás" }));
-      rows.forEach(function (r) {
-        svg.appendChild(s("text", { x: 2, y: r.y + 13, "font-size": 10, "font-weight": 700, style: "fill:" + r.col, text: r.lab }));
-        var pts = [], pv = [];
-        for (var k = 0; k < N; k++) { pts.push([LEFT + k * sx, r.arr[k]]); if (k <= cur) pv.push([LEFT + k * sx, r.arr[k]]); }
-        var endG = " L" + (LEFT + N * sx) + " " + (r.arr[N - 1] ? r.y : r.y + 20);
-        svg.appendChild(s("path", { d: wavePath(pts, r.y, r.y + 20, 0) + endG, style: "stroke:" + r.col + ";stroke-width:1.5;fill:none;opacity:.2" }));
-        if (pv.length) svg.appendChild(s("path", { d: wavePath(pv, r.y, r.y + 20, 0) + " L" + (LEFT + (cur + 1) * sx) + " " + (r.arr[cur] ? r.y : r.y + 20), style: "stroke:" + r.col + ";stroke-width:2.2;fill:none" }));
-      });
-      svg.appendChild(s("line", { x1: LEFT + (cur + 0.5) * sx, y1: 4, x2: LEFT + (cur + 0.5) * sx, y2: 160, style: "stroke:var(--accent);stroke-width:1.5" }));
-      pic.textContent = "";
-      pic.appendChild(svg);
-      var b = sim.bi[cur], where;
-      if (b === -1) where = "Szabad busz.";
-      else if (b === -2) where = "START (SDA le, SCL magas).";
-      else if (b === 18) where = "STOP előkészítése / STOP.";
-      else if (b === 19) where = "A busz szabad.";
-      else if (b === 8 || b === 17) where = (b === 8 ? "1." : "2.") + " bájt ACK-bitje (9. órajel) – a slave húzza le SDA-t.";
-      else where = (b < 8 ? "1." : "2.") + " bájt, D" + (7 - (b < 8 ? b : b - 9)) + " bit.";
-      var state;
-      if (sim.md[cur] === 0) state = "A master lehúzza SCL-t (az alacsony időt, tLOW-t számolja).";
-      else if (sim.scl[cur] === 0) state = "A master ELENGEDTE SCL-t, de a vonal alacsony: a slave tartja lent → a master VÁR, amíg SCL ténylegesen fel nem fut (wired-AND).";
-      else state = "SCL magas: a vevő mintavételezi SDA-t; a master a magas időt (tHIGH) a tényleges felfutástól számolja.";
-      info.textContent = where + " " + state + " Összes várakozás: " + total + " időegység.";
-      info.className = "t08-info" + (sim.md[cur] === 1 && sim.scl[cur] === 0 ? " warn" : "");
-    }
-
-    resim();
-    return function cleanup() { player.pause(); };
+    };
+    mark();
+    pl = player(ctx, r, opt);
+    r.appendChild(h("p", { class: "t08-note", html: 'Az SDA színe: <strong style="color:var(--sig1)">master</strong>, <strong style="color:var(--sig2)">slave</strong>, szürke szaggatott: senki sem húzza le. S: START, Sr: REPEATED START, P: STOP, A: ACK, N: NACK, W: írás, R: olvasás. A számok a bitek sorszámai, a cím és az adatok példák.' }));
+    return function () { pl.stop(); };
   }
 
-  /* ------------------------------------------------------------------ *
-   *  6. widget: felhúzó-méretező (Rp,min – Rp,max ablak)
-   * ------------------------------------------------------------------ */
-  function wPullup(host, ctx) {
-    var root = mount(host);
-    var st = { mode: "fm", vdd: 3.3, cb: 200, rp: 2200 };
-    var modeSeg = seg([{ v: "sm", label: "Sm" }, { v: "fm", label: "Fm" }, { v: "fmp", label: "Fm+" }], st.mode, function (v) { st.mode = v; st.rp = Math.min(st.rp, MODES[v].yMax); interact(ctx); draw(); });
-    var vSeg = seg([{ v: 3.3, label: "VDD = 3,3 V" }, { v: 5, label: "VDD = 5 V" }], st.vdd, function (v) { st.vdd = v; interact(ctx); draw(); });
-    root.appendChild(modeSeg.el);
-    root.appendChild(vSeg.el);
-    var cIn = h("input", { type: "range", min: 10, max: 600, step: 10, value: st.cb, "aria-label": "Buszkapacitás pF" });
-    var rIn = h("input", { type: "range", min: 100, max: 12000, step: 10, value: st.rp, "aria-label": "Felhúzó ellenállás Ω" });
-    var cLab = h("span", { class: "t08-mono" }), rLab = h("span", { class: "t08-mono" });
-    root.appendChild(h("label", {}, ["Cb", cIn, cLab]));
-    root.appendChild(h("label", {}, ["Rp", rIn, rLab]));
-    cIn.addEventListener("input", function () { st.cb = Number(cIn.value); interact(ctx); draw(); });
-    rIn.addEventListener("input", function () { st.rp = Number(rIn.value); interact(ctx); draw(); });
-    var pic = h("div", { class: "t08-panel" });
-    root.appendChild(pic);
-    var info = h("p", { class: "t08-info", "aria-live": "polite" });
-    root.appendChild(info);
-
+  // ---------------------------------------------------------------- figure: START, STOP or data?
+  function condWidget(el, ctx) {
+    var r = root(el), hist, scl, sda, busy, cnt, clean, last, afterCond;
+    var pic = h("div"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    var bC = btn("", function () { touch(ctx); step("C"); }), bD = btn("", function () { touch(ctx); step("D"); }), b0 = btn("Elölről", function () { touch(ctx); reset(); });
+    r.appendChild(pic); r.appendChild(h("div", { class: "t08-g t08-g2" }, [bD, bC])); r.appendChild(h("div", { class: "t08-g" }, [b0])); r.appendChild(box);
+    function reset() { hist = [{ c: 1, d: 1 }]; scl = 1; sda = 1; busy = false; clean = false; cnt = 0; last = "<strong>A busz szabad:</strong> mindkét vonal HIGH. Az SCL gombja addig nem él, amíg nincs START. Húzd le az SDA-t!"; draw(); }
+    function step(w) {
+      var ev = "", bit;
+      if (w === "D") {
+        sda = 1 - sda;
+        if (scl) {
+          clean = false; cnt = 0;
+          if (sda) { ev = "STOP"; busy = false; last = "<strong>STOP:</strong> SCL HIGH mellett az SDA felfutott. A busz szabad."; }
+          else { ev = busy ? "Sr" : "START"; last = busy ? "<strong>REPEATED START:</strong> SCL HIGH mellett az SDA lefutott, de előtte nem volt STOP." : "<strong>START:</strong> SCL HIGH mellett az SDA lefutott. A busz foglalt."; busy = true; }
+        } else last = "<strong>Adatváltás:</strong> az SCL LOW, ezért az SDA szabadon válthat. A vevő még nem olvas.";
+      } else {
+        scl = 1 - scl;
+        if (scl) { clean = true; last = "<strong>Az SCL felfutott:</strong> az SDA most " + (sda ? "HIGH, ez egy 1 értékű" : "LOW, ez egy 0 értékű") + " bit. Ha az SCL visszatértéig nem változik, a bit érvényes."; }
+        else if (clean) { bit = sda; ev = String(bit); cnt++; last = "<strong>Átment egy bit: " + bit + ".</strong> Az SDA végig stabil volt, amíg az SCL HIGH volt. Bitek az utolsó START óta: " + cnt + "."; clean = false; }
+        else last = "<strong>Az SCL LOW:</strong> most jöhet az első adatbit. Állítsd be az SDA-t, aztán emeld fel az SCL-t.";
+      }
+      hist.push({ c: scl, d: sda, ev: ev });
+      if (hist.length > 10) hist.shift();
+      draw();
+    }
     function draw() {
-      var m = MODES[st.mode];
-      rIn.max = m.yMax;
-      rIn.min = st.mode === "fmp" ? 50 : 100;
-      rIn.step = st.mode === "fmp" ? 5 : 10;
-      rIn.value = st.rp;
-      cLab.textContent = st.cb + " pF";
-      rLab.textContent = fmtR(st.rp);
-      var rmin = (st.vdd - 0.4) / (m.iol / 1000);
-      var rmaxF = function (cb) { return (m.trMax * 1e-9) / (LN73 * cb * 1e-12); };
-      var rmax = rmaxF(st.cb);
-      var tr = LN73 * st.rp * st.cb * 1e-12 * 1e9;
-      var iSink = (st.vdd - 0.4) / st.rp * 1000;
-      var X0 = 46, X1 = 350, Y0 = 186, Y1 = 14, YM = m.yMax;
-      function X(cb) { return X0 + cb / 600 * (X1 - X0); }
-      function Y(r) { return Y0 - clamp(r, 0, YM) / YM * (Y0 - Y1); }
-      var svg = s("svg", { viewBox: "0 0 360 214", role: "img", "aria-label": "Megengedett Rp tartomány a buszkapacitás függvényében" });
-      // megengedett tartomány
-      var poly = [], cb;
-      var cEnd = Math.min(m.cbMax, 600);
-      for (cb = 5; cb <= cEnd; cb += 5) { var r = rmaxF(cb); if (r > rmin) poly.push([cb, Math.min(r, YM)]); }
-      if (poly.length) {
-        var d = "M" + X(poly[0][0]) + " " + Y(rmin);
-        poly.forEach(function (p) { d += " L" + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); });
-        d += " L" + X(poly[poly.length - 1][0]) + " " + Y(rmin) + " Z";
-        svg.appendChild(s("path", { d: d, style: "fill:var(--good);opacity:.22" }));
+      var x0 = 44, w = 29, s = "", c = "", d = "";
+      hist.forEach(function (q, i) {
+        var x = x0 + i * w, p = hist[i - 1], yc = q.c ? 40 : 68, yd = q.d ? 104 : 132;
+        c += (p ? x + "," + (p.c ? 40 : 68) + " " : "") + x + "," + yc + " " + (x + w) + "," + yc + " ";
+        d += (p ? x + "," + (p.d ? 104 : 132) + " " : "") + x + "," + yd + " " + (x + w) + "," + yd + " ";
+        if (q.c) s = BAND(x, 34, w, 104, "var(--good)", 0.14) + s;
+        if (q.ev === "0" || q.ev === "1") s += T(x - w / 2, 90, q.ev, B);
+        else if (q.ev) s += T(Math.max(x, 66), q.ev === "STOP" ? 156 : 22, q.ev, B + "fill:var(--bad);") + L(x + ",28 " + x + ",142", "var(--bad)", 1.5, "stroke-dasharray:3 3;");
+      });
+      pic.innerHTML = svg(162, "Az SCL és az SDA eddigi szintjei. SCL: " + (scl ? "HIGH" : "LOW") + ", SDA: " + (sda ? "HIGH" : "LOW"), s + L(c.trim(), SIG.SCL, 3) + L(d.trim(), SIG.M, 3) + T(2, 59, "SCL", B + "fill:var(--sig4);", "start") + T(2, 123, "SDA", B + "fill:var(--sig1);", "start"));
+      bD.textContent = "SDA legyen " + (sda ? "LOW" : "HIGH"); bC.textContent = "SCL legyen " + (scl ? "LOW" : "HIGH"); bC.disabled = !busy;
+      box.innerHTML = glue("<p>" + last + "</p>");
+    }
+    reset();
+    r.appendChild(h("p", { class: "t08-note", text: "Zöld sáv: az SCL HIGH. Itt bármikor adhatsz START-ot és STOP-ot; szabályos átvitelben a STOP egy bájt nyugtája után jön." }));
+    return function () {};
+  }
+
+  // ---------------------------------------------------------------- figure: arbitration
+  function arbRun(a, b) { // addresses as strings; both want to write. Returns { bus, lost: index of deciding bit or -1, loser: 0|1|-1 }
+    var A = a + "0", C = b + "0", i;
+    for (i = 0; i < 8; i++) if (A[i] !== C[i]) return { bus: A[i] === "0" ? A : C, lost: i, loser: A[i] === "1" ? 0 : 1 };
+    return { bus: A, lost: -1, loser: -1 };
+  }
+  function drawArb(a, b, k) { // k = 0: START only, k = 1..8: that many bits
+    var q = arbRun(a, b), x0 = 44, w = 32.5, s = "", out = q.lost >= 0 && k > q.lost, Y = [24, 64, 112, 156], n = k + 1;
+    if (out) s += BAND(x0 + (q.lost + 1) * w, 20, w, 162, "var(--bad)", 0.2);
+    [a + "0", b + "0"].forEach(function (m, j) {
+      var lim = out && q.loser === j ? q.lost + 2 : n, sl = [{ t: "S", by: j ? "M2" : "M" }].concat(bitsOf(m, j ? "M2" : "M")).slice(0, lim);
+      s += row(sl, Y[j]) + T(2, Y[j] + 17, "M" + (j + 1), B + "fill:" + (j ? SIG.M2 : SIG.M) + ";", "start");
+      if (lim < n) s += L((x0 + lim * w) + "," + Y[j] + " " + (x0 + n * w) + "," + Y[j], "var(--muted)", 2.5, "stroke-dasharray:4 4;") + T(x0 + 9 * w, Y[j] + 17, q.lost < 7 && n === 9 && 9 - lim > 1 ? "elengedi" : "", MUT, "end");
+    });
+    function row(sl, y) { return sdaOnly(sl, x0, w, y) + sl.map(function (z, i) { return z.t === "b" ? T((x0 + (i + 0.5) * w).toFixed(1), y + 17, z.v, B) : ""; }).join(""); }
+    s += row([{ t: "S", by: "X" }].concat(bitsOf(q.bus, "X")).slice(0, n), Y[2]) + T(2, Y[2] + 17, "SDA", B, "start");
+    var cl = ""; [{ t: "S" }].concat(bitsOf(q.bus, "M")).slice(0, n).forEach(function (z, i) {
+      var x = x0 + i * w; cl += z.t === "S" ? x + "," + Y[3] + " " + (x + 0.72 * w) + "," + Y[3] + " " + (x + 0.72 * w) + "," + (Y[3] + 24) + " " : x + "," + (Y[3] + 24) + " " + (x + 0.3 * w) + "," + (Y[3] + 24) + " " + (x + 0.3 * w) + "," + Y[3] + " " + (x + 0.7 * w) + "," + Y[3] + " " + (x + 0.7 * w) + "," + (Y[3] + 24) + " ";
+    });
+    s += L((cl + (x0 + n * w) + "," + (Y[3] + 24)).trim(), SIG.SCL, 2.5) + T(2, Y[3] + 17, "SCL", B + "fill:var(--sig4);", "start");
+    for (var i = 0; i < 9; i++) s += T((x0 + (i + 0.5) * w).toFixed(1), 14, i ? (i === 8 ? "W" : i) : "S", MUT);
+    if (out) { var cx = x0 + (q.lost + 1.5) * w; s += T(Math.min(cx, 268).toFixed(1), 198, "itt az M" + (q.loser + 1) + " kiesik", B + "fill:var(--bad);"); }
+    return svg(204, "Arbitráció: az M1 és az M2 master bitjei, a közös SDA és az SCL", s);
+  }
+  function sdaOnly(sl, x0, w, y) {
+    return sl.map(function (z, i) {
+      var x = x0 + i * w, p = i ? (sl[i - 1].t === "S" ? 0 : sl[i - 1].v) : 1, yy = function (v) { return v ? y : y + 24; };
+      return L(z.t === "S" ? x + "," + yy(1) + " " + (x + 0.36 * w) + "," + yy(1) + " " + (x + 0.36 * w) + "," + yy(0) + " " + (x + w) + "," + yy(0) : x + "," + yy(p) + " " + x + "," + yy(z.v) + " " + (x + w) + "," + yy(z.v), SIG[z.by] || "var(--text)", 3);
+    }).join("");
+  }
+  function arbWidget(el, ctx) {
+    var r = root(el), A = ["1010000", "1001000"], pl = null;
+    var err = h("p", { class: "t08-no", role: "status" });
+    function why(v) { return !/^[01]{7}$/.test(v) ? "Pontosan hét jegy kell, mindegyik 0 vagy 1." : /^(0000|1111)/.test(v) ? "A 0000 és az 1111 kezdetű címek fenntartottak, válassz másikat." : ""; }
+    var F = [0, 1].map(function (j) {
+      var i = h("input", { type: "text", inputmode: "numeric", maxlength: 7, value: A[j], autocomplete: "off", spellcheck: "false" });
+      i.addEventListener("input", function () { if (!why(i.value)) { touch(ctx); A[j] = i.value; pl.restart(); } check(); });
+      return i;
+    });
+    function check() {
+      var m = "";
+      F.forEach(function (i) { var x = why(i.value); i.setAttribute("aria-invalid", x ? "true" : "false"); m = m || x; });
+      err.textContent = m ? m + " Az ábra addig az utolsó jó címet mutatja." : "";
+    }
+    function put(a, b) { touch(ctx); A = [a, b]; F[0].value = a; F[1].value = b; check(); pl.restart(); }
+    function acc(v) { return v === "1" ? "1-et" : "0-t"; }
+    function rnd() { return ("000000" + (8 + Math.floor(Math.random() * 112)).toString(2)).slice(-7); }
+    r.appendChild(h("div", { class: "t08-g t08-g2" }, [h("label", {}, ["Az M1 ezt címzi", F[0]]), h("label", {}, ["Az M2 ezt címzi", F[1]])]));
+    r.appendChild(h("div", { class: "t08-g t08-g3" }, [btn("Alappélda", function () { put("1010000", "1001000"); }), btn("Azonos címek", function () { put("1010000", "1010000"); }), btn("Véletlen", function () { put(rnd(), rnd()); })]));
+    r.appendChild(err);
+    pl = player(ctx, r, {
+      max: function () { return 8; }, ms: 0, every: 1800,
+      draw: function (k) { return drawArb(A[0], A[1], k); },
+      text: function (k) {
+        var q = arbRun(A[0], A[1]), a = (A[0] + "0")[k - 1], b = (A[1] + "0")[k - 1], nm = ["az M1", "az M2"], s;
+        if (!k) return "<p><strong>START:</strong> a busz szabad volt, és a két master egyszerre kezdett. Mindkettő visszaolvassa, mi látszik az SDA-n.</p>";
+        var name = k === 8 ? "R/W bit" : k + ". bit";
+        if (q.lost < 0 || k - 1 < q.lost) s = "<p><strong>" + name + ":</strong> mindkettő " + acc(a) + " ad, az SDA is " + a + ". Egyik sem vesz észre semmit.</p>";
+        else if (k - 1 === q.lost) s = "<p><strong>" + name + ":</strong> az M1 " + acc(a) + ", az M2 " + acc(b) + " ad. A 0 lehúzza a vonalat, az SDA: 0.</p><p class=\"t08-no\">" + nm[q.loser].replace("az", "Az") + " 1-et adott, de 0-t lát: veszített, és abbahagyja az adást.</p>";
+        else s = "<p><strong>" + name + ":</strong> " + "már csak " + nm[1 - q.loser] + " ad: " + q.bus[k - 1] + ". A vesztes elengedte az SDA-t.</p>";
+        if (k === 8 && q.lost >= 0) s += '<p class="t08-ok">' + nm[1 - q.loser].replace("az", "Az") + " üzenete sértetlen, folytatja. " + nm[q.loser].replace("az", "Az") + " a STOP után próbálkozhat újra.</p>";
+        if (k === 8 && q.lost < 0) s += "<p><strong>Még nincs vesztes:</strong> mindkettő ugyanannak az eszköznek ír. Az arbitráció az adatbitekkel folytatódik, és az első eltérő bit dönt. Ha minden bitjük azonos, mindkét üzenet hibátlanul átmegy.</p>";
+        return s;
       }
-      // tengelyek
-      svg.appendChild(s("line", { x1: X0, y1: Y0, x2: X1, y2: Y0, style: "stroke:var(--muted);stroke-width:1" }));
-      svg.appendChild(s("line", { x1: X0, y1: Y0, x2: X0, y2: Y1, style: "stroke:var(--muted);stroke-width:1" }));
-      for (cb = 0; cb <= 600; cb += 100) {
-        svg.appendChild(s("text", { x: X(cb), y: Y0 + 12, "font-size": 9, "text-anchor": "middle", style: "fill:var(--muted)", text: String(cb) }));
-      }
-      svg.appendChild(s("text", { x: X1, y: Y0 + 24, "font-size": 9, "text-anchor": "end", style: "fill:var(--muted)", text: "Cb [pF]" }));
-      for (var k = 0; k <= 4; k++) {
-        var rv = YM * k / 4;
-        svg.appendChild(s("line", { x1: X0, y1: Y(rv), x2: X1, y2: Y(rv), style: "stroke:var(--border);stroke-width:.6" }));
-        svg.appendChild(s("text", { x: X0 - 3, y: Y(rv) + 3, "font-size": 9, "text-anchor": "end", style: "fill:var(--muted)", text: fmtR(rv).replace(" ", "") }));
-      }
-      // Rp,max görbe
-      var dc = "";
-      for (cb = 10; cb <= 600; cb += 5) dc += (dc ? " L" : "M") + X(cb).toFixed(1) + " " + Y(rmaxF(cb)).toFixed(1);
-      svg.appendChild(s("path", { d: dc, style: "stroke:var(--sig1);stroke-width:2;fill:none" }));
-      var cbL = m.trMax * 1e-9 / (LN73 * 0.55 * YM) * 1e12;
-      svg.appendChild(s("text", { x: X(cbL) + 8, y: Y(0.55 * YM), "font-size": 9.5, style: "fill:var(--sig1)", text: "Rp,max = tr/(0,8473·Cb)" }));
-      // Rp,min vonal
-      svg.appendChild(s("line", { x1: X0, y1: Y(rmin), x2: X1, y2: Y(rmin), style: "stroke:var(--sig2);stroke-width:2" }));
-      svg.appendChild(s("text", { x: X1 - 2, y: Y(rmin) + (rmin > YM * 0.85 ? 12 : -4), "font-size": 9.5, "text-anchor": "end", style: "fill:var(--sig2)", text: "Rp,min = " + fmtR(rmin) }));
-      // Cb,max
-      svg.appendChild(s("line", { x1: X(m.cbMax), y1: Y0, x2: X(m.cbMax), y2: Y1, style: "stroke:var(--bad);stroke-width:1.5;stroke-dasharray:5 3" }));
-      svg.appendChild(s("text", { x: X(m.cbMax) - 3, y: Y1 + 8, "font-size": 9, "text-anchor": "end", style: "fill:var(--bad)", text: "Cb,max " + m.cbMax + " pF" }));
-      // választott pont
-      var okR = st.rp >= rmin && st.rp <= rmax, okC = st.cb <= m.cbMax;
-      svg.appendChild(s("circle", { cx: X(st.cb), cy: Y(st.rp), r: 6, style: "fill:" + (okR && okC ? "var(--good)" : "var(--bad)") + ";stroke:var(--surface);stroke-width:2" }));
-      pic.textContent = "";
-      pic.appendChild(svg);
-      var lines = [
-        m.name + ", VDD = " + fmt(st.vdd, 1) + " V.",
-        "Rp,min = (VDD − VOL,max) / IOL = (" + fmt(st.vdd, 1) + " − 0,4) V / " + m.iol + " mA ≈ " + fmtR(rmin) + ".",
-        "Rp,max = tr,max / (0,8473 · Cb) = " + m.trMax + " ns / (0,8473 · " + st.cb + " pF) ≈ " + fmtR(rmax) + ".",
-        rmin > rmax ? "Figyelem: Rp,min > Rp,max: ennél a kapacitásnál NINCS megfelelő ellenállás – csökkenteni kell Cb-t (rövidebb vezeték, kevesebb eszköz, buszszegmentálás), vagy erősebb meghajtás / aktív felhúzás kell." : "Megengedett ablak: " + fmtR(rmin) + " … " + fmtR(rmax) + ".",
-        "Választott Rp = " + fmtR(st.rp) + " → tr ≈ " + fmtT(tr) + (tr <= m.trMax ? " ✓" : " ✗ (> " + m.trMax + " ns)") + "; lehúzáskor a nyelőáram ≈ " + fmt(iSink, 2) + " mA" + (iSink <= m.iol ? " ✓" : " ✗ (> " + m.iol + " mA, a VOL ≤ 0,4 V nem garantált)") + "." + (okC ? "" : " Cb túllépi a(z) " + m.cbMax + " pF-os határt!")
-      ];
-      info.textContent = lines.join(" ");
-      info.className = "t08-info " + (okR && okC ? "good" : "bad");
+    });
+    r.appendChild(h("p", { class: "t08-note", text: "S: START, W: írás (0), R: olvasás (1). A példában mindkét master írni akar. A címek szabadon átírhatók." }));
+    return function () { pl.stop(); };
+  }
+
+  // ---------------------------------------------------------------- figure: clock stretching
+  // Times in µs at 100 kbit/s: LOW 5, HIGH 5. Clocks 7 and 8, then e µs of extra LOW held by the slave, then clock 9.
+  function drawStretch(e, tEnd) {
+    var x0 = 56, X = function (t) { return +(x0 + t * 3.6).toFixed(1); }, s = "", g = "", H = 24, Y = [28, 74, 120], END = 35 + e;
+    function path(y, ev, col) { // ev: [time, level]
+      var p = X(0) + "," + (y + (ev[0][1] ? 0 : H));
+      ev.forEach(function (q, i) { if (i) p += " " + X(q[0]) + "," + (y + (ev[i - 1][1] ? 0 : H)) + " " + X(q[0]) + "," + (y + (q[1] ? 0 : H)); });
+      return L(p + " " + X(END) + "," + (y + (ev[ev.length - 1][1] ? 0 : H)), col, 3);
+    }
+    if (e) g += BAND(X(25), 22, e * 3.6, 128, "var(--warn)", 0.25);
+    g += path(Y[0], [[0, 0], [5, 1], [10, 0], [15, 1], [20, 0], [25, 1], [30 + e, 0]], SIG.M) + path(Y[1], e ? [[0, 1], [21, 0], [25 + e, 1]] : [[0, 1]], SIG.S) + path(Y[2], [[0, 0], [5, 1], [10, 0], [15, 1], [20, 0], [25 + e, 1], [30 + e, 0]], SIG.SCL);
+    var id = "t08clip" + (++clipN);
+    s += '<defs><clipPath id="' + id + '"><rect x="0" y="0" width="' + X(tEnd) + '" height="180"/></clipPath></defs><g style="opacity:.25">' + g + '</g><g clip-path="url(#' + id + ')">' + g + "</g>";
+    s += T(2, 45, "Master", B + "fill:var(--sig1);", "start") + T(2, 91, "Slave", B + "fill:var(--sig2);", "start") + T(2, 137, "SCL", B + "fill:var(--sig4);", "start");
+    s += T(X(7.5), 162, "7.") + T(X(17.5), 162, "8.") + T(X(27.5 + e), 162, "9. (ACK)") + (e && tEnd > 25 ? T(Math.max(X(25 + e / 2), 150), 14, "a master vár: " + e + " µs", B + "fill:var(--warn);") : "");
+    return svg(168, "Órajelnyújtás: a slave a 8. órajel után LOW szinten tartja az SCL-t " + e + " mikroszekundummal tovább", s);
+  }
+  function stretchWidget(el, ctx) {
+    var r = root(el), e = 20, pl = null, lab = h("span", {});
+    var inp = h("input", { type: "range", min: 0, max: 40, step: 5, value: 20 });
+    inp.addEventListener("input", function () { touch(ctx); e = +inp.value; name(); pl.end(); });
+    function name() { lab.textContent = "Ennyi plusz időt kér a slave: " + e + " µs"; }
+    name();
+    r.appendChild(h("label", {}, [lab, inp]));
+    function ev() {
+      var a = [[0, "<strong>A bájt vége felé járunk.</strong> A felső két sor azt mutatja, ki húzza le és ki engedi el az SCL-t. Az SCL csak akkor HIGH, ha mindketten elengedik."],
+        [10, "<strong>7. órajel:</strong> a master elengedi, majd lehúzza az SCL-t. A slave nem avatkozik be."],
+        [20, "<strong>8. órajel:</strong> átment a bájt utolsó bitje. A 9. órajelen jön a nyugta."]];
+      if (e) a.push([24, "<strong>A slave is lehúzza az SCL-t:</strong> időre van szüksége, például hogy eltegye a bájtot."],
+        [24.7 + e, "<strong>A master elengedte az SCL-t, de az LOW maradt.</strong> Ebből látja, hogy várnia kell. A várakozás " + e + " µs."],
+        [28 + e, "<strong>A slave kész, elengedi az SCL-t:</strong> most lesz HIGH, a master csak innen folytatja."],
+        [35 + e, "<strong>Kész a 9. órajel, rajta a nyugta.</strong> Nyújtás nélkül " + e + " µs-mal előbb ért volna véget. Adat nem veszett el."]);
+      else a.push([28, "<strong>A slave nem kér időt:</strong> a master elengedi az SCL-t, és az rögtön HIGH lesz."], [35, "<strong>Kész a 9. órajel, rajta a nyugta.</strong> Nem volt órajelnyújtás."]);
+      return a;
+    }
+    pl = player(ctx, r, { max: function () { return ev().length - 1; }, ms: 0, every: 2200, draw: function (k) { return drawStretch(e, ev()[k][0]); }, text: function (k) { return "<p>" + ev()[k][1] + "</p>"; } });
+    r.appendChild(h("p", { class: "t08-note", text: "Példa 100 kbit/s-on: egy órajel 10 µs, fele LOW, fele HIGH. Az éleket függőlegesnek rajzoltuk." }));
+    return function () { pl.stop(); };
+  }
+
+  // ---------------------------------------------------------------- figure: rising edge (model)
+  // Time 0 = the line reaches 30 % of 3,3 V. V(t) = 3,3 V · (1 − 0,7 · e^(−t/RC)); 70 % is reached at ln(0,7/0,3) · RC.
+  var LIM = { 100: 1, 400: 0.3 };
+  function rise(rk, cp) { var tau = rk * cp / 1000; return { tau: tau, t: tau * Math.log(0.7 / 0.3), i: 2.9 / rk }; } // kΩ, pF → µs, mA
+  function riseNum(t) { var x = num(t, 2); return (t > 1 && x === "1,00") || (t > 0.3 && x === "0,30") ? num(t, 3) : x; } // never "0,30, too late"
+  function drawRise(rk, cp) {
+    var q = rise(rk, cp), x0 = 48, X = function (t) { return x0 + t * 80; }, Yv = function (v) { return 150 - v * 110; }, s = "", p = "", i, t;
+    [[1, "3,3 V"], [0.7, "2,3 V"], [0.3, "1,0 V"], [0, "0 V"]].forEach(function (g) { var m = g[0] === 0.7 || g[0] === 0.3; s += L(x0 + "," + Yv(g[0]) + " 328," + Yv(g[0]), m ? "var(--text)" : "var(--border)", m ? 1.5 : 1, m ? "stroke-dasharray:5 4;" : "") + T(43, Yv(g[0]) + 5, g[1], "", "end"); });
+    s += L(x0 + ",34 " + x0 + ",150", "var(--border)", 1);
+    [[400, "middle"], [100, "start"]].forEach(function (m) { var ok = q.t <= LIM[m[0]], c = ok ? "var(--good)" : "var(--bad)"; s += L(X(LIM[m[0]]) + ",36 " + X(LIM[m[0]]) + ",150", c, 2.5) + T(X(LIM[m[0]]), 14, m[0] + " kbit/s", B + "fill:" + c + ";", m[1]) + T(X(LIM[m[0]]), 29, ok ? "időben" : "késő", B + "fill:" + c + ";", m[1]); });
+    for (i = 0; i <= 175; i++) { t = i / 50; p += X(t).toFixed(1) + "," + Yv(1 - 0.7 * Math.exp(-t / q.tau)).toFixed(1) + " "; }
+    s += L(p.trim(), "var(--accent)", 3) + '<circle cx="' + X(q.t).toFixed(1) + '" cy="' + Yv(0.7) + '" r="5" style="fill:var(--accent)"/>';
+    [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].forEach(function (t) { s += L(X(t) + ",150 " + X(t) + ",155", "var(--muted)", 1.5) + T(X(t), 169, t === 0 ? "0" : num(t, 1), MUT); });
+    s += T(188, 185, "idő (µs) az 1,0 V elérése után", MUT);
+    return svg(190, "Az SDA felfutása 1,0 V-ról 2,3 V-ra: " + riseNum(q.t) + " mikroszekundum", s);
+  }
+  function riseWidget(el, ctx) {
+    var r = root(el), rk = 4.7, cp = 100, lr = h("span"), lc = h("span");
+    var ir = h("input", { type: "range", min: 0.5, max: 10, step: 0.1, value: 4.7 }), ic = h("input", { type: "range", min: 50, max: 400, step: 10, value: 100 });
+    ir.addEventListener("input", function () { touch(ctx); rk = +ir.value; draw(); }); ic.addEventListener("input", function () { touch(ctx); cp = +ic.value; draw(); });
+    var pic = h("div"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    r.appendChild(pic); r.appendChild(h("label", { style: "margin-top:10px" }, [lr, ir])); r.appendChild(h("label", {}, [lc, ic])); r.appendChild(box);
+    function draw() {
+      var q = rise(rk, cp), o1 = q.t <= LIM[100], o4 = q.t <= LIM[400], oi = q.i <= 3;
+      function m(ok, y, n) { return '<span class="t08-' + (ok ? "ok" : "no") + '">' + (ok ? y : n) + "</span>"; }
+      lr.textContent = "Felhúzó ellenállás (Rp): " + num(rk, 1) + " kΩ"; lc.textContent = "Buszkapacitás: " + cp + " pF";
+      pic.innerHTML = drawRise(rk, cp);
+      box.innerHTML = "<p>A felfutási idő (1,0 V-ról 2,3 V-ra): <strong>" + riseNum(q.t) + " µs</strong>. 100 kbit/s: " + m(o1, "időben", "késő") + ", 400 kbit/s: " + m(o4, "időben", "késő") + ".</p>" +
+        "<p>Áram LOW szinten, (3,3 V − 0,4 V) / Rp: <strong>" + num(q.i, 1) + " mA</strong>, " + m(oi, "belefér a 3 mA-be", "több mint 3 mA: a kimenetnek túl sok") + ".</p>" +
+        "<p>" + (!oi ? "A felhúzó túl kicsi. Válassz legalább 1 kΩ-ot." : o4 ? "Ez a beállítás a modellben mindkét sebességen jó." : o1 ? "100 kbit/s-ra jó. 400 kbit/s-hoz kisebb ellenállás vagy kisebb kapacitás kell." : "Túl lassú. Kisebb ellenállás vagy kisebb kapacitás kell.") + "</p>";
     }
     draw();
-    return noop;
+    r.appendChild(h("p", { class: "t08-note", text: "Egyszerűsített modell 3,3 V-os tápra. A felfutási időt a tápfeszültség 30%-ától (1,0 V) a 70%-áig (2,3 V) mérjük: t ≈ 0,85 · Rp · Cb. Az I²C szokásos határa 100 kbit/s-on 1 µs, 400 kbit/s-on 0,3 µs. LOW szinten 0,4 V-tal számolunk." }));
+    return function () {};
   }
 
-  /* ------------------------------------------------------------------ *
-   *  Statikus SVG-k a szöveghez
-   * ------------------------------------------------------------------ */
-  function frameSvg(rows, title) {
-    var BH = 28, GAP = 2, RG = 12, maxW = 0;
-    rows.forEach(function (r) { var w = 0; r.forEach(function (c) { w += c[2] + GAP; }); maxW = Math.max(maxW, w); });
-    var H = rows.length * (BH + RG) + 4;
-    var out = '<svg viewBox="0 0 ' + (maxW + 4) + " " + H + '" style="width:100%;height:auto;max-width:' + Math.round((maxW + 4) * 1.35) + 'px" role="img" aria-label="' + title + '">';
-    rows.forEach(function (r, ri) {
-      var x = 2, y = 2 + ri * (BH + RG);
-      r.forEach(function (c) {
-        var col = c[1] === "m" ? "var(--sig1)" : "var(--sig2)";
-        out += '<rect x="' + x + '" y="' + y + '" width="' + c[2] + '" height="' + BH + '" rx="4" style="fill:' + col + ';fill-opacity:.14;stroke:' + col + ';stroke-width:1.5"/>';
-        out += '<text x="' + (x + c[2] / 2) + '" y="' + (y + 18) + '" font-size="11" text-anchor="middle" style="fill:var(--text)">' + c[0] + "</text>";
-        x += c[2] + GAP;
-      });
+  // ---------------------------------------------------------------- figure: 5 V and 3,3 V devices on one line
+  function drawMix() {
+    var s = L("26,30 74,30", "var(--text)", 3) + T(82, 34, "3,3 V (az alacsonyabb)", B, "start") + L("50,30 50,40") + RES(50, 40) + T(62, 58, "felhúzó", "", "start") + L("50,68 50,92") + L("50,92 330,92", SIG.M, 4) + DOT(50, 92) + T(330, 82, "SDA: HIGH = 3,3 V", B + "fill:var(--sig1);", "end");
+    [[60, "3,3 V-os eszköz", "nem kap 5 V-ot"], [200, "5 V-os eszköz", "HIGH neki a 3,3 V?"]].forEach(function (q) { s += L((q[0] + 62) + ",92 " + (q[0] + 62) + ",118") + DOT(q[0] + 62, 92) + R(q[0], 118, 126, 54) + T(q[0] + 63, 140, q[1], B) + T(q[0] + 63, 160, q[2], MUT); });
+    return svg(178, "Egy 3,3 V-os és egy 5 V-os eszköz közös SDA vonalon, a felhúzó ellenállás a 3,3 V-os tápra kötve", s);
+  }
+
+  // ---------------------------------------------------------------- figure: two masters on one line (alap)
+  function drawTwo() {
+    var s = L("20,34 320,34", "var(--text)", 4) + T(170, 24, "közös SDA: 0", B);
+    [[20, "1. master", "1-et akar: elengedi", "0-t lát: abbahagyja", "var(--bad)"], [180, "2. master", "0-t akar: lehúzza", "0-t lát: folytatja", "var(--good)"]].forEach(function (q) {
+      s += R(q[0], 62, 140, 74, q[4]) + L((q[0] + 70) + ",34 " + (q[0] + 70) + ",62") + DOT(q[0] + 70, 34) + T(q[0] + 70, 80, q[1], B) + T(q[0] + 70, 102, q[2]) + T(q[0] + 70, 124, q[3], B + "fill:" + q[4] + ";");
     });
-    return out + "</svg>";
+    return svg(142, "Két master a közös SDA vonalon: az egyik elengedi, a másik lehúzza, a vonal 0. Az első abbahagyja", s);
   }
 
-  var SVG_TOPO = `<svg viewBox="0 0 360 176" style="width:100%;height:auto" role="img" aria-label="I²C busztopológia">
-  <line x1="14" y1="14" x2="346" y2="14" style="stroke:var(--warn);stroke-width:3"/>
-  <text x="300" y="10" font-size="10" style="fill:var(--text)">VDD</text>
-  <path d="M30 14 L30 20 L25 23 L35 27 L25 31 L35 35 L25 39 L30 42 L30 56" style="stroke:var(--text);stroke-width:1.6;fill:none"/>
-  <path d="M50 14 L50 30 L45 33 L55 37 L45 41 L55 45 L45 49 L50 52 L50 76" style="stroke:var(--text);stroke-width:1.6;fill:none"/>
-  <text x="20" y="66" font-size="9" style="fill:var(--muted)">Rp</text><text x="57" y="40" font-size="9" style="fill:var(--muted)">Rp</text>
-  <line x1="30" y1="56" x2="346" y2="56" style="stroke:var(--sig1);stroke-width:3"/>
-  <line x1="50" y1="76" x2="346" y2="76" style="stroke:var(--sig3);stroke-width:3"/>
-  <text x="346" y="51" font-size="11" font-weight="700" text-anchor="end" style="fill:var(--sig1)">SDA</text>
-  <text x="346" y="71" font-size="11" font-weight="700" text-anchor="end" style="fill:var(--sig3)">SCL</text>
-  <g font-size="10" text-anchor="middle">
-    <line x1="88" y1="56" x2="88" y2="112" style="stroke:var(--sig1);stroke-width:2"/><line x1="104" y1="76" x2="104" y2="112" style="stroke:var(--sig3);stroke-width:2"/>
-    <circle cx="88" cy="56" r="3" style="fill:var(--text)"/><circle cx="104" cy="76" r="3" style="fill:var(--text)"/>
-    <rect x="66" y="112" width="60" height="38" rx="6" style="fill:var(--surface);stroke:var(--accent);stroke-width:2"/>
-    <text x="96" y="128" style="fill:var(--text)" font-weight="700">MCU</text><text x="96" y="142" style="fill:var(--muted)">master</text>
-    <line x1="158" y1="56" x2="158" y2="112" style="stroke:var(--sig1);stroke-width:2"/><line x1="174" y1="76" x2="174" y2="112" style="stroke:var(--sig3);stroke-width:2"/>
-    <circle cx="158" cy="56" r="3" style="fill:var(--text)"/><circle cx="174" cy="76" r="3" style="fill:var(--text)"/>
-    <rect x="136" y="112" width="60" height="38" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:2"/>
-    <text x="166" y="128" style="fill:var(--text)" font-weight="700">Hőmérő</text><text x="166" y="142" style="fill:var(--muted)">0x48</text>
-    <line x1="228" y1="56" x2="228" y2="112" style="stroke:var(--sig1);stroke-width:2"/><line x1="244" y1="76" x2="244" y2="112" style="stroke:var(--sig3);stroke-width:2"/>
-    <circle cx="228" cy="56" r="3" style="fill:var(--text)"/><circle cx="244" cy="76" r="3" style="fill:var(--text)"/>
-    <rect x="206" y="112" width="60" height="38" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:2"/>
-    <text x="236" y="128" style="fill:var(--text)" font-weight="700">EEPROM</text><text x="236" y="142" style="fill:var(--muted)">0x50</text>
-    <line x1="296" y1="56" x2="296" y2="112" style="stroke:var(--sig1);stroke-width:2"/><line x1="312" y1="76" x2="312" y2="112" style="stroke:var(--sig3);stroke-width:2"/>
-    <circle cx="296" cy="56" r="3" style="fill:var(--text)"/><circle cx="312" cy="76" r="3" style="fill:var(--text)"/>
-    <rect x="276" y="112" width="60" height="38" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:2"/>
-    <text x="306" y="128" style="fill:var(--text)" font-weight="700">RTC</text><text x="306" y="142" style="fill:var(--muted)">0x68</text>
-  </g>
-  <line x1="14" y1="166" x2="346" y2="166" style="stroke:var(--text);stroke-width:2"/>
-  <text x="18" y="161" font-size="9" style="fill:var(--muted)">GND (közös referencia)</text>
-</svg>`;
+  var DOTS = "A pötty összekötést jelent; ahol nincs pötty, a vonalak csak keresztezik egymást.";
+  function FIG_BUS() { return fig(drawBus(), DOTS + " A címek és a 3,3 V példák. Az eszközök saját tápvezetéke nincs berajzolva."); }
+  var FIG_FET = fig(drawFet(), "N-csatornás FET, G: gate. Az Rp a szaggatott kereten, vagyis az eszközön kívül van. A FET-en átmenő szaggatott vonal: az áram útja.");
+  function FIG_BYTE() { return fig(drawByte(), "S: START, W: írás (0), A: ACK, P: STOP. Zöldes sáv: itt a slave húzza le az SDA-t. A kis számok az órajeleket számozzák. A cím példa: a 72 kettes számrendszerben 1001000.").replace("Zöldes sáv", "Színes sáv"); }
+  var FIG_CONDS = fig(drawConds(), "Színes sáv: az SCL HIGH. A döntő SDA-él mindhárom esetben ebbe a sávba esik.");
+  var FIG_STRIPS = fig(drawStrips(), "S: START, Sr: REPEATED START, P: STOP, A: ACK, N: NACK, W: írás, R: olvasás. Zárójelben a bitek száma.");
 
-  var SVG_IO = `<svg viewBox="0 0 360 170" style="width:100%;height:auto" role="img" aria-label="Egy I²C láb belső felépítése: bemeneti puffer és open-drain N-MOSFET">
-  <rect x="8" y="30" width="200" height="132" rx="8" style="fill:none;stroke:var(--border);stroke-width:1.5;stroke-dasharray:5 4"/>
-  <text x="14" y="46" font-size="10" style="fill:var(--muted)">I²C eszköz (egy láb)</text>
-  <line x1="200" y1="10" x2="350" y2="10" style="stroke:var(--warn);stroke-width:3"/>
-  <text x="300" y="24" font-size="10" style="fill:var(--text)">VDD</text>
-  <path d="M260 10 L260 18 L254 22 L266 27 L254 32 L266 37 L254 42 L260 46 L260 70" style="stroke:var(--text);stroke-width:1.8;fill:none"/>
-  <text x="270" y="38" font-size="11" font-weight="700" style="fill:var(--text)">Rp</text>
-  <line x1="208" y1="70" x2="350" y2="70" style="stroke:var(--sig1);stroke-width:3"/>
-  <rect x="203" y="65" width="10" height="10" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>
-  <text x="350" y="86" font-size="10" text-anchor="end" style="fill:var(--sig1)">SDA / SCL</text>
-  <circle cx="260" cy="70" r="3" style="fill:var(--text)"/>
-  <line x1="150" y1="70" x2="203" y2="70" style="stroke:var(--text);stroke-width:1.8"/>
-  <circle cx="150" cy="70" r="3" style="fill:var(--text)"/>
-  <path d="M150 70 L120 70" style="stroke:var(--text);stroke-width:1.8"/>
-  <path d="M120 60 L120 80 L96 70 Z" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>
-  <line x1="96" y1="70" x2="60" y2="70" style="stroke:var(--text);stroke-width:1.8"/>
-  <text x="18" y="66" font-size="10" style="fill:var(--text)">bemenet</text><text x="18" y="78" font-size="9" style="fill:var(--muted)">(Schmitt)</text>
-  <line x1="150" y1="70" x2="150" y2="100" style="stroke:var(--text);stroke-width:1.8"/>
-  <line x1="150" y1="100" x2="140" y2="100" style="stroke:var(--text);stroke-width:1.8"/>
-  <line x1="140" y1="96" x2="140" y2="134" style="stroke:var(--text);stroke-width:2.5"/>
-  <line x1="134" y1="96" x2="134" y2="134" style="stroke:var(--text);stroke-width:1.8"/>
-  <line x1="140" y1="130" x2="150" y2="130" style="stroke:var(--text);stroke-width:1.8"/>
-  <path d="M146 127 L140 130 L146 133" style="stroke:var(--text);stroke-width:1.5;fill:none"/>
-  <line x1="150" y1="130" x2="150" y2="148" style="stroke:var(--text);stroke-width:1.8"/>
-  <line x1="140" y1="148" x2="160" y2="148" style="stroke:var(--text);stroke-width:2"/><line x1="144" y1="152" x2="156" y2="152" style="stroke:var(--text);stroke-width:2"/><line x1="148" y1="156" x2="152" y2="156" style="stroke:var(--text);stroke-width:2"/>
-  <line x1="60" y1="115" x2="134" y2="115" style="stroke:var(--text);stroke-width:1.8"/>
-  <text x="18" y="112" font-size="10" style="fill:var(--text)">kimenet</text><text x="18" y="124" font-size="9" style="fill:var(--muted)">(kapu: 1 = lehúz)</text>
-  <text x="160" y="116" font-size="10" style="fill:var(--text)">N-MOSFET</text><text x="160" y="128" font-size="9" style="fill:var(--muted)">open-drain</text>
-</svg>`;
-
-  var SVG_STARTSTOP = `<svg viewBox="0 0 360 152" style="width:100%;height:auto" role="img" aria-label="START, adatbitek és STOP idődiagramja">
-  <rect x="110" y="16" width="30" height="96" style="fill:var(--good);opacity:.15"/>
-  <rect x="180" y="16" width="30" height="96" style="fill:var(--good);opacity:.15"/>
-  <rect x="75" y="16" width="35" height="96" style="fill:var(--warn);opacity:.12"/>
-  <rect x="140" y="16" width="40" height="96" style="fill:var(--warn);opacity:.12"/>
-  <rect x="210" y="16" width="40" height="96" style="fill:var(--warn);opacity:.12"/>
-  <text x="4" y="40" font-size="11" font-weight="700" style="fill:var(--sig3)">SCL</text>
-  <text x="4" y="92" font-size="11" font-weight="700" style="fill:var(--sig1)">SDA</text>
-  <path d="M28 25 L75 25 L77 50 L110 50 L112 25 L140 25 L142 50 L180 50 L182 25 L210 25 L212 50 L250 50 L252 25 L356 25" style="stroke:var(--sig3);stroke-width:2.4;fill:none"/>
-  <path d="M28 77 L55 77 L57 102 L95 102 L97 77 L165 77 L167 102 L275 102 L277 77 L356 77" style="stroke:var(--sig1);stroke-width:2.4;fill:none"/>
-  <text x="56" y="12" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--accent)">S</text>
-  <text x="125" y="12" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--text)">„1”</text>
-  <text x="195" y="12" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--text)">„0”</text>
-  <text x="276" y="12" font-size="11" font-weight="700" text-anchor="middle" style="fill:var(--accent)">P</text>
-  <circle cx="56" cy="90" r="9" style="fill:none;stroke:var(--accent);stroke-width:1.5"/>
-  <circle cx="276" cy="90" r="9" style="fill:none;stroke:var(--accent);stroke-width:1.5"/>
-  <text x="56" y="124" font-size="9" text-anchor="middle" style="fill:var(--text)">SDA↓, SCL=1</text>
-  <text x="276" y="124" font-size="9" text-anchor="middle" style="fill:var(--text)">SDA↑, SCL=1</text>
-  <text x="180" y="146" font-size="9" text-anchor="middle" style="fill:var(--muted)">zöld: SDA stabil (SCL = 1) · sárga: SDA változhat (SCL = 0)</text>
-</svg>`;
-
-  function tArrow(x1, x2, y, lab) {
-    return '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" style="stroke:var(--accent);stroke-width:1.4"/>' +
-      '<path d="M' + x1 + ' ' + y + ' l5 -3 l0 6 z M' + x2 + ' ' + y + ' l-5 -3 l0 6 z" style="fill:var(--accent)"/>' +
-      '<text x="' + (x1 + x2) / 2 + '" y="' + (y + 14) + '" font-size="10" font-weight="700" text-anchor="middle" style="fill:var(--accent)">' + lab + '</text>';
-  }
-  var SVG_TIMING = `<svg viewBox="0 0 360 154" style="width:100%;height:auto" role="img" aria-label="SDA és SCL idődiagramja: START, bájt vége ACK-kal, REPEATED START, STOP, a tHD;STA, tSU;STA, tSU;STO és tBUF időkkel">
-  <g style="stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3">
-    <line x1="44" y1="20" x2="44" y2="128"/><line x1="70" y1="34" x2="70" y2="80"/>
-    <line x1="172" y1="34" x2="172" y2="80"/><line x1="196" y1="20" x2="196" y2="128"/>
-    <line x1="272" y1="34" x2="272" y2="80"/><line x1="296" y1="20" x2="296" y2="128"/><line x1="340" y1="20" x2="340" y2="128"/>
-  </g>
-  <text x="4" y="55" font-size="11" font-weight="700" style="fill:var(--sig3)">SCL</text>
-  <text x="4" y="115" font-size="11" font-weight="700" style="fill:var(--sig1)">SDA</text>
-  <g style="stroke:var(--sig3);stroke-width:2.4;fill:none">
-    <path d="M30 40 L70 40 L72 62 L82 62"/>
-    <path d="M92 62 L100 62 L102 40 L116 40 L118 62 L134 62 L136 40 L150 40 L152 62 L170 62 L172 40 L212 40 L214 62 L224 62"/>
-    <path d="M234 62 L244 62 L246 40 L260 40 L262 62 L270 62 L272 40 L356 40"/>
-  </g>
-  <g style="stroke:var(--sig1);stroke-width:2.4;fill:none">
-    <path d="M30 100 L42 100 L44 122 L82 122"/>
-    <path d="M92 122 L94 122 L96 100 L122 100 L124 122 L158 122 L160 100 L194 100 L196 122 L224 122"/>
-    <path d="M234 122 L294 122 L296 100 L338 100 L340 122 L356 122"/>
-  </g>
-  <g style="stroke:var(--muted);stroke-width:1.2;fill:none">
-    <path d="M83 68 L87 56 M88 68 L92 56 M83 128 L87 116 M88 128 L92 116"/>
-    <path d="M225 68 L229 56 M230 68 L234 56 M225 128 L229 116 M230 128 L234 116"/>
-  </g>
-  <g font-size="11" font-weight="700" text-anchor="middle">
-    <text x="44" y="14" style="fill:var(--accent)">S</text>
-    <text x="109" y="30" style="fill:var(--text)">R/W</text>
-    <text x="143" y="30" style="fill:var(--text)">A</text>
-    <text x="196" y="14" style="fill:var(--accent)">Sr</text>
-    <text x="253" y="30" style="fill:var(--text)">A</text>
-    <text x="296" y="14" style="fill:var(--accent)">P</text>
-    <text x="340" y="14" style="fill:var(--accent)">S</text>
-  </g>
-  ${tArrow(44, 70, 76, "tHD;STA")}
-  ${tArrow(172, 196, 76, "tSU;STA")}
-  ${tArrow(272, 296, 76, "tSU;STO")}
-  <line x1="296" y1="136" x2="340" y2="136" style="stroke:var(--accent);stroke-width:1.4"/>
-  <path d="M296 136 l5 -3 l0 6 z M340 136 l-5 -3 l0 6 z" style="fill:var(--accent)"/>
-  <text x="318" y="150" font-size="10" font-weight="700" text-anchor="middle" style="fill:var(--accent)">tBUF</text>
-  <text x="4" y="150" font-size="10" style="fill:var(--muted)">S/Sr/P: START/ism. START/STOP · A: ACK · //: kihagyott bitek</text>
-</svg>`;
-
-  var SVG_ACK = `<svg viewBox="0 0 360 160" style="width:100%;height:auto" role="img" aria-label="ACK a 9. órajelnél: adó elenged, vevő lehúz">
-  <rect x="210" y="4" width="70" height="152" style="fill:var(--accent);opacity:.1"/>
-  <g font-size="10" font-weight="700">
-    <text x="2" y="30" style="fill:var(--sig3)">SCL</text>
-    <text x="2" y="66" style="fill:var(--sig1)">SDA adó</text>
-    <text x="2" y="101" style="fill:var(--sig2)">SDA vevő</text>
-    <text x="2" y="136" style="fill:var(--text)">SDA busz</text>
-  </g>
-  <g font-size="9" text-anchor="middle" style="fill:var(--muted)">
-    <text x="105" y="12">7. órajel (D1)</text><text x="175" y="12">8. (D0)</text><text x="245" y="12" style="fill:var(--accent)">9. órajel: ACK</text><text x="315" y="12">következő</text>
-  </g>
-  <path d="M70 36 L91 36 L91 20 L122 20 L122 36 L161 36 L161 20 L192 20 L192 36 L231 36 L231 20 L262 20 L262 36 L301 36 L301 20 L332 20 L332 36 L350 36" style="stroke:var(--sig3);stroke-width:2;fill:none"/>
-  <path d="M70 56 L142 56 L142 74 L212 74 L212 56" style="stroke:var(--sig1);stroke-width:2.2;fill:none"/>
-  <path d="M212 56 L282 56" style="stroke:var(--muted);stroke-width:2;fill:none;stroke-dasharray:4 3"/>
-  <path d="M282 56 L350 56" style="stroke:var(--sig1);stroke-width:2.2;fill:none"/>
-  <path d="M70 91 L212 91" style="stroke:var(--muted);stroke-width:2;fill:none;stroke-dasharray:4 3"/>
-  <path d="M212 91 L212 109 L282 109 L282 91" style="stroke:var(--sig2);stroke-width:2.2;fill:none"/>
-  <path d="M282 91 L350 91" style="stroke:var(--muted);stroke-width:2;fill:none;stroke-dasharray:4 3"/>
-  <path d="M70 126 L142 126 L142 144 L282 144 L282 126 L350 126" style="stroke:var(--text);stroke-width:2.6;fill:none"/>
-  <g font-size="9" style="fill:var(--text)">
-    <text x="105" y="52" text-anchor="middle">1</text><text x="175" y="70" text-anchor="middle">0</text><text x="247" y="52" text-anchor="middle" style="fill:var(--muted)">elenged</text>
-    <text x="140" y="87" text-anchor="middle" style="fill:var(--muted)">elenged</text><text x="247" y="105" text-anchor="middle" style="fill:var(--sig2)">lehúz</text>
-    <text x="247" y="140" text-anchor="middle" style="fill:var(--good)" font-weight="700">ACK = 0</text>
-  </g>
-</svg>`;
-
-  var FRAME_WRITE = frameSvg([[["S", "m", 24], ["0x48+W", "m", 60], ["A", "s", 22], ["reg 0x01", "m", 60], ["A", "s", 22], ["adat 0x60", "m", 64], ["A", "s", 22], ["P", "m", 24]]], "Regiszter írása");
-  var FRAME_READ = frameSvg([[["S", "m", 24], ["0x48+R", "m", 60], ["A", "s", 22], ["adat 1", "s", 56], ["A", "m", 22], ["adat 2", "s", 56], ["N", "m", 22], ["P", "m", 24]]], "Közvetlen olvasás");
-  var FRAME_REGREAD = frameSvg([
-    [["S", "m", 24], ["0x48+W", "m", 60], ["A", "s", 22], ["reg 0x00", "m", 60], ["A", "s", 22], ["Sr", "m", 26]],
-    [["0x48+R", "m", 60], ["A", "s", 22], ["MSB", "s", 46], ["A", "m", 22], ["LSB", "s", 46], ["N", "m", 22], ["P", "m", 24]]
-  ], "Regiszter olvasása REPEATED START-tal");
-
-  /* ------------------------------------------------------------------ *
-   *  A modul
-   * ------------------------------------------------------------------ */
+  // ---------------------------------------------------------------- module
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["08"] = {
     id: "08",
     sections: [
+      // ============================== ALAP
       {
-        id: "felepites",
-        title: "Az I²C busz felépítése és működési elve",
-        html: `<p>Az <strong>I²C</strong> (Inter-Integrated Circuit, „I-négyzet-C”) a Philips (ma NXP) által 1982-ben bevezetett <strong>kétvezetékes, szinkron, soros, félduplex</strong> busz. Eredeti célja az volt, hogy egy nyáklapon belül a vezérlő IC-t (ma tipikusan mikrovezérlőt) kevés vezetékkel kösse össze a periféria-IC-kkel: szenzorokkal, EEPROM-mal, valós idejű órával (RTC), AD/DA-átalakítóval, kijelzővezérlővel, port-bővítővel. Az újabb szóhasználat a master/slave helyett a <em>controller</em> (vezérlő) és <em>target</em> (cél) elnevezést használja; a tétel a hagyományos neveket használja.</p>
-<h4>Fő jellemzők</h4>
-<ul>
-<li><strong>Két jelvezeték</strong>: SDA (soros adat, serial data) és SCL (soros órajel, serial clock), plusz a közös föld (GND).</li>
-<li><strong>Szinkron</strong>: az órajel külön vezetéken megy, ezért – az UART-tal ellentétben – nem kell előre egyeztetett adatsebesség. Az SCL-frekvencia alsó határa 0 Hz, vagyis az órajel tetszőlegesen lassú lehet, akár meg is állhat.</li>
-<li><strong>Félduplex, kétirányú</strong>: az SDA-n mindkét irányba mehet adat, de egyszerre csak egy irányba.</li>
-<li><strong>Bájtorientált</strong>: 8 bites bájtok mennek, a legnagyobb helyiértékű bit (MSB) elöl, és minden bájtot egy nyugtázó bit (ACK/NACK) követ.</li>
-<li><strong>Szoftveres címzés</strong>: minden slave-nek egyedi címe van, nincs külön eszközkiválasztó vezeték (chip select), mint az SPI-nál.</li>
-<li><strong>Több master</strong> is lehet a buszon: ütközésdetektálással és arbitrációval.</li>
-<li><strong>Open-drain kimenetek + felhúzó ellenállások</strong>: a vonalakat bárki lehúzhatja, magasra senki sem hajtja (wired-AND, lásd lent).</li>
-</ul>
-<h4>Működési elv egy mondatban</h4>
-<p>Szabad buszon (SDA = SCL = 1) a master <strong>START</strong> feltétellel lefoglalja a buszt, kiküldi a 7 bites slave-címet és az irányt jelző <strong>R/W</strong> bitet, a megcímzett slave <strong>ACK</strong>-kal jelentkezik, majd bájtonként folyik az adat (minden bájt után nyugtázással), végül a master <strong>STOP</strong> feltétellel (vagy REPEATED START-tal) zárja az átvitelt. Az órajelet végig a master adja.</p>
-<figure>${SVG_IO}<figcaption>Minden eszköz minden buszvonalhoz ugyanígy kapcsolódik: egy bemeneti pufferrel olvassa a vonalat, és egy open-drain N-csatornás MOSFET-tel le tudja húzni. Magas szintet csak a közös felhúzó ellenállás (Rp) ad.</figcaption></figure>`,
-        keyPoints: [
-          "I²C: kétvezetékes (SDA + SCL, közös GND), szinkron, soros, félduplex, bájtorientált busz (Philips/NXP).",
-          "Minden bájt 8 bit MSB-vel elöl + 1 ACK/NACK bit; az órajelet a master adja.",
-          "Címzés szoftveresen, a START utáni első bájtban – nincs chip select vezeték.",
-          "Open-drain kimenetek + felhúzók → wired-AND vonalak."
-        ]
+        id: "felepites", level: "alap", title: "Mire való az I²C, és hogyan épül fel?", src: "C1, C5; G3 P28",
+        html: "<p>Egy készülékben a mikrovezérlő (a készülék kis számítógépe) sok apró áramkörrel beszélget: hőmérővel, memóriával, kijelzővel. Az <strong>I²C</strong> (Inter IC) ehhez <strong>mindössze két jelvezetéket</strong> használ, akkor is, ha sok az eszköz. Az ilyen közös vezetéket, amelyre több eszköz csatlakozik, <strong>busznak</strong> hívjuk.</p>" +
+          "<h3>Hasonlat: csapat adóvevővel</h3><p>Egy csapat adóvevőn (walkie-talkie) beszél, közös csatornán. Mindenki hallja a beszédet, de egyszerre csak egy ember beszélhet. A vezető szám szerint szólít meg valakit. A megszólított visszaszól: „itt vagyok”. Jön az üzenet, végül a vezető lezárja: „vége”.</p>" +
+          "<h3>A két vezeték</h3><ul><li><strong>SDA</strong> (Serial Data): ezen mennek a bitek (0-k és 1-ek), egymás után.</li><li><strong>SCL</strong> (Serial Clock): az <strong>órajel</strong>. Az ütemet adja: megmutatja, mikor kell a következő bitet olvasni.</li></ul>" +
+          "<p>A két jelvezeték mellett közös <strong>GND</strong> (föld) is kell, ehhez mérik a feszültséget.</p>" +
+          "<h3>Master és slave</h3><ul><li>A <strong>master</strong> (irányító) indít minden átvitelt, és ő adja az órajelet. Ez rendszerint a mikrovezérlő.</li><li>A <strong>slave</strong> (alárendelt) magától nem kezdeményez. Akkor válaszol, ha a master megszólítja.</li><li>Minden slave-nek <strong>saját címe</strong> van. A master ezzel választ közülük, ez az <strong>eszközcímzés</strong>. Külön kiválasztó vezeték nem kell.</li></ul><p>A hasonlatban a vezető a master, a csapattagok a slave-ek, a szám a cím. Az I²C lassabb a párhuzamos átvitelnél (ott minden bitnek külön vezetéke van), de a kevés vezeték miatt olcsóbb.</p>" +
+          FIG_BUS() + "<p>Az elrendezés neve <strong>busztopológia</strong>: minden eszköz ugyanarra a két vonalra csatlakozik. A két ellenállás szerepe a következő részben derül ki.</p>",
+        keyPoints: ["I²C: sok eszköz két közös jelvezetéken, SDA (adat) és SCL (órajel).", "A master indít és adja az órajelet, a slave csak megszólítva válaszol.", "Minden slave-nek saját címe van.", "Busztopológia: mindenki ugyanarra a két vonalra csatlakozik."]
       },
       {
-        id: "master-slave",
-        title: "Master–slave kommunikáció, adó és vevő szerepek",
-        html: `<p>Az I²C-n minden átvitelt egy <strong>master</strong> (újabb nevén <em>controller</em>) vezérel:</p>
-<ul>
-<li>ő kezdeményezi az átvitelt (<strong>START</strong>), ő generálja az <strong>SCL</strong> órajelet – az ACK-bitek órajelét is –, ő címzi meg a slave-et, és ő zárja le az átvitelt (<strong>STOP</strong>);</li>
-<li>a <strong>slave</strong> (<em>target</em>) csak akkor szólal meg, ha megcímezték; órajelet nem generál, legfeljebb az SCL alacsonyan tartásával lassíthatja a mastert (órajelnyújtás).</li>
-</ul>
-<p>A <strong>master/slave</strong> szerep (ki vezérel) független az <strong>adó/vevő</strong> (transmitter/receiver) szereptől (ki küld adatot). Az R/W bit dönti el az irányt, így négy kombináció van:</p>
-<table>
-<tr><th>Művelet</th><th>Master</th><th>Slave</th></tr>
-<tr><td>írás (R/W = 0)</td><td>master-adó</td><td>slave-vevő</td></tr>
-<tr><td>olvasás (R/W = 1)</td><td>master-vevő</td><td>slave-adó</td></tr>
-</table>
-<p>Az ACK-ot mindig az adott bájt <strong>vevője</strong> adja: írásnál a slave, olvasásnál (az adatbájtokra) a master. A címbájtot viszont mindig a slave nyugtázza, mert azt mindig a master küldi.</p>
-<p>A szerepek nem állandóak: egy eszköz (pl. egy mikrovezérlő) lehet egyik átvitelben master, a másikban megcímzett slave – ez a multi-master működés alapja. A master szerep csak a START-tól a STOP-ig tart.</p>
-<p><em>Összevetés (röviden):</em> az SPI-hoz képest az I²C kevesebb vezetéket igényel (eszközszámtól függetlenül 2), és van beépített nyugtázás, de félduplex és jóval lassabb; az UART-tal szemben buszrendszer (sok eszköz, címzés) és szinkron.</p>`,
-        keyPoints: [
-          "Master: START, SCL-órajel (a 9. ACK-órajel is), címzés, STOP. Slave: csak megcímezve válaszol.",
-          "Master/slave ≠ adó/vevő: olvasásnál a slave az adó, a master a vevő.",
-          "ACK-ot mindig a vevő ad; a címbájtot mindig a slave nyugtázza.",
-          "Újabb terminológia: controller/target (vezérlő/cél)."
-        ]
+        id: "kozos-vonal", level: "alap", title: "Hogyan osztozik mindenki egy vezetéken?", src: "C3; G3 P27",
+        html: "<p>A vezetéken két szint lehet: <strong>LOW</strong> (alacsony, 0) és <strong>HIGH</strong> (magas, 1). Ha az egyik eszköz a tápra (a tápfeszültségre, itt +3,3 V), a másik a földre kapcsolná ugyanazt a vezetéket, <strong>rövidzár</strong> lenne: az áram akadály nélkül folyna a táptól a földig. Az I²C ezt egyszerű szabállyal kerüli el:</p>" +
+          "<ul><li>LOW szintre <strong>bárki lehúzhatja</strong> a vonalat;</li><li>HIGH szintre <strong>senki sem hajtja</strong>, vagyis senki sem kapcsolja a tápra, csak elengedi;</li><li>az elengedett vonalat egy <strong>felhúzó ellenállás</strong> (pull-up) viszi HIGH szintre.</li></ul>" +
+          "<h3>Hasonlat: rugóra akasztott rúd</h3><p>A rudat egy rugó tartja fent. Bárki lehúzhatja. Ha mindenki elengedi, a rugó visszahúzza. A rugó a felhúzó ellenállás.</p>" +
+          "<p>Az olyan kimenet neve, amely csak lehúzni és elengedni tud: <strong>open-drain</strong> (nyitott drain) kimenet. A <em>drain</em> a kimeneti tranzisztor egyik lába, a tranzisztor pedig egy elektronikus kapcsoló. Az SDA és az SCL is így működik.</p><p>Kapcsolgasd az eszközöket, és figyeld a vonalat:</p>",
+        widget: lineWidget,
+        keyPoints: ["Lehúzni bárki tud, HIGH-ra senki sem hajt.", "A HIGH szintet a felhúzó ellenállás adja, ha mindenki elengedte a vonalat.", "Egyetlen lehúzó eszköz elég a LOW szinthez.", "Az ilyen kimenet neve open-drain."]
       },
       {
-        id: "sda-scl-topologia",
-        title: "Az SDA és SCL vezeték szerepe, busztopológia",
-        html: `<ul>
-<li><strong>SDA (serial data)</strong> – kétirányú adatvonal. Mindig az aktuális adó hajtja (lehúzással), a 9. órajelnél pedig a vevő húzza le nyugtázásként.</li>
-<li><strong>SCL (serial clock)</strong> – órajel. A master generálja, de ez is open-drain vonal: a slave lent tarthatja (órajelnyújtás), több master pedig wired-AND módon szinkronizálja rajta az órajelét.</li>
-<li><strong>Adatérvényesség</strong>: SDA csak SCL alacsony szakaszában változhat; SCL magas alatt stabilnak kell lennie (ekkor mintavételez a vevő). Az SCL magas alatti SDA-változás kivétel: ez a START és a STOP.</li>
-</ul>
-<h4>Busztopológia</h4>
-<p>Osztott (multi-drop) busz: minden eszköz párhuzamosan ugyanarra a két vonalra csatlakozik, vonalanként egy közös felhúzó ellenállással a tápfeszültségre. Nincs lezáró ellenállás (szemben a CAN-nel), és nincs pont-pont kapcsolat. Szabad buszon mindkét vonal magas. A jelek <strong>földhöz képest</strong> értelmezettek (nem differenciálisak), ezért a busz zavarérzékeny – ez is a rövid távolság egyik oka.</p>
-<figure>${SVG_TOPO}<figcaption>Tipikus I²C busz: egy MCU (master) és több slave ugyanazon az SDA és SCL vonalon, vonalanként egy Rp felhúzóval (a címek példák).</figcaption></figure>
-<p>A buszra köthető eszközök számát két dolog korlátozza: a <strong>címtér</strong> (7 bites címzésnél 112 kiosztható cím) és a <strong>buszkapacitás</strong> (Standard- és Fast-módban legfeljebb 400 pF vonalanként; egy I²C-láb bemeneti kapacitása legfeljebb 10 pF).</p>`,
-        keyPoints: [
-          "SDA: kétirányú adat; SCL: master órajele, de slave lent tarthatja.",
-          "SDA csak SCL = 0 alatt változhat; SCL = 1 alatti változás = START/STOP.",
-          "Multi-drop busz, vonalanként egy felhúzó, nincs lezárás; szabad busz: mindkét vonal magas.",
-          "Eszközszám-korlát: címtér (112) és buszkapacitás (400 pF Sm/Fm)."
-        ]
+        id: "beszelgetes", level: "alap", title: "Egy átvitel, mint egy beszélgetés", src: "C1, C4, C5; G6",
+        html: "<p>Minden átvitel ugyanazt a sorrendet követi:</p>" +
+          table(["Lépés", "Jelentése", "Ki adja?"], [
+            ["<strong>START</strong>", "„Figyelem, kezdem!”", "master"],
+            ["<strong>cím</strong> és irány", "„A 72-es, írok neked.”", "master"],
+            ["<strong>ACK</strong>", "„Itt vagyok.”", "a megszólí~tott slave"],
+            ["<strong>adat</strong>, 8 bit", "az üzenet", "aki éppen küld"],
+            ["<strong>ACK</strong>", "„Megkaptam.”", "aki éppen fogad"],
+            ["<strong>STOP</strong>", "„Vége, szabad a vonal.”", "master"]
+          ]) +
+          "<p>Nyolc bit neve: egy <strong>bájt</strong>. Minden bájt után a fogadó fél <strong>válaszol</strong>:</p>" +
+          "<ul><li><strong>ACK</strong> (nyugta, vagyis megkapta): a fogadó LOW szintre húzza az SDA-t.</li><li><strong>NACK</strong> (nincs nyugta): az SDA HIGH marad. Például mert nincs ilyen című eszköz.</li></ul>" +
+          "<p>Ha a master a STOP helyett rögtön új START-ot ad, az a <strong>REPEATED START</strong> (ismételt START). Így új üzenetet kezd, de a busz közben nála marad.</p>" +
+          "<p>Az <strong>idődiagram</strong> azt mutatja, hogyan változik a két vonal szintje az időben, balról jobbra. Ez itt a megszólítás és a nyugta:</p>" + FIG_BYTE(),
+        keyPoints: ["Sorrend: START, cím, ACK, adat, ACK, STOP.", "Minden bájt után a fogadó válaszol: ACK (nyugta) = LOW, NACK (nincs nyugta) = HIGH.", "REPEATED START: új START, STOP nélkül."]
       },
       {
-        id: "open-drain",
-        title: "Open-drain kimenetek és felhúzó ellenállások (kapcsolási vázlat)",
-        html: `<p>Az I²C-eszközök SDA- és SCL-kimenete <strong>open-drain</strong> (nyitott nyelőjű; bipoláris megfelelője az open-collector): a lábon csak egy N-csatornás MOSFET van a föld felé, a tápfeszültség felé nincs tranzisztor.</p>
-<ul>
-<li><strong>Logikai 0</strong>: a tranzisztor vezet, a vonalat a föld közelébe húzza (Sm/Fm-ben VOL ≤ 0,4 V 3 mA nyelőáramnál, ha VDD &gt; 2 V).</li>
-<li><strong>Logikai 1</strong>: a tranzisztor zárva, a láb nagyimpedanciás (nem hajtja a vonalat; a felhúzó ellenállás viszi magasra). A magas szintet a külső <strong>felhúzó ellenállás</strong> (pull-up, Rp) adja a VDD felé.</li>
-</ul>
-<h4>Wired-AND (huzalozott ÉS)</h4>
-<p>Mivel bárki lehúzhatja, de senki sem hajtja fel a vonalat, a vonal szintje az összes kimenet logikai ÉS kapcsolata: <strong>a vonal csak akkor 1, ha mindenki elengedte; ha legalább egy eszköz lehúzza, 0</strong>. A 0 tehát „domináns”, az 1 „recesszív”. Push-pull kimenetekkel ugyanez rövidzárat okozna (az egyik eszköz VDD-re, a másik GND-re hajtana), open-drainnel viszont csak az Rp-n folyik korlátozott áram (≈ VDD/Rp).</p>
-<p>Erre az egy tulajdonságra épül az I²C szinte minden „trükkje”: a vevő lehúzással nyugtáz (ACK), a slave lent tarthatja az SCL-t (<strong>órajelnyújtás</strong>), a masterek órajelei szinkronizálódnak, és működik a <strong>buszarbitráció</strong>.</p>
-<h4>A felhúzás ára: lassú felfutó él</h4>
-<p>A lefutó élt a tranzisztor aktívan, gyorsan állítja elő. A felfutó él passzív: a busz teljes kapacitását (Cb: vezetékek, nyák, lábak) az Rp-n keresztül kell feltölteni, ezért exponenciális, időállandója τ = Rp·Cb. A felfutási időt (tr) a 0,3·VDD és 0,7·VDD szint között mérik (ezek a VIL és VIH bemeneti küszöbök); ebből <strong>tr = Rp·Cb·ln(0,7/0,3) ≈ 0,8473·Rp·Cb</strong>.</p>
-<p>A magas szintet a felhúzó feszültsége adja. Eltérő tápfeszültségű eszközök (pl. 3,3 V és 5 V) összekötéséhez szintillesztő kell (pl. kétirányú MOSFET-es, lásd a 9. tételt).</p>
-<p>A lenti interaktív kapcsolási vázlaton három eszköz kapcsolója van egy közös SDA-vonalon. Kapcsold be/ki a tranzisztorokat, majd az alsó részen állítsd Rp-t és Cb-t, és nézd meg, hogyan lassul a felfutó él.</p>`,
-        widget: wCircuit,
-        keyPoints: [
-          "Open-drain: csak lehúzni tud (0 = vezet), 1 = nagyimpedancia; a magas szintet Rp adja.",
-          "Wired-AND: a vonal akkor 1, ha mindenki elenged; egy lehúzó elég a 0-hoz – nincs rövidzár.",
-          "Erre épül az ACK, az órajelnyújtás, az órajel-szinkronizáció és az arbitráció.",
-          "Felfutó él passzív: tr (30 % → 70 %) ≈ 0,8473·Rp·Cb; a lefutó él aktív, gyors."
-        ]
+        id: "tobb-master-alap", level: "alap", title: "Több master, várakozás, korlátok", src: "C1, C6; G3 P24, P26, P28",
+        html: "<h3>Két master egyszerre: buszarbitráció</h3><p>Egy buszon több master is lehet. Ha a busz foglalt, a másik megvárja a végét. De mi van, ha ketten pontosan egyszerre kezdenek? Mindkettő figyeli az SDA-t. Aki elengedte (1-et akar), de LOW szintet (0-t) lát, tudja, hogy más is ad. Ő abbahagyja, a másik zavartalanul folytatja. Ennek neve <strong>buszarbitráció</strong> (döntés a busz használatáról).</p>" +
+          fig(drawTwo(), "A 0 legyőzi az 1-et, mert egyetlen lehúzó eszköz is elég.") +
+          "<h3>Lassú slave: órajelnyújtás</h3><p>Ha a slave-nek idő kell, LOW szinten tartja az SCL-t. Ilyenkor a master vár. Ez az <strong>órajelnyújtás</strong>.</p>" +
+          "<h3>Fizikai korlátok</h3><p>Az elengedett vonal nem ugrik azonnal HIGH-ra. Hasonlat: a vonal olyan, mint egy vödör, a felhúzó ellenállás pedig a vékony cső, amelyen át megtelik. A vonal akkor számít HIGH-nak, amikor a vödör már nagyrészt, körülbelül 70 %-ig megtelt. Minél hosszabb a vezeték és minél több az eszköz, annál nagyobb a vödör. A „vödör mérete” a vonal <strong>kapacitása</strong> (töltéstároló képessége). Ezért az I²C csak <strong>rövid távolságra való, és a sebessége korlátozott</strong>: jellemzően néhányszor tíz centiméter, alapesetben 100 vagy 400 kbit/s, azaz másodpercenként 100 000 vagy 400 000 bit.</p>",
+        keyPoints: ["Buszarbitráció: aki 1-et küld, de 0-t lát, abbahagyja.", "Órajelnyújtás: a slave LOW-n tartja az SCL-t, a master vár.", "Hosszabb vezeték, több eszköz: nagyobb kapacitás, lassabb busz."]
+      },
+
+      // ============================== HALADO
+      {
+        id: "sda-scl-topologia", level: "halado", title: "Busztopológia, adó és vevő szerep", src: "C1; G3 P22; H5, H45",
+        html: "<p>Az I²C <strong>szinkron, soros, félduplex busz</strong>:</p><ul><li><strong>szinkron:</strong> külön vezetéken közös órajel jár;</li><li><strong>soros:</strong> a bitek egymás után mennek;</li><li><strong>félduplex:</strong> mindkét irányba mehet adat, de egyszerre csak az egyikbe.</li></ul>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy az I²C full-duplex, tehát egyszerre küld és fogad. Valójában félduplex: egyetlen adatvonala van, az SDA.</p>" +
+          "<h3>A topológia</h3><ul><li>Minden eszköz SDA lába ugyanarra az SDA vonalra, SCL lába ugyanarra az SCL vonalra csatlakozik.</li><li>Mindkét vonalon van felhúzó ellenállás.</li><li>Új eszközhöz nem kell új jelvezeték, csak szabad cím. Az eszközök számát a címek és a busz kapacitása korlátozza.</li></ul>" +
+          "<h3>Master–slave és adó–vevő: két külön szerep</h3><p>A master az, aki <strong>irányít</strong>. Az adó az, aki éppen <strong>az adatbiteket küldi</strong>. A vevő az, aki éppen fogadja őket (eddig: fogadó).</p>" +
+          table(["Művelet", "Adó", "Vevő", "Órajel"], [["<strong>Írás</strong>", "master", "slave", "master"], ["<strong>Olvasás</strong> (a cím után)", "slave", "master", "master"]]) +
+          "<p>A címet mindig a master küldi. Egy mikrovezérlő lehet egyszer master, másszor slave.</p><p><strong>Gyakori tévedés</strong>, hogy egy memória master is lehet. Valójában mindig slave: íráskor vevő, olvasáskor adó, de nem kezdeményez, és nem ad órajelet.</p>",
+        keyPoints: ["Szinkron, soros, félduplex busz.", "Írás: a master az adó. Olvasás: a cím után a slave az adó.", "Az órajel mindig a masteré.", "A memória mindig slave."]
       },
       {
-        id: "start-stop",
-        title: "START, STOP, REPEATED START és az adatérvényesség",
-        html: `<ul>
-<li><strong>Szabad busz</strong>: SDA = SCL = 1.</li>
-<li><strong>START (S)</strong>: SDA magasból alacsonyba vált, <em>miközben SCL magas</em>. Ezután a busz foglalt.</li>
-<li><strong>STOP (P)</strong>: SDA alacsonyból magasba vált, <em>miközben SCL magas</em>. A busz a STOP után egy bizonyos idővel (tBUF) ismét szabad.</li>
-<li><strong>REPEATED START (Sr)</strong>: START, amelyet nem előz meg STOP. Funkcionálisan azonos a STARTtal, de a busz végig foglalt marad. Arra való, hogy a master a busz elengedése nélkül irányt váltson (írás → olvasás) vagy másik slave-et címezzen; multi-master rendszerben közben más master nem foglalhatja le a buszt.</li>
-<li>START és STOP feltételt <strong>mindig a master</strong> generál.</li>
-</ul>
-<h4>Adatérvényesség</h4>
-<p>Minden adatbithez egy SCL-impulzus tartozik. SDA szintjének <strong>SCL magas szakaszában stabilnak</strong> kell lennie, és csak SCL alacsony szakaszában változhat. Mivel adatátvitel közben SDA soha nem vált SCL magas alatt, egy ilyen változás egyértelműen START vagy STOP – ezért nem keverhetők össze az adattal, és a slave-ek hardvere könnyen felismeri őket.</p>
-<figure>${SVG_STARTSTOP}<figcaption>START, egy „1” és egy „0” adatbit, majd STOP. Zöld: SCL magas, SDA-nak stabilnak kell lennie. Sárga: SCL alacsony, SDA itt válthat.</figcaption></figure>
-<h4>Néhány időzítési minimum</h4>
-<table>
-<tr><th>Paraméter</th><th>Sm</th><th>Fm</th><th>Fm+</th></tr>
-<tr><td>fSCL</td><td>0–100 kHz</td><td>0–400 kHz</td><td>0–1000 kHz</td></tr>
-<tr><td>tHD;STA (START tartása)</td><td>4,0 µs</td><td>0,6 µs</td><td>0,26 µs</td></tr>
-<tr><td>tLOW (SCL alacsony)</td><td>4,7 µs</td><td>1,3 µs</td><td>0,5 µs</td></tr>
-<tr><td>tHIGH (SCL magas)</td><td>4,0 µs</td><td>0,6 µs</td><td>0,26 µs</td></tr>
-<tr><td>tSU;STA (Sr előkészítése)</td><td>4,7 µs</td><td>0,6 µs</td><td>0,26 µs</td></tr>
-<tr><td>tSU;DAT (adat előkészítése)</td><td>250 ns</td><td>100 ns</td><td>50 ns</td></tr>
-<tr><td>tSU;STO (STOP előkészítése)</td><td>4,0 µs</td><td>0,6 µs</td><td>0,26 µs</td></tr>
-<tr><td>tBUF (STOP és START között)</td><td>4,7 µs</td><td>1,3 µs</td><td>0,5 µs</td></tr>
-</table>
-<figure>${SVG_TIMING}<figcaption>START (S), egy bájt vége ACK-kal (A), REPEATED START (Sr) és STOP (P) a fő időzítési paraméterekkel. Minimumértékek, Sm / Fm: tHD;STA 4,0 / 0,6 µs · tSU;STA 4,7 / 0,6 µs · tSU;STO 4,0 / 0,6 µs · tBUF 4,7 / 1,3 µs. A tHD;STA a START (és Sr) SDA-lefutásától az SCL első lefutásáig, a tSU;STA az SCL felfutásától az Sr SDA-lefutásáig, a tSU;STO az SCL felfutásától a STOP SDA-felfutásáig, a tBUF a STOP-tól a következő STARTig tart.</figcaption></figure>
-<p>Mind minimumérték. Az adattartási idő (tHD;DAT) minimuma I²C-eszközöknél 0 ns. A lépésenkénti idődiagramot lásd a „Tipikus írási és olvasási tranzakciók” résznél.</p>`,
-        keyPoints: [
-          "START: SDA ↓ miközben SCL = 1; STOP: SDA ↑ miközben SCL = 1 – mindig a master adja.",
-          "Repeated START: STOP nélküli START, a busz foglalt marad (irányváltás, másik slave).",
-          "Adat: SDA csak SCL = 0 alatt változik, SCL = 1 alatt stabil.",
-          "STOP után tBUF (Sm: 4,7 µs) múlva szabad a busz."
-        ]
+        id: "open-drain", level: "halado", title: "Open-drain kimenet és felhúzó ellenállás kapcsolása", src: "C3; G3 P27, G4 P31; H7",
+        html: "<p>A kimenet egy <strong>N-csatornás FET</strong>. Ez elektronikus kapcsoló három lábbal:</p><ul><li><strong>gate</strong>: ezt vezérli az eszköz belső jele;</li><li><strong>source</strong>: a földre van kötve;</li><li><strong>drain</strong>: az SDA vagy az SCL vonalra van kötve.</li></ul>" + FIG_FET +
+          "<ul><li><strong>gate HIGH:</strong> a FET vezet, a vonal a földre kapcsolódik, tehát LOW. Az áramot a felhúzó ellenállás korlátozza.</li><li><strong>gate LOW:</strong> a FET zár, vagyis nem vezet. Ha a többi eszköz is zár, a felhúzó ellenállás a tápra húzza a vonalat, tehát HIGH.</li></ul>" +
+          "<p>A felhúzó az eszközökön <strong>kívül</strong> van, vonalanként egy. Tipikus értéke <strong>4,7 kΩ</strong>, a pontos érték a rendszertől függ.</p>" +
+          "<h3>Huzalozott ÉS (wired-AND)</h3><p>A közös vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további eszköz elengedi. Az ÉS műveletet maga a közös vezeték adja, külön logikai áramkör nem kell hozzá. Erre épül a nyugtázás, a buszarbitráció és az órajelnyújtás is.</p>" +
+          "<p>Egy elromlott eszköz addig nem zavarja a többit, amíg elengedi a vonalakat. Ha LOW szinten tartja az SDA-t vagy az SCL-t, az egész busz megbénul.</p>",
+        keyPoints: ["FET: gate = belső jel, source = föld, drain = SDA vagy SCL.", "Gate HIGH: vezet, a vonal LOW. Gate LOW: zár, a felhúzó HIGH-ra viszi.", "Huzalozott ÉS: a vonal csak akkor 1, ha mindenki elengedte.", "Tipikus felhúzó: 4,7 kΩ."]
       },
       {
-        id: "bajt-ack",
-        title: "Bájtátvitel és ACK/NACK nyugtázás",
-        html: `<ul>
-<li>Minden SDA-ra tett bájt <strong>8 bites</strong>, a <strong>MSB megy elöl</strong>. Egy átvitelben küldhető bájtok száma nincs korlátozva.</li>
-<li>Minden bájtot egy <strong>nyugtázó bit</strong> követ, így egy bájt <strong>9 órajelet</strong> igényel; mind a 9-et a master generálja.</li>
-<li><strong>ACK</strong>: a 9. órajel előtt az adó elengedi SDA-t, a vevő lehúzza, és az órajel magas szakasza alatt stabilan alacsonyan tartja (az előkészítési és tartási időket betartva).</li>
-<li><strong>NACK</strong>: a 9. órajel alatt SDA magas marad (senki sem húzza le). Ekkor a master STOP-ot vagy REPEATED START-ot generálhat.</li>
-</ul>
-<figure>${SVG_ACK}<figcaption>A 9. órajel: az adó elengedi SDA-t (szaggatott), a vevő lehúzza → ACK. Ha a vevő sem húzná le, SDA magas maradna → NACK.</figcaption></figure>
-<h4>NACK-ot okozó helyzetek</h4>
-<ol>
-<li>Nincs a buszon az elküldött című vevő, amely nyugtázhatna.</li>
-<li>A vevő nem tud fogadni vagy adni, mert éppen valós idejű feladattal foglalkozik, és nem kész a kommunikációra.</li>
-<li>A vevő az átvitel közben olyan adatot vagy parancsot kap, amelyet nem ért.</li>
-<li>A vevő nem tud több adatbájtot fogadni.</li>
-<li>A master-vevő jelzi a slave-adónak, hogy vége az átvitelnek (az utolsó bájtot NACK-eli).</li>
-</ol>
-<p>Az 5. eset fontos: olvasásnál a master az utolsó bájtra NACK-et ad, hogy a slave-adó elengedje SDA-t. Ha ACK-ot adna, a slave a következő bájt MSB-jét tenné ki, és ha az 0, lent tartaná SDA-t – a master nem tudna STOP-ot generálni.</p>
-<p><em>Hatékonyság (egyszerűsített számítás):</em> 9 órajelből 8 hasznos bit, így 100 kHz-es SCL mellett a hasznos adatsebesség legfeljebb ≈ 100 · 8/9 ≈ 88,9 kbit/s, és ebből még le kell vonni a START, a címbájt és a STOP idejét.</p>`,
-        keyPoints: [
-          "Bájt = 8 bit, MSB elöl + 1 ACK-bit = 9 órajel, mindet a master adja.",
-          "ACK: a vevő a 9. órajel magas szakasza alatt alacsonyan tartja SDA-t; NACK: SDA magas marad.",
-          "Olvasáskor az utolsó bájtot a master NACK-eli, hogy a slave elengedje SDA-t a STOP előtt.",
-          "NACK-okok: nincs ilyen cím, foglalt, nem érti, nem fogad többet, master-vevő jelzi a végét."
-        ]
+        id: "start-stop", level: "halado", title: "Adatérvényesség, START, STOP, REPEATED START", src: "C2, C4; G6",
+        html: "<h3>Mikor válthat az adat?</h3><p>Amíg az SCL HIGH, a vevő olvas, ezért az SDA-nak <strong>stabilnak</strong> kell lennie. Az SDA csak akkor válthat, amikor az SCL <strong>LOW</strong>.</p>" + fig(drawValid(), "Két adatbit: 1, majd 0.") +
+          "<h3>A három különleges jel</h3><p>A szintváltás neve <strong>él</strong>. LOW-ról HIGH-ra: felfutó él (a jel felfut), HIGH-ról LOW-ra: lefutó él (a jel lefut).</p><p>Ha az SDA mégis az SCL HIGH szintje alatt vált, az nem adat, hanem jelzés:</p>" + FIG_CONDS +
+          "<ul><li><strong>START:</strong> az SDA HIGH-ról LOW-ra vált. A master lefoglalja a buszt.</li><li><strong>STOP:</strong> az SDA LOW-ról HIGH-ra vált. A busz felszabadul.</li><li><strong>REPEATED START</strong> (jele: Sr): új START, amely előtt nem volt STOP. A busz a masternél marad. Hozzá a master előbb az SCL LOW szintje alatt HIGH-ra engedi az SDA-t.</li></ul>" +
+          "<p>Mindhármat csak master adhatja. Próbáld ki, mit ért a busz a váltásaidból:</p>",
+        widget: condWidget,
+        keyPoints: ["SCL HIGH: az SDA stabil. SCL LOW: az SDA válthat.", "START: SCL HIGH mellett SDA lefut. STOP: SCL HIGH mellett SDA felfut.", "REPEATED START: új START STOP nélkül, a busz a masternél marad.", "Mindhármat a master adja."]
       },
       {
-        id: "cimzes",
-        title: "Eszközcímzés: 7 és 10 bites cím, R/W bit, fenntartott címek",
-        html: `<p>A START utáni első bájt a <strong>7 bites slave-cím</strong> (A6…A0, MSB elöl) és a legalsó helyiértéken az <strong>R/W bit</strong>: <strong>0 = írás</strong> (master → slave), <strong>1 = olvasás</strong> (slave → master). A START után minden slave összeveti a címet a sajátjával; csak a megcímzett nyugtáz.</p>
-<ul>
-<li>7 bit → 128 kód, ebből <strong>16 fenntartott</strong> (0000 XXX és 1111 XXX), így <strong>112</strong> kiosztható cím marad (0x08…0x77).</li>
-<li>A cím jellemzően gyártó által rögzített részből és címlábakkal (pl. A0–A2) beállítható részből áll. Példa: a 24Cxx EEPROM-ok címe 1010 A2 A1 A0, azaz 0x50…0x57 – így legfeljebb 8 azonos típusú lehet egy buszon.</li>
-<li><strong>„8 bites cím” csapda</strong>: egyes gyártók a címet egy bittel balra tolva, R/W-vel együtt adják meg. A 0x48 című eszköz „írási címe” 0x90, „olvasási címe” 0x91. Az Arduino Wire könyvtár például a 7 bites alakot (0x48) várja.</li>
-<li><strong>Címütközés</strong> (két azonos című eszköz, pl. egy DS1307 RTC és egy MPU-6050 IMU is 0x68-on van alapból): megoldás a címlábak átállítása, I²C-multiplexer/kapcsoló (pl. TCA9548A) vagy külön busz.</li>
-</ul>
-<h4>Fenntartott címek</h4>
-<p>A 0000 XXX és 1111 XXX címek fenntartottak: 0000 000 + 0 általános hívás, 0000 000 + 1 START bájt, 0000 001 CBUS, 0000 010 más buszformátum, 0000 011 jövőbeli célra, 0000 1XX Hs-módú master-kód, 1111 0XX 10 bites címzés, 1111 1XX + 1 eszközazonosító (Device ID). (Az 1111 1XX + 0 kombinációnak nincs külön megnevezése, de a cím az 1111 XXX tartomány része, így ez is fenntartott.) A teljes táblázat a lenti címbájt-építőben látható, a beállított cím sorát kiemelve.</p>
-<ul>
-<li><strong>Általános hívás</strong> (0x00 + W): minden eszközt megszólít; az a slave, amelyiknek kell az adat, nyugtáz. A második bájt jelentése pl. 0x06: reset és a cím programozható részének beírása; 0x04: csak a programozható rész beírása (reset nélkül).</li>
-<li><strong>START bájt</strong> (0000 0001): lassú, hardveres I²C nélküli mikrovezérlők számára, amelyek szoftveresen figyelik SDA-t – a hosszú alacsony szakasz miatt ritkábban kell mintavételezniük.</li>
-<li><strong>Device ID</strong>: opcionális, csak olvasható 3 bájtos azonosító (gyártó, alkatrész, revízió).</li>
-</ul>
-<h4>10 bites címzés</h4>
-<p>Ritkán használt kiterjesztés. Az első bájt <code>11110 A9 A8 R/W</code> (a fenntartott 1111 0XX előtag), a második bájt az <code>A7…A0</code>. Írás: S · 11110XX0 · A · A7…A0 · A · adat… · P. Olvasás: előbb írási irányban a teljes cím, majd Sr után csak az első bájt R/W = 1-gyel: S · 11110XX0 · A · A7…A0 · A · Sr · 11110XX1 · A · adat… · P. 7 és 10 bites eszközök ugyanazon a buszon is működhetnek.</p>`,
-        widget: wAddress,
-        keyPoints: [
-          "Első bájt = 7 bites cím (MSB elöl) + R/W (0 = írás, 1 = olvasás).",
-          "128 kódból 16 fenntartott (0000 XXX, 1111 XXX) → 112 használható cím.",
-          "0x48 cím → 0x90 írási / 0x91 olvasási bájt („8 bites cím” félreértés).",
-          "10 bites cím: 11110 A9 A8 R/W + A7…A0; olvasáshoz Sr kell."
-        ]
+        id: "cimzes", level: "halado", title: "Eszközcímzés: 7 bit és az irány", src: "C5; G3 P23; H8, H10",
+        html: "<p>A START után mindig a <strong>címbájt</strong> jön, a legnagyobb helyi értékű bittel (<strong>MSB</strong>) elöl:</p>" +
+          fig(svg(76, "Címbájt: hét címbit, R/W bit, majd a nyugta", strip(8, [["1", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["1", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["R/W", 48, "M"], ["ACK", 48, "S"]], -1, 6) + L("8,42 8,48 228,48 228,42", "var(--muted)", 1.5) + T(118, 66, "7 címbit, példa: 1001000", "") + T(254, 66, "irány", "") + T(302, 66, "slave", "")), "Teli mező: a master adja. Keretes mező: a slave adja.") +
+          "<ul><li><strong>R/W = 0:</strong> írás, a master küld adatot.</li><li><strong>R/W = 1:</strong> olvasás, a slave küld adatot.</li></ul>" +
+          "<p>A címbájtot minden slave olvassa. Csak az nyugtáz, amelyik a saját címét ismeri fel.</p>" +
+          "<h3>Hány eszköz fér el?</h3><p>Hét biten 2<sup>7</sup> = 128 cím van. Ebből 16 <strong>fenntartott</strong>, azaz különleges célra félretett:</p><ul><li>a <strong>0000</strong>-val kezdődők (0000xxx, 8 cím);</li><li>az <strong>1111</strong>-gyel kezdődők (1111xxx, 8 cím).</li></ul>" +
+          "<p>Marad 128 − 16 = <strong>112 kiosztható cím</strong>. A 0000000 cím az <strong>általános hívás</strong> (general call): csak írásra való. Létezik 10 bites címzés is.</p><p><strong>Gyakori tévedés</strong>, hogy az általános hívást minden slave nyugtázza. Valójában csak az, amelyik kezeli.</p>" +
+          "<p>Két azonos című slave <strong>ütközik</strong>, mert mindkettő válaszolna. Ezért sok eszközön néhány címbit egy-egy lábbal állítható.</p>",
+        keyPoints: ["Címbájt: 7 címbit (MSB elöl) + R/W bit; utána a slave nyugtája.", "R/W = 0: írás, R/W = 1: olvasás.", "128 − 16 fenntartott = 112 kiosztható cím.", "Egy buszon nem lehet két azonos című slave."]
       },
       {
-        id: "tranzakciok",
-        title: "Tipikus írási és olvasási tranzakciók (idődiagram)",
-        html: `<p>Három adatátviteli forma létezik: (1) a master-adó ír a slave-vevőnek, az irány nem változik; (2) a master közvetlenül az első (cím)bájt után olvas a slave-ből; (3) <strong>kombinált forma</strong>: az irány REPEATED START-tal változik. Az ábrákon a kék mezőket a master, a narancs mezőket a slave küldi (A = ACK, N = NACK).</p>
-<h4>Regiszter írása</h4>
-<figure>${FRAME_WRITE}<figcaption>Írás egy 0x48 című eszköz 0x01-es regiszterébe: az első adatbájt a regisztercím (mutató), a következő az érték. Minden bájtot a slave nyugtáz.</figcaption></figure>
-<h4>Közvetlen olvasás</h4>
-<figure>${FRAME_READ}<figcaption>Olvasás az aktuális regisztermutatótól: a címbájtot a slave nyugtázza, az adatbájtokat a master; az utolsót NACK-eli.</figcaption></figure>
-<h4>Regiszter olvasása REPEATED START-tal (kombinált forma)</h4>
-<figure>${FRAME_REGREAD}<figcaption>Előbb írási irányban beállítjuk a regisztermutatót (0x00), majd Sr után olvasási irányban kiolvassuk a két bájtot. Az utolsó bájtot a master NACK-eli, aztán STOP.</figcaption></figure>
-<p>Miért Sr és nem STOP + START? Mert így a master végig megtartja a buszt: multi-master rendszerben közben más master nem foglalhatja le, és nem módosíthatja a slave regisztermutatóját. Sok eszköz STOP + START-tal is működne, de a kombinált forma a biztos. Az, hogy a regisztermutató többbájtos olvasáskor automatikusan lép-e, <em>eszközfüggő</em> (gyakori, de nem az I²C része).</p>
-<p>Az alábbi idődiagramon összeállíthatsz egy tranzakciót (cím, irány, bájtok, a cím NACK-je), és bitenként végigléptetheted: látod a START-ot, a címbiteket, az R/W bitet, az ACK/NACK-ot, az adatbiteket és a STOP-ot, valamint azt, hogy épp ki hajtja SDA-t.</p>`,
-        widget: wTiming,
-        keyPoints: [
-          "Írás: S · cím+W · A · reg · A · adat · A · P (minden bájtot a slave nyugtáz).",
-          "Regiszter-olvasás: S · cím+W · A · reg · A · Sr · cím+R · A · adat · A … adat · N · P.",
-          "Olvasásnál az adatbájtokat a master nyugtázza, az utolsót NACK-eli.",
-          "Sr: a master megtartja a buszt irányváltáskor (multi-master biztonság)."
-        ]
+        id: "bajt-ack", level: "halado", title: "Bájtátvitel és ACK/NACK nyugtázás", src: "C5; G3 P22",
+        html: "<p>Egy bájt átvitele <strong>9 órajel</strong>: 8 adatbit (MSB elöl), majd a nyugta.</p>" +
+          "<ol><li>Az 1–8. órajel alatt az <strong>adó</strong> adja a biteket az SDA-n.</li><li>A 9. órajel előtt az adó <strong>elengedi</strong> az SDA-t.</li><li>A 9. órajel alatt a <strong>vevő</strong> válaszol: LOW szint = <strong>ACK</strong>, HIGH szint = <strong>NACK</strong>.</li></ol>" +
+          "<p>Ehhez kell az open-drain kimenet: az elengedett vonalat a másik fél gond nélkül lehúzhatja.</p>" +
+          "<h3>Ki nyugtáz?</h3><p>Mindig az, aki éppen <strong>fogad</strong>:</p>" +
+          table(["Bájt", "Adó", "Nyugtáz"], [["címbájt", "master", "a megcímzett slave"], ["írt adat", "master", "slave"], ["olvasott adat", "slave", "master"]]) +
+          "<h3>Mit jelenthet a NACK?</h3><ul><li>nincs ilyen című eszköz;</li><li>az eszköz foglalt;</li><li>a vevő nem tud több bájtot fogadni;</li><li>olvasáskor: a <strong>master nem kér többet</strong>. Az utolsó bájtra ezért NACK-ot ad. A slave így tudja, hogy el kell engednie az SDA-t, és jöhet a STOP.</li></ul><p>A NACK tehát nem mindig hiba.</p>",
+        keyPoints: ["Egy bájt 9 órajel: 8 adatbit + nyugta.", "A 9. órajel alatt a vevő LOW-ra húzza (ACK) vagy HIGH-on hagyja (NACK) az SDA-t.", "Mindig a vevő nyugtáz: olvasott adatnál a master.", "Az utolsó olvasott bájtra a master NACK-ot ad."]
       },
       {
-        id: "multi-master-arbitracio",
-        title: "Multi-master működés, órajel-szinkronizáció és buszarbitráció",
-        html: `<p>Egy master csak <strong>szabad buszon</strong> kezdhet átvitelt. Két master mégis kezdhet egyszerre: ha mindkettő szabadnak látta a buszt, és a START-jaik a minimális START-tartási időn (tHD;STA) belül esnek egybe, a buszon egyetlen érvényes START jelenik meg, és mindkettő azt hiszi, övé a busz. Ezt két mechanizmus kezeli: az órajel-szinkronizáció és az arbitráció.</p>
-<h4>Órajel-szinkronizáció (SCL, wired-AND)</h4>
-<ul>
-<li>Amint bármelyik master lehúzza SCL-t, minden master elkezdi számolni a saját alacsony idejét, és lehúzza SCL-t.</li>
-<li>SCL csak akkor fut fel, amikor az <strong>utolsó</strong> master is elengedte → a közös alacsony szakasz a <strong>leghosszabb</strong> alacsony idővel egyezik.</li>
-<li>Felfutás után mind a magas időt számolja; az <strong>első</strong>, amelyik végez, lehúzza SCL-t → a közös magas szakasz a <strong>legrövidebb</strong> magas idő.</li>
-</ul>
-<h4>Arbitráció (SDA, bitenként)</h4>
-<ul>
-<li>Az arbitráció SDA-n, bitenként, SCL magas szakaszában történik. Minden master visszaolvassa SDA-t, és összeveti azzal, amit küldött.</li>
-<li>Az a master, amely <strong>1-et (elengedést) küld, de 0-t lát</strong>, <strong>elveszíti az arbitrációt</strong>, és kikapcsolja SDA-kimenetét. A győztes semmit sem észlel – az üzenete bitre sértetlen, ezért az arbitráció <strong>nem roncsoló</strong> (nincs adatvesztés, a győztesnek nem kell ismételnie).</li>
-<li>Az első eltérő bitnél a 0 győz, ezért az első szakaszban (címbitek) az <strong>alacsonyabb cím nyer</strong>. Ha a masterek ugyanazt a slave-et címzik, az arbitráció az adatbitekkel (master-adók) vagy az ACK-bitekkel (master-vevők) folytatódik; így akár sok biten át is tarthat.</li>
-<li>A vesztes a vesztes bájt végéig még adhat órajelet, és ha szabad lesz a busz, újrapróbálkozik. Ha slave-funkciója is van, és a címzési szakaszban veszített, azonnal slave-módba kell váltania, mert lehet, hogy éppen őt címzi a győztes.</li>
-<li>A slave-ek nem vesznek részt az arbitrációban.</li>
-<li>Nem megengedett arbitráció: REPEATED START és adatbit, STOP és adatbit, illetve REPEATED START és STOP között – ezt a rendszertervezőnek kell elkerülnie.</li>
-</ul>
-<p>Az elv ugyanaz, mint a CAN-nél (domináns 0, bitenkénti, nem roncsoló arbitráció, lásd a 10. tételt). Hs-módban az arbitráció a master-kód (0000 1XXX, minden Hs-masternek egyedi) kiküldése alatt, még F/S-módban zajlik le; a master-kódot senki nem nyugtázza (NACK), utána Sr következik, és a győztes már Hs-módban folytatja.</p>
-<p>Az alábbi szimulációban két master egyszerre kezd. Léptesd bitenként: a cellák mutatják, mit hajt ki „A” és „B”, és mi lesz SDA szintje.</p>`,
-        widget: wArbitration,
-        keyPoints: [
-          "Szinkronizált SCL: alacsony = a leghosszabb alacsony, magas = a legrövidebb magas idő (wired-AND).",
-          "Arbitráció SDA-n bitenként: aki 1-et küld, de 0-t lát, veszít és elengedi a buszt.",
-          "Nem roncsoló: a győztes üzenete sértetlen; az alacsonyabb cím nyer.",
-          "Vesztes: elengedi SDA-t, a bájt végéig adhat órajelet, később újrapróbál; slave-módba csak címszakaszbeli vesztésnél kell azonnal váltania."
-        ]
+        id: "tranzakciok", level: "halado", title: "Teljes átvitel: írás és olvasás", src: "C4, C5; G3 P22; G6",
+        html: "<p>A slave belsejében az adatok gyakran számozott rekeszekben, <strong>regiszterekben</strong> vannak. Olvasáskor előbb meg kell mondani, melyik regiszter kell, és csak utána jöhet az adat. A két alapeset:</p>" + FIG_STRIPS +
+          "<h3>Miért kell a REPEATED START?</h3><p>A regisztercímet a master <strong>írja</strong>, az adatot viszont <strong>olvassa</strong>. Az irányt csak új címbájttal lehet megváltoztatni, az pedig START után jön. REPEATED START-tal a busz közben a masternél marad, így másik master nem ékelődhet közbe.</p><p>Lépkedj végig bitenként. Nézd meg azt is, mi történik, ha nincs ilyen című eszköz:</p>",
+        widget: txWidget,
+        keyPoints: ["Írás: START, cím + W, ACK, adat, ACK, STOP.", "Regiszter olvasása: START, cím + W, ACK, regisztercím, ACK, Sr, cím + R, ACK, adat, NACK, STOP.", "Irányváltáshoz új címbájt kell, ezért van REPEATED START."]
+      },
+
+      // ============================== INTENZIV
+      {
+        id: "multi-master-arbitracio", level: "intenziv", title: "Több master: a buszarbitráció bitről bitre", src: "C1; G3 P24, P25; G6; H9",
+        html: "<p>Aki később kezdene, foglaltnak látja a buszt (volt START, de STOP még nem), és vár. Döntés csak akkor kell, ha két master <strong>egyszerre</strong> ad START-ot.</p>" +
+          "<ol><li>Mindkét master kiteszi a következő bitjét, és amíg az SCL HIGH, <strong>visszaolvassa az SDA-t</strong>.</li><li>Ha azt látja, amit küldött, folytatja.</li><li>Ha <strong>1-et küldött, de 0-t lát</strong>, veszített. Elengedi az SDA-t, és abbahagyja az adást.</li><li>A STOP után újra próbálkozhat.</li></ol>" +
+          "<p>A huzalozott ÉS miatt a 0 nyer. A buszon végig a nyertes bitjei látszottak, ezért az ő üzenete <strong>sértetlen</strong>, és nem kell újrakezdenie.</p>" +
+          "<p><strong>Példa:</strong> az M1 master az 1010000, az M2 master az 1001000 című eszköznek ír. Az első két bitjük azonos (1, 0). A 3. bitnél az M1 1-et küld, az M2 0-t. A buszon 0 látszik, az M1 kiesik.</p>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy több masternél egyszerűen az nyer, aki először húzta le az SDA-t. Valójában aki később kezdene, az meg sem szólal a foglalt buszon. Egyszerre kezdésnél pedig az első eltérő bit dönt.</p>" +
+          "<p>Az SCL is huzalozott ÉS, így a két master órajele összehangolódik: a LOW szakasz addig tart, amíg a leghosszabban lehúzó el nem engedi.</p>",
+        widget: arbWidget,
+        keyPoints: ["Foglalt buszon a később érkező vár; arbitráció egyszerre kezdésnél van.", "Aki 1-et küld, de 0-t lát, veszít és abbahagyja.", "A nyertes üzenete sértetlen marad.", "Példa: 1010000 és 1001000 közül a 3. bitnél az 1010000 esik ki."]
       },
       {
-        id: "orajelnyujtas",
-        title: "Órajelnyújtás (clock stretching)",
-        html: `<p>Az SCL is open-drain, ezért egy slave a master által lehúzott SCL-t <strong>alacsonyan tarthatja</strong>. A master a saját alacsony idejének lejárta után elengedi SCL-t, de visszaolvasva azt látja, hogy a vonal még alacsony, ezért <strong>vár</strong>, amíg SCL ténylegesen fel nem fut; a magas időt csak ettől számolja. Így a lassú slave a saját tempójához igazíthatja a mastert.</p>
-<ul>
-<li><strong>Bájtszintű nyújtás</strong>: a slave gyorsan veszi a biteket, de idő kell a bájt eltárolásához vagy a következő előkészítéséhez (pl. megszakítás kiszolgálása). Ilyenkor a bájt vétele és nyugtázása után tartja lent SCL-t, és ezzel várakozásra kényszeríti a mastert.</li>
-<li><strong>Bitszintű nyújtás</strong>: korlátozott I²C-hardverű eszköz (pl. mikrovezérlő) minden bitnél meghosszabbíthatja SCL alacsony szakaszát.</li>
-<li>A nyújtás <strong>opcionális</strong>: a legtöbb slave nem használja. Ha egy slave nyújt, a masternek támogatnia kell (SCL visszaolvasása); egyes egyszerű vagy szoftveres (bit-bang) masterek ezt nem kezelik, és ilyenkor hibás lesz az átvitel.</li>
-<li>Az I²C nem korlátozza a nyújtás hosszát. Az SMBus ezzel szemben időtúllépést ír elő (tTIMEOUT: 25–35 ms), hogy egy beragadt eszköz ne foglalhassa a buszt örökre.</li>
-<li>Hs-módban a nyújtás csak bájtszinten használható; az Ultra Fast-módban (push-pull, egyirányú) nincs.</li>
-</ul>
-<p>Az órajelnyújtás és az órajel-szinkronizáció ugyanarra a mechanizmusra épül: az SCL wired-AND, aki lent tartja, az meghosszabbítja az alacsony szakaszt, és a master mindig a <em>tényleges</em> vonalszinthez igazodik. A céljuk mégis más: a szinkronizáció a multi-master működésben a masterek órajeleit hangolja össze, a nyújtásnál viszont egy slave (vagy master) szándékosan tartja lent SCL-t, hogy időt nyerjen.</p>`,
-        widget: wStretch,
-        keyPoints: [
-          "Clock stretching: a slave lent tartja SCL-t, a master visszaolvassa és vár, amíg fel nem fut.",
-          "Bájtszintű (ACK után, adatfeldolgozásra) és bitszintű (minden bit alacsony szakasza) nyújtás.",
-          "Opcionális; a masternek támogatnia kell. I²C-ben nincs időkorlát, SMBus-ban 25–35 ms.",
-          "Az SCL wired-AND tulajdonságán alapul (open-drain SCL)."
-        ]
+        id: "orajelnyujtas", level: "intenziv", title: "Órajelnyújtás", src: "C6; G3 P25",
+        html: "<p>Az órajelet a master adja, de a slave <strong>megállíthatja</strong>, ha időre van szüksége. Ilyen például egy analóg-digitális átalakító (ADC), amely a mért feszültséget éppen számmá alakítja.</p>" +
+          "<ol><li>Az SCL LOW. A slave is lehúzza, és nem engedi el.</li><li>A master elengedi az SCL-t, de az LOW marad, mert egyetlen lehúzó eszköz is elég.</li><li>A master látja, hogy az SCL nem lett HIGH, ezért <strong>vár</strong>.</li><li>A slave elkészül, elengedi az SCL-t. Az HIGH lesz, a master folytatja.</li></ol>" +
+          "<p>Ez azért lehetséges, mert az SCL is open-drain. Az ábrán a slave a 8. órajel után, a nyugta előtt kér időt. Állítsd be, mennyit:</p>",
+        widget: stretchWidget,
+        keyPoints: ["A slave LOW szinten tartja az SCL-t, amíg nincs kész.", "A master elengedte az SCL-t, de LOW-t lát, ezért vár.", "Alapja: az SCL is open-drain, huzalozott ÉS."]
       },
       {
-        id: "fizikai-korlatok",
-        title: "Fizikai korlátok: buszkapacitás, felhúzók méretezése, sebességmódok, távolság",
-        html: `<h4>Sebességmódok</h4>
-<table>
-<tr><th>Mód</th><th>Max. bitsebesség</th><th>Max. Cb</th><th>Max. tr</th></tr>
-<tr><td>Standard-mode (Sm)</td><td>100 kbit/s</td><td>400 pF</td><td>1000 ns</td></tr>
-<tr><td>Fast-mode (Fm)</td><td>400 kbit/s</td><td>400 pF</td><td>300 ns</td></tr>
-<tr><td>Fast-mode Plus (Fm+)</td><td>1 Mbit/s</td><td>550 pF</td><td>120 ns</td></tr>
-<tr><td>High-speed mode (Hs)</td><td>3,4 Mbit/s</td><td>100 pF</td><td>–</td></tr>
-<tr><td>Ultra Fast-mode (UFm)</td><td>5 Mbit/s</td><td>–</td><td>–</td></tr>
-</table>
-<ul>
-<li>Az Sm, Fm, Fm+ és Hs kétirányú; a gyorsabb módú eszközök lefelé kompatibilisek (lassabb buszon a lassabb sebességgel működnek).</li>
-<li><strong>Hs-mód</strong>: 100 pF buszterhelésnél 3,4 Mbit/s, 400 pF-nál legfeljebb 1,7 Mbit/s. Az átvitel F/S-módban indul (START, master-kód 0000 1XXX, NACK), majd Sr után vált Hs-re. A Hs-master SCLH-kimenetén a felfutást áramgenerátoros felhúzás gyorsítja.</li>
-<li><strong>UFm</strong>: egyirányú (csak írás), push-pull kimenetek, nincs slave-nyugtázás, arbitráció és órajelnyújtás – pl. LED-meghajtókhoz. Nem „gyorsabb I²C” a hagyományos értelemben.</li>
-<li>A nyelőáram (IOL) VOL = 0,4 V-nál: Sm és Fm esetén legalább 3 mA, Fm+ esetén 20 mA (Fm-ben 0,6 V-nál 6 mA is megadott). A bemeneti küszöbök: VIL = 0,3·VDD, VIH = 0,7·VDD. Fm és Fm+ bemeneteken 50 ns-os tüskeszűrés (tSP) van.</li>
-</ul>
-<h4>A felhúzó ellenállás méretezése</h4>
-<ul>
-<li><strong>Alsó korlát</strong> (a nyelőáram miatt): a lehúzó tranzisztornak a vonalat VOL,max alá kell vinnie IOL áramnál: <strong>Rp,min = (VDD − VOL,max) / IOL</strong>. Pl. 3,3 V-on, Sm/Fm-ben: (3,3 − 0,4) V / 3 mA ≈ 967 Ω; 5 V-on ≈ 1,53 kΩ.</li>
-<li><strong>Felső korlát</strong> (a felfutási idő miatt): <strong>Rp,max = tr / (0,8473 · Cb)</strong>. Pl. Sm, 200 pF: 1000 ns / (0,8473 · 200 pF) ≈ 5,9 kΩ; Fm, 100 pF: 300 ns / (0,8473 · 100 pF) ≈ 3,54 kΩ.</li>
-<li>A választott Rp legyen a kettő között. Kis Rp: gyors él, de nagy áram és fogyasztás; nagy Rp: kis áram, de lassú él. Ökölszabályként gyakori a 4,7 kΩ (Sm) és a 2,2 kΩ (Fm) – de mindig a fenti képletekkel kell ellenőrizni.</li>
-<li>Fm-ben 400 pF-nál Rp,max ≈ 885 Ω, ami 3,3 V-on kisebb, mint Rp,min ≈ 967 Ω (3 mA-rel számolva): <strong>ilyenkor nincs megfelelő ellenállás</strong>. Csökkenteni kell Cb-t, erősebb meghajtás kell (pl. 6 mA 0,6 V-on), vagy aktív felhúzás, illetve buszpuffer.</li>
-</ul>
-<h4>Buszkapacitás és távolság</h4>
-<p>Cb a vezetékek, a nyákvezetősávok és az összes csatlakozó láb (egyenként legfeljebb 10 pF) kapacitásának összege. A 400 pF-os korlát és a földhöz viszonyított, lezáratlan, gyenge felhúzású jelek zavarérzékenysége miatt az I²C <strong>rövid távolságú</strong> busz: jellemzően egy nyáklapon belül vagy pár tíz centiméteres kábelen használják; kábeltől függően (nagyjából 50–100 pF/m) Standard-módban legfeljebb néhány méter érhető el (becslés). Nagyobb távolsághoz buszpuffert / buszkiterjesztőt (pl. P82B96, P82B715), differenciális átvitelt (pl. PCA9615) vagy kisebb sebességet használnak; a buszt szegmentálni is lehet (pl. I²C-kapcsolóval).</p>
-<h4>Beragadt busz (bus clear)</h4>
-<p>Ha SDA beragad alacsonyba (pl. a master egy bájt közepén resetelt, és a slave még adna), a master <strong>9 órajelet</strong> küld; a slave ezalatt elengedi SDA-t, utána STOP jöhet. Ha ez sem segít, hardveres reset vagy tápciklus kell. (Ha SCL ragad be, a master nem tud órajelet adni – ezt is resettel kell megoldani.)</p>
-<p>Az alábbi méretezőben a megengedett tartomány a zöld terület: Rp,min vízszintes vonala felett, az Rp,max hiperbola alatt és a Cb,max határtól balra.</p>`,
-        widget: wPullup,
-        keyPoints: [
-          "Sm 100 kbit/s, Fm 400 kbit/s, Fm+ 1 Mbit/s, Hs 3,4 Mbit/s (UFm 5 Mbit/s, egyirányú).",
-          "Max. Cb: 400 pF (Sm, Fm), 550 pF (Fm+), 100 pF (Hs 3,4 Mbit/s-on); max. tr: 1000 / 300 / 120 ns.",
-          "Rp,min = (VDD − 0,4 V) / IOL; Rp,max = tr / (0,8473·Cb).",
-          "Rövid táv (nyáklap, kábelen pár méter); beragadt SDA: 9 órajel, majd STOP."
-        ]
+        id: "fizikai-korlatok", level: "intenziv", title: "Fizikai korlátok: kapacitás, felhúzó, sebesség, távolság", src: "C1, C3; G3 P26–P28; H6",
+        html: "<h3>Gyors lefutás, lassú felfutás</h3><p>A vezetéknek és a rákötött lábaknak együtt <strong>buszkapacitása</strong> van. A lefutó él gyors, mert a FET hamar kisüti ezt a kapacitást. A felfutó él lassú, mert csak a felhúzó ellenállás tölti. A lassúságot az <strong>időállandó</strong> méri: ellenállás × kapacitás. Például 4,7 kΩ × 100 pF = 0,47 µs. A felfutási idő, amíg a jel a táp 30%-áról a 70%-áig ér, ennek kb. 0,85-szöröse: itt 0,40 µs.</p>" +
+          "<ul><li>Több eszköz és hosszabb vezeték → nagyobb kapacitás → lassabb él → kisebb sebesség.</li><li>A buszkapacitás legfeljebb <strong>400 pF</strong> lehet. Ez korlátozza az eszközök számát és a hosszt.</li></ul>" +
+          "<h3>A felhúzó megválasztása</h3>" +
+          table(["Rp", "Következmény"], [["túl <strong>nagy</strong>", "lassú felfutás, a HIGH elkésik"], ["túl <strong>kicsi</strong>", "nagy áram, amelyet a kimenet~nek kell elvezetnie"]]) +
+          "<p>Egy kimenet jellemzően 3 mA-ig terhelhető, és közben a LOW szint kb. 0,4 V. Az alsó határ 3,3 V-os tápnál: (3,3 V − 0,4 V) / 3 mA ≈ <strong>1 kΩ</strong>. Szokásos érték néhány kΩ.</p>" +
+          "<h3>Sebesség és távolság</h3><ul><li>Normál mód: <strong>100 kbit/s</strong>, gyors mód: <strong>400 kbit/s</strong>. Vannak gyorsabb módok is (1 Mbit/s, 3,4 Mbit/s).</li><li>Az I²C egy készüléken, áramköri lapon belüli összekötésre készült. A hossz jellemzően <strong>néhányszor tíz cm</strong>, kis sebességgel néhány méter is lehet.</li><li>Lezáró ellenállás nincs a vonalak végén.</li></ul><p>Keress olyan beállítást, amely mindkét sebességen jó:</p>",
+        widget: riseWidget,
+        keyPoints: ["A LOW él gyors (FET), a HIGH él lassú (felhúzó tölti a kapacitást).", "Buszkapacitás legfeljebb 400 pF.", "Túl nagy Rp: lassú él. Túl kicsi Rp: túl nagy áram; 3,3 V-nál kb. 1 kΩ az alsó határ.", "100 és 400 kbit/s; néhányszor tíz cm, lassan néhány méter."]
+      },
+      {
+        id: "eltero-tap", level: "intenziv", title: "Különböző tápfeszültségű eszközök egy buszon", src: "C2, C3; H11, H12",
+        html: "<p>A buszon a HIGH szintet az a tápfeszültség adja, amelyre a felhúzó kapcsolódik. Mi legyen, ha az egyik eszköz 5 V-os, a másik 3,3 V-os?</p>" +
+          fig(drawMix(), "A felhúzó az alacsonyabb, 3,3 V-os tápra megy. Az SCL ugyanígy. A közös GND nincs berajzolva.") +
+          "<ul><li>A felhúzót az <strong>alacsonyabb</strong> tápra kötjük. Így a 3,3 V-os eszköz nem kap 5 V-ot, amely károsíthatná.</li><li>Ez csak akkor jó, ha az 5 V-os eszköz a 3,3 V-ot is <strong>biztosan HIGH-nak</strong> olvassa. Biztos például, ha már kb. 3 V-tól HIGH-nak veszi.</li><li>Különben, és nagyobb feszültségkülönbségnél mindig, <strong>kétirányú szintillesztő</strong> kell. Ez MOSFET-tel (egy FET-fajtával) épített kis kapcsolás. Mindkét oldalon a saját tápfeszültség adja a HIGH szintet.</li></ul>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy egy 5 V-os eszköznek a 3,3 V mindig elég HIGH szintnek. Valójában az I²C szokásos határa a tápfeszültség 70%-a, ami 5 V-nál 3,5 V. A 3,3 V ez alatt van: gyakran működik, de nem garantált.</p>" +
+          "<p><strong>Gyakori tévedés</strong>, hogy az SDA szintje feszültségosztóval (két sorba kötött ellenállással) illeszthető. Valójában az osztó egyirányú, az SDA pedig kétirányú.</p>",
+        keyPoints: ["Felhúzó az alacsonyabb tápra, ha az a magasabb tápú eszköznek is biztos HIGH.", "Szokásos határ: 0,7 × tápfeszültség, 5 V-nál 3,5 V.", "Egyébként kétirányú, MOSFET-es szintillesztő kell; az osztó egyirányú."]
+      },
+      {
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "C1–C6; G3 P22–P28; G6",
+        html: "<p>Mondd végig hangosan, és közben rajzold le az öt ábrát. Rajzolással együtt nagyjából 10–12 perc, a „kimaradhat” jelű részek nélkül kb. egy perccel rövidebb. Ha ennél is kevesebb az idő, az ötödik rajzot elég szóban elmondani.</p>" +
+          "<h3>1. Felépítés, működési elv, master–slave kommunikáció</h3><ul><li><strong>Működési elv:</strong> a master START-tal kezd, elküldi a címet, a megszólított slave nyugtáz, jönnek az adatbájtok nyugtával, végül STOP.</li><li>Az I²C <strong>szinkron, soros, félduplex, master–slave elvű busz</strong>, készüléken belüli rövid távra. Érzékelők, memóriák, átalakítók, kijelzők csatlakoznak így.</li><li>A <strong>master</strong> kezdeményez, címez, és adja az órajelet. A <strong>slave</strong> a saját címére válaszol. A memória mindig slave.</li><li>Az adó–vevő külön szerep: írásnál a master ad, olvasásnál a cím után a slave.</li></ul>" +
+          "<h3>2. SDA, SCL, busztopológia, eszközcímzés, több master</h3><p><strong>Első rajz:</strong> a busz két felhúzó ellenállással.</p>" + FIG_BUS() +
+          "<ul><li><strong>SDA:</strong> adat, kétirányú. <strong>SCL:</strong> órajel, a mastertől.</li><li>Busztopológia: minden eszköz ugyanarra a két vonalra csatlakozik, plusz közös GND.</li><li><strong>Címzés:</strong> 7 címbit, MSB elöl, és az R/W bit (0: írás, 1: olvasás). A 128 címből 16 fenntartott (0000xxx, 1111xxx), 112 osztható ki.</li><li>Van 10 bites cím is. <em>Ha kevés az idő, ez kimaradhat.</em></li><li><strong>Több master</strong> is lehet: foglalt buszon várnak, egyszerre kezdésnél arbitráció dönt.</li></ul>" +
+          "<h3>3. Open-drain kimenet és felhúzó ellenállás</h3><p><strong>Második rajz:</strong> kapcsolási vázlat.</p>" + FIG_FET +
+          "<ul><li>FET: gate a belső jel, source a föld, drain a vonal. Gate HIGH: vezet, a vonal LOW. Gate LOW: zár, a felhúzó HIGH-ra viszi.</li><li>HIGH-ra senki sem hajt, ezért nincs rövidzár. A vonal huzalozott ÉS: egyetlen lehúzó is elég a LOW-hoz.</li><li>Tipikus érték 4,7 kΩ.</li></ul>" +
+          "<h3>4. START, STOP, REPEATED START</h3><p><strong>Harmadik rajz:</strong> a három jelzés.</p>" + FIG_CONDS +
+          "<ul><li>Adatnál az SDA stabil, amíg az SCL HIGH, és csak az SCL LOW szintje alatt vált.</li><li><strong>START:</strong> SCL HIGH mellett az SDA lefut, a busz foglalt. <strong>STOP:</strong> SCL HIGH mellett az SDA felfut, a busz szabad.</li><li><strong>REPEATED START:</strong> új START STOP nélkül. A busz a masternél marad, például írásról olvasásra váltáskor.</li></ul>" +
+          "<h3>5. Az adatátvitel folyamata, ACK/NACK</h3><p><strong>Negyedik rajz, idődiagram:</strong> a címbájt a nyugtával (START-tól STOP-ig).</p>" + FIG_BYTE() + "<p>Az adatbájt ugyanígy néz ki: 8 bit, majd a 9. órajelen a vevő nyugtája. A teljes átvitel mezőnként:</p>" + FIG_STRIPS +
+          "<ul><li>Egy bájt 9 órajel: 8 bit, majd a 9. alatt a <strong>vevő</strong> nyugtáz. LOW: ACK, HIGH: NACK.</li><li><strong>Írás:</strong> START, cím + W, ACK, adat, ACK, STOP.</li><li><strong>Regiszter olvasása:</strong> START, cím + W, ACK, regisztercím, ACK, REPEATED START, cím + R, ACK, adat (a slave adja), NACK (a master adja), STOP.</li><li>A NACK okai: nincs ilyen eszköz, foglalt, nem fér több bájt, vagy a master nem kér többet. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
+          "<h3>6. Buszarbitráció</h3><p><strong>Ötödik rajz:</strong> két master bitjei és a közös SDA.</p>" + fig(drawArb("1010000", "1001000", 8), "M1: 1010000, M2: 1001000 (példa). S: START, W: írás. Ha kevés az idő, elég az első három bitet lerajzolni.") +
+          "<ul><li>Mindkét master visszaolvassa az SDA-t. Aki 1-et küld, de 0-t lát, veszít és abbahagyja.</li><li>A példában az M1 a 3. bitnél esik ki. Az M2 üzenete sértetlen. Az M1 a STOP után újra próbálkozhat.</li></ul>" +
+          "<h3>7. Órajelnyújtás</h3><p>Ha a slave-nek idő kell, LOW szinten tartja az SCL-t. A master elengedte, de LOW-t lát, ezért vár. Az SCL is huzalozott ÉS, ezért működik.</p>" +
+          "<h3>8. Fizikai korlátok</h3><ul><li>A lefutó él gyors, a felfutó lassú: a felhúzó tölti a buszkapacitást, amely legfeljebb <strong>400 pF</strong>.</li><li>Nagy felhúzó: lassú él. Kicsi felhúzó: nagy áram.</li><li>3,3 V-nál az alsó határ (3,3 − 0,4) V / 3 mA ≈ 1 kΩ. <em>Ha kevés az idő, ez kimaradhat.</em></li><li>Sebesség: 100 és 400 kbit/s. Távolság: néhányszor tíz cm, kis sebességgel néhány méter.</li><li>Vannak gyorsabb módok is. <em>Ha kevés az idő, ez kimaradhat.</em></li><li>Eltérő tápoknál a felhúzó az alacsonyabb tápra megy, ha az a másik eszköznek is biztos HIGH. Egyébként kétirányú szintillesztő kell. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
+          "<h3>Zárómondat</h3><p>Az I²C két vezetéken sok eszközt köt össze, címzéssel és nyugtázással. Az open-drain kimenet teszi lehetővé a közös vonalat, az arbitrációt és az órajelnyújtást, az ára pedig a lassú felfutó él.</p>",
+        keyPoints: ["Sorrend: elv, vezetékek és címzés, open-drain, START/STOP/Sr, átvitel és ACK, arbitráció, órajelnyújtás, korlátok.", "Öt rajz: busz, open-drain kapcsolás, START/STOP/Sr, a címbájt a nyugtával, arbitráció.", "Fejből: 7 + 1 bit, 9 órajel, 112 cím, 400 pF, 100/400 kbit/s, 4,7 kΩ, kb. 1 kΩ alsó határ."]
       }
     ],
 
     cards: [
-      { q: "Mi az SDA és az SCL szerepe?", a: "SDA: kétirányú soros adatvonal. SCL: soros órajel, amelyet a master generál; a slave lent tarthatja (órajelnyújtás)." },
-      { q: "Hogyan néz ki a START feltétel?", a: "SDA magasból alacsonyba vált, miközben SCL magas. Mindig a master adja; utána a busz foglalt." },
-      { q: "Hogyan néz ki a STOP feltétel?", a: "SDA alacsonyból magasba vált, miközben SCL magas. A busz tBUF idő után (Sm: 4,7 µs) ismét szabad." },
-      { q: "Mi a REPEATED START (Sr), és mire jó?", a: "Olyan START, amelyet nem előz meg STOP; a busz foglalt marad. Irányváltásra (írás → olvasás, pl. regiszter-olvasás) vagy másik slave megcímzésére való a busz elengedése nélkül." },
-      { q: "Mikor változhat SDA adatátvitel közben?", a: "Csak amikor SCL alacsony. SCL magas alatt SDA-nak stabilnak kell lennie; az SCL magas alatti változás START vagy STOP." },
-      { q: "Hány órajel kell egy bájthoz, és ki adja?", a: "9: 8 adatbit (MSB elöl) + 1 ACK/NACK bit. Mind a 9-et a master generálja." },
-      { q: "Hogyan történik az ACK?", a: "A 9. órajel előtt az adó elengedi SDA-t, a vevő lehúzza, és az órajel magas szakasza alatt stabilan alacsonyan tartja." },
-      { q: "Mi a NACK, és mi lehet az oka?", a: "A 9. órajel alatt SDA magas marad. Okai: nincs ilyen című vevő; a vevő foglalt; nem érti az adatot/parancsot; nem fogad több bájtot; a master-vevő jelzi az átvitel végét." },
-      { q: "Miért NACK-eli a master olvasáskor az utolsó bájtot?", a: "Hogy a slave-adó elengedje SDA-t. ACK után a slave a következő bájt MSB-jét tenné ki, és ha az 0, a master nem tudna STOP-ot adni." },
-      { q: "Mit jelent az R/W bit?", a: "A címbájt legalsó bitje: 0 = írás (master → slave), 1 = olvasás (slave → master)." },
-      { q: "Hány cím használható 7 bites címzésnél?", a: "128 kódból 16 fenntartott (0000 XXX és 1111 XXX), így 112 (0x08…0x77)." },
-      { q: "A 0x48 című eszköz írási és olvasási címbájtja?", a: "0x90 (1001000 0) és 0x91 (1001000 1). Egyes gyártók ezt „8 bites címnek” hívják." },
-      { q: "Mi az általános hívás (general call) címe?", a: "0000 000 + R/W = 0, azaz a 0x00 bájt. Minden eszközt megszólít; a 0x06 második bájt resetet és a programozható címrész beírását jelenti." },
-      { q: "Hogyan épül fel a 10 bites cím?", a: "1. bájt: 11110 A9 A8 R/W; 2. bájt: A7…A0. Olvasáshoz előbb írási irányban a teljes cím, majd Sr után 11110 A9 A8 1." },
-      { q: "Mit jelent az open-drain kimenet?", a: "A lábon csak egy földre húzó N-MOSFET van: 0 = vezet (lehúz), 1 = zárva, nagyimpedancia. A magas szintet a külső felhúzó ellenállás adja." },
-      { q: "Mi a wired-AND?", a: "Közös open-drain vonal, amely csak akkor 1, ha mindenki elengedte; egy lehúzó elég a 0-hoz. Nincs rövidzár, ha az egyik eszköz 0-t, a másik 1-et akar." },
-      { q: "Mire épül a wired-AND tulajdonság?", a: "Az ACK-ra (a vevő lehúz), az órajelnyújtásra, az órajel-szinkronizációra és a multi-master arbitrációra." },
-      { q: "Hogyan számoljuk Rp,min-t?", a: "Rp,min = (VDD − VOL,max) / IOL. Pl. 3,3 V, Sm/Fm (0,4 V, 3 mA): ≈ 967 Ω." },
-      { q: "Hogyan számoljuk Rp,max-ot, és honnan jön a 0,8473?", a: "Rp,max = tr / (0,8473·Cb). A tr a 0,3·VDD és 0,7·VDD között mért idő; RC-töltésnél ez Rp·Cb·ln(0,7/0,3) ≈ 0,8473·Rp·Cb." },
-      { q: "Mekkora a megengedett buszkapacitás?", a: "Sm és Fm: 400 pF; Fm+: 550 pF; Hs: 100 pF 3,4 Mbit/s-on (400 pF-nál legfeljebb 1,7 Mbit/s)." },
-      { q: "Mekkora a megengedett maximális felfutási idő?", a: "Sm: 1000 ns; Fm: 300 ns; Fm+: 120 ns (0,3·VDD → 0,7·VDD)." },
-      { q: "Sorold fel az I²C sebességmódjait!", a: "Standard 100 kbit/s, Fast 400 kbit/s, Fast-mode Plus 1 Mbit/s, High-speed 3,4 Mbit/s; Ultra Fast 5 Mbit/s (csak egyirányú, push-pull)." },
-      { q: "Ki nyeri az arbitrációt?", a: "Az első eltérő bitnél az, amelyik 0-t küldött; az 1-et küldő, de 0-t látó master veszít. A címszakaszban így az alacsonyabb cím nyer." },
-      { q: "Miért nem roncsoló az I²C-arbitráció?", a: "Mert a buszon mindig a győztes bitje jelenik meg: a győztes semmit sem észlel, az üzenete sértetlen, nem kell ismételnie. Csak a vesztes lép vissza." },
-      { q: "Hogyan alakul a szinkronizált SCL több masternél?", a: "Alacsony szakasza a leghosszabb alacsony idő (az utolsó elengedő határozza meg), magas szakasza a legrövidebb magas idő (az első lehúzó határozza meg)." },
-      { q: "Mi az órajelnyújtás (clock stretching)?", a: "A slave lent tartja SCL-t; a master elengedi, visszaolvasva alacsonynak látja, és vár, amíg fel nem fut. Lehet bájtszintű (ACK után) vagy bitszintű." },
-      { q: "Mit tegyen a master, ha SDA beragadt alacsonyba?", a: "Küldjön 9 órajelet (bus clear); a slave ezalatt elengedi SDA-t, utána STOP. Ha nem segít: hardveres reset / tápciklus." },
-      { q: "Miért rövid távolságú busz az I²C?", a: "A buszkapacitás korlátja (pl. 400 pF) és a földhöz viszonyított, lezáratlan, gyenge felhúzású (zavarérzékeny) jelek miatt. Hosszabb távhoz buszpuffer / kiterjesztő kell." }
+      { level: "alap", q: "Mire való az I²C?", a: "Sok eszközt köt össze egy készüléken belül, mindössze két közös jelvezetéken." },
+      { level: "alap", q: "Mi az SDA és az SCL szerepe?", a: "SDA: ezen mennek az adatbitek. SCL: az órajel, vagyis az ütem, amely megmutatja, mikor kell olvasni." },
+      { level: "alap", q: "Mi a master és mi a slave feladata az I²C-n?", a: "A master indít, megszólítja a slave-et a címével, és adja az órajelet. A slave csak megszólítva válaszol." },
+      { level: "alap", q: "Mit jelent a busztopológia az I²C-nél?", a: "Minden eszköz ugyanarra a két közös vonalra, az SDA-ra és az SCL-re csatlakozik." },
+      { level: "alap", q: "Mit tud az open-drain kimenet?", a: "Csak lehúzni (LOW) vagy elengedni tudja a vonalat. HIGH-ra nem hajtja." },
+      { level: "alap", q: "Mire való a felhúzó ellenállás?", a: "HIGH szintre viszi a vonalat, ha minden eszköz elengedte." },
+      { level: "alap", q: "Milyen sorrendben zajlik egy átvitel?", a: "START, cím és irány, ACK, adat, ACK, STOP." },
+      { level: "alap", q: "Mi az ACK és a NACK?", a: "ACK: a fogadó LOW szintre húzza az SDA-t, vagyis megkapta a bájtot. NACK: az SDA HIGH marad." },
+      { level: "alap", q: "Mi a buszarbitráció lényege?", a: "Ha két master egyszerre kezd, az hagyja abba, aki 1-et küld, de 0-t lát a vonalon. A másik zavartalanul folytatja." },
+      { level: "alap", q: "Mi az órajelnyújtás?", a: "A slave LOW szinten tartja az SCL-t, amíg időre van szüksége. A master addig vár." },
+
+      { level: "halado", q: "Miért félduplex az I²C?", a: "Mert egyetlen adatvonala van. Mindkét irányba mehet adat, de egyszerre csak az egyikbe." },
+      { level: "halado", q: "Ki az adó írásnál, és ki olvasásnál?", a: "Írásnál a master. Olvasásnál a cím után a slave. Az órajelet mindkét esetben a master adja." },
+      { level: "halado", q: "Lehet-e egy memória master?", a: "Nem, mindig slave. Íráskor vevő, olvasáskor adó, de nem kezdeményez, és nem ad órajelet." },
+      { level: "halado", q: "Hová kötjük az open-drain kimenet FET-jének három lábát?", a: "Gate: belső jel. Source: föld. Drain: az SDA vagy az SCL vonal." },
+      { level: "halado", q: "Mi lesz a vonalon, ha a FET gate-je HIGH, és mi, ha LOW?", a: "Gate HIGH: a FET vezet, a vonal LOW. Gate LOW: a FET zár, és ha más sem húzza le, a felhúzó HIGH-ra viszi." },
+      { level: "halado", q: "Mit jelent a huzalozott ÉS?", a: "A közös vonal csak akkor 1, ha minden eszköz elengedi. Egyetlen lehúzó eszköz is LOW szintet ad." },
+      { level: "halado", q: "Mikor zavarja meg egy hibás eszköz az egész buszt?", a: "Ha LOW szinten tartja az SDA-t vagy az SCL-t. Ha elengedi a vonalakat, a többi zavartalanul működik." },
+      { level: "halado", q: "Mikor válthat az SDA adatbit közben?", a: "Csak amíg az SCL LOW. Amíg az SCL HIGH, az SDA-nak stabilnak kell lennie." },
+      { level: "halado", q: "Mi a START és a STOP feltétel?", a: "START: SCL HIGH mellett az SDA HIGH-ról LOW-ra vált. STOP: SCL HIGH mellett az SDA LOW-ról HIGH-ra vált." },
+      { level: "halado", q: "Mi a REPEATED START, és mikor kell?", a: "Új START, STOP nélkül: a busz a masternél marad. Például ha előbb regisztercímet ír, majd olvas." },
+      { level: "halado", q: "Miből áll a címbájt?", a: "7 címbit, MSB elöl, majd az R/W bit: 0 írás, 1 olvasás. Utána a megcímzett slave nyugtája jön." },
+      { level: "halado", q: "Hány cím osztható ki 7 biten?", a: "128 − 16 = 112. A 0000xxx és az 1111xxx címek fenntartottak." },
+      { level: "halado", q: "Ki nyugtáz, és mikor?", a: "Mindig a vevő, a bájt utáni 9. órajel alatt. Olvasott adatnál tehát a master." },
+      { level: "halado", q: "Mondd el egy regiszter kiolvasásának lépéseit!", a: "START, cím + W, ACK, regisztercím, ACK, REPEATED START, cím + R, ACK, adat (slave), NACK (master), STOP." },
+
+      { level: "intenziv", q: "M1 az 1010000, M2 az 1001000 címet küldi egyszerre. Ki veszít, és hol?", a: "Az M1, a 3. bitnél: 1-et küld, de 0-t lát. Az M2 üzenete sértetlenül megy tovább." },
+      { level: "intenziv", q: "Mit tesz az arbitráció vesztese?", a: "Elengedi az SDA-t, abbahagyja az adást, és a STOP után újra próbálkozhat." },
+      { level: "intenziv", q: "Miért tudja a slave feltartani a master órajelét?", a: "Mert az SCL is open-drain: hiába engedi el a master, egyetlen lehúzó eszköz LOW szinten tartja." },
+      { level: "intenziv", q: "Miért lassú az I²C felfutó éle?", a: "Mert a buszkapacitást csak a felhúzó ellenállás tölti. A lefutó él gyors, mert a FET süti ki." },
+      { level: "intenziv", q: "Mi a baj a túl nagy és a túl kicsi felhúzóval?", a: "Túl nagy: lassú felfutás. Túl kicsi: túl nagy áram folyik a kimeneten." },
+      { level: "intenziv", q: "Mekkora a legkisebb felhúzó 3,3 V-os tápnál?", a: "Kb. 1 kΩ: (3,3 V − 0,4 V) / 3 mA." },
+      { level: "intenziv", q: "Milyen sebesség, távolság és kapacitás jellemzi az I²C-t?", a: "Alapmódok: 100 és 400 kbit/s. Néhányszor tíz cm, kis sebességgel néhány méter. Legfeljebb 400 pF." },
+      { level: "intenziv", q: "Hová kötöd a felhúzót 5 V-os és 3,3 V-os eszköznél?", a: "A 3,3 V-ra, ha az az 5 V-os eszköznek is biztos HIGH. Egyébként kétirányú szintillesztő kell." },
+      { level: "intenziv", q: "Melyik öt rajz kell a felelethez?", a: "Busz két felhúzóval, open-drain kapcsolás, START/STOP/REPEATED START, a címbájt a nyugtával, arbitráció." }
     ],
 
     quiz: [
-      { q:"Mi a START feltétel?", options: ["SCL magasból alacsonyba vált, miközben SDA magas","SDA alacsonyból magasba vált, miközben SCL magas","SDA magasból alacsonyba vált, miközben SCL alacsony","SDA magasból alacsonyba vált, miközben SCL magas"], answer: 3, explain: "START: SDA ↓ SCL = 1 alatt. Az SDA ↑ SCL = 1 alatt a STOP; SCL = 0 alatti SDA-változás közönséges adatváltás." },
-      { q:"Adatátvitel közben mikor változhat SDA?", options: ["Csak amikor SCL alacsony","Bármikor","Csak akkor, amikor SCL magas","Csak SCL felfutó élén"], answer: 0, explain: "SCL magas alatt SDA-nak stabilnak kell lennie (ekkor mintavételeznek). Ha SCL magas alatt változik, az START vagy STOP." },
-      { q:"Mit jelent a 9. órajel alatt alacsonyan tartott SDA?", options: ["STOP feltételt, az átvitel szabályos lezárását", "Az adó hibát jelzett a vevőnek", "A vevő nyugtázta a bájt vételét (ACK)", "Órajelnyújtást a slave részéről"], answer: 2, explain: "A 9. órajelnél az adó elengedi SDA-t, és a vevő lehúzza: ez az ACK. Ha SDA magas marad, az NACK." },
-      { q:"A 7 bites 0x50 című EEPROM-ot olvasni akarjuk. Mi lesz a START utáni első bájt?", options: ["0x50","0xA1","0xA0","0x51"], answer: 1, explain: "(0x50 << 1) | 1 = 0xA0 | 1 = 0xA1. Az R/W = 1 jelenti az olvasást; 0xA0 az írási bájt." },
-      { q:"Hány slave-cím osztható ki 7 bites címzésnél?", options: ["128","127","120","112"], answer: 3, explain: "A 128 kódból 16 fenntartott (0000 XXX és 1111 XXX), így 112 marad." },
-      { q:"Miért kell felhúzó ellenállás az SDA-ra és az SCL-re?", options: ["Mert az open-drain kimenetek csak lehúzni tudnak, magasra nem hajtanak", "Lezárásként a reflexiók ellen, mint nagy sebességű jelvezetékeken", "Az áramfelvétel csökkentésére, hogy a kimenetek kevesebbet fogyasszanak", "Hogy szabad állapotban a vonal alacsony legyen, és a START könnyen észlelhető"], answer: 0, explain: "Open-drain kimenetnél a logikai 1 nagyimpedanciás állapot; a magas szintet az Rp adja. Az I²C-nél nincs lezáró ellenállás, szabad buszon a vonalak magasak." },
-      { q:"Egy eszköz elengedi az SDA-t, egy másik ugyanakkor lehúzza. Mi történik?", options: ["Rövidzár keletkezik, a két kimenet károsodhat", "A vonal magas lesz, mert a felhúzó ellenállás győz", "A vonal alacsony lesz, csak az Rp-n folyik korlátozott áram", "A szint meghatározatlan, kb. VDD/2 körüli feszültség"], answer: 2, explain: "Wired-AND: egy lehúzó elég a 0-hoz, és mivel senki nem hajt aktívan magasat, nincs rövidzár; az áramot Rp korlátozza (≈ VDD/Rp)." },
-      { q:"Standard-módban 400 pF buszkapacitás mellett mekkora a legnagyobb megengedett felhúzó (tr,max = 1000 ns)?", options: ["≈ 885 Ω","≈ 2,95 kΩ","≈ 11,8 kΩ","≈ 295 Ω"], answer: 1, explain: "Rp,max = tr / (0,8473·Cb) = 1000 ns / (0,8473 · 400 pF) ≈ 2,95 kΩ. A 885 Ω a Fast-mód (300 ns) értéke ugyanennél a kapacitásnál." },
-      { q:"VDD = 5 V, VOL,max = 0,4 V, IOL = 3 mA. Mekkora Rp,min?", options: ["≈ 1,67 kΩ","≈ 967 Ω","≈ 133 Ω","≈ 1,53 kΩ"], answer: 3, explain: "Rp,min = (5 − 0,4) V / 3 mA ≈ 1533 Ω. Az 1,67 kΩ a VOL elhanyagolásával (5 V / 3 mA) adódna." },
-      { q:"Mekkora a megengedett legnagyobb buszkapacitás Fast-módban (400 kbit/s)?", options: ["400 pF","100 pF","200 pF","550 pF"], answer: 0, explain: "Sm és Fm: 400 pF; Fm+: 550 pF; Hs 3,4 Mbit/s-on: 100 pF." },
-      { q:"„A” master a 0x52, „B” a 0x50 címet küldi egyszerre (mindkettő ír). Mi történik?", options: ["„A” nyer, mert nagyobb a címe, így a busz az övé marad", "Mindkét üzenet megsérül, ezért mindkét master újraküld", "„B” nyer: az A1 bitnél „A” 1-et küld, 0-t lát, ezért visszalép", "A slave dönti el, hogy melyik master kérésére válaszol"], answer: 2, explain: "0x52 = 1010010, 0x50 = 1010000. Az első eltérés az A1 bit: „A” 1-et (elengedés), „B” 0-t küld, a busz 0 → „A” veszít. „B” üzenete sértetlen." },
-      { q:"Mit jelent, hogy az I²C-arbitráció nem roncsoló?", options: ["Az arbitráció nem rongálja a kimeneti tranzisztorokat","A győztes üzenete sértetlen, nem kell újraküldeni","Egyik master sem veszít adatot, mert mindkettő üzenete átmegy","Az arbitráció csak a STOP után történik"], answer: 1, explain: "A buszon mindig a győztes bitje jelenik meg, így ő észre sem veszi a versenyt. A vesztes később újrapróbálja." },
-      { q:"Mi az órajelnyújtás?", options: ["A master lecsökkenti az SCL-frekvenciát a lassú slave miatt", "A slave a 9. órajelnél lent tartja az SDA-t a nyugtázásig", "A master a STOP feltétel kiadását késlelteti, amíg a slave kész", "A slave lent tartja az SCL-t, a master vár, amíg fel nem fut"], answer: 3, explain: "A wired-AND SCL miatt a slave lent tarthatja a vonalat; a master az elengedés után visszaolvassa, és csak a tényleges felfutás után számolja a magas időt." },
-      { q:"Melyik a helyes sorrend egy regiszter kiolvasásához (1 bájt)?", options: ["S · cím+W · A · reg · A · Sr · cím+R · A · adat · N · P","S · cím+R · A · reg · A · adat · N · P","S · cím+W · A · reg · A · adat · A · P","S · cím+R · A · reg · Sr · cím+W · A · adat · N · P"], answer: 0, explain: "Előbb írással beállítjuk a regisztermutatót, majd REPEATED START után olvasási irányban kiolvassuk; az utolsó bájtot a master NACK-eli." },
-      { q:"Olvasáskor hogyan jelzi a master, hogy nem kér több bájtot?", options: ["STOP-ot ad az utolsó bájt közepén","Az utolsó bájtra ACK-ot ad, majd Sr-t","Az utolsó bájtra NACK-et ad, majd STOP-ot","Lent tartja SCL-t"], answer: 2, explain: "A master-vevő NACK-kel jelzi a végét; erre a slave-adó elengedi SDA-t, így a master STOP-ot vagy Sr-t generálhat." },
-      { q:"Mekkora a Fast-mode Plus legnagyobb bitsebessége és buszkapacitása?", options: ["400 kbit/s, 400 pF","1 Mbit/s, 550 pF","3,4 Mbit/s, 100 pF","1 Mbit/s, 400 pF"], answer: 1, explain: "Fm+: 1 Mbit/s, max. 550 pF, tr ≤ 120 ns, IOL = 20 mA (0,4 V-on)." },
-      { q:"Két master órajele szinkronizálódik az SCL-en. Mekkora lesz a közös SCL alacsony szakasza?", options: ["A legrövidebb alacsony idő","Az alacsony idők átlaga","Mindig a gyorsabb masteré","A leghosszabb alacsony idő"], answer: 3, explain: "SCL csak akkor fut fel, amikor az utolsó master is elengedte (wired-AND), így az alacsony szakasz a leghosszabb, a magas a legrövidebb." },
-      { q:"Melyik előtag jelzi a 10 bites címzést az első bájtban?", options: ["1111 0","0000 1","1111 1","1010 0"], answer: 0, explain: "Az első bájt 11110 A9 A8 R/W. A 0000 1XX a Hs-mód master-kódja, az 1111 1XX + R/W = 1 a Device ID." },
-      { q:"Mekkora a megengedett felfutási idő Fast-módban?", options: ["1000 ns","120 ns","300 ns","50 ns"], answer: 2, explain: "Sm: 1000 ns, Fm: 300 ns, Fm+: 120 ns; a mérés 0,3·VDD és 0,7·VDD között történik. Az 50 ns a tüskeszűrés (tSP)." }
+      { level: "alap", q: "Mire való az SCL vezeték?", options: ["Ezen mennek az adatbitek mindkét irányban", "Az ütemet adja: mikor kell bitet olvasni", "Kijelöli, hogy melyik slave válaszoljon", "Tápfeszültséget ad a slave eszközöknek"], answer: 1, explain: "Az SCL az órajel. Az adat az SDA-n megy, a slave-et a címe jelöli ki." },
+      { level: "alap", q: "Honnan tudja egy slave, hogy neki szól az üzenet?", options: ["A master előbb LOW szintre húzza a slave saját kiválasztó vezetékét", "Az üzenet a neki kijelölt időben érkezik a buszon", "Az üzenet a saját, külön adatvezetékén érkezik hozzá", "A master az átvitel elején ennek a slave-nek a címét küldi el"], answer: 3, explain: "A START után a cím jön. Mindenki olvassa, de csak az válaszol, akié a cím." },
+      { level: "alap", q: "Mitől lesz HIGH szintű az SDA?", options: ["Az éppen adó eszköz a tápra kapcsolja a vonalat", "A master két üzenet között a tápra kapcsolja", "Mindenki elengedi, és az ellenállás felhúzza", "A megszólított slave felhúzza, amikor válaszol"], answer: 2, explain: "HIGH szintre egyik eszköz sem hajtja a vonalat. Ezt a felhúzó ellenállás végzi." },
+      { level: "alap", q: "Három eszközből egy lehúzza a vonalat, kettő elengedi. Milyen szint lesz rajta?", options: ["LOW, mert egyetlen lehúzó eszköz is elég hozzá", "HIGH, mert a többség már elengedte a vonalat", "A kettő között, mert az eszközök egymás ellen dolgoznak", "HIGH, mert az ellenállás erősebb egy eszköznél"], answer: 0, explain: "A lehúzó eszköz a földre kapcsolja a vonalat. Ezzel szemben a felhúzó ellenállás a gyengébb." },
+      { level: "alap", q: "Mit jelez az ACK egy adatbájt után?", options: ["A master új üzenetet fog kezdeni", "A fogadó megkapta a bájtot", "A küldő még egy bájtot fog adni", "A busz felszabadult a többieknek"], answer: 1, explain: "Az ACK nyugta: a fogadó LOW szintre húzza az SDA-t. A busz felszabadulását a STOP jelzi." },
+      { level: "alap", q: "Két master pontosan egyszerre kezd adni. Mi történik?", options: ["Mindkettő leáll, és egy slave jelöli ki az elsőt", "A két üzenet összekeveredik, és mindkettő elvész", "A slave-ek a nagyobb sebességű mastert követik", "Az első eltérő bitnél az egyik abbahagyja az adást"], answer: 3, explain: "Aki 1-et küld, de 0-t lát, abbahagyja. Ez a buszarbitráció, a másik üzenete sértetlen marad." },
+      { level: "alap", q: "Miért lassabb a busz, ha hosszabb a vezeték?", options: ["Az elengedett vonal később éri el a HIGH szintet", "A slave-ek hosszabb címet kapnak a mastertől", "A master minden bájt után több nyugtát kér", "A bitek egy része elvész, és újra kell küldeni"], answer: 0, explain: "A hosszabb vezetéknek nagyobb a kapacitása, és ezt a felhúzó ellenállásnak kell feltöltenie." },
+
+      { level: "halado", q: "Mit jelent, hogy az I²C félduplex?", options: ["Csak a master küldhet adatot, a slave csak nyugtázhat", "Minden bájtot két részletben, négy-négy bitben küldenek", "Mindkét irányba mehet adat, de egyszerre csak az egyikbe", "Két eszköz adhat egyszerre, külön-külön adatvonalon"], answer: 2, explain: "Egyetlen adatvonal van, az SDA. Írásnál a master, olvasásnál a slave használja." },
+      { level: "halado", q: "A master egy hőmérő-slave adatát olvassa. Melyik igaz az adatbájt alatt?", options: ["A slave az adó, és ő adja az órajelet is", "A slave az adó, az órajelet a master adja", "A master az adó, az órajelet a slave adja", "A master az adó, és ő adja az órajelet is"], answer: 1, explain: "Olvasásnál a cím után a slave küldi az adatbiteket. Az órajel akkor is a masteré." },
+      { level: "halado", q: "Az open-drain kimenet FET-jének gate-je HIGH szintű. Mi történik?", options: ["A FET zár, a vonal LOW szintű lesz", "A FET zár, a vonal HIGH szintű lesz", "A FET vezet, a vonal LOW szintű lesz", "A FET vezet, a vonal HIGH szintű lesz"], answer: 2, explain: "A vezető FET a földre kapcsolja a vonalat. HIGH akkor lesz, ha minden FET zár, és a felhúzó dolgozik." },
+      { level: "halado", q: "A busz szabad, az SCL HIGH. Az SDA HIGH-ról LOW-ra vált. Mit jelent ez?", options: ["A vevő nyugtáz egy bájtot (ACK)", "Az adó egy 0 értékű bitet küld", "A master elengedi a buszt (STOP)", "A master átvitelt kezd (START)"], answer: 3, explain: "SCL HIGH mellett az SDA lefutása START. Adatbitnél az SDA csak az SCL LOW szintje alatt válthat." },
+      { level: "halado", q: "A master az 1010000 című slave-ből olvas. Melyik nyolc bit megy ki a START után?", options: ["10100000", "01010000", "10100001", "11010000"], answer: 2, explain: "Elöl a hét címbit, a végén az R/W bit. Olvasásnál ez 1, tehát 10100001." },
+      { level: "halado", q: "Miért ad a master NACK-ot az utolsó olvasott bájt után?", options: ["Így jelzi a slave-nek, hogy nem kér több bájtot", "Így jelzi a slave-nek, hogy hibás bájtot kapott", "Így kér időt, hogy feldolgozza az utolsó bájtot", "Így kéri a slave-et, hogy ő adja ki a STOP-ot"], answer: 0, explain: "Olvasáskor a master a vevő, ő nyugtáz. A NACK után a slave elengedi az SDA-t, a master pedig STOP-ot adhat." },
+      { level: "halado", q: "Miért jó a REPEATED START egy regiszter kiolvasásakor?", options: ["A slave-nek így nem kell a második címet nyugtáznia", "A master irányt válthat, és közben nála marad a busz", "A master a második címbájtot így már kihagyhatja", "A slave az adat idejére átveheti az órajelet"], answer: 1, explain: "A regisztercímet írni kell, az adatot olvasni. Az irányváltáshoz új címbájt kell, de STOP nélkül más master nem ékelődhet közbe." },
+
+      { level: "intenziv", q: "Az M1 az 1001010, az M2 az 1001001 címet küldi egyszerre. Melyik veszít, és hol?", options: ["Az M2, a 6. bitnél", "Az M1, a 7. bitnél", "Az M2, a 7. bitnél", "Az M1, a 6. bitnél"], answer: 3, explain: "Az első öt bit azonos. A 6. bitnél az M1 1-et küld, az M2 0-t, ezért az M1 0-t lát, és kiesik." },
+      { level: "intenziv", q: "Mi lesz az arbitráció nyertesének üzenetével?", options: ["Elölről indul, mert az első bitjei megsérültek", "Megáll, amíg a vesztes ki nem adja a STOP jelét", "Sértetlen marad, mert végig az ő bitjei voltak ott", "A vesztes bitjeivel együtt jut el a slave-ekhez"], answer: 2, explain: "A döntő bitig a két master azonos biteket adott, utána csak a nyertes ad. Neki nem kell újrakezdenie." },
+      { level: "intenziv", q: "Hogyan kér időt egy slave a mastertől?", options: ["LOW szinten tartja az SCL-t, amíg el nem készül", "LOW szinten tartja az SDA-t a STOP utánig", "HIGH szintre hajtja az SCL-t, amíg el nem készül", "REPEATED START-ot ad, és újrakezdi a bájtot"], answer: 0, explain: "Ez az órajelnyújtás. A master elengedi az SCL-t, de LOW-t lát, ezért vár. START-ot csak master adhat." },
+      { level: "intenziv", q: "Mi a baj, ha túl nagy a felhúzó ellenállás?", options: ["LOW szinten túl nagy áram folyik a kimeneten", "Az SDA lassan fut fel, a HIGH elkéshet", "A FET nem tudja LOW szintre húzni a vonalat", "Két eszköz egyszerre húzhatja le a vonalat"], answer: 1, explain: "Nagy ellenálláson át lassan töltődik a buszkapacitás. A nagy áram a túl kicsi ellenállás gondja." },
+      { level: "intenziv", q: "A táp 3,3 V, a kimenet 3 mA-t bír, és közben a LOW szint 0,4 V. Mekkora a legkisebb felhúzó?", options: ["Kb. 1 kΩ", "Kb. 100 Ω", "Kb. 4,7 kΩ", "Kb. 10 kΩ"], answer: 0, explain: "(3,3 V − 0,4 V) / 3 mA ≈ 0,97 kΩ. A 4,7 kΩ szokásos érték, de nem az alsó határ." },
+      { level: "intenziv", q: "Egy 5 V-os slave 3,5 V-tól olvas biztosan HIGH-t. A master 3,3 V-os, a lábai az 5 V-ot nem viselik el. Mi a jó megoldás az SDA-ra?", options: ["Felhúzó az 5 V-ra, mert ez mindkettőnek elég magas", "Felhúzó a 3,3 V-ra, mert ez mindkettőnek elég magas", "Feszültségosztó, mert mindkét irányban jól illeszt", "Kétirányú szintillesztő, mert a 3,3 V itt nem elég"], answer: 3, explain: "A 3,3 V a 3,5 V-os határ alatt van. Az 5 V a 3,3 V-os masternek túl sok, az osztó pedig csak egy irányban működik." }
     ],
 
-    sources: [
-      "NXP UM10204: I²C-bus specification and user manual, Rev. 7.0 (2021. október 1.) – 3.1 (protokoll, START/STOP, ACK, szinkronizáció, arbitráció, órajelnyújtás, címzés, bus clear), 5. (Fm, Fm+, Hs, UFm), 6. (elektromos jellemzők, 9–10. táblázat), 7. (felhúzó méretezése)",
-      "Texas Instruments SLVA689: I2C Bus Pull-Up Resistor Calculation (2015)",
-      "Texas Instruments SLVA704: Understanding the I2C Bus (2015)",
-      "System Management Bus (SMBus) Specification 3.x – tTIMEOUT (csak az SMBus-összevetéshez)",
-      "Gyártói adatlapok a példacímekhez: Microchip 24LCxx EEPROM, Maxim DS1307, TDK InvenSense MPU-6050, Bosch BME280, TI TMP102, Solomon Systech SSD1306, TI TCA9548A"
-    ]
+    sources: ["docs/forras/NKXBP1HBNF.md: C (I²C), G3 P22–P28, G4 P31, G6, H5–H12, H45"]
   };
+  window.STUDY_TOPICS["08"].sections.forEach(function (s) { s.html = glue(s.html); });
 })();
