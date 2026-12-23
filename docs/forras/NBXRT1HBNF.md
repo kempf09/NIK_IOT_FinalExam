@@ -263,7 +263,7 @@ Négy kapcsoló: A (bal felső), B (jobb felső), C (bal alsó), D (jobb alsó);
 
 # G) Pótlások általános tankönyvi ismeretből
 
-A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
+A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
 
 ## G1. Robottípusok kiegészítése (16. tétel)
 
@@ -299,6 +299,9 @@ A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak 
 - **R16.** **Szabadonfutó dióda:** a kapcsolókkal párhuzamos dióda vezeti tovább a tekercs áramát kikapcsoláskor, különben nagy feszültségcsúcs keletkezne.
 - **R67.** **A hangolás összegzése:** P (rugó): gyorsít, de túllendít; D (csillapító): fékez, nyugtat; I: megszünteti a maradó hibát, de lengésre hajlamosít. Előbb P és D (a kritikus csillapítás közelébe), utána kevés I.
 - **R68.** **Anti-windup:** az I tag összegét korlátozzák, hogy tartós hibánál (pl. megakadt kar) ne töltődjön túl.
+- **R69.** **PWM a H-hídban:** az átló egyik (felső) kapcsolója jár gyorsan ki-be, a másik zárva marad. A kikapcsolt szakaszban a tekercs árama az alsó kapcsolón és a másik oldal alsó diódáján köröz, a motor kapcsain kb. 0 V van, így az átlagfeszültség a tápfeszültség d/T-szerese. (Ha mindkét átlós kapcsoló nyitna, az áram a diódákon a tápba folyna vissza, és ez az összefüggés nem állna.)
+- **R70.** **Egyetlen zárt kapcsoló** a szabadonfutó diódákkal együtt a forgásiránytól függően fékezhet; biztos szabad kifutás csak négy nyitott kapcsolónál van.
+- **R71.** **Hajtómű:** a fordulatszámot csökkenti, a nyomatékot (veszteség nélkül ugyanannyiszorosára) növeli.
 - **R17.** **Forgásirány és sebesség együtt:** az irányt a H-híd átlója, a sebességet a PWM kitöltési tényezője adja.
 
 ## G3. Robotprogramozás módszerei (18. tétel)

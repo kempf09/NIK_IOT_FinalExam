@@ -187,7 +187,7 @@ window.SYLLABUS = {
       "subject": "rob",
       "title": "Robotcsukló dinamikája, PD/PID, hajtások",
       "prompt": "Ismertesse a robotcsukló egyszerűsített dinamikai modelljét és azon keresztül a PD és PID szabályozó elvi működését. Mutassa be a rendszer energetikai viszonyait, a száraz súrlódás hatását és annak kiküszöbölését. Ismertesse a robotok hajtásrendszerében alkalmazható motortípusokat, útmérő rendszereket és a digitális hajtástechnika szempontjából a H-híd működését és az impulzus szélesség modulációt.",
-      "module": false
+      "module": true
     },
     {
       "id": "18",
