@@ -1,1225 +1,754 @@
-/* Tétel 09 – Digitális kimenetek, logikai szintek, szintillesztés
- * Modul a docs/topic-module-spec.md szerint. Tiszta DOM + inline SVG, külső függőség nélkül.
- */
+/* Topic 09 – digital outputs, logic levels, level shifting. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NKXBP1HBNF.md only (D, G4 P29–P41, G6), corrected by H14–H24, H48, H49.
+   Every drawing is a pure function of its state (SVG string), so label, control and picture cannot drift apart. */
 (function () {
   "use strict";
 
-  /* ------------------------------------------------------------------ */
-  /* SVG-szöveg segédfüggvények (statikus ábrákhoz és widgetekhez)       */
-  /* ------------------------------------------------------------------ */
-  function col(c) { return c ? "var(--" + c + ")" : "currentColor"; }
-  function P(a) { var s = []; for (var i = 0; i < a.length; i += 2) s.push(a[i] + "," + a[i + 1]); return s.join(" "); }
-  function ln(a, c, w, cls, dash) {
-    return '<polyline points="' + P(a) + '" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke:' +
-      col(c) + ";stroke-width:" + (w || 2) + (dash ? ";stroke-dasharray:" + dash : "") + '"' + (cls ? ' class="' + cls + '"' : "") + "/>";
+  // ---------------------------------------------------------------- helpers
+  function setAttrs(e, a) {
+    if (!a) return;
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v; // only strings built in this file
+      else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
+    });
   }
-  function poly(a, c) { return '<polygon points="' + P(a) + '" style="fill:' + col(c) + ';stroke:none"/>'; }
-  function tx(x, y, s, o) {
-    o = o || {};
-    return '<text x="' + x + '" y="' + y + '" text-anchor="' + (o.a || "start") + '" style="fill:' + col(o.c) +
-      ";font-size:" + (o.s || 11) + "px" + (o.b ? ";font-weight:700" : "") + '">' + s + "</text>";
-  }
-  function dot(x, y, c) { return '<circle cx="' + x + '" cy="' + y + '" r="3" style="fill:' + col(c) + '"/>'; }
-  function rectF(x, y, w, h, c, op, stroke) {
-    return '<rect x="' + x + '" y="' + y + '" width="' + Math.max(0, w) + '" height="' + Math.max(0, h) + '" style="fill:' + col(c) +
-      ";fill-opacity:" + (op == null ? 1 : op) + (stroke ? ";stroke:" + col(stroke) + ";stroke-width:1.5" : "") + '"/>';
-  }
-  function box(x, y, w, h) {
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="8" style="fill:var(--surface);stroke:var(--border);stroke-width:2"/>';
-  }
-  function head(x, y, dx, dy, c, sz) {
-    sz = sz || 7;
-    var L = Math.sqrt(dx * dx + dy * dy); dx /= L; dy /= L;
-    var bx = x - dx * sz, by = y - dy * sz, nx = -dy * sz * 0.45, ny = dx * sz * 0.45;
-    return poly([x, y, bx + nx, by + ny, bx - nx, by - ny], c);
-  }
-  function gnd(x, y, c) { return ln([x - 10, y, x + 10, y], c) + ln([x - 6, y + 4, x + 6, y + 4], c) + ln([x - 2, y + 8, x + 2, y + 8], c); }
-  function rail(x, y, label, c) { return ln([x - 10, y, x + 10, y], c, 2.5) + tx(x, y - 5, label, { a: "middle", s: 11 }); }
-  function resV(x, y1, y2, label, c) {
-    var m = (y1 + y2) / 2;
-    return ln([x, y1, x, m - 12], c) + '<rect x="' + (x - 6) + '" y="' + (m - 12) + '" width="12" height="24" style="fill:var(--surface);stroke:' +
-      col(c) + ';stroke-width:2"/>' + ln([x, m + 12, x, y2], c) + (label ? tx(x + 10, m + 4, label, { s: 10 }) : "");
-  }
-  function resH(x1, x2, y, label, c) {
-    var m = (x1 + x2) / 2;
-    return ln([x1, y, m - 12, y], c) + '<rect x="' + (m - 12) + '" y="' + (y - 6) + '" width="24" height="12" style="fill:var(--surface);stroke:' +
-      col(c) + ';stroke-width:2"/>' + ln([m + 12, y, x2, y], c) + (label ? tx(m, y - 10, label, { a: "middle", s: 10 }) : "");
-  }
-  /* NPN: bázis balra (cx-30), kollektor fent (cy-30), emitter lent (cy+30) */
-  function npn(cx, cy, c) {
-    return ln([cx - 30, cy, cx - 10, cy], c) + ln([cx - 10, cy - 14, cx - 10, cy + 14], c, 3) +
-      ln([cx - 10, cy - 6, cx, cy - 16, cx, cy - 30], c) + ln([cx - 10, cy + 6, cx, cy + 16, cx, cy + 30], c) + head(cx - 1, cy + 15, 10, 10, c);
-  }
-  /* MOSFET (növekményes): gate balra (cx-30). N: drain fent, source lent. P (p=true): source fent, drain lent. */
-  function mos(cx, cy, c, p) {
-    var s = ln([cx - 14, cy - 14, cx - 14, cy + 14], c, 2) +
-      ln([cx - 8, cy - 16, cx - 8, cy - 8], c, 3) + ln([cx - 8, cy - 4, cx - 8, cy + 4], c, 3) + ln([cx - 8, cy + 8, cx - 8, cy + 16], c, 3) +
-      ln([cx - 8, cy - 12, cx, cy - 12, cx, cy - 30], c) + ln([cx - 8, cy + 12, cx, cy + 12, cx, cy + 30], c);
-    if (!p) {
-      s += ln([cx - 30, cy, cx - 14, cy], c) + ln([cx - 4, cy, cx, cy, cx, cy + 12], c) + head(cx - 8, cy, -1, 0, c, 6);
-    } else {
-      s += ln([cx - 30, cy, cx - 21, cy], c) + '<circle cx="' + (cx - 17.5) + '" cy="' + cy + '" r="3.5" style="fill:var(--surface);stroke:' + col(c) +
-        ';stroke-width:1.5"/>' + ln([cx - 8, cy, cx, cy, cx, cy - 12], c) + head(cx, cy, 1, 0, c, 6);
-    }
-    return s;
-  }
-  /* Dióda anódtól (x1,y1) katódig (x2,y2); z=true: Zener */
-  function diode(x1, y1, x2, y2, c, z) {
-    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy); dx /= L; dy /= L;
-    var nx = -dy, ny = dx, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    var ax = mx - 6 * dx, ay = my - 6 * dy, kx = mx + 6 * dx, ky = my + 6 * dy;
-    var s = ln([x1, y1, ax, ay], c) + ln([kx, ky, x2, y2], c) +
-      poly([ax + 7 * nx, ay + 7 * ny, ax - 7 * nx, ay - 7 * ny, kx, ky], c) +
-      ln([kx + 7 * nx, ky + 7 * ny, kx - 7 * nx, ky - 7 * ny], c, 2.5);
-    if (z) s += ln([kx + 7 * nx, ky + 7 * ny, kx + 7 * nx - 4 * dx, ky + 7 * ny - 4 * dy], c, 2.5) +
-      ln([kx - 7 * nx, ky - 7 * ny, kx - 7 * nx + 4 * dx, ky - 7 * ny + 4 * dy], c, 2.5);
-    return s;
-  }
-  function svgWrap(w, h, label, body, maxw) {
-    return '<svg viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + label + '" style="display:block;width:100%;height:auto;max-width:' +
-      (maxw || 560) + 'px;font-family:inherit">' + body + "</svg>";
-  }
-  function fmt(v, d) { return v.toFixed(d == null ? 2 : d).replace(".", ","); }
-
-  /* ------------------------------------------------------------------ */
-  /* Widget-segédek (DOM)                                                */
-  /* ------------------------------------------------------------------ */
-  var CSS =
-    ".t09{color:var(--text);min-width:0}" +
-    ".t09 .t09-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}" +
-    ".t09 .t09-btn{margin:0;min-height:44px;min-width:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);" +
-    "background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;flex:1 1 auto;touch-action:manipulation;white-space:normal}" +
-    ".t09 .t09-btn[aria-pressed=\"true\"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}" +
-    ".t09 .t09-out{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}" +
-    ".t09 .t09-out p{margin:4px 0}" +
-    ".t09 .t09-good{color:var(--good);font-weight:700}.t09 .t09-bad{color:var(--bad);font-weight:700}.t09 .t09-warn{color:var(--warn);font-weight:700}" +
-    ".t09 label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);flex:1 1 130px;min-width:0}" +
-    ".t09 select{min-height:44px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:14px;padding:6px 8px;width:100%;min-width:0;max-width:100%}" +
-    ".t09 input[type=range]{width:100%;min-height:44px;margin:0;accent-color:var(--accent)}" +
-    ".t09 .t09-flow{stroke-dasharray:6 6;animation:t09flow .7s linear infinite}" +
-    "@keyframes t09flow{to{stroke-dashoffset:-12}}" +
-    ".t09.t09-still .t09-flow{animation:none}" +
-    ".t09 svg{display:block;width:100%;height:auto;max-width:100%}";
-
-  function mount(host, ctx) {
-    var st = document.createElement("style");
-    st.textContent = CSS;
-    host.appendChild(st);
-    var root = document.createElement("div");
-    root.className = "t09" + (ctx && ctx.reducedMotion ? " t09-still" : "");
-    host.appendChild(root);
-    return root;
-  }
-  function E(tag, cls, parent, text) {
+  function h(tag, attrs, kids) {
     var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    if (parent) parent.appendChild(e);
+    setAttrs(e, attrs);
+    (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
-  function btn(parent, label, onClick) {
-    var b = E("button", "t09-btn", parent, label);
-    b.type = "button";
-    b.addEventListener("click", onClick);
-    return b;
+  function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  function glue(s) { return s.replace(/([A-Z0-9%])-([a-záéíóöőúüű]{1,4})(?![a-záéíóöőúüű])/g, "$1-\u2060$2").replace(/(\d) (V|kΩ|Ω|mA|ns|µs|pF|°C)(?![A-Za-z])/g, "$1\u00a0$2"); } // keeps "VOH-t" and "5 V" on one line
+  function num(x, d) { return x.toFixed(d).replace(".", ","); }
+
+  // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
+  var CSS =
+    ".t09w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
+    ".t09w *{box-sizing:border-box}" +
+    ".t09w .t09g{display:grid;gap:8px;margin:8px 0}" +
+    ".t09w .t09g2{grid-template-columns:1fr 1fr}" +
+    ".t09w .t09g3{grid-template-columns:repeat(3,1fr)}" +
+    ".t09w button{min-height:44px;min-width:44px;padding:6px 4px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
+    ".t09w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t09w button:disabled{opacity:.45;cursor:default}" +
+    ".t09w svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}" +
+    ".t09w .t09box{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t09w .t09box p{margin:0 0 4px}" +
+    ".t09w .t09note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t09w .t09ok{color:var(--good);font-weight:700}" +
+    ".t09w .t09no{color:var(--bad);font-weight:700}" +
+    ".t09w label{display:block;font-weight:600;font-size:14px}" +
+    ".t09w input{display:block;width:100%;min-height:44px;margin:0;accent-color:var(--accent)}" +
+    ".t09w [hidden]{display:none}";
+
+  function root(el) {
+    el.textContent = "";
+    el.appendChild(h("style", { text: CSS }));
+    var r = h("div", { class: "t09w" });
+    el.appendChild(r);
+    return r;
   }
-  function pressed(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
-  function selectBox(parent, labelText, options, value, onChange) {
-    var l = E("label", "", parent, labelText);
-    var s = E("select", "", l);
-    options.forEach(function (o) {
-      var op = E("option", "", s, o[1]);
-      op.value = String(o[0]);
-      if (String(o[0]) === String(value)) op.selected = true;
-    });
-    s.addEventListener("change", function () { onChange(s.value); });
+
+  // ---------------------------------------------------------------- SVG string helpers
+  var B = "font-weight:700;", MUT = "fill:var(--muted);";
+  function T(x, y, s, st, anchor) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" style="font-size:13px;fill:var(--text);pointer-events:none;' + (st || "") + '">' + s + "</text>"; }
+  function L(pts, col, w, extra) { return '<polyline points="' + pts + '" style="fill:none;stroke:' + (col || "var(--text)") + ";stroke-width:" + (w || 2) + ";stroke-linejoin:round;" + (extra || "") + '"/>'; }
+  function R(x, y, w, hh, col, fill, rx, sw) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (rx === undefined ? 8 : rx) + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--muted)") + ";stroke-width:" + (sw || 2) + '"/>'; }
+  function DOT(x, y, col) { return '<circle cx="' + x + '" cy="' + y + '" r="4" style="fill:' + (col || "var(--text)") + '"/>'; }
+  function HEAD(x, y, d, col) { // arrowhead with its tip at x, y; d: r l u d
+    var p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d];
+    return '<polygon points="' + x + "," + y + " " + (x + p[0]) + "," + (y + p[1]) + " " + (x + p[2]) + "," + (y + p[3]) + '" style="fill:' + (col || "var(--text)") + '"/>';
+  }
+  function svg(hh, label, inner) { return '<svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>"; }
+  function fig(s, cap) { return '<div style="margin:14px 0">' + s + '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p></div>"; }
+  function table(head, rows) {
+    var c = ' style="padding:6px 5px;font-size:.84rem"';
+    return ("<table><thead><tr>" + head.map(function (x) { return "<th" + c + ">" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>").replace(/~/g, "\u00ad");
+  }
+  function RES(x, y, col) { return R(x - 6, y, 12, 28, col || "var(--text)", "var(--bg)", 0); } // resistor, 28 high
+  function GND(x, y) { return L((x - 10) + "," + y + " " + (x + 10) + "," + y) + L((x - 6) + "," + (y + 4) + " " + (x + 6) + "," + (y + 4)) + L((x - 2) + "," + (y + 8) + " " + (x + 2) + "," + (y + 8)); }
+
+  var HI = "var(--good)", LO = "var(--sig3)", CUR = "var(--warn)", OFF = "var(--muted)", ON = "var(--text)";
+  function RESH(x, y) { return R(x, y - 6, 28, 12, ON, "var(--bg)", 0); } // resistor lying down, 28 wide
+  function FLOW(pts) { return L(pts, CUR, 3, "stroke-dasharray:5 4;"); } // path of the current
+  function SW(x, y1, y2, on, col, side) { // switch between two contacts; open: the blade swings out to the side
+    return DOT(x, y1, col) + DOT(x, y2, col) + (on ? L(x + "," + y1 + " " + x + "," + y2, col, 4) : L(x + "," + y2 + " " + (x + (side || -1) * 16) + "," + (y1 + 4), col, 3));
+  }
+  // Transistors: the upper lead ends at y-30, the lower one at y+30, the control lead at x-38.
+  function CHAN(x, y, c) { return L((x - 22) + "," + (y - 16) + " " + (x - 22) + "," + (y + 16), c, 3) + [-13, 0, 13].map(function (d) { return L((x - 16) + "," + (y + d - 5) + " " + (x - 16) + "," + (y + d + 5), c, 3); }).join("") + L(x + "," + (y - 30) + " " + x + "," + (y - 13) + " " + (x - 16) + "," + (y - 13), c) + L((x - 16) + "," + (y + 13) + " " + x + "," + (y + 13) + " " + x + "," + (y + 30), c); }
+  function NFET(x, y, c) { return CHAN(x, y, c) + L((x - 38) + "," + y + " " + (x - 22) + "," + y, c) + L((x - 10) + "," + y + " " + x + "," + y + " " + x + "," + (y + 13), c, 1.5) + HEAD(x - 14, y, "l", c); }
+  function PFET(x, y, c) { return CHAN(x, y, c) + L((x - 38) + "," + y + " " + (x - 31) + "," + y, c) + '<circle cx="' + (x - 27) + '" cy="' + y + '" r="3.5" style="fill:var(--bg);stroke:' + c + ';stroke-width:1.5"/>' + L((x - 16) + "," + y + " " + x + "," + y + " " + x + "," + (y - 13), c, 1.5) + HEAD(x - 2, y, "r", c); }
+  function NPN(x, y, c) {
+    return L((x - 38) + "," + y + " " + (x - 18) + "," + y, c) + L((x - 18) + "," + (y - 14) + " " + (x - 18) + "," + (y + 14), c, 3.5) + L((x - 18) + "," + (y - 6) + " " + x + "," + (y - 17) + " " + x + "," + (y - 30), c) + L((x - 18) + "," + (y + 6) + " " + x + "," + (y + 17) + " " + x + "," + (y + 30), c) +
+      '<polygon points="' + (x - 1) + "," + (y + 16.4) + " " + (x - 11.3) + "," + (y + 15.5) + " " + (x - 6.6) + "," + (y + 7.8) + '" style="fill:' + c + '"/>';
+  }
+  function DIODE(x, yA, yK, c, zener) { // vertical, conducts upwards: anode at yA (bottom), cathode at yK (top)
+    var m = (yA + yK) / 2;
+    return L(x + "," + yA + " " + x + "," + (m + 8), c) + L(x + "," + (m - 8) + " " + x + "," + yK, c) + '<polygon points="' + (x - 9) + "," + (m + 8) + " " + (x + 9) + "," + (m + 8) + " " + x + "," + (m - 8) + '" style="fill:' + c + '"/>' +
+      L((zener ? (x - 9) + "," + (m - 3) + " " : "") + (x - 9) + "," + (m - 8) + " " + (x + 9) + "," + (m - 8) + (zener ? " " + (x + 9) + "," + (m - 13) : ""), c, 3);
+  }
+
+  // ---------------------------------------------------------------- figure: one output stage in a 170 wide cell
+  // kind: TP TS OC OD; st: H L Z, or "" for a neutral drawing; tr: transistor symbols instead of switches.
+  function cell(o, y, kind, st, tr, title, cap) {
+    var x = o + 98, open = kind[0] === "O", up = !st || st === "H", dn = !st || st === "L", s = "";
+    var lev = open && st === "Z" ? "H" : st, lc = lev === "H" ? HI : lev === "L" ? LO : ON;
+    var cu = !st ? ON : up ? HI : OFF, cd = !st ? ON : dn ? LO : OFF;
+    s += T(o + 85, y + 14, title, B) + L((x - 14) + "," + (y + 32) + " " + (x + 14) + "," + (y + 32), ON, 3) + T(x + 20, y + 36, "táp", "", "start") + GND(x, y + 162);
+    if (open) s += L(x + "," + (y + 32) + " " + x + "," + (y + 50)) + RES(x, y + 50) + L(x + "," + (y + 78) + " " + x + "," + (y + 97)) + T(x + 12, y + 69, "felhúzó", "", "start");
+    else if (tr) s += PFET(x, y + 64, cu) + L(x + "," + (y + 94) + " " + x + "," + (y + 97), cu) + L(x + "," + (y + 32) + " " + x + "," + (y + 35), cu);
+    else s += L(x + "," + (y + 32) + " " + x + "," + (y + 50), cu) + SW(x, y + 50, y + 80, st && up, cu) + L(x + "," + (y + 80) + " " + x + "," + (y + 97), cu);
+    if (tr) s += (kind === "OC" ? NPN : NFET)(x, y + 130, cd) + L(x + "," + (y + 97) + " " + x + "," + (y + 100), cd) + L(x + "," + (y + 160) + " " + x + "," + (y + 162), cd);
+    else s += L(x + "," + (y + 97) + " " + x + "," + (y + 114), cd) + SW(x, y + 114, y + 144, st && dn, cd) + L(x + "," + (y + 144) + " " + x + "," + (y + 162), cd);
+    s += L(x + "," + (y + 97) + " " + (o + 162) + "," + (y + 97), lc, 3) + DOT(x, y + 97, lc) + T(o + 164, y + 90, st === "Z" && !open ? "szabad" : lev === "H" ? "HIGH" : lev === "L" ? "LOW" : "kimenet", B + "fill:" + lc + ";", "end");
+    if (!tr) { if (open) s += T(x - 20, y + 124, kind === "OC" ? "bipoláris" : "FET", "", "end") + (kind === "OC" ? T(x - 20, y + 140, "tranzisztor", "", "end") : ""); }
+    else if (kind === "TP") s += L((o + 60) + "," + (y + 64) + " " + (o + 54) + "," + (y + 64) + " " + (o + 54) + "," + (y + 130) + " " + (o + 60) + "," + (y + 130)) + L((o + 6) + "," + (y + 97) + " " + (o + 54) + "," + (y + 97)) + DOT(o + 54, y + 97) + T(o + 6, y + 90, "gate", "", "start") + (st ? T(o + 6, y + 114, st === "H" ? "LOW" : "HIGH", B + "fill:" + (st === "H" ? LO : HI) + ";", "start") : "");
+    else if (kind === "TS") s += R(o + 36, y + 48, 24, 98, ON, "var(--surface)", 3) + L((o + 4) + "," + (y + 82) + " " + (o + 36) + "," + (y + 82)) + L((o + 4) + "," + (y + 118) + " " + (o + 36) + "," + (y + 118)) + T(o + 4, y + 76, "adat", "", "start") + T(o + 4, y + 112, "OE", B, "start") + (st ? T(o + 4, y + 134, st === "Z" ? "= 0" : "= 1", B, "start") : "");
+    else s += L((o + 6) + "," + (y + 130) + " " + (o + 60) + "," + (y + 130)) + T(o + 6, y + 123, kind === "OC" ? "bázis" : "gate", "", "start") + (st ? T(o + 6, y + 147, st === "L" ? "HIGH" : "LOW", B + "fill:" + (st === "L" ? HI : LO) + ";", "start") : "");
+    (cap || []).forEach(function (q, i) { s += T(o + 85, y + 192 + i * 17, q, tr ? (i ? MUT : B) : MUT); });
     return s;
   }
-  function interact(ctx) { return (ctx && typeof ctx.onInteract === "function") ? ctx.onInteract : function () {}; }
-
-  /* ================================================================== */
-  /* 1. WIDGET: kimeneti fokozat felfedező                               */
-  /* ================================================================== */
-  function wOutputStage(host, ctx) {
-    var root = mount(host, ctx), hit = interact(ctx);
-    var st = { type: "pp", a: 1, oe: 1, d2: 0, pu: 1, vpu: 5, dev2: 0 };
-    var types = [["pp", "Totem-pole"], ["ts", "Tri-state"], ["oc", "Open-collector"], ["od", "Open-drain"]];
-    var r1 = E("div", "t09-row", root);
-    var tb = types.map(function (t) { return btn(r1, t[1], function () { st.type = t[0]; act(); }); });
-    var r2 = E("div", "t09-row", root);
-    var bA = btn(r2, "", function () { st.a ^= 1; act(); });
-    var bOE = btn(r2, "", function () { st.oe ^= 1; act(); });
-    var bD2 = btn(r2, "", function () { st.d2 = (st.d2 + 1) % 3; act(); });
-    var bPU = btn(r2, "", function () { st.pu ^= 1; act(); });
-    var bV = btn(r2, "", function () { st.vpu = st.vpu === 5 ? 12 : (st.vpu === 12 ? 3.3 : 5); act(); });
-    var bDev = btn(r2, "", function () { st.dev2 ^= 1; act(); });
-    var fig = E("div", "", root);
-    var out = E("div", "t09-out", root);
-    out.setAttribute("aria-live", "polite");
-
-    function act() { hit(); render(); }
-    function show(b, on) { b.style.display = on ? "" : "none"; }
-
-    function render() {
-      var t = st.type, isPP = t === "pp" || t === "ts", s = "", msg = "";
-      tb.forEach(function (b, i) { pressed(b, types[i][0] === t); });
-      bA.textContent = "A bemenet: " + (st.a ? "1 (H)" : "0 (L)"); pressed(bA, st.a === 1);
-      show(bOE, t === "ts"); bOE.textContent = "OE: " + (st.oe ? "engedélyezve" : "tiltva"); pressed(bOE, st.oe === 1);
-      show(bD2, t === "ts"); bD2.textContent = "2. meghajtó: " + ["tiltva (Hi-Z)", "H-t hajt", "L-t hajt"][st.d2]; pressed(bD2, st.d2 > 0);
-      show(bPU, !isPP); bPU.textContent = "Felhúzó ellenállás: " + (st.pu ? "van" : "nincs"); pressed(bPU, st.pu === 1);
-      show(bV, !isPP && st.pu); bV.textContent = "Felhúzás: Vpu = " + fmt(st.vpu, st.vpu === 3.3 ? 1 : 0) + " V";
-      show(bDev, !isPP); bDev.textContent = "2. eszköz: " + (st.dev2 ? "lehúz" : "elenged"); pressed(bDev, st.dev2 === 1);
-
-      // vezérlő logika doboz
-      s += box(12, 62, 92, 146) + tx(58, 130, "Vezérlő", { a: "middle", s: 12 }) + tx(58, 146, "logika", { a: "middle", s: 12 });
-      s += tx(58, 52, "A = " + st.a, { a: "middle", s: 13, b: true });
-      if (t === "ts") s += tx(58, 228, "OE = " + st.oe, { a: "middle", s: 13, b: true });
-
-      var level, lineC;
-      if (isPP) {
-        var en = t === "pp" || st.oe === 1;
-        var pOn = en && st.a === 1, nOn = en && st.a === 0;
-        var gP = en ? (st.a ? "L" : "H") : "H", gN = en ? (st.a ? "L" : "H") : "L";
-        var d2en = t === "ts" && st.d2 > 0, d2H = st.d2 === 1;
-        var clash = en && d2en && ((st.a === 1) !== d2H);
-        if (clash) level = "X"; else if (en) level = st.a ? "H" : "L"; else if (d2en) level = d2H ? "H" : "L"; else level = "Z";
-        lineC = level === "X" ? "bad" : level === "H" ? "sig1" : level === "L" ? "sig2" : "muted";
-        s += rail(200, 22, "VDD") + ln([200, 22, 200, 55]) + mos(200, 85, pOn ? "good" : "muted", true) +
-          ln([200, 115, 200, 165]) + mos(200, 195, nOn ? "good" : "muted", false) + ln([200, 225, 200, 238]) + gnd(200, 238);
-        s += ln([104, 85, 170, 85]) + ln([104, 195, 170, 195]);
-        s += tx(137, 78, "G = " + gP, { a: "middle", s: 11 }) + tx(137, 188, "G = " + gN, { a: "middle", s: 11 });
-        s += tx(226, 72, "P-FET", { s: 11, c: pOn ? "good" : "muted", b: pOn }) + tx(226, 86, pOn ? "vezet" : "zárt", { s: 11, c: pOn ? "good" : "muted" });
-        s += tx(226, 212, "N-FET", { s: 11, c: nOn ? "good" : "muted", b: nOn }) + tx(226, 226, nOn ? "vezet" : "zárt", { s: 11, c: nOn ? "good" : "muted" });
-        s += ln([200, 140, 392, 140], lineC, 3, "", level === "Z" ? "5 5" : "") + dot(200, 140);
-        if (t === "ts") {
-          s += box(300, 172, 92, 56) + tx(346, 192, "2. meghajtó", { a: "middle", s: 11 }) +
-            tx(346, 212, ["Hi-Z", "H-t hajt", "L-t hajt"][st.d2], { a: "middle", s: 12, b: true });
-          s += ln([346, 140, 346, 172], st.d2 ? lineC : "muted", 2, "", st.d2 ? "" : "4 4") + dot(346, 140);
-        }
-        // áramutak
-        if (clash) {
-          s += st.a === 1 ? ln([208, 26, 208, 134, 340, 134, 340, 170], "bad", 3, "t09-flow") : ln([352, 170, 352, 146, 208, 146, 208, 234], "bad", 3, "t09-flow");
-        } else if (pOn) {
-          s += ln([208, 26, 208, 134, 380, 134], "warn", 3, "t09-flow");
-        } else if (nOn) {
-          s += ln([380, 146, 208, 146, 208, 234], "warn", 3, "t09-flow");
-        }
-        if (clash) {
-          msg = "<p><span class='t09-bad'>BUSZÜTKÖZÉS (bus contention)!</span> Két engedélyezett meghajtó ellentétes szintet hajt: a tápból az egyik felső és a másik alsó tranzisztoron át kis ellenállású út alakul ki a föld felé. Nagy áram, határozatlan buszszint, melegedés, akár károsodás.</p>";
-        } else if (en && level === "H") {
-          msg = "<p><b>Y = H ≈ VDD.</b> A felső (P-csatornás) tranzisztor vezet, az alsó zárt. A kimenet <em>forrásáramot</em> (source, IOH) ad a terhelésbe.</p>";
-        } else if (en) {
-          msg = "<p><b>Y = L ≈ 0 V.</b> Az alsó (N-csatornás) tranzisztor vezet, a felső zárt. A kimenet <em>nyelőáramot</em> (sink, IOL) vezet a föld felé.</p>";
-        } else if (d2en) {
-          msg = "<p><b>Busz = " + level + ", a 2. meghajtó hajtja.</b> A mi kimenetünk Hi-Z (mindkét tranzisztor zárt), így nem zavar. Ez a buszmegosztás lényege: egyszerre csak egy meghajtó engedélyezett.</p>";
-        } else {
-          msg = "<p><b>Y = Hi-Z (nagyimpedanciás állapot).</b> OE tiltva: mindkét kimeneti tranzisztor zárt, a kimenet gyakorlatilag le van választva (csak µA-es szivárgási áram). Mivel senki sem hajtja, a busz <span class='t09-warn'>lebeg</span>: felhúzó/lehúzó ellenállás vagy bus-hold kell.</p>";
-        }
-        if (t === "pp") msg += "<p style='color:var(--muted)'>Stacionárius állapotban mindig pontosan egy tranzisztor vezet → kis kimeneti ellenállás mindkét szinten. (Egyszerűsített CMOS ellenütemű fokozat, neminvertáló pufferként; TTL-ben ugyanezt két bipoláris tranzisztor, Q3 és Q4 végzi.)</p>";
-        if (t === "ts" && en && d2en && !clash) msg += "<p class='t09-warn'>Két engedélyezett meghajtó most éppen azonos szintet ad, ezért nincs áramütközés, de ez is szabálysértés: ha valamelyik vált, buszütközés lesz.</p>";
-      } else {
-        var tOn = st.a === 0, low = tOn || st.dev2 === 1;
-        level = low ? "L" : (st.pu ? "H" : "Z");
-        lineC = level === "H" ? "sig1" : level === "L" ? "sig2" : "muted";
-        s += ln([104, 195, 170, 195]) + tx(137, 188, (t === "oc" ? "B = " : "G = ") + (tOn ? "H" : "L"), { a: "middle", s: 11 });
-        s += (t === "oc" ? npn(200, 195, tOn ? "good" : "muted") : mos(200, 195, tOn ? "good" : "muted", false));
-        s += tx(212, 250, (t === "oc" ? "NPN" : "N-FET") + (tOn ? ": vezet" : ": zárt"), { s: 11, c: tOn ? "good" : "muted", b: tOn });
-        s += ln([200, 165, 200, 140]) + ln([200, 225, 200, 232]) + gnd(200, 232);
-        if (st.pu) {
-          s += rail(266, 22, "Vpu = " + fmt(st.vpu, st.vpu === 3.3 ? 1 : 0) + " V") + resV(266, 22, 140, "Rp") + dot(266, 140);
-        } else {
-          s += tx(266, 60, "nincs", { a: "middle", s: 11, c: "muted" }) + tx(266, 74, "felhúzó", { a: "middle", s: 11, c: "muted" });
-        }
-        s += mos(330, 195, st.dev2 ? "good" : "muted", false) + ln([330, 165, 330, 140]) + dot(330, 140) + ln([330, 225, 330, 232]) + gnd(330, 232);
-        s += tx(296, 190, "2.", { a: "end", s: 12, b: true }) + ln([292, 195, 300, 195]);
-        s += ln([200, 140, 392, 140], lineC, 3, "", level === "Z" ? "5 5" : "") + dot(200, 140);
-        if (low && st.pu) {
-          if (tOn) s += ln([272, 26, 272, 146, 208, 146, 208, 228], "warn", 3, "t09-flow");
-          if (st.dev2) s += ln([272, 26, 272, 146, 338, 146, 338, 228], "warn", 3, "t09-flow");
-        }
-        var vs = fmt(st.vpu, st.vpu === 3.3 ? 1 : 0) + " V";
-        if (tOn) {
-          msg = "<p><b>Y = L.</b> A saját kimeneti tranzisztor vezet és nyeli a felhúzó áramát (" + (t === "oc" ? "OC: VOL ≈ UCE(sat), néhány tized V" : "OD: VOL = IOL · RDS(on)") + ")." +
-            (st.pu ? " L állapotban statikus áram folyik: I ≈ Vpu / Rp." : "") + "</p>";
-        } else if (st.dev2) {
-          msg = "<p><b>Y = L, mert a 2. eszköz lehúzza.</b> A mi kimenetünk elenged, a vonal mégis L: <em>wired-AND</em> – a vonal csak akkor H, ha mindenki elenged. Rövidzár nincs, az áramot Rp korlátozza.</p>";
-        } else if (st.pu) {
-          msg = "<p><b>Y = H = Vpu = " + vs + ".</b> Minden kimenet elenged (a tranzisztorok zártak), a H szintet a felhúzó ellenállás adja. A felfutó él passzív: sebességét Rp · C határozza meg.</p>";
-        } else {
-          msg = "<p><b>Y = <span class='t09-warn'>határozatlan (lebeg)</span>.</b> Felhúzó nélkül a zárt tranzisztor nem állít elő H szintet: a kimenet Hi-Z, a vevő bemenete a tiltott tartományba sodródhat.</p>";
-        }
-        if (st.pu && st.vpu !== 5) {
-          msg += "<p style='color:var(--muted)'>Eltérő tápra húzás (az IC tápja itt 5 V): a H szint = Vpu = " + vs + ". " +
-            (st.vpu > 5 ? "Csak akkor szabad, ha a kimeneti tranzisztor bírja (pl. 7406/7407: 30 V); a VCC felé védődiódás CMOS-lábat VCC fölé húzni tilos."
-              : "Így egy 5 V-os IC OC/OD kimenete közvetlenül 3,3 V-os logikát hajthat (lefelé illesztés).") + "</p>";
-        }
-      }
-      var lvlTxt = level === "Z" ? "Hi-Z" : level === "X" ? "ütközés!" : level;
-      s += tx(392, 130, "Y = " + lvlTxt, { a: "end", s: 14, b: true, c: lineC === "muted" ? "warn" : lineC });
-      fig.innerHTML = svgWrap(400, 262, "Kimeneti fokozat kapcsolási vázlata", s, 640);
-      out.innerHTML = msg;
-    }
-    render();
-    return function cleanup() { root.innerHTML = ""; };
+  function drawFour(tr) {
+    return svg(tr ? 366 : 440, "A négy kimenettípus: totem-pole két kapcsolóval, tri-state két kikapcsolható kapcsolóval, open-collector és open-drain felhúzó ellenállással és egy alsó kapcsolóval",
+      cell(0, 0, "TP", "", tr, "totem-pole", tr ? null : ["HIGH-ra és", "LOW-ra is kapcsol"]) + cell(170, 0, "TS", "", tr, "tri-state", tr ? null : ["ugyanez, de mind-", "kettő kikapcsolható"]) +
+      cell(0, tr ? 186 : 222, "OC", "", tr, "open-collector", tr ? null : ["csak LOW-ra", "kapcsol"]) + cell(170, tr ? 186 : 222, "OD", "", tr, "open-drain", tr ? null : ["csak LOW-ra", "kapcsol"]));
   }
 
-  /* ================================================================== */
-  /* 2. WIDGET: feszültségszint-vonalzó                                  */
-  /* ================================================================== */
-  var FAM = [
-    { k: "ttl", n: "Standard TTL (7400), 5 V", vcc: 5, vomax: 3.9, voh: 2.4, vol: 0.4, vih: 2.0, vil: 0.8, vin: 5, vabs: 5.5,
-      c: "IOH = −0,4 mA, IOL = 16 mA; bemenet: üzemi 0 … VCC, abs. max. 5,5 V" },
-    { k: "ls", n: "74LS (TTL), 5 V", vcc: 5, vomax: 3.9, voh: 2.7, vol: 0.5, vih: 2.0, vil: 0.8, vin: 5, vabs: 7,
-      c: "IOH = −0,4 mA, IOL = 8 mA; bemenet: üzemi 0 … VCC, abs. max. 7 V" },
-    { k: "hc", n: "74HC (CMOS), VCC = 4,5 V", vcc: 4.5, voh: 3.98, vol: 0.26, vih: 3.15, vil: 1.35, vin: 4.5, vabs: 5.0,
-      c: "|IO| = 4 mA, 25 °C; bemenet: üzemi 0 … VCC, abs. max. VCC + 0,5 V (nem üzemi határ)" },
-    { k: "hct", n: "74HCT (CMOS, TTL-bemenet), VCC = 4,5 V", vcc: 4.5, voh: 3.98, vol: 0.26, vih: 2.0, vil: 0.8, vin: 4.5, vabs: 5.0,
-      c: "|IO| = 4 mA, 25 °C; bemenet: üzemi 0 … VCC, abs. max. VCC + 0,5 V (nem üzemi határ)" },
-    { k: "lvttl", n: "LVTTL 3,3 V", vcc: 3.3, voh: 2.4, vol: 0.4, vih: 2.0, vil: 0.8, vin: 3.6,
-      c: "|IO| = 2 mA; bemenet: VIH max. = VDD + 0,3 V (üzemi érték)" },
-    { k: "lvcmos", n: "LVCMOS 3,3 V", vcc: 3.3, voh: 3.1, vol: 0.2, vih: 2.0, vil: 0.8, vin: 3.6,
-      c: "|IO| = 100 µA, VOH = VDD − 0,2 V; bemenet: VIH max. = VDD + 0,3 V (üzemi érték)" },
-    { k: "lvc", n: "74LVC, VCC = 3,3 V (5 V-tűrő bemenet)", vcc: 3.3, voh: 3.1, vol: 0.2, vih: 2.0, vil: 0.8, vin: 5.5, vabs: 6.5,
-      c: "|IO| = 100 µA, VOH = VCC − 0,2 V; 5 V-tűrő bemenet: üzemi 0 … 5,5 V a VCC-től függetlenül, abs. max. 6,5 V" }
+  // ---------------------------------------------------------------- figure: output explorer
+  var KIND = [["TP", "totem-pole"], ["TS", "tri-state"], ["OC", "open-collector"], ["OD", "open-drain"]];
+  function drive(k, d) { return k > 1 ? (d.b ? "Z" : "L") : k === 1 && !d.e ? "Z" : d.b ? "H" : "L"; }
+  function lineOf(k, ds) {
+    var a = ds.map(function (d) { return drive(k, d); }), hi = a.indexOf("H") > -1, lo = a.indexOf("L") > -1;
+    return hi && lo ? "X" : lo ? "L" : hi || k > 1 ? "H" : "Z";
+  }
+  function drawOut(k, ds) {
+    var lv = lineOf(k, ds), xs = [70, 270], two = ds.length > 1, open = k > 1, s = "", c = { H: HI, L: LO, Z: OFF, X: "var(--bad)" }[lv];
+    s += T(14, 17, "táp: 5 V", B, "start") + L("14,26 326,26", ON, 3);
+    if (open) s += L("170,26 170,50") + RES(170, 50) + L("170,78 170,112") + DOT(170, 26) + T(182, 69, "Rp", B, "start") + T(326, 17, "Rp: felhúzó ellenállás", "", "end");
+    s += L("70,112 " + (two ? 270 : 332) + ",112", c, 4, lv === "Z" ? "stroke-dasharray:6 5;" : "") + (open ? DOT(170, 112, c) : "");
+    if (!two) s += T(332, 102, "kimenet", B, "end");
+    ds.forEach(function (d, i) {
+      var x = xs[i], q = drive(k, d), side = i ? 1 : -1, cu = q === "H" ? HI : OFF, cd = q === "L" ? LO : OFF;
+      s += '<rect x="' + (x - 62) + '" y="38" width="124" height="172" rx="8" style="fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4"/>' + T(x - side * 52, 56, i ? "B" : "A", B + "font-size:15px;", i ? "start" : "end");
+      if (!open) s += L(x + ",26 " + x + ",54", cu) + DOT(x, 26) + SW(x, 54, 84, q === "H", cu, side) + L(x + ",84 " + x + ",112", cu) + T(x + side * 20, 76, "felső", MUT, i ? "start" : "end");
+      s += L(x + ",112 " + x + ",134", cd) + SW(x, 134, 164, q === "L", cd, side) + L(x + ",164 " + x + ",184", cd) + GND(x, 184) + DOT(x, 112, c) + T(x + side * 20, 156, "alsó", MUT, i ? "start" : "end");
+      s += T(x, 228, "küldött bit: " + d.b, B) + T(x, 245, q === "H" ? "HIGH-ra hajt" : q === "L" ? (open ? "lehúzza" : "LOW-ra hajt") : open ? "elengedi" : "kikapcsolva", MUT);
+    });
+    ds.forEach(function (d, i) {
+      if (drive(k, d) !== "L" || !(open || lv === "X")) return;
+      var from = open ? 170 : xs[1 - i];
+      s += FLOW(from + ",29 " + from + ",112 " + xs[i] + ",112 " + xs[i] + ",174") + HEAD(xs[i], 183, "d", CUR);
+    });
+    s += T(170, 134, "vonal:") + T(170, 152, { H: "HIGH", L: "LOW", Z: "lebeg", X: "ütközés" }[lv], B + "fill:" + (lv === "Z" ? ON : c) + ";") + T(170, 170, { H: "kb. 5 V", L: "kb. 0 V", Z: "", X: "rövidzár" }[lv]);
+    return svg(252, KIND[k][1] + " kimenet kapcsolókkal, a vonal állapota: " + { H: "HIGH", L: "LOW", Z: "lebeg", X: "ütközés, rövidzár" }[lv], s);
+  }
+
+  // ---------------------------------------------------------------- figures: logic levels
+  var OUTS = [
+    { n: "5 V-os TTL", ol: 0.5, oh: 2.7, v: 5 },
+    { n: "5 V-os CMOS", ol: 0.05, oh: 4.95, v: 5 },
+    { n: "3,3 V-os CMOS", ol: 0.4, oh: 2.4, v: 3.3 }
+  ], INS = [
+    { n: "5 V-os TTL", il: 0.8, ih: 2, m: 5 },
+    { n: "5 V-os CMOS", il: 1.5, ih: 3.5, m: 5 },
+    { n: "3,3 V-os", il: 0.8, ih: 2, m: 3.3 },
+    { n: "3,3 V-os, 5 V-tűrő", il: 0.8, ih: 2, m: 5 }
   ];
-  function fam(k) { for (var i = 0; i < FAM.length; i++) if (FAM[i].k === k) return FAM[i]; return FAM[0]; }
-
-  function wLevelRuler(host, ctx) {
-    var root = mount(host, ctx), hit = interact(ctx);
-    var st = { d: "ttl", r: "hc" };
-    var row = E("div", "t09-row", root);
-    var opts = FAM.map(function (f) { return [f.k, f.n]; });
-    var sd = selectBox(row, "Meghajtó (kimenet)", opts, st.d, function (v) { st.d = v; hit(); render(); });
-    var sr = selectBox(row, "Vevő (bemenet)", opts, st.r, function (v) { st.r = v; hit(); render(); });
-    var ex = E("div", "t09-row", root);
-    [["TTL → 74HC", "ttl", "hc"], ["74HC → 74LS", "hc", "ls"], ["LVCMOS → 74HC", "lvcmos", "hc"], ["LVCMOS → 74HCT", "lvcmos", "hct"],
-      ["74HC → LVCMOS", "hc", "lvcmos"], ["74HC → 74LVC", "hc", "lvc"]].forEach(function (e) {
-      btn(ex, e[0], function () { st.d = e[1]; st.r = e[2]; sd.value = e[1]; sr.value = e[2]; hit(); render(); });
+  function volt(v) { return num(v, v * 10 % 1 > 0.01 && v * 10 % 1 < 0.99 ? 2 : 1) + " V"; }
+  function check(o, i) { return { h: o.oh - i.ih, l: i.il - o.ol, hOk: o.oh >= i.ih, lOk: o.ol <= i.il, vOk: o.v <= i.m }; }
+  function bar(x, w, lo, hi, top, y0, k) { // the LOW, forbidden and HIGH band of one output or input
+    function Y(v) { return y0 - v * k; }
+    function b(a, z, c, op) { return '<rect x="' + x + '" y="' + Y(z).toFixed(1) + '" width="' + w + '" height="' + ((z - a) * k).toFixed(1) + '" style="fill:' + c + ";opacity:" + op + '"/>'; }
+    return b(hi, top, HI, 0.32) + b(lo, hi, OFF, 0.16) + b(0, lo, LO, 0.42) + '<rect x="' + x + '" y="' + Y(top).toFixed(1) + '" width="' + w + '" height="' + (top * k).toFixed(1) + '" style="fill:none;stroke:var(--text);stroke-width:1.5"/>' +
+      ((top - hi) * k > 15 ? T(x + w / 2, (Y((top + hi) / 2) + 5).toFixed(1), "HIGH", B) : "") + (lo * k > 15 ? T(x + w / 2, (Y(lo / 2) + 5).toFixed(1), "LOW", B) : "");
+  }
+  function drawBands(o, i) {
+    var q = check(o, i), s = "", k = 40, y0 = 242;
+    function Y(v) { return y0 - v * k; }
+    s += T(120, 16, "kimenet", B) + T(224, 16, "bemenet", B) + bar(92, 56, o.ol, o.oh, o.v, y0, k) + bar(196, 56, i.il, i.ih, i.m, y0, k);
+    if (i.m < 5) s += '<rect x="196" y="' + Y(5) + '" width="56" height="' + ((5 - i.m) * k) + '" style="fill:var(--bad);opacity:.25"/><rect x="196" y="' + Y(5) + '" width="56" height="' + ((5 - i.m) * k) + '" style="fill:none;stroke:var(--bad);stroke-dasharray:4 3"/>' + T(224, Y(4.2), "túl nagy", "");
+    [[o.oh, i.ih, q.hOk], [o.ol, i.il, q.lOk]].forEach(function (e) { // from the output limit to the input limit
+      var a = Y(e[0]), z = Y(e[1]), c = e[2] ? HI : "var(--bad)";
+      s += L("148," + a + " 172," + a, c, 1.5, "stroke-dasharray:3 3;") + L("172," + z + " 196," + z, c, 1.5, "stroke-dasharray:3 3;") + L("172," + a + " 172," + z, c, 3) + HEAD(172, z, z > a ? "d" : "u", c);
     });
-    var fig = E("div", "", root), out = E("div", "t09-out", root);
-    out.setAttribute("aria-live", "polite");
-
-    function Y(v) { return 272 - Math.max(0, Math.min(v, 5.5)) * 44; }
-    function render() {
-      var d = fam(st.d), r = fam(st.r), s = "";
-      var dx = 58, rx = 252, w = 84;
-      for (var v = 0; v <= 5; v++) s += ln([44, Y(v), 350, Y(v)], "border", 1) + tx(40, Y(v) + 4, v + " V", { a: "end", s: 10, c: "muted" });
-      s += tx(dx + w / 2, 14, "Meghajtó", { a: "middle", s: 12, b: true }) + tx(rx + w / 2, 14, "Vevő", { a: "middle", s: 12, b: true });
-      // meghajtó oszlop
-      s += rectF(dx, Y(d.vcc), w, Y(d.voh) - Y(d.vcc), "sig1", 0.35) + rectF(dx, Y(d.voh), w, Y(d.vol) - Y(d.voh), "muted", 0.12) +
-        rectF(dx, Y(d.vol), w, Y(0) - Y(d.vol), "sig2", 0.35);
-      s += tx(dx + w / 2, (Y(d.vcc) + Y(d.voh)) / 2 + 4, "H", { a: "middle", s: 12, b: true, c: "sig1" });
-      s += tx(dx + w / 2, (Y(d.voh) + Y(d.vol)) / 2 + 4, "nem garantált", { a: "middle", s: 10, c: "muted" });
-      s += ln([dx, Y(d.voh), dx + w, Y(d.voh)], "sig1", 2) + ln([dx, Y(d.vol), dx + w, Y(d.vol)], "sig2", 2) + ln([dx, Y(d.vcc), dx + w, Y(d.vcc)], "text", 1, "", "3 3");
-      s += tx(dx + 3, Y(d.voh) - 3, "VOH " + fmt(d.voh), { s: 10 }) + tx(dx + 3, Y(d.vol) - 3, "VOL " + fmt(d.vol), { s: 10 }) +
-        tx(dx + w - 2, Y(d.vcc) - 3, "max ≈ " + fmt(d.vcc, 1), { a: "end", s: 9, c: "muted" });
-      // vevő oszlop
-      var top = Math.min(r.vin, 5.5);
-      s += rectF(rx, Y(top), w, Y(r.vih) - Y(top), "sig1", 0.35) + rectF(rx, Y(r.vih), w, Y(r.vil) - Y(r.vih), "warn", 0.3) +
-        rectF(rx, Y(r.vil), w, Y(0) - Y(r.vil), "sig2", 0.35);
-      if (r.vin < 5.5) s += rectF(rx, Y(5.5), w, Y(r.vin) - Y(5.5), "bad", 0.25) + tx(rx + w / 2, (Y(5.5) + Y(r.vabs && r.vabs < 5.5 ? r.vabs : r.vin)) / 2 + 4, "üzemen kívül", { a: "middle", s: 10, c: "bad", b: true });
-      if (r.vabs && r.vabs < 5.5) s += ln([rx, Y(r.vabs), rx + w, Y(r.vabs)], "bad", 1.5, "", "4 3") + tx(rx + w / 2, Y(r.vabs) + 13, "abs. max " + fmt(r.vabs, 1), { a: "middle", s: 10, c: "bad" });
-      s += tx(rx + w / 2, (Y(r.vih) + Y(r.vil)) / 2 + 4, "tiltott", { a: "middle", s: 11, c: "warn", b: true });
-      s += ln([rx, Y(r.vih), rx + w, Y(r.vih)], "sig1", 2) + ln([rx, Y(r.vil), rx + w, Y(r.vil)], "sig2", 2);
-      s += tx(rx + 3, Y(r.vih) - 3, "VIH " + fmt(r.vih), { s: 10 }) + tx(rx + 3, Y(r.vil) + 12, "VIL " + fmt(r.vil), { s: 10 });
-      // zajtávolságok
-      var nmh = d.voh - r.vih, nml = r.vil - d.vol, vomax = d.vomax || d.vcc, tol = vomax <= r.vin + 1e-9, tolAbs = !tol && r.vabs && vomax <= r.vabs + 1e-9;
-      s += ln([dx + w, Y(d.voh), 196, Y(d.voh)], "sig1", 1, "", "3 3") + ln([170, Y(r.vih), rx, Y(r.vih)], "sig1", 1, "", "3 3");
-      s += ln([dx + w, Y(d.vol), 222, Y(d.vol)], "sig2", 1, "", "3 3") + ln([196, Y(r.vil), rx, Y(r.vil)], "sig2", 1, "", "3 3");
-      s += ln([176, Y(r.vih), 176, Y(d.voh)], nmh >= 0 ? "good" : "bad", 3) + tx(172, (Y(r.vih) + Y(d.voh)) / 2 + 4, "NMH", { a: "end", s: 10, b: true, c: nmh >= 0 ? "good" : "bad" });
-      s += ln([216, Y(d.vol), 216, Y(r.vil)], nml >= 0 ? "good" : "bad", 3) + tx(212, (Y(d.vol) + Y(r.vil)) / 2 + 4, "NML", { a: "end", s: 10, b: true, c: nml >= 0 ? "good" : "bad" });
-      fig.innerHTML = svgWrap(360, 280, "Kimeneti és bemeneti feszültségtartományok", s, 560);
-
-      function ok(b) { return b ? "<span class='t09-good'>OK</span>" : "<span class='t09-bad'>HIBA</span>"; }
-      var lv = nmh >= 0 && nml >= 0, html = "";
-      html += "<p><b>Meghajtó:</b> " + d.n + " – VOH ≥ " + fmt(d.voh) + " V, VOL ≤ " + fmt(d.vol) + " V <span style='color:var(--muted)'>(" + d.c + ")</span></p>";
-      html += "<p><b>Vevő:</b> " + r.n + " – VIH = " + fmt(r.vih) + " V, VIL = " + fmt(r.vil) + " V <span style='color:var(--muted)'>(" + r.c + ")</span></p>";
-      html += "<p>NMH = VOH − VIH = " + fmt(d.voh) + " − " + fmt(r.vih) + " = <b>" + (nmh >= 0 ? "+" : "") + fmt(nmh) + " V</b> " + ok(nmh >= 0) + "</p>";
-      html += "<p>NML = VIL − VOL = " + fmt(r.vil) + " − " + fmt(d.vol) + " = <b>" + (nml >= 0 ? "+" : "") + fmt(nml) + " V</b> " + ok(nml >= 0) + "</p>";
-      html += "<p>Feszültségtűrés: a meghajtó kimenete legfeljebb ≈ " + fmt(vomax, 1) + " V " + (d.vomax ? "(TTL totem-pole, legrosszabb eset: a H szint ≈ VCC − 2·U<sub>BE</sub>, 5,25 V-os tápnál ≈ 3,9 V; nem éri el a tápot) " : "(legrosszabb esetben a saját tápja) ") + (tol ? "≤" : ">") +
-        " a vevő ajánlott üzemi bemeneti tartományának felső határa (" + fmt(r.vin, 1) + " V) " + (tolAbs ? "<span class='t09-warn'>FIGYELEM</span>" : ok(tol)) + "</p>" +
-        (r.vabs ? "<p style='color:var(--muted)'>A vevő abszolút maximuma (károsodási határ, nem üzemi érték): " + fmt(r.vabs, 1) + " V.</p>" : "");
-      if (lv && tol) {
-        html += "<p class='t09-good'>KOMPATIBILIS (feszültségszintek alapján). A kisebbik zajtávolság: " + fmt(Math.min(nmh, nml)) + " V. Az áramterhelhetőséget (fan-out) külön ellenőrizni kell.</p>";
-      } else if (lv && tolAbs) {
-        html += "<p class='t09-warn'>FELTÉTELESEN KOMPATIBILIS: a szintek rendben vannak, és azonos tápról (pl. mindkét IC 5 V-ról) a feszültségtűrés is teljesül. Ha a vevő tápja alacsonyabb, a meghajtó H szintje az ajánlott üzemi tartomány fölé eshet.</p>";
-      } else {
-        html += "<p class='t09-bad'>NEM KOMPATIBILIS.</p>";
-        if (nmh < 0) html += "<p>A H szint nem éri el VIH-t → TTL-bemenetű (HCT/AHCT) vevő, felhúzó ellenállás vagy felfelé illesztő (tranzisztoros, OD + felhúzó, szintillesztő IC).</p>";
-        if (nml < 0) html += "<p>Az L szint magasabb, mint VIL → más család vagy szintillesztő.</p>";
-        if (tolAbs && !lv) html += "<p>A H szint az ajánlott üzemi tartomány fölé eshet, de az abs. max. alatt marad: károsodás nem várható, a működés viszont csak az üzemi tartományban garantált. Azonos tápról (pl. mindkét IC 5 V-ról) ez nem fordul elő.</p>";
-        if (!tol && !tolAbs) html += "<p>A vevő bemenete túlfeszültséget kaphat (a védődióda a VCC felé vezetne) → 5 V-tűrő bemenet (pl. 74LVC), feszültségosztó, Zener + soros ellenállás vagy szintillesztő.</p>";
-      }
-      out.innerHTML = html;
-    }
-    render();
-    return function cleanup() { root.innerHTML = ""; };
+    if (!q.vOk) s += L("148," + (Y(o.v) + 6) + " 186," + (Y(o.v) + 6), "var(--bad)", 3) + HEAD(195, Y(o.v) + 6, "r", "var(--bad)");
+    s += T(88, Y(o.v) + (o.v - o.oh < 0.5 ? -4 : 6), "táp " + volt(o.v), MUT, "end") + T(88, Y(o.oh) + (o.v - o.oh < 0.5 ? 12 : 5), "VOH " + volt(o.oh), B, "end") + T(88, Y(o.ol) + 5, "VOL " + volt(o.ol), B, "end");
+    s += T(256, Y(i.m) + 5, "max. " + volt(i.m), MUT, "start") + T(256, Y(i.ih) + 5, "VIH " + volt(i.ih), B, "start") + T(256, Y(i.il) + 5, "VIL " + volt(i.il), B, "start") + T(256, Y((i.il + i.ih) / 2) + 5, "tiltott", MUT, "start") + T(88, Y((o.ol + o.oh) / 2) + 5, "tiltott", MUT, "end") + L("92," + y0 + " 252," + y0, ON, 2) + T(172, y0 + 15, "0 V", MUT);
+    return svg(262, o.n + " kimenet és " + i.n + " bemenet feszültségsávjai. VOH " + volt(o.oh) + ", VIH " + volt(i.ih) + ", VOL " + volt(o.ol) + ", VIL " + volt(i.il), s);
   }
-
-  /* ================================================================== */
-  /* 3. WIDGET: Schmitt-trigger demó                                     */
-  /* ================================================================== */
-  function wSchmitt(host, ctx) {
-    var root = mount(host, ctx), hit = interact(ctx);
-    var N = 300, X0 = 44, X1 = 354, DX = (X1 - X0) / N, raf = 0, last = 0, acc = 0;
-    var seed = 20240917, noise = [];
-    for (var i = 0; i <= N; i++) { // determinisztikus álvéletlen zaj (mulberry32)
-      seed = (seed + 0x6D2B79F5) | 0;
-      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      noise.push((((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1);
-    }
-    var st = { amp: 0.3, hys: 1.0, cur: ctx && ctx.reducedMotion ? N : 0, playing: !(ctx && ctx.reducedMotion) };
-    var r1 = E("div", "t09-row", root);
-    var lA = E("label", "", r1), lH = E("label", "", r1);
-    var iA = E("input", "", lA); iA.type = "range"; iA.min = "0"; iA.max = "0.6"; iA.step = "0.05"; iA.value = String(st.amp);
-    var iH = E("input", "", lH); iH.type = "range"; iH.min = "0"; iH.max = "1.6"; iH.step = "0.1"; iH.value = String(st.hys);
-    var tA = document.createTextNode(""), tH = document.createTextNode("");
-    lA.insertBefore(tA, iA); lH.insertBefore(tH, iH);
-    iA.addEventListener("input", function () { st.amp = parseFloat(iA.value); hit(); draw(); });
-    iH.addEventListener("input", function () { st.hys = parseFloat(iH.value); hit(); draw(); });
-    var r2 = E("div", "t09-row", root);
-    var bP = btn(r2, "", function () { if (st.cur >= N) st.cur = 0; st.playing = !st.playing; hit(); sync(); });
-    btn(r2, "Lépés ▸", function () { st.playing = false; st.cur = Math.min(N, st.cur + 10); hit(); sync(); });
-    btn(r2, "Újra", function () { st.playing = false; st.cur = 0; hit(); sync(); });
-    var fig = E("div", "", root), out = E("div", "t09-out", root);
-
-    function vin(k) { return 2.5 - 2.0 * Math.cos(2 * Math.PI * 1.5 * k / N) + st.amp * noise[k]; }
-    function draw() {
-      tA.nodeValue = "Zaj amplitúdója: ±" + fmt(st.amp) + " V (p-p " + fmt(2 * st.amp) + " V)";
-      tH.nodeValue = "Hiszterézis ΔVT: " + fmt(st.hys) + " V";
-      var vtp = 2.5 + st.hys / 2, vtm = 2.5 - st.hys / 2;
-      var Yi = function (v) { return 128 - v * 22; };
-      var s = "";
-      s += rectF(X0, 18, X1 - X0, 112, "surface", 1, "border");
-      s += tx(4, 24, "Vbe", { s: 11, b: true }) + tx(4, 172, "Komp.", { s: 11, b: true }) + tx(4, 228, "Schmitt", { s: 10, b: true });
-      s += tx(40, Yi(5) + 4, "5 V", { a: "end", s: 9, c: "muted" }) + tx(40, Yi(0) + 4, "0", { a: "end", s: 9, c: "muted" });
-      s += ln([X0, Yi(2.5), X1, Yi(2.5)], "sig3", 1.5, "", "6 4") + tx(X1 - 2, Yi(2.5) - 3, "VT = 2,5", { a: "end", s: 9, c: "sig3" });
-      if (st.hys > 0) {
-        s += ln([X0, Yi(vtp), X1, Yi(vtp)], "sig4", 1.5, "", "2 3") + ln([X0, Yi(vtm), X1, Yi(vtm)], "sig4", 1.5, "", "2 3");
-        s += tx(X0 + 2, Yi(vtp) - 3, "VT+ = " + fmt(vtp, 2), { s: 9, c: "sig4" }) + tx(X0 + 2, Yi(vtm) + 10, "VT− = " + fmt(vtm, 2), { s: 9, c: "sig4" });
-      }
-      var pin = [], pc = [], ps = [], c = 0, sc = 0, nC = 0, nS = 0, yc = function (b) { return b ? 152 : 182; }, ys = function (b) { return b ? 208 : 238; };
-      for (var k = 0; k <= st.cur; k++) {
-        var v = vin(k), x = X0 + k * DX;
-        pin.push(x, Math.max(18, Math.min(130, Yi(v))));
-        var nc = v > 2.5 ? 1 : 0, ns = sc;
-        if (v > vtp) ns = 1; else if (v < vtm) ns = 0;
-        if (k === 0) { c = nc; sc = ns; pc.push(x, yc(c)); ps.push(x, ys(sc)); continue; }
-        if (nc !== c) { pc.push(x, yc(c), x, yc(nc)); c = nc; nC++; }
-        if (ns !== sc) { ps.push(x, ys(sc), x, ys(ns)); sc = ns; nS++; }
-      }
-      var xe = X0 + st.cur * DX;
-      pc.push(xe, yc(c)); ps.push(xe, ys(sc));
-      s += ln([X0, 146, X0, 188], "border", 1) + tx(X0 - 4, 156, "H", { a: "end", s: 9, c: "muted" }) + tx(X0 - 4, 186, "L", { a: "end", s: 9, c: "muted" });
-      s += ln([X0, 202, X0, 244], "border", 1) + tx(X0 - 4, 212, "H", { a: "end", s: 9, c: "muted" }) + tx(X0 - 4, 242, "L", { a: "end", s: 9, c: "muted" });
-      if (pin.length >= 4) s += ln(pin, "sig1", 1.5);
-      if (pc.length >= 4) s += ln(pc, nC > 3 ? "bad" : "sig2", 2);
-      if (ps.length >= 4) s += ln(ps, nS > 3 ? "bad" : "good", 2.5);
-      s += ln([xe, 14, xe, 246], "muted", 1, "", "2 3");
-      fig.innerHTML = svgWrap(360, 250, "Zajos, lassú bemenet és a két kimenet", s, 640);
-      var pp = 2 * st.amp;
-      out.innerHTML = "<p>Kimeneti váltások eddig – komparátor (hiszterézis nélkül): <b>" + nC + "</b>, Schmitt-trigger: <b>" + nS + "</b> (a teljes ablakban ideálisan 3).</p>" +
-        (st.hys === 0 ? "<p class='t09-warn'>ΔVT = 0: a Schmitt-trigger egyszerű komparátorrá válik, ugyanúgy pereg.</p>"
-          : st.hys > pp ? "<p class='t09-good'>ΔVT = " + fmt(st.hys) + " V > a zaj p-p értéke (" + fmt(pp) + " V): küszöbönként egyetlen, tiszta váltás.</p>"
-            : "<p class='t09-warn'>ΔVT = " + fmt(st.hys) + " V ≤ a zaj p-p értéke (" + fmt(pp) + " V): a Schmitt-trigger is pereghet.</p>") +
-        "<p style='color:var(--muted)'>Szemléltető értékek (VCC = 5 V, neminvertáló bemenet). Valódi IC-nél VT+ és VT− nem pontos érték, hanem min./max. határok közötti tartomány.</p>";
-      pressed(bP, st.playing);
-      bP.textContent = st.playing ? "Szünet ❚❚" : "Lejátszás ▶";
-    }
-    function loop(ts) {
-      raf = 0;
-      if (!st.playing) return;
-      if (!last) last = ts;
-      acc += ts - last; last = ts;
-      var adv = Math.floor(acc / 20);
-      if (adv > 0) { acc -= adv * 20; st.cur = Math.min(N, st.cur + adv); if (st.cur >= N) st.playing = false; draw(); }
-      if (st.playing) raf = requestAnimationFrame(loop);
-    }
-    function sync() { draw(); if (st.playing && !raf) { last = 0; acc = 0; raf = requestAnimationFrame(loop); } }
-    sync();
-    return function cleanup() { st.playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; root.innerHTML = ""; };
-  }
-
-  /* ================================================================== */
-  /* 4. WIDGET: feszültségosztó-kalkulátor                               */
-  /* ================================================================== */
-  function wDivider(host, ctx) {
-    var root = mount(host, ctx), hit = interact(ctx);
-    var RV = [0.1, 0.22, 0.47, 1, 1.5, 1.8, 2.2, 3.3, 4.7, 10, 15, 18, 20, 22, 33, 47, 100, 200];
-    function rName(k) { return k < 1 ? fmt(k * 1000, 0) + " Ω" : (k % 1 === 0 ? k : fmt(k, 1)) + " kΩ"; }
-    var st = { vin: 5, r1: 10, r2: 20, rl: 0, cin: 10 };
-    var row = E("div", "t09-row", root);
-    var sV = selectBox(row, "Vin (meghajtó H szintje)", [[3.3, "3,3 V"], [5, "5 V"], [9, "9 V"], [12, "12 V"]], st.vin, function (v) { st.vin = +v; hit(); render(); });
-    var s1 = selectBox(row, "R1 (soros)", RV.map(function (k) { return [k, rName(k)]; }), st.r1, function (v) { st.r1 = +v; hit(); render(); });
-    var s2 = selectBox(row, "R2 (a föld felé)", RV.map(function (k) { return [k, rName(k)]; }), st.r2, function (v) { st.r2 = +v; hit(); render(); });
-    var row2 = E("div", "t09-row", root);
-    var sL = selectBox(row2, "Terhelés RL (a föld felé)", [[0, "nincs (∞)"], [100, "100 kΩ"], [47, "47 kΩ"], [22, "22 kΩ"], [10, "10 kΩ"], [4.7, "4,7 kΩ"]], st.rl, function (v) { st.rl = +v; hit(); render(); });
-    var sC = selectBox(row2, "Bemeneti + vezeték kapacitás", [[5, "5 pF"], [10, "10 pF"], [20, "20 pF"], [50, "50 pF"], [100, "100 pF"]], st.cin, function (v) { st.cin = +v; hit(); render(); });
-    var pr = E("div", "t09-row", root);
-    [["1k / 2k", 1, 2], ["1,8k / 3,3k", 1.8, 3.3], ["10k / 20k", 10, 20], ["100k / 200k", 100, 200], ["4,7k / 4,7k", 4.7, 4.7]].forEach(function (p) {
-      btn(pr, p[0], function () { st.r1 = p[1]; st.r2 = p[2]; st.vin = 5; s1.value = String(p[1]); s2.value = String(p[2]); sV.value = "5"; hit(); render(); });
+  function drawLevels() {
+    var s = "", k = 36, y0 = 216;
+    [["TTL", "kimenet", 0.5, 2.7], ["TTL", "bemenet", 0.8, 2], ["CMOS", "kimenet", 0.05, 4.95], ["CMOS", "bemenet", 1.5, 3.5]].forEach(function (q, i) {
+      var x = 4 + i * 85;
+      s += T(x + 24, 14, q[0], B) + T(x + 24, 30, q[1], MUT) + bar(x, 46, q[2], q[3], 5, y0, k);
+      s += T(x + 50, y0 - q[3] * k + 5, num(q[3], i === 2 ? 2 : 1), B, "start") + T(x + 50, y0 - q[2] * k + (i === 2 ? 2 : 5), num(q[2], i === 2 ? 2 : 1), B, "start");
+      s += T(x + 24, y0 + 17, i % 2 ? "fent VIH" : "fent VOH") + T(x + 24, y0 + 33, i % 2 ? "lent VIL" : "lent VOL");
     });
-    var fig = E("div", "", root), out = E("div", "t09-out", root);
-    out.setAttribute("aria-live", "polite");
-    var VIH = 2.0, VMAX = 3.6;
-
-    function render() {
-      var R1 = st.r1 * 1e3, R2 = st.r2 * 1e3, RL = st.rl ? st.rl * 1e3 : Infinity, C = st.cin * 1e-12;
-      var R2e = isFinite(RL) ? R2 * RL / (R2 + RL) : R2;
-      var k0 = R2 / (R1 + R2), k = R2e / (R1 + R2e);
-      var v0 = st.vin * k0, v = st.vin * k, I = st.vin / (R1 + R2e), Rth = R1 * R2e / (R1 + R2e), tau = Rth * C, tr = 2.197 * tau;
-      var drop = (v0 - v) / v0;
-      // ábra
-      var s = "";
-      s += box(6, 30, 62, 40) + tx(37, 48, "meghajtó", { a: "middle", s: 10 }) + tx(37, 62, fmt(st.vin, st.vin % 1 ? 1 : 0) + " V", { a: "middle", s: 11, b: true });
-      s += ln([68, 50, 120, 50]) + resV(120, 50, 110, "R1 " + rName(st.r1)) + dot(120, 110) + resV(120, 110, 170, "R2 " + rName(st.r2)) + gnd(120, 170);
-      s += ln([120, 110, 250, 110], "sig1", 2.5);
-      if (st.rl) s += dot(176, 110) + resV(176, 110, 170, "RL") + gnd(176, 170);
-      s += dot(222, 110) + ln([222, 110, 222, 136]) + ln([212, 136, 232, 136], "", 2.5) + ln([212, 142, 232, 142], "", 2.5) + ln([222, 142, 222, 170]) + gnd(222, 170) + tx(236, 160, "C", { s: 10 });
-      s += poly([250, 96, 250, 124, 274, 110], "muted") + tx(262, 140, "vevő", { a: "middle", s: 10 }) + tx(262, 152, "3,3 V", { a: "middle", s: 10 });
-      s += tx(185, 102, "Vout = " + fmt(v) + " V", { a: "middle", s: 12, b: true, c: "sig1" });
-      // feszültségsáv
-      var bx = 300, YB = function (x) { return 172 - Math.min(x, 6) / 6 * 150; };
-      s += rectF(bx, YB(6), 26, YB(0) - YB(6), "surface", 1, "border");
-      s += rectF(bx, YB(6), 26, YB(VMAX) - YB(6), "bad", 0.25) + rectF(bx, YB(VMAX), 26, YB(VIH) - YB(VMAX), "good", 0.3) + rectF(bx, YB(VIH), 26, YB(0) - YB(VIH), "warn", 0.15);
-      s += tx(bx + 13, YB(6) - 4, "6 V", { a: "middle", s: 9, c: "muted" });
-      s += ln([bx - 6, YB(VMAX), bx + 32, YB(VMAX)], "bad", 1.5) + tx(bx + 34, YB(VMAX) + 4, "3,6", { s: 9, c: "bad" });
-      s += ln([bx - 6, YB(VIH), bx + 32, YB(VIH)], "sig1", 1.5) + tx(bx + 34, YB(VIH) + 4, "2,0", { s: 9, c: "sig1" });
-      s += head(bx, YB(v), 1, 0, "text", 9) + ln([bx - 14, YB(v), bx - 2, YB(v)], "text", 2);
-      fig.innerHTML = svgWrap(360, 182, "Feszültségosztós szintillesztő", s, 600);
-      // eredmények
-      var h = "";
-      h += "<p><b>Vout (H)</b> = Vin · R2' / (R1 + R2') = " + fmt(st.vin, st.vin % 1 ? 1 : 0) + " · " + fmt(k, 3) + " = <b>" + fmt(v) + " V</b>" +
-        (st.rl ? " (terhelés nélkül " + fmt(v0) + " V; R2' = R2 ∥ RL)" : "") + "</p>";
-      h += "<p>L szint: a meghajtó VOL-ja is k-szorosára osztódik, pl. 0,4 V → " + fmt(0.4 * k) + " V (≤ VIL = 0,8 V).</p>";
-      h += "<p>Statikus áram H állapotban: I = " + (I >= 1e-3 ? fmt(I * 1e3) + " mA" : fmt(I * 1e6, 0) + " µA") + " (ezt a meghajtónak kell adnia).</p>";
-      h += "<p>Thevenin-ellenállás R1 ∥ R2' = " + (Rth >= 1e3 ? fmt(Rth / 1e3) + " kΩ" : fmt(Rth, 0) + " Ω") + ", τ = R·C = " + fmt(tau * 1e9, 1) + " ns, tr(10–90 %) ≈ 2,2·τ = " +
-        (tr >= 1e-6 ? fmt(tr * 1e6) + " µs" : fmt(tr * 1e9, 0) + " ns") + " → durva ökölszabály szerint legfeljebb ≈ " + (1 / (10 * tr) >= 1e6 ? fmt(1 / (10 * tr) / 1e6, 1) + " MHz" : fmt(1 / (10 * tr) / 1e3, 0) + " kHz") +
-        " jelfrekvencia (f ≈ 1/(10·tr)).</p>";
-      var warn = [];
-      if (v > VMAX) warn.push("<span class='t09-bad'>Vout > 3,6 V (VDD + 0,3 V): túllépi a 3,3 V-os bemenet megengedett feszültségét!</span>");
-      if (v < VIH) warn.push("<span class='t09-bad'>Vout < VIH = 2,0 V: a vevő nem ismeri fel garantáltan a H szintet!</span>");
-      else if (v < VIH + 0.4 && v <= VMAX) warn.push("<span class='t09-warn'>Kicsi H-zajtávolság (" + fmt(v - VIH) + " V).</span>");
-      if (drop > 0.05) warn.push("<span class='t09-warn'>A terhelés " + fmt(drop * 100, 0) + " %-kal csökkenti a kimenetet – az osztó terhelésérzékeny.</span>");
-      if (I > 4e-3) warn.push("<span class='t09-warn'>Nagy statikus áram (> 4 mA): a meghajtó VOH-ja leeshet (pl. 74HC: 4 mA-re specifikált), és nő a fogyasztás.</span>");
-      if (tr > 1e-6) warn.push("<span class='t09-warn'>Lassú él (tr > 1 µs): gyors jelekhez (SPI, gyors UART) alkalmatlan.</span>");
-      if (!warn.length) warn.push("<span class='t09-good'>Megfelelő: 2,0 V ≤ Vout ≤ 3,6 V, a terhelés hatása és az áram is kicsi.</span>");
-      h += "<p>" + warn.join("<br>") + "</p>";
-      h += "<p style='color:var(--muted)'>Vevő: 3,3 V-os LVCMOS bemenet (VIH = 2,0 V, max. VDD + 0,3 = 3,6 V). Ideális modell: a vevő bemeneti árama elhanyagolható, a meghajtó kimeneti ellenállását nem számoljuk.</p>";
-      out.innerHTML = h;
-    }
-    render();
-    return function cleanup() { root.innerHTML = ""; };
+    s += T(170, y0 + 53, "sávhatárok voltban, 5 V-os táp", MUT);
+    return svg(274, "Feszültségsávok 5 V-os tápnál. TTL kimenet: LOW legfeljebb 0,5 V, HIGH legalább 2,7 V. TTL bemenet: 0,8 és 2,0 V. CMOS kimenet: 0,05 és 4,95 V. CMOS bemenet: 1,5 és 3,5 V", s);
   }
 
-  /* ================================================================== */
-  /* 5. WIDGET: kétirányú MOSFET-es szintillesztő (BSS138, AN10441)      */
-  /* ================================================================== */
-  function wBidir(host, ctx) {
-    var root = mount(host, ctx), hit = interact(ctx);
-    var SN = {
-      idle: { vs: 3.3, vd: 5.0, ch: 0, di: 0, cap: "1. eset – senki sem húz le",
-        txt: "VS = 3,3 V (Rp1 húzza fel), VG = 3,3 V → VGS = 0 V < Vth → a FET zárt. A testdióda záróirányú (VD = 5 V > VS). A két oldal el van választva, mindkettő H a saját tápján." },
-      lv: { vs: 0, vd: 0, ch: 1, di: 0, cap: "2. eset – az alacsony oldal húz le",
-        txt: "VS ≈ 0 V → VGS ≈ 3,3 V > Vth → a csatorna vezet, és a magas oldalt is lehúzza (VD ≈ VS + I·RDS(on)). Mindkét felhúzó árama az alacsony oldali eszközön folyik a föld felé." },
-      hv1: { vs: 0.6, vd: 0, ch: 0, di: 1, cap: "3. eset, a) fázis – a magas oldal húz le",
-        txt: "VD ≈ 0 V. A testdióda (anód: S, katód: D) nyitóirányba kerül, és a source-ot ≈ 0,6 V-ra húzza le (Rp1 árama a diódán át folyik)." },
-      hv2: { vs: 0, vd: 0, ch: 1, di: 0, cap: "3. eset, b) fázis – a csatorna is kinyit",
-        txt: "VGS ≈ 3,3 − 0,6 = 2,7 V > Vth → a csatorna bekapcsol, és rövidre zárja a diódát: VS ≈ VD ≈ 0 V. Mindkét oldal L." },
-      both: { vs: 0, vd: 0, ch: 1, di: 0, cap: "Mindkét oldal lehúz",
-        txt: "Mindkét vonal L; a FET vezet (VGS ≈ 3,3 V)." },
-      rel: { vs: 2.0, vd: 2.0, ch: 1, di: 0, cap: "Elengedés – felfutás (pillanatkép)",
-        txt: "A felhúzók töltik a vonalak kapacitását. Amíg VS < VG − Vth (≈ 3,3 − 1,3 = 2 V), a FET vezet, és a két oldal együtt emelkedik; utána lezár, és mindkét vonal a saját tápjáig húzódik (3,3 V, ill. 5 V)." }
-    };
-    var st = { lv: 0, hv: 0, seq: ["idle"], i: 0, playing: !(ctx && ctx.reducedMotion) }, timer = 0;
-    var r1 = E("div", "t09-row", root);
-    var bL = btn(r1, "", function () { change(st.lv ^ 1, st.hv); });
-    var bH = btn(r1, "", function () { change(st.lv, st.hv ^ 1); });
-    var r2 = E("div", "t09-row", root);
-    var bP = btn(r2, "", function () { st.playing = !st.playing; hit(); schedule(); draw(); });
-    var bS = btn(r2, "Következő fázis ▸", function () { if (st.i < st.seq.length - 1) st.i++; hit(); schedule(); draw(); });
-    btn(r2, "Alaphelyzet", function () { st.lv = 0; st.hv = 0; st.seq = ["idle"]; st.i = 0; hit(); schedule(); draw(); });
-    var fig = E("div", "", root), out = E("div", "t09-out", root);
-    out.setAttribute("aria-live", "polite");
-
-    function change(lv, hv) {
-      var wasNone = !st.lv && !st.hv, wasBoth = st.lv && st.hv;
-      st.lv = lv; st.hv = hv;
-      if (!lv && !hv) st.seq = wasNone ? ["idle"] : ["rel", "idle"];
-      else if (lv && hv) st.seq = ["both"];
-      else if (lv) st.seq = ["lv"];
-      else st.seq = (wasBoth ? ["hv2"] : ["hv1", "hv2"]);
-      st.i = 0;
-      hit(); schedule(); draw();
-    }
-    function schedule() {
-      if (timer) { clearTimeout(timer); timer = 0; }
-      if (st.playing && st.i < st.seq.length - 1) timer = setTimeout(function () { timer = 0; st.i++; draw(); schedule(); }, 1600);
-    }
-    function vc(v) { return v > 1.5 ? "sig1" : "sig2"; }
-    function draw() {
-      var k = st.seq[st.i], S = SN[k], s = "";
-      bL.textContent = "Alacsony oldal (3,3 V): " + (st.lv ? "lehúz" : "elenged"); pressed(bL, !!st.lv);
-      bH.textContent = "Magas oldal (5 V): " + (st.hv ? "lehúz" : "elenged"); pressed(bH, !!st.hv);
-      bP.textContent = st.playing ? "Automatikus léptetés: be" : "Automatikus léptetés: ki"; pressed(bP, st.playing);
-      bS.disabled = st.i >= st.seq.length - 1;
-      var cL = vc(S.vs), cH = vc(S.vd);
-      // tápok, felhúzók
-      s += ln([40, 40, 180, 40], "", 2.5) + tx(42, 32, "VDD1 = 3,3 V", { s: 11, b: true });
-      s += ln([240, 40, 344, 40], "", 2.5) + tx(342, 32, "VDD2 = 5 V", { a: "end", s: 11, b: true });
-      s += resV(84, 40, 150, "Rp1") + resV(282, 40, 150, "Rp2");
-      // vonalak
-      s += ln([20, 150, 160, 150], cL, 3) + ln([200, 150, 344, 150], cH, 3) + dot(84, 150) + dot(282, 150);
-      s += tx(22, 142, "SDA1 (LV)", { s: 10, c: cL, b: true }) + tx(342, 142, "SDA2 (HV)", { a: "end", s: 10, c: cH, b: true });
-      // MOSFET (vízszintes): S = (160,150), D = (200,150), gate felül
-      var chc = S.ch ? "good" : "muted";
-      s += ln([180, 40, 180, 118]) + ln([156, 118, 204, 118], "", 2.5) + tx(186, 92, "G", { s: 11, b: true });
-      s += ln([155, 128, 167, 128], chc, 3.5) + ln([174, 128, 186, 128], chc, 3.5) + ln([193, 128, 205, 128], chc, 3.5);
-      s += ln([160, 128, 160, 150], cL, 2) + ln([200, 128, 200, 150], cH, 2) + ln([160, 140, 180, 140, 180, 134]) + head(180, 130, 0, -1, "", 6);
-      s += tx(150, 146, "S", { a: "end", s: 11, b: true }) + tx(210, 146, "D", { s: 11, b: true }) + tx(214, 112, "BSS138", { s: 10, c: "muted" });
-      // testdióda: anód S, katód D
-      var dc = S.di ? "warn" : "muted";
-      s += ln([160, 150, 160, 186, 166, 186], dc) + diode(166, 186, 194, 186, dc) + ln([194, 186, 200, 186, 200, 150], dc);
-      s += tx(180, 206, "testdióda", { a: "middle", s: 10, c: dc, b: !!S.di });
-      // eszközök (kapcsoló a föld felé)
-      function sw(x, on) {
-        return ln([x, 150, x, 176]) + dot(x, 176) + ln(on ? [x, 176, x, 202] : [x, 176, x + 13, 199], on ? "warn" : "", 2.5) + dot(x, 202) + ln([x, 202, x, 214]) + gnd(x, 214);
-      }
-      s += sw(40, st.lv) + sw(326, st.hv);
-      s += tx(52, 196, "LV eszköz", { s: 10, c: "muted" }) + tx(314, 196, "HV eszköz", { a: "end", s: 10, c: "muted" });
-      // áramutak
-      if (k === "lv" || k === "both") s += ln([288, 44, 288, 156, 206, 156], "warn", 2.5, "t09-flow") + ln([90, 44, 90, 156, 46, 156, 46, 210], "warn", 2.5, "t09-flow") +
-        ln([200, 133, 160, 133], "warn", 2.5, "t09-flow") + ln([154, 156, 46, 156], "warn", 2.5, "t09-flow");
-      if (k === "hv1") s += ln([90, 44, 90, 156, 154, 156, 154, 192, 206, 192, 206, 156, 320, 156, 320, 210], "warn", 2.5, "t09-flow") + ln([288, 44, 288, 156, 320, 156], "warn", 2.5, "t09-flow");
-      if (k === "hv2") s += ln([90, 44, 90, 156, 160, 156], "warn", 2.5, "t09-flow") + ln([160, 133, 200, 133], "warn", 2.5, "t09-flow") + ln([206, 156, 320, 156, 320, 210], "warn", 2.5, "t09-flow") + ln([288, 44, 288, 156, 320, 156], "warn", 2.5, "t09-flow");
-      if (k === "rel") s += ln([90, 44, 90, 144], "warn", 2, "t09-flow") + ln([288, 44, 288, 144], "warn", 2, "t09-flow");
-      // feszültség-feliratok
-      s += tx(100, 172, "VS = " + (S.vs ? (k === "rel" ? "≈ " : "") + fmt(S.vs, 1) : "≈ 0") + " V", { s: 11, b: true, c: cL });
-      s += tx(268, 172, "VD = " + (S.vd ? (k === "rel" ? "≈ " : "") + fmt(S.vd, 1) : "≈ 0") + " V", { a: "end", s: 11, b: true, c: cH });
-      fig.innerHTML = svgWrap(360, 230, "Kétirányú MOSFET-es szintillesztő", s, 620);
-      var vgs = 3.3 - S.vs;
-      out.innerHTML = "<p><b>" + S.cap + "</b> <span style='color:var(--muted)'>(" + (st.i + 1) + "/" + st.seq.length + ". fázis)</span></p>" +
-        "<p>VG = 3,3 V · VS = " + fmt(S.vs, 1) + " V · VD = " + fmt(S.vd, 1) + " V · VGS = " + fmt(vgs, 1) + " V → csatorna: " +
-        (S.ch ? "<span class='t09-good'>vezet</span>" : "<span style='color:var(--muted)'>zárt</span>") + " · testdióda: " +
-        (S.di ? "<span class='t09-warn'>nyitóirányban vezet</span>" : "nem vezet") + "</p><p>" + S.txt + "</p>" +
-        "<p style='color:var(--muted)'>Szemléltető értékek: ideális lehúzás (0 V), diódanyitás ≈ 0,6 V, BSS138 Vth ≈ 1,3 V (tipikus; a gyártói tartomány: 0,8–1,5 V).</p>";
-    }
-    draw();
-    return function cleanup() { st.playing = false; if (timer) clearTimeout(timer); timer = 0; root.innerHTML = ""; };
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Statikus ábrák                                                      */
-  /* ------------------------------------------------------------------ */
-  var FIG_TTL = (function () {
-    var s = "";
-    s += ln([60, 20, 260, 20], "", 2.5) + tx(30, 24, "VCC", { s: 11, b: true });
-    s += resV(110, 20, 90, "1,6 kΩ") + ln([110, 90, 190, 90]) + dot(110, 90);
-    s += npn(140, 120) + ln([110, 90, 140, 90]);
-    s += tx(148, 134, "Q2", { s: 11, b: true }) + tx(84, 112, "Q1-től", { a: "end", s: 10, c: "muted" }) + ln([86, 120, 110, 120]);
-    s += ln([140, 150, 140, 180, 170, 180, 170, 210, 190, 210]) + dot(140, 180) + resV(140, 180, 262, "1 kΩ") + gnd(140, 262);
-    s += npn(220, 90) + tx(250, 94, "Q3", { s: 11, b: true });
-    s += resV(220, 20, 60, "130 Ω");
-    s += diode(220, 120, 220, 152) + tx(232, 140, "D", { s: 11, b: true });
-    s += ln([220, 152, 220, 160]) + dot(220, 160) + ln([220, 160, 300, 160]) + tx(304, 164, "Y", { s: 12, b: true });
-    s += npn(220, 210) + ln([220, 180, 220, 160]) + tx(250, 214, "Q4", { s: 11, b: true }) + ln([220, 240, 220, 262]) + gnd(220, 262);
-    return svgWrap(330, 275, "TTL totem-pole kimeneti fokozat", s, 420);
-  })();
-
-  var FIG_BUS = (function () {
-    var s = "";
-    s += ln([20, 40, 344, 40], "sig1", 3) + tx(22, 30, "közös adatbusz (1 bit)", { s: 11, b: true, c: "sig1" });
-    [[80, 1], [170, 0], [260, 0]].forEach(function (d, i) {
-      var cx = d[0], c = d[1] ? "good" : "muted";
-      s += ln([cx, 88, cx, 40], d[1] ? "sig1" : "muted", 2, "", d[1] ? "" : "4 4") + dot(cx, 40);
-      s += poly([cx - 18, 120, cx + 18, 120, cx, 88], "surface") + ln([cx - 18, 120, cx + 18, 120, cx, 88, cx - 18, 120], c, 2);
-      s += ln([cx, 120, cx, 140]) + tx(cx, 154, "D" + (i + 1), { a: "middle", s: 11 });
-      s += ln([cx - 36, 104, cx - 15.5, 104]) + '<circle cx="' + (cx - 12.5) + '" cy="104" r="3" style="fill:var(--surface);stroke:currentColor;stroke-width:1.5"/>';
-      s += tx(cx - 38, 100, "/OE" + (i + 1), { a: "end", s: 10 }) + tx(cx - 38, 116, d[1] ? "= L" : "= H", { a: "end", s: 10, c: c, b: true });
-      s += tx(cx + 8, 76, d[1] ? "aktív" : "Hi-Z", { s: 10, c: c, b: true });
+  // ---------------------------------------------------------------- figure: edge with the rise and fall time
+  function drawEdge() {
+    var y0 = 146, k = 24, s = "";
+    function Y(v) { return y0 - v * k; }
+    s += '<rect x="34" y="' + Y(2) + '" width="300" height="' + 1.2 * k + '" style="fill:var(--warn);opacity:.25"/>' + T(196, Y(1.4) + 5, "tiltott", B);
+    s += T(30, Y(2) + 3, "VIH", B, "end") + T(30, Y(0.8) + 7, "VIL", B, "end") + T(30, Y(5) + 5, "5 V", MUT, "end") + T(30, y0 + 5, "0 V", MUT, "end");
+    s += L("34," + y0 + " 60," + y0 + " 150," + Y(5) + " 230," + Y(5) + " 320," + y0 + " 334," + y0, "var(--sig1)", 3);
+    [[0.8, 2, 60, 1], [0.8, 2, 320, -1]].forEach(function (e) {
+      var a = e[2] + e[3] * 18 * e[0], b = e[2] + e[3] * 18 * e[1];
+      s += L(a + "," + Y(e[0]) + " " + a + ",166", CUR, 1.5, "stroke-dasharray:3 2;") + L(b + "," + Y(e[1]) + " " + b + ",166", CUR, 1.5, "stroke-dasharray:3 2;") + L(a + ",166 " + b + ",166", CUR, 4);
     });
-    s += ln([320, 40, 320, 70]) + dot(320, 40) + poly([302, 70, 338, 70, 320, 100], "surface") + ln([302, 70, 338, 70, 320, 100, 302, 70], "", 2) + ln([320, 100, 320, 120]) + tx(320, 134, "vevő", { a: "middle", s: 10 });
-    return svgWrap(360, 165, "Tri-state meghajtók közös buszon", s, 520);
-  })();
-
-  var FIG_WAND = (function () {
-    var s = "";
-    s += rail(60, 18, "Vpu") + resV(60, 18, 80, "Rp") + ln([60, 80, 344, 80], "sig1", 3) + dot(60, 80);
-    s += tx(342, 72, "Y = Y1 · Y2 · Y3", { a: "end", s: 11, b: true, c: "sig1" });
-    [130, 210, 290].forEach(function (cx, i) {
-      s += ln([cx, 95, cx, 80]) + dot(cx, 80) + mos(cx, 125, "", false) + ln([cx, 155, cx, 162]) + gnd(cx, 162);
-      s += tx(cx - 32, 121, (i + 1) + ". kimenet", { a: "end", s: 10 });
-    });
-    return svgWrap(360, 180, "Open-drain kimenetek wired-AND kapcsolásban", s, 520);
-  })();
-
-  var FIG_EDGE = (function () {
-    var s = "", y0 = 130, y1 = 30;
-    s += rectF(20, 70, 330, 35, "warn", 0.18) + tx(346, 92, "tiltott tartomány", { a: "end", s: 10, c: "warn", b: true });
-    s += ln([20, 105, 350, 105], "sig2", 1, "", "4 3") + tx(22, 102, "VIL", { s: 10, c: "sig2" });
-    s += ln([20, 70, 350, 70], "sig1", 1, "", "4 3") + tx(22, 67, "VIH", { s: 10, c: "sig1" });
-    s += ln([20, 120, 350, 120], "muted", 1, "", "1 3") + ln([20, 40, 350, 40], "muted", 1, "", "1 3");
-    s += tx(350, 118, "10 %", { a: "end", s: 9, c: "muted" }) + tx(350, 38, "90 %", { a: "end", s: 9, c: "muted" });
-    s += ln([40, y0, 80, y0, 130, y1, 220, y1, 260, y0, 340, y0], "", 2.5);
-    s += ln([85, 120, 85, 146], "muted", 1) + ln([125, 40, 125, 146], "muted", 1) + ln([85, 142, 125, 142], "accent", 2) + tx(105, 156, "tr", { a: "middle", s: 11, b: true, c: "accent" });
-    s += ln([224, 40, 224, 146], "muted", 1) + ln([256, 120, 256, 146], "muted", 1) + ln([224, 142, 256, 142], "accent", 2) + tx(240, 156, "tf", { a: "middle", s: 11, b: true, c: "accent" });
-    return svgWrap(360, 162, "Felfutási és lefutási idő", s, 520);
-  })();
-
-  var FIG_LOOP = (function () {
-    var s = "";
-    s += ln([40, 150, 290, 150], "muted", 1.5) + ln([40, 150, 40, 20], "muted", 1.5) + head(290, 150, 1, 0, "muted", 7) + head(40, 18, 0, -1, "muted", 7);
-    s += tx(288, 166, "Vbe", { a: "end", s: 11 }) + tx(46, 22, "Vki", { s: 11 });
-    s += tx(36, 44, "H", { a: "end", s: 10 }) + tx(36, 144, "L", { a: "end", s: 10 });
-    s += ln([40, 140, 190, 140], "sig2", 2.5) + head(120, 140, 1, 0, "sig2", 8);
-    s += ln([190, 140, 190, 40], "sig2", 2.5) + head(190, 88, 0, -1, "sig2", 8);
-    s += ln([280, 40, 130, 40], "sig1", 2.5) + head(220, 40, -1, 0, "sig1", 8);
-    s += ln([130, 40, 130, 140], "sig1", 2.5) + head(130, 96, 0, 1, "sig1", 8);
-    s += tx(130, 164, "VT−", { a: "middle", s: 11, b: true }) + tx(190, 164, "VT+", { a: "middle", s: 11, b: true });
-    s += ln([130, 64, 190, 64], "accent", 1.5) + head(130, 64, -1, 0, "accent", 6) + head(190, 64, 1, 0, "accent", 6) + tx(160, 60, "ΔVT", { a: "middle", s: 11, b: true, c: "accent" });
-    return svgWrap(300, 172, "Schmitt-trigger transzfer karakterisztika", s, 420);
-  })();
-
-  var FIG_NPN = (function () {
-    var s = "";
-    s += tx(4, 104, "BE", { s: 11, b: true }) + tx(4, 118, "(3,3 V)", { s: 10 }) + ln([40, 110, 48, 110]) + resH(48, 108, 110, "Rb = 10 kΩ") + ln([108, 110, 150, 110]) + dot(124, 110);
-    s += resV(124, 110, 166, "100 kΩ") + gnd(124, 166);
-    s += rail(180, 14, "+5 V") + resV(180, 14, 80, "Rc = 10 kΩ") + npn(180, 110) + ln([180, 140, 180, 160]) + gnd(180, 160);
-    s += dot(180, 80) + ln([180, 80, 280, 80], "sig1", 2.5) + tx(284, 76, "KI = NOT(BE)", { s: 11, b: true }) + tx(284, 92, "0 / 5 V", { s: 10 });
-    return svgWrap(360, 180, "NPN tranzisztoros szintillesztő", s, 520);
-  })();
-
-  var FIG_NMOS = (function () {
-    var s = "";
-    s += tx(4, 104, "BE", { s: 11, b: true }) + tx(4, 118, "(3,3 V)", { s: 10 }) + ln([40, 110, 150, 110]) + dot(110, 110);
-    s += resV(110, 110, 166, "100 kΩ") + gnd(110, 166);
-    s += rail(180, 14, "+5 V") + resV(180, 14, 80, "Rd = 10 kΩ") + mos(180, 110, "", false) + ln([180, 140, 180, 160]) + gnd(180, 160);
-    s += tx(196, 128, "pl. BSS138", { s: 10, c: "muted" });
-    s += dot(180, 80) + ln([180, 80, 280, 80], "sig1", 2.5) + tx(284, 76, "KI = NOT(BE)", { s: 11, b: true }) + tx(284, 92, "0 / 5 V", { s: 10 });
-    return svgWrap(360, 180, "N-MOSFET-es szintillesztő", s, 520);
-  })();
-
-  var FIG_ZENER = (function () {
-    var s = "";
-    s += tx(4, 54, "BE", { s: 11, b: true }) + tx(4, 68, "(5…12 V)", { s: 10 }) + ln([52, 60, 60, 60]) + resH(60, 140, 60, "Rs") + ln([140, 60, 300, 60], "sig1", 2.5) + dot(170, 60);
-    s += diode(170, 130, 170, 60, "", true) + gnd(170, 130) + tx(184, 100, "Zener, VZ = 3,3 V", { s: 10 });
-    s += poly([300, 46, 300, 74, 324, 60], "muted") + tx(312, 92, "3,3 V-os", { a: "middle", s: 10 }) + tx(312, 104, "bemenet", { a: "middle", s: 10 });
-    s += ln([80, 80, 150, 80], "warn", 1.5) + head(156, 80, 1, 0, "warn", 6) + tx(84, 96, "IZ = (Vin − VZ)/Rs", { s: 10, c: "warn" });
-    return svgWrap(360, 145, "Zener-diódás szintkorlátozás", s, 520);
-  })();
-
-  function gateBox(x, y, w, h, label, oy) {
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" style="fill:var(--surface);stroke:currentColor;stroke-width:2"/>' +
-      tx(x + w / 2, y + h / 2 + 5, label, { a: "middle", s: 13, b: true }) +
-      '<circle cx="' + (x + w + 3.5) + '" cy="' + oy + '" r="3.5" style="fill:var(--surface);stroke:currentColor;stroke-width:1.5"/>';
+    s += T(85, 184, "felfutási idő", B) + T(285, 184, "lefutási idő", B);
+    return svg(190, "Felfutó és lefutó él. A felfutási és a lefutási idő az az idő, amíg a jel a VIL és a VIH szint között, vagyis a tiltott tartományban van", s);
   }
 
-  var FIG_PPOD = (function () {
-    var s = "";
-    // bal: CMOS push-pull
-    s += rail(150, 24, "VDD") + ln([150, 24, 150, 40]) + mos(150, 70, "", true) + ln([150, 100, 150, 130]) + mos(150, 160, "", false) +
-      ln([150, 190, 150, 198]) + gnd(150, 198);
-    s += ln([120, 70, 90, 70, 90, 160, 120, 160]) + dot(90, 115) + ln([40, 115, 90, 115]) + tx(34, 119, "A", { a: "end", s: 12, b: true });
-    s += dot(150, 115) + ln([150, 115, 230, 115], "sig1", 2.5) + tx(236, 119, "Y", { s: 12, b: true });
-    s += tx(166, 60, "P-MOS", { s: 10 }) + tx(166, 174, "N-MOS", { s: 10 });
-    s += tx(140, 226, "CMOS push-pull", { a: "middle", s: 11, b: true });
-    s += ln([270, 10, 270, 220], "border", 1.5, "", "4 4");
-    // jobb: open-drain
-    s += rail(400, 24, "VDD") + resV(400, 24, 115, "Rp") + tx(410, 88, "(külső)", { s: 10, c: "muted" });
-    s += dot(400, 115) + ln([400, 115, 400, 130]) + mos(400, 160, "", false) + ln([400, 190, 400, 198]) + gnd(400, 198);
-    s += ln([300, 160, 370, 160]) + tx(294, 164, "A", { a: "end", s: 12, b: true });
-    s += ln([400, 115, 480, 115], "sig1", 2.5) + tx(486, 119, "Y", { s: 12, b: true }) + tx(416, 174, "N-MOS", { s: 10 });
-    s += tx(400, 226, "Open-drain", { a: "middle", s: 11, b: true });
-    return svgWrap(520, 234, "CMOS push-pull és open-drain kimenet", s, 540);
-  })();
+  // ---------------------------------------------------------------- figure: slow, noisy signal; plain input and Schmitt trigger
+  var NS = 220, NOISE = (function () { var a = 90417, o = []; for (var i = 0; i <= NS; i++) { a = (a * 48271) % 2147483647; o.push(a / 1073741823.5 - 1); } return o; })();
+  function vIn(i, amp) { var t = i / NS, v = t < 0.1 ? 0.3 : t < 0.45 ? 0.3 + 4.4 * (t - 0.1) / 0.35 : t < 0.52 ? 4.7 : t < 0.87 ? 4.7 - 4.4 * (t - 0.52) / 0.35 : 0.3; return v + amp * NOISE[i]; }
+  function sense(amp, hys) { // both receivers over the whole signal; returns their output and the number of changes
+    var up = 2.5 + hys / 2, dn = 2.5 - hys / 2, p = [0], q = [0], np = 0, nq = 0;
+    for (var i = 1; i <= NS; i++) {
+      var v = vIn(i, amp), a = v > 2.5 ? 1 : 0, b = v > up ? 1 : v < dn ? 0 : q[i - 1];
+      if (a !== p[i - 1]) np++;
+      if (b !== q[i - 1]) nq++;
+      p.push(a); q.push(b);
+    }
+    return { p: p, q: q, np: np, nq: nq, up: up, dn: dn };
+  }
+  function drawSch(amp, hys, plain) {
+    var r = sense(amp, hys), x0 = 40, dx = 296 / NS, s = "", pts = "", k = 21, y0 = 134, c = Y(2.5);
+    function Y(v) { return y0 - v * k; }
+    function X(i) { return (x0 + i * dx).toFixed(1); }
+    function row(a, y, col) { var o = X(0) + "," + (y + (a[0] ? 0 : 20)); for (var i = 1; i <= NS; i++) if (a[i] !== a[i - 1]) o += " " + X(i) + "," + (y + (a[i - 1] ? 0 : 20)) + " " + X(i) + "," + (y + (a[i] ? 0 : 20)); return L(o + " " + X(NS) + "," + (y + (a[NS] ? 0 : 20)), col, 2.5); }
+    s += T(x0, 14, amp ? "bemenő jel: lassú és zajos" : "bemenő jel: lassú, zaj nélkül", B, "start") + L("40,22 40,134 336,134", OFF, 1.5);
+    if (hys > 0) s += '<rect x="40" y="' + Y(r.up).toFixed(1) + '" width="296" height="' + (hys * k).toFixed(1) + '" style="fill:var(--accent);opacity:.14"/>';
+    s += L("40," + Y(r.up).toFixed(1) + " 336," + Y(r.up).toFixed(1), "var(--accent)", 1.5) + L("40," + Y(r.dn).toFixed(1) + " 336," + Y(r.dn).toFixed(1), "var(--accent)", 1.5);
+    if (plain) s += L("40," + c + " 336," + c, "var(--bad)", 1.5, "stroke-dasharray:5 4;");
+    s += T(36, Math.min(Y(r.up) + 5, c - 3).toFixed(1), "VT+", B, "end") + T(36, Math.max(Y(r.dn) + 5, c + 11).toFixed(1), "VT−", B, "end");
+    for (var i = 0; i <= NS; i++) pts += X(i) + "," + Y(vIn(i, amp)).toFixed(1) + " ";
+    s += L(pts.trim(), "var(--sig1)", 2);
+    var y = 170;
+    if (plain) { s += T(x0, y - 8, "sima bemenet: " + r.np + " váltás", B, "start") + T(34, y + 7, "1", MUT, "end") + T(34, y + 23, "0", MUT, "end") + row(r.p, y, r.np > 2 ? "var(--bad)" : HI); y += 50; }
+    s += T(x0, y - 8, "Schmitt-trigger: " + r.nq + " váltás", B, "start") + T(34, y + 7, "1", MUT, "end") + T(34, y + 23, "0", MUT, "end") + row(r.q, y, r.nq > 2 ? "var(--bad)" : HI);
+    return svg(y + 28, "Lassú, zajos bemenő jel a VT+ és a VT− küszöbbel. " + (plain ? "A sima bemenet kimenete " + r.np + "-szer, a" : "A") + " Schmitt-trigger kimenete " + r.nq + "-szer vált", s);
+  }
 
-  var FIG_TRI = (function () {
+  // ---------------------------------------------------------------- figure: what a level shifter does (alap)
+  function drawShift() {
     var s = "";
-    // bemenetek és engedélyező logika
-    s += tx(16, 59, "A", { a: "end", s: 12, b: true }) + ln([20, 55, 110, 55]) + dot(40, 55) + ln([40, 55, 40, 165, 110, 165]);
-    s += tx(16, 239, "EN", { a: "end", s: 12, b: true }) + ln([20, 235, 66, 235, 66, 85, 110, 85]) + dot(66, 195) + ln([66, 195, 74, 195]);
-    s += gateBox(74, 183, 24, 24, "1", 195) + ln([101.5 + 3.5, 195, 110, 195]) + tx(86, 224, "/EN", { a: "middle", s: 10, c: "muted" });
-    s += gateBox(110, 35, 50, 70, "&", 70) + gateBox(110, 145, 50, 70, "≥1", 180);
-    s += tx(135, 28, "NAND", { a: "middle", s: 10, c: "muted" }) + tx(135, 228, "NOR", { a: "middle", s: 10, c: "muted" });
-    s += ln([167, 70, 215, 70]) + ln([167, 180, 215, 180]);
-    // kimeneti fokozat
-    s += rail(245, 22, "VDD") + ln([245, 22, 245, 40]) + mos(245, 70, "", true) + ln([245, 100, 245, 150]) + mos(245, 180, "", false) +
-      ln([245, 210, 245, 218]) + gnd(245, 218);
-    s += dot(245, 125) + ln([245, 125, 305, 125], "sig1", 2.5) + tx(311, 129, "Y", { s: 12, b: true });
-    s += tx(258, 52, "P-MOS", { s: 10 }) + tx(258, 202, "N-MOS", { s: 10 });
-    // igazságtábla
-    var cx = [368, 396, 436, 478, 520];
-    ["EN", "A", "P-MOS", "N-MOS", "Y"].forEach(function (h, i) { s += tx(cx[i], 56, h, { a: "middle", s: 10, b: true }); });
-    s += ln([350, 63, 536, 63], "border", 1.5) + ln([502, 42, 502, 160], "border", 1.5);
-    [["0", "0", "zárt", "zárt", "Z"], ["0", "1", "zárt", "zárt", "Z"], ["1", "0", "zárt", "vezet", "0"], ["1", "1", "vezet", "zárt", "1"]].forEach(function (r, j) {
-      var y = 84 + j * 24;
-      r.forEach(function (v, i) {
-        var c = i === 4 ? (v === "Z" ? "warn" : v === "1" ? "sig1" : "sig2") : (v === "vezet" ? "good" : "");
-        s += tx(cx[i], y, v, { a: "middle", s: i === 4 ? 12 : 10, b: i === 4, c: c });
+    [["egyirányú", 26, "5 V", "3,3 V", 0], ["kétirányú", 112, "3,3 V", "5 V", 1]].forEach(function (q) {
+      var y = q[1];
+      s += T(170, y - 8, q[0], B) + R(6, y, 84, 54) + R(124, y, 92, 54, "var(--accent)") + R(250, y, 84, 54) + T(48, y + 22, q[2] + "-os", B) + T(48, y + 40, "eszköz") + T(170, y + 22, "szint-", B) + T(170, y + 40, "illesztő", B) + T(292, y + 22, q[3] + "-os", B) + T(292, y + 40, "eszköz");
+      s += L("90," + (y + 27) + " 116," + (y + 27), ON, 3) + HEAD(123, y + 27, "r") + L("216," + (y + 27) + " 242," + (y + 27), ON, 3) + HEAD(249, y + 27, "r");
+      if (q[4]) s += HEAD(91, y + 27, "l") + HEAD(217, y + 27, "l");
+    });
+    return svg(174, "Egyirányú szintillesztő: a jel csak az 5 V-os eszköztől megy a 3,3 V-os felé. Kétirányú szintillesztő: a jel mindkét irányba mehet", s);
+  }
+
+  // ---------------------------------------------------------------- figure: voltage divider
+  function divide(u, r1, r2) { return Math.round(u * r2 / (r1 + r2) * 100) / 100; }
+  function drawDiv(u, r1, r2, gauge) {
+    var v = divide(u, r1, r2), s = "", c = !gauge ? HI : v > 3.3 ? "var(--bad)" : v < 2 ? CUR : HI, ox = gauge ? 0 : 60;
+    s += T(ox + 20, 16, "bemenő jel: " + num(u, 1) + " V", B, "start") + L((ox + 50) + ",24 " + (ox + 50) + ",44") + '<circle cx="' + (ox + 50) + '" cy="24" r="4" style="fill:var(--bg);stroke:var(--text);stroke-width:2"/>' + RES(ox + 50, 44) + T(ox + 62, 63, "R1 = " + r1 + " kΩ", "", "start");
+    s += L((ox + 50) + ",72 " + (ox + 50) + ",128") + RES(ox + 50, 128) + T(ox + 62, 147, "R2 = " + r2 + " kΩ", "", "start") + L((ox + 50) + ",156 " + (ox + 50) + ",178") + GND(ox + 50, 178);
+    s += L((ox + 50) + ",100 " + (ox + 166) + ",100", c, 3) + DOT(ox + 50, 100, c) + T(ox + 166, 93, "kimenet: " + num(v, 2) + " V", B, "end");
+    if (gauge) {
+      var Y = function (x) { return 186 - x * 18; };
+      s += '<rect x="262" y="' + Y(9) + '" width="24" height="' + (5.7 * 18) + '" style="fill:var(--bad);opacity:.3"/><rect x="262" y="' + Y(3.3) + '" width="24" height="' + (1.3 * 18) + '" style="fill:var(--good);opacity:.4"/><rect x="262" y="' + Y(2) + '" width="24" height="36" style="fill:var(--warn);opacity:.3"/><rect x="262" y="' + Y(9) + '" width="24" height="162" style="fill:none;stroke:var(--text)"/>';
+      s += T(290, Y(3.3), "3,3 V", B, "start") + T(290, Y(2) + 7, "2,0 V", B, "start") + T(290, Y(9) + 6, "9 V", MUT, "start") + T(290, 188, "0 V", MUT, "start") + HEAD(261, Y(v), "r", c) + L("232," + Y(v) + " 252," + Y(v), c, 3) + T(228, Y(v) + 5, "itt", B, "end");
+    }
+    return svg(198, "Feszültségosztó: a bemenő jel és a föld között R1 és R2 sorosan, a kimenet a közös pontjuk. Bemenet " + num(u, 1) + " V, kimenet " + num(v, 2) + " V", s);
+  }
+
+  // ---------------------------------------------------------------- figure: transistor level shifter
+  function drawTr(fet, hi) {
+    var x = 190, s = "", c = hi ? LO : HI, ci = hi ? HI : LO, ct = hi ? ON : OFF;
+    s += L("172,26 208,26", ON, 3) + T(214, 30, "+5 V", B, "start") + L("190,26 190,42") + RES(x, 42) + L("190,70 190,98") + T(178, 60, "10 kΩ", "", "end");
+    s += L("190,88 332,88", c, 3) + DOT(x, 88, c) + T(332, 80, hi ? (fet ? "LOW, közel 0 V" : "LOW, 0,1–0,2 V") : "HIGH, 5 V", B + "fill:" + c + ";", "end");
+    s += (fet ? NFET : NPN)(x, 128, ct) + L("190,158 190,168", ct) + GND(x, 168) + T(8, 119, "bemenő jel", "", "start") + T(8, 147, hi ? "HIGH, 3,3 V" : "LOW, 0 V", B + "fill:" + ci + ";", "start");
+    s += L("8,128 " + (fet ? 152 : 98) + ",128", ci, 2.5) + (fet ? "" : RESH(98, 128) + L("126,128 152,128", ci, 2.5) + T(112, 114, "10 kΩ"));
+    s += T(200, 112, fet ? "D (drain)" : "C (kollektor)", "", "start") + T(200, 158, fet ? "S (source)" : "E (emitter)", "", "start") + T(fet ? 142 : 150, 119, fet ? "G" : "B", B);
+    if (hi) s += FLOW("190,29 190,158") + HEAD(190, 167, "d", CUR) + T(200, 62, "kb. 0,5 mA", B, "start") + (fet ? "" : T(112, 164, "0,26 mA", B) + HEAD(145, 128, "r", CUR));
+    return svg(182, (fet ? "N-csatornás MOSFET-es" : "NPN tranzisztoros") + " szintillesztő, bemenet " + (hi ? "HIGH, kimenet LOW" : "LOW, kimenet HIGH"), s);
+  }
+
+  // ---------------------------------------------------------------- figures: Zener and two-diode limiter
+  function zener(u) { return { out: Math.min(u, 3.3), i: Math.max(0, (u - 3.3) / 10) }; } // V, mA; ideal 3,3 V Zener, 10 kOhm
+  function drawZen(u) {
+    var z = zener(u), on = z.i > 0.0001, s = "", c = z.out >= 2 ? HI : z.out <= 0.8 ? LO : CUR;
+    s += T(8, 24, "bemenő jel", "", "start") + T(8, 68, (u ? num(u, 1) : "0") + " V", B, "start") + L("8,48 84,48") + RESH(84, 48) + T(98, 34, "10 kΩ") + L("112,48 332,48", c, 3) + DOT(190, 48, c) + T(332, 38, "kimenet: " + (u ? num(z.out, 1) : "0") + " V", B, "end");
+    s += DIODE(190, 122, 48, on ? ON : OFF, true) + L("190,122 190,132", on ? ON : OFF) + GND(190, 132) + T(206, 82, "Zener-dióda", B, "start") + T(206, 99, "3,3 V-os", "", "start") + T(176, 72, "katód", MUT, "end") + T(176, 112, "anód", MUT, "end");
+    if (on) s += FLOW("10,48 190,48 190,122") + HEAD(190, 131, "d", CUR) + T(206, 122, "áram: " + num(z.i, 2) + " mA", B, "start");
+    return svg(146, "Zener-diódás szintillesztő: soros 10 kiloohm, a kimenet és a föld között záróirányú Zener-dióda, katódja a jelvezetéken. Bemenet " + num(u, 1) + " V, kimenet " + num(z.out, 1) + " V", s);
+  }
+  function drawClamp() {
+    var s = "";
+    s += T(8, 82, "bemenő jel", "", "start") + L("8,92 94,92") + RESH(94, 92) + T(108, 78, "470 Ω") + L("122,92 332,92", ON, 3) + DOT(200, 92) + T(332, 84, "kimenet", B, "end");
+    s += L("182,26 218,26", ON, 3) + T(224, 30, "+3,3 V", B, "start") + DIODE(200, 92, 26, ON) + DIODE(200, 152, 92, ON) + L("200,152 200,160") + GND(200, 160) + T(216, 56, "felső dióda", "", "start") + T(216, 134, "alsó dióda", "", "start");
+    return svg(174, "Kétdiódás határoló: soros 470 ohm, a kimenetről egy dióda a 3,3 V-os tápra, egy dióda a föld felől a kimenetre", s);
+  }
+
+  // ---------------------------------------------------------------- figure: bidirectional MOSFET level shifter
+  // vs, vd: text of the two line voltages; gs: V(GS); ch: channel conducts; di: body diode conducts; f: current paths.
+  var BI = {
+    idle: { vs: "3,3 V", vd: "5 V", gs: "0 V", ch: 0, di: 0, cs: HI, cd: HI, t: "Senki sem húz le.", x: "A gate és a source is 3,3 V-on van, ezért VGS = 0, a csatorna nem vezet. A testdióda sem: a katódja (5 V) magasabban van, mint az anódja (3,3 V). Mindkét oldalt a saját felhúzója tartja HIGH szinten." },
+    lv: { vs: "közel 0 V", vd: "közel 0 V", gs: "kb. 3,3 V", ch: 1, di: 0, cs: LO, cd: LO, t: "A 3,3 V-os oldal lehúz.", x: "A source 0 V közelébe kerül, a gate 3,3 V-on marad. VGS nagy, a csatorna vezet, és az 5 V-os oldalt is lehúzza." },
+    hv1: { vs: "kb. 0,7 V", vd: "közel 0 V", gs: "még 0, de nőni kezd (kb. 2,6 V felé)", ch: 0, di: 1, cs: CUR, cd: LO, t: "Az 5 V-os oldal lehúz, első pillanat.", x: "A csatorna még nem vezet, de a testdióda kinyit: a source felől a drain felé folyik rajta áram. A bal oldal kb. 0,7 V-ra (a dióda nyitófeszültségére) esik, ezért VGS megnő. Lépj tovább!" },
+    hv3: { vs: "közel 0 V", vd: "közel 0 V", gs: "kb. 3,3 V", ch: 1, di: 0, cs: LO, cd: LO, t: "Már csak az 5 V-os oldal húz le.", x: "A csatorna eddig is vezetett, és most is vezet. Ezen át az 5 V-os oldal a 3,3 V-os oldalt is LOW szinten tartja." },
+    hv2: { vs: "közel 0 V", vd: "közel 0 V", gs: "kb. 3,3 V", ch: 1, di: 0, cs: LO, cd: LO, t: "Az 5 V-os oldal lehúz, rögtön utána.", x: "A megnőtt VGS miatt a csatorna is vezet, és átveszi az áramot a testdiódától. A bal oldal is közel 0 V lesz." },
+    both: { vs: "közel 0 V", vd: "közel 0 V", gs: "kb. 3,3 V", ch: 1, di: 0, cs: LO, cd: LO, t: "Mindkét oldal lehúz.", x: "Mindkét vonal LOW. Ez sem baj: senki sem hajt HIGH-ra, az áramot a két felhúzó korlátozza." },
+    rel: { vs: "nő", vd: "nő", gs: "csökken", ch: 1, di: 0, cs: CUR, cd: CUR, t: "Elengedték a vonalat, a jel felfut.", x: "A felhúzók emelik a két vonalat. Az elején a csatorna még vezet, de ahogy a source feszültsége nő, VGS csökken, és a csatorna megszűnik vezetni. Lépj tovább!" }
+  };
+  function drawBi(k, lv, hv) {
+    var q = BI[k], s = "", cc = q.ch ? HI : OFF, dc = q.di ? CUR : OFF;
+    s += L("16,28 182,28", ON, 3) + T(16, 18, "+3,3 V", B, "start") + L("236,28 326,28", ON, 3) + T(326, 18, "+5 V", B, "end");
+    [[84, "end", 74], [256, "start", 268]].forEach(function (p) { s += L(p[0] + ",28 " + p[0] + ",62") + RES(p[0], 62) + L(p[0] + ",90 " + p[0] + ",150") + T(p[2], 81, "10 kΩ", "", p[1]); });
+    s += L("10,150 149,150", q.cs, 3.5) + L("191,150 330,150", q.cd, 3.5) + DOT(84, 150, q.cs) + DOT(256, 150, q.cd) + T(10, 141, q.vs, B, "start") + T(330, 141, q.vd, B, "end");
+    s += L("170,28 170,110") + DOT(170, 28) + L("146,110 194,110", ON, 3) + [[143, 155], [163, 177], [185, 197]].map(function (z) { return L(z[0] + ",119 " + z[1] + ",119", cc, 4); }).join("") + L("149,119 149,150", ON) + L("191,119 191,150", ON) + L("149,136 170,136 170,128", ON, 1.5) + HEAD(170, 121, "u") + DOT(149, 136);
+    s += T(178, 103, "G", B, "start") + T(140, 134, "S", B, "end") + T(200, 134, "D", B, "start") + DOT(149, 150) + DOT(191, 150);
+    s += L("149,150 149,180 163,180", dc) + L("178,180 191,180 191,150", dc) + '<polygon points="162,171 162,189 177,180" style="fill:' + dc + '"/>' + L("178,171 178,189", dc, 3) + T(170, 206, "testdióda", q.di ? B : MUT);
+    [[34, lv, -1], [306, hv, 1]].forEach(function (p) { s += L(p[0] + ",150 " + p[0] + ",170") + DOT(p[0], 150, p[2] < 0 ? q.cs : q.cd) + SW(p[0], 170, 198, p[1], p[1] ? LO : ON, p[2]) + L(p[0] + ",198 " + p[0] + ",212") + GND(p[0], 212); });
+    s += T(6, 240, "3,3 V-os oldal", B, "start") + T(334, 240, "5 V-os oldal", B, "end");
+    var F = [];
+    if (k === "lv" || k === "both" || (k === "hv2" || k === "hv3") || k === "hv1") {
+      var mid = q.ch ? "149,150 149,124 191,124 191,150" : "149,150 149,180 191,180 191,150";
+      if (lv) F.push("84,31 84,150 34,150 34,202"); else F.push("84,31 84,150 " + mid + " 306,150");
+      if (hv) F.push("256,31 256,150 306,150 306,202"); else F.push("256,31 256,150 " + mid.split(" ").reverse().join(" ") + " 34,150");
+    } else if (k === "rel") F.push("84,31 84,140", "256,31 256,140");
+    F.forEach(function (p) { s += FLOW(p); });
+    if (lv) s += HEAD(34, 211, "d", CUR);
+    if (hv) s += HEAD(306, 211, "d", CUR);
+    return svg(246, "Kétirányú MOSFET-es szintillesztő: gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon, mindkét oldalon felhúzó. " + q.t, s);
+  }
+
+  // ---------------------------------------------------------------- interactive figures
+  function frame(el, ctx, o) { // picture on top, controls, status box, note; o.draw() returns [svg, html]
+    var r = root(el), pic = h("div"), box = h("div", { class: "t09box", "aria-live": "polite" });
+    r.appendChild(pic);
+    o.controls.forEach(function (c) { r.appendChild(c); });
+    r.appendChild(box);
+    if (o.note) r.appendChild(h("p", { class: "t09note", text: o.note }));
+    return function () { var q = o.draw(); pic.innerHTML = q[0]; box.innerHTML = glue(q[1]); };
+  }
+  function grid(cols, kids) { return h("div", { class: "t09g" + (cols > 1 ? " t09g" + cols : "") }, kids); }
+  function slider(ctx, min, max, step, val, name, cb) { // the label text is set by the caller
+    var t = h("span"), i = h("input", { type: "range", min: min, max: max, step: step, value: val, "aria-label": name, oninput: function () { touch(ctx); cb(); } });
+    return { el: h("label", {}, [t, i]), t: t, i: i, v: function () { return +i.value; } };
+  }
+  var OK = '<span class="t09ok">', NO = '<span class="t09no">', E = "</span>";
+
+  function outWidget(two) {
+    return function (el, ctx) {
+      var k = two ? 2 : 0, ds = [{ b: two ? 0 : 1, e: 1 }, { b: 1, e: 1 }], sec = two;
+      var bk = KIND.map(function (q, i) { return btn(q[1], function () { touch(ctx); k = i; paint(); }); });
+      function tog(i, key) { return btn("", function () { touch(ctx); ds[i][key] ^= 1; paint(); }); }
+      var bA = tog(0, "b"), eA = tog(0, "e"), bB = tog(1, "b"), eB = tog(1, "e"), b2 = btn("", function () { touch(ctx); sec = !sec; paint(); });
+      var show = frame(el, ctx, {
+        controls: [grid(2, bk), grid(2, [bA, bB, eA, eB])].concat(two ? [grid(1, [b2])] : []),
+        note: "A szaggatott keret a kimenetet tartalmazó eszköz. A felhúzó ellenállás ezen kívül van. A színes szaggatott vonal az áram útja, a szürke szaggatott vonal lebeg. A feszültségek példák. A kapcsolókat az eszköz belseje vezérli a küldött bit szerint.",
+        draw: function () { var a = sec ? ds : [ds[0]]; return [drawOut(k, a), say(a)]; }
       });
-    });
-    return svgWrap(540, 246, "Tri-state kimeneti fokozat engedélyező logikával és igazságtáblával", s, 540);
-  })();
+      function say(a) {
+        var lv = lineOf(k, a), d = a.map(function (x) { return drive(k, x); }), en = a.filter(function (x) { return x.e; }).length;
+        if (!sec) {
+          if (k > 1) return lv === "L" ? "<p><strong>LOW:</strong> az alsó kapcsoló a földre húzza a vonalat. A felhúzó ellenálláson át kis áram folyik, az ellenállás korlátozza.</p>" : "<p><strong>HIGH:</strong> a kimenet elengedte a vonalat. A HIGH szintet nem a kimenet, hanem a felhúzó ellenállás adja.</p>";
+          if (lv === "Z") return "<p><strong>Nagyimpedanciás állapot:</strong> OE = 0, mindkét kapcsoló ki van kapcsolva. A kimenet gyakorlatilag leválik a vonalról, a vonal szintje bizonytalan, lebeg.</p>";
+          return "<p><strong>" + (lv === "H" ? "HIGH:</strong> a felső kapcsoló vezet, a vonal a tápra" : "LOW:</strong> az alsó kapcsoló vezet, a vonal a földre") + " kapcsolódik. A másik kapcsoló nem vezet.</p>";
+        }
+        if (k > 1) {
+          var n = d.filter(function (x) { return x === "L"; }).length;
+          return n ? "<p>" + OK + "Szabad összekötni." + E + " A vonal LOW, mert " + (n === 2 ? "mindkét kimenet lehúzza" : (d[0] === "L" ? "az A" : "a B") + " kimenet lehúzza") + ". Az áramot a felhúzó ellenállás korlátozza.</p>" : "<p>" + OK + "Szabad összekötni." + E + " Mindkét kimenet elengedte a vonalat, a felhúzó HIGH-ra viszi. A vonal csak így lehet 1: ez a huzalozott ÉS.</p>";
+        }
+        if (lv === "X") return "<p>" + NO + "Ütközés!" + E + " Az egyik kimenet HIGH-ra, a másik LOW-ra hajt. Az áram a két vezető kapcsolón át szinte akadály nélkül folyik a tápról a földre: rövidzár, a kimenetek tönkremehetnek.</p>";
+        if (k === 0) return "<p>" + NO + "Tilos így összekötni." + E + " Most csak azért nincs baj, mert mindkettő ugyanazt a szintet adja. Amint eltérnek, rövidzár lesz. Próbáld ki!</p>";
+        if (en === 2) return "<p>" + NO + "Hiba:" + E + " egyszerre csak az egyik lehet engedélyezve. Most véletlenül ugyanazt a szintet adják, de ha eltérnek, rövidzár lesz.</p>";
+        if (en === 1) return "<p>" + OK + "Így jó." + E + " Csak " + (a[0].e ? "az A" : "a B") + " kimenet van engedélyezve, ő adja a szintet. A másik nagyimpedanciás, nem zavar.</p>";
+        return "<p><strong>A vonal lebeg:</strong> egyik kimenet sincs engedélyezve. Ütközés nincs, de a szint bizonytalan. Ezért szoktak ilyen vonalra is felhúzó ellenállást tenni.</p>";
+      }
+      function paint() {
+        bk.forEach(function (b, i) { press(b, i === k); });
+        [[bA, eA, 0, "A"], [bB, eB, 1, "B"]].forEach(function (q) {
+          var d = ds[q[2]], n = sec ? q[3] + " " : "";
+          q[0].textContent = (n ? q[3] + " küldött bitje: " : "Küldött bit: ") + d.b; q[1].textContent = (n ? q[3] + " engedélyezése" : "Engedélyezés") + ": OE = " + d.e;
+          q[0].hidden = q[2] === 1 && !sec; q[1].hidden = k !== 1 || (q[2] === 1 && !sec);
+          press(q[0], !!d.b); press(q[1], !!d.e);
+        });
+        b2.textContent = sec ? "Vedd le a második kimenetet" : "Köss rá egy második kimenetet";
+        show();
+      }
+      paint();
+      return function () {};
+    };
+  }
 
-  /* ------------------------------------------------------------------ */
-  /* A modul                                                             */
-  /* ------------------------------------------------------------------ */
+  function bandWidget(el, ctx) {
+    var o = 0, i = 1;
+    var bo = OUTS.map(function (q, n) { return btn(q.n, function () { touch(ctx); o = n; paint(); }); }), bi = INS.map(function (q, n) { return btn(q.n, function () { touch(ctx); i = n; paint(); }); });
+    var show = frame(el, ctx, {
+      controls: [h("p", { class: "t09note", text: "Kimenet:" }), grid(3, bo), h("p", { class: "t09note", text: "Bemenet:" }), grid(2, bi)],
+      note: "Zöld nyíl: a feltétel teljesül, piros nyíl: nem. A kimenet HIGH szintje az ábrán a tápfeszültségig érhet. A bemenet legnagyobb megengedett feszültségét egyszerűsítve a tápjával vesszük egyenlőnek, az 5 V-tűrő bemenetnél 5 V-nak. A 3,3 V-os CMOS kimenet VOH értéke 2 mA terhelésre vonatkozik.",
+      draw: function () {
+        var O = OUTS[o], I = INS[i], q = check(O, I);
+        var a = "<p>1. HIGH: VOH = " + volt(O.oh) + (q.hOk ? " ≥ " : " &lt; ") + "VIH = " + volt(I.ih) + ": " + (q.hOk ? OK + "jó" + E + ", tartalék " + volt(q.h) : NO + "kevés" + E + ", hiányzik " + volt(-q.h)) + ".</p>" +
+          "<p>2. LOW: VOL = " + volt(O.ol) + " ≤ VIL = " + volt(I.il) + ": " + OK + "jó" + E + ", tartalék " + volt(q.l) + ".</p>" +
+          "<p>3. Feszültség: a kimenet legfeljebb " + volt(O.v) + ", a bemenet " + volt(I.m) + "-ot visel el: " + (q.vOk ? OK + "jó" + E : NO + "károsodhat" + E) + ".</p>";
+        return [drawBands(O, I), a + "<p><strong>" + (q.hOk && q.lOk && q.vOk ? "Közvetlenül összeköthető." : !q.vOk ? "Illesztés kell, mert a feszültség túl nagy a bemenetnek." : O.v < I.m ? "Illesztés kell: a teljes " + volt(O.v) + " is kevesebb, mint a VIH." : "Nem garantált, hogy a bemenet HIGH-nak olvassa. Illesztés kell.") + "</strong></p>"];
+      }
+    });
+    function paint() { bo.forEach(function (b, n) { press(b, n === o); }); bi.forEach(function (b, n) { press(b, n === i); }); show(); }
+    paint();
+    return function () {};
+  }
+
+  function schWidget(el, ctx) {
+    var a = slider(ctx, 0, 0.6, 0.05, 0.4, "A zaj nagysága", paint), y = slider(ctx, 0, 2, 0.1, 1.2, "Hiszterézis", paint);
+    var show = frame(el, ctx, {
+      controls: [a.el, y.el],
+      note: "Példaértékek: a sima bemenet egyetlen küszöbe 2,5 V (szaggatott piros vonal), a Schmitt-trigger két küszöbe ettől felfelé és lefelé egyforma távolságra van.",
+      draw: function () {
+        var n = a.v(), g = y.v(), r = sense(n, g), pp = 2 * n, s = "<p>A jel egyszer felfut, egyszer lefut, tehát <strong>2 váltás</strong> a helyes. Küszöbök: VT+ = " + num(r.up, 2) + " V, VT− = " + num(r.dn, 2) + " V.</p>";
+        if (n === 0) s += "<p>Zaj nélkül mindkét bemenet jól működik.</p>";
+        else if (g === 0) s += "<p>" + NO + "Nincs hiszterézis:" + E + " a két küszöb egybeesik, ezért ez most ugyanúgy viselkedik, mint a sima bemenet.</p>";
+        else if (g > pp + 1e-9) s += "<p>" + OK + "A zaj teljes ingadozása (" + num(pp, 1) + " V) kisebb, mint a hiszterézis (" + num(g, 1) + " V)," + E + " ezért a Schmitt-trigger élenként pontosan egyszer vált.</p>";
+        else s += "<p>" + NO + "A zaj teljes ingadozása (" + num(pp, 1) + " V) nem kisebb, mint a hiszterézis (" + num(g, 1) + " V)." + E + " " + (r.nq > 2 ? "A Schmitt-trigger is fölöslegesen váltogat." : "Most épp nincs fölösleges váltás, de ez nem garantált.") + "</p>";
+        return [drawSch(n, g, true), s];
+      }
+    });
+    function paint() { a.t.textContent = "Zaj: ±" + num(a.v(), 2) + " V"; y.t.textContent = "Hiszterézis (VT+ − VT−): " + num(y.v(), 1) + " V"; show(); }
+    paint();
+    return function () {};
+  }
+
+  function divWidget(el, ctx) {
+    var u = slider(ctx, 2, 9, 0.5, 5, "Bemenő feszültség", paint), a = slider(ctx, 1, 47, 1, 10, "R1", paint), b = slider(ctx, 1, 47, 1, 15, "R2", paint);
+    var show = frame(el, ctx, {
+      controls: [u.el, a.el, b.el, grid(1, [btn("Vissza a példához: 5 V, 10 kΩ, 15 kΩ", function () { touch(ctx); u.i.value = 5; a.i.value = 10; b.i.value = 15; paint(); })])],
+      note: "Zöld sáv: ezt a 3,3 V-os bemenet biztosan HIGH-nak olvassa, és el is viseli. Fölötte a feszültség túl nagy, alatta nem biztos HIGH. A számítás terheletlen kimenetre igaz.",
+      draw: function () {
+        var U = u.v(), p = a.v(), q = b.v(), v = divide(U, p, q), i = U / (p + q);
+        return [drawDiv(U, p, q, true), "<p>" + num(U, 1) + " V · " + q + " / (" + p + " + " + q + ") = <strong>" + num(v, 2) + " V</strong></p><p>" + (v > 3.3 ? NO + "Túl nagy:" + E + " a 3,3 V-os bemenet károsodhat." : v < 2 ? NO + "Túl kicsi:" + E + " nem éri el a 2,0 V-os VIH-t, ezért nem biztos HIGH." : OK + "Jó:" + E + " legalább 2,0 V (VIH), és nem több 3,3 V-nál.") + "</p><p>Az osztón HIGH szintnél folyamatosan " + num(i, 2) + " mA folyik. LOW-nál (0 V) a kimenet is 0 V.</p>"];
+      }
+    });
+    function paint() { u.t.textContent = "Bemenő HIGH szint: " + num(u.v(), 1) + " V"; a.t.textContent = "R1 = " + a.v() + " kΩ"; b.t.textContent = "R2 = " + b.v() + " kΩ"; show(); }
+    paint();
+    return function () {};
+  }
+
+  function trWidget(el, ctx) {
+    var fet = false, hi = true;
+    var bt = ["NPN tranzisztor", "N-csatornás MOSFET"].map(function (n, i) { return btn(n, function () { touch(ctx); fet = !!i; paint(); }); }), bi = ["Bemenet: HIGH", "Bemenet: LOW"].map(function (n, i) { return btn(n, function () { touch(ctx); hi = !i; paint(); }); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, bt), grid(2, bi)],
+      note: "Példaértékek. A szaggatott vonal az áram útja. A kimenetre kötött bemenet elhanyagolható áramot vesz fel.",
+      draw: function () {
+        return [drawTr(fet, hi), hi ? "<p>" + (fet ? "A gate 3,3 V-on van, a source a földön, ezért a FET <strong>vezet</strong>. A gate-be állandósult állapotban szinte nem folyik áram, ezért ide nem kell az a soros ellenállás, amely az NPN bázisához kötelező." : "A bázisba (3,3 V − 0,7 V) / 10 kΩ = 0,26 mA folyik, ez kinyitja a tranzisztort: <strong>vezet</strong>.") + "</p><p>A kimenet LOW. A felhúzón kb. 5 V / 10 kΩ = 0,5 mA folyik a földre.</p>"
+          : "<p>" + (fet ? "A gate és a source között nincs feszültség, a FET <strong>nem vezet</strong>." : "Bázisáram nincs, a tranzisztor <strong>nem vezet</strong>.") + "</p><p>A felhúzó 5 V-ra emeli a kimenetet: HIGH. A felhúzón szinte nem folyik áram, ezért nem is esik rajta feszültség.</p>"];
+      }
+    });
+    function paint() { bt.forEach(function (b, i) { press(b, fet === !!i); }); bi.forEach(function (b, i) { press(b, hi === !i); }); show(); }
+    paint();
+    return function () {};
+  }
+
+  function zenWidget(el, ctx) {
+    var u = slider(ctx, 0, 5, 0.1, 5, "Bemenő feszültség", paint);
+    var bs = [["LOW: 0 V", 0], ["HIGH: 5 V", 5]].map(function (q) { return btn(q[0], function () { touch(ctx); u.i.value = q[1]; paint(); }); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, bs), u.el],
+      note: "Ideális Zener-diódával számolva: pontosan 3,3 V-nál kezd vezetni. A valódi dióda feszültsége ilyen kis áramnál a névlegesnél kisebb lehet.",
+      draw: function () {
+        var z = zener(u.v());
+        return [drawZen(u.v()), z.i > 0.0001 ? "<p>A dióda <strong>vezet</strong>, és kb. 3,3 V-on tartja a kimenetet. A maradék " + num(u.v() - 3.3, 1) + " V az ellenálláson esik.</p><p>Áram: (" + num(u.v(), 1) + " V − 3,3 V) / 10 kΩ = <strong>" + num(z.i, 2) + " mA</strong>.</p>"
+          : "<p>A bemenő feszültség nem haladja meg a 3,3 V-ot, ezért a dióda <strong>nem vezet</strong>. Az ellenálláson nem folyik áram, így a kimenet ugyanakkora, mint a bemenet: " + num(z.out, 1) + " V.</p>"];
+      }
+    });
+    function paint() { u.t.textContent = "Bemenő feszültség: " + num(u.v(), 1) + " V"; press(bs[0], u.v() === 0); press(bs[1], u.v() === 5); show(); }
+    paint();
+    return function () {};
+  }
+
+  function biNext(lv, hv, l0, h0) { // phases that follow a change of the two switches
+    return lv && hv ? ["both"] : lv ? ["lv"] : hv ? (l0 ? ["hv3"] : ["hv1", "hv2"]) : l0 || h0 ? ["rel", "idle"] : ["idle"];
+  }
+  function biWidget(el, ctx) {
+    var lv = false, hv = false, seq = ["idle"], n = 0;
+    function set(a, b) { touch(ctx); seq = a === lv && b === hv ? seq : biNext(a, b, lv, hv); lv = a; hv = b; n = 0; paint(); }
+    var bL = btn("", function () { set(!lv, hv); }), bH = btn("", function () { set(lv, !hv); }), bN = btn("Tovább", function () { touch(ctx); n++; paint(); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, [bL, bH]), grid(1, [bN])],
+      note: "Példaértékek. A szaggatott vonal az áram útja; elengedéskor a felhúzók a vonalak kapacitását töltik. Vastag színes csatorna: vezet.",
+      draw: function () {
+        var q = BI[seq[n]];
+        return [drawBi(seq[n], lv, hv), "<p><strong>" + q.t + "</strong></p><p>VGS: <strong>" + q.gs + "</strong> · csatorna: <strong>" + (seq[n] === "rel" ? "előbb még vezet" : q.ch ? "vezet" : seq[n] === "hv1" ? "még nem vezet, de mindjárt" : "nem vezet") + "</strong> · testdióda: <strong>" + (q.di ? "vezet" : "nem vezet") + "</strong></p><p>" + q.x + "</p>"];
+      }
+    });
+    function paint() { bL.textContent = "3,3 V-os oldal: " + (lv ? "lehúzza" : "elengedi"); bH.textContent = "5 V-os oldal: " + (hv ? "lehúzza" : "elengedi"); press(bL, lv); press(bH, hv); bN.disabled = n >= seq.length - 1; show(); }
+    paint();
+    return function () {};
+  }
+
+  // ---------------------------------------------------------------- static figures used more than once
+  var MISS = "<strong>Gyakori tévedés</strong>, hogy ", SKIP = " <em>Ha kevés az idő, ez kimaradhat.</em>";
+  function pair(kind, a, b, la, lb, label) { return svg(230, label, cell(0, 0, kind, a, true, la[0], la.slice(1)) + cell(170, 0, kind, b, true, lb[0], lb.slice(1))); }
+  function FIG_LEVELS() { return fig(drawLevels(), "Felül a HIGH, alul a LOW sáv, köztük a tiltott tartomány. A CMOS kimenet LOW sávja (0,05 V-ig) és HIGH sávja (4,95 V-tól) olyan keskeny, hogy alig látszik."); }
+  function FIG_SCH() { return fig(drawSch(0.4, 1.2, false), "Színes sáv: a két küszöb (VT− és VT+) közti rész. Itt a kimenet megtartja a korábbi értékét."); }
+  function FIG_DIV() { return fig(drawDiv(5, 10, 15, false), "Példa: 5 V · 15 / (10 + 15) = 3 V."); }
+  function FIG_NPN() { return fig(drawTr(false, true), "A HIGH bemenet állapota. LOW bemenetnél a tranzisztor nem vezet, és a felhúzó 5 V-ra emeli a kimenetet. A szaggatott vonal az áram útja."); }
+  function FIG_ZEN() { return fig(drawZen(5), "A Zener-dióda katódja a jelvezetéken, anódja a földön van."); }
+  function FIG_BI() { return fig(drawBi("idle", false, false), "G: gate, S: source, D: drain. A testdióda anódja a source-on, katódja a drainen van. A két alsó kapcsoló a két oldal eszközeit jelképezi."); }
+
+  // ---------------------------------------------------------------- module
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["09"] = {
     id: "09",
     sections: [
+      // ============================== ALAP
       {
-        id: "kimeneti-fokozatok",
-        title: "A kimeneti fokozat feladata és a négy alaptípus",
-        html:
-          "<p>Egy logikai kapu vagy mikrovezérlő-láb (GPIO) <strong>kimeneti fokozata</strong> (output stage) a belső logikai értéket feszültségszintté alakítja, és közben áramot szolgáltat a terhelésnek (a meghajtott bemeneteknek, a vezeték kapacitásának, esetleg LED-nek). H (magas) szintnél a kimenet a táp felől <strong>áramot ad</strong> a terhelésbe: ez a forrásáram (source current, IOH). L (alacsony) szintnél a terhelés felől <strong>áramot nyel</strong> a föld felé: ez a nyelőáram (sink current, IOL). A megállapodás szerint a lábba befolyó áram pozitív, ezért IOH negatív előjellel szerepel.</p>" +
-          "<p>A garantált kimeneti szintek mindig egy megadott terhelőáramra vonatkoznak: nagyobb áramnál a kimeneti tranzisztorokon nagyobb a feszültségesés, VOH csökken, VOL nő. Hogy egy kimenet hány bemenetet hajthat meg, azt a terhelhetőség (fan-out) adja meg: IOL ≥ n·|IIL| és |IOH| ≥ n·IIH.</p>" +
-          "<p>A kimeneti fokozat felépítése szerint négy alaptípus van:</p>" +
-          "<table><thead><tr><th>Típus</th><th>H és L szint előállítása</th><th>Közös vonalra köthető?</th></tr></thead><tbody>" +
-          "<tr><td>Totem-pole / push-pull (ellenütemű)</td><td>H: felső tranzisztor, L: alsó tranzisztor (mindkettő aktív)</td><td>nem: ütközéskor rövidzár</td></tr>" +
-          "<tr><td>Tri-state (háromállapotú)</td><td>mint a push-pull, plusz Hi-Z, ha az OE tiltja</td><td>igen, ha egyszerre csak egy engedélyezett</td></tr>" +
-          "<tr><td>Open-collector (OC, nyitott kollektoros)</td><td>L: az NPN tranzisztor kollektora húz le, VOL ≈ UCE(sat); H: külső felhúzó ellenállás</td><td>igen: huzalozott ÉS (wired-AND)</td></tr>" +
-          "<tr><td>Open-drain (OD, nyitott drain-es)</td><td>L: az N-MOSFET drainje húz le, VOL ≈ IOL·RDS(on); H: külső felhúzó ellenállás</td><td>igen: huzalozott ÉS (wired-AND)</td></tr>" +
-          "</tbody></table>" +
-          "<p><em>Szóhasználat:</em> a „push-pull” (ellenütemű) az általános fogalom: olyan fokozat, amely a H és az L szintet is aktívan hajtja. Ennek egyik megvalósítása a TTL „totem-pole” kimenet (két, egymás fölé kötött NPN tranzisztor), a másik a komplementer CMOS fokozat (fent P-MOS, lent N-MOS). Ezért sok jegyzet a két szót szinonimaként használja.</p>" +
-          "<p>Példák: totem-pole a 7400 és a 74HC00 kimenete, tri-state a 74HC125/74HC244/74HC245 kimenete, open-collector a 7406/7407, open-drain a 74HC03 és a 74LVC1G07 kimenete; mikrovezérlőkön a GPIO általában push-pull és open-drain módba is állítható.</p>" +
-          "<p>Az alábbi felfedezőben válts a típusok között, kapcsold a bemenetet és az engedélyezést, és figyeld, melyik tranzisztor vezet (zöld), merre folyik az áram (mozgó szaggatott vonal), és mi lesz a kimenet: H, L vagy Hi-Z. A rajz egyszerűsített: CMOS (OC-nél bipoláris) kimeneti fokozat neminvertáló pufferként.</p>",
-        widget: wOutputStage,
-        keyPoints: [
-          "H szintnél a kimenet forrásáramot ad (IOH, negatív előjellel), L szintnél nyelőáramot vesz fel (IOL); VOH/VOL mindig adott áramra garantált.",
-          "Totem-pole: két aktív tranzisztor; tri-state: ugyanez + Hi-Z állapot; OC/OD: csak lehúz, a H szintet külső felhúzó adja.",
-          "Közös vonalra csak tri-state (egyszerre egy engedélyezve) vagy OC/OD (wired-AND) kimenet köthető."
-        ]
+        id: "kimeneti-fokozatok", level: "alap", title: "Mit csinál egy digitális kimenet? A négy típus", src: "D1; G4 P29–P32",
+        html: "<p>A digitális áramkörök 0-kat és 1-eket küldenek egymásnak vezetéken. A 0-nak alacsony feszültség felel meg (<strong>LOW</strong>), az 1-nek magas (<strong>HIGH</strong>). A <strong>kimenet</strong> az a láb, amely a jelet adja, a <strong>bemenet</strong> az, amelyik fogadja.</p>" +
+          "<p>A kimenet belül nem más, mint egy vagy két <strong>kapcsoló</strong>:</p><ul><li>a felső a vonalat a <strong>tápra</strong> (a tápfeszültségre, például 5 V-ra) kapcsolja: HIGH;</li><li>az alsó a <strong>földre</strong> (0 V-ra) kapcsolja: LOW.</li></ul>" +
+          "<h3>Hasonlat: víztartály csapokkal</h3><p>A vonal egy tartály, a vízszint a feszültség. A felső csap tölt (kapcsoló a tápra), az alsó csap leereszt (kapcsoló a földre). Ha mindkettő el van zárva, a vízszintet egyik csap sem szabja meg. Ha mindkettő nyitva van, a víz csak átfolyik és kárba vész: ez a rövidzár. Felső csap helyett állhat egy vékony, mindig nyitott töltőcső is: ez a felhúzó ellenállás. Az alsó csap ennél sokkal bővebb, ezért nyitva mindig leüríti a tartályt.</p>" +
+          "<h3>A négy kimenettípus</h3>" + fig(drawFour(false), "Mindegyik ábrán felül a táp, alul a föld, jobbra megy ki a vonal.") +
+          "<ul><li><strong>Totem-pole:</strong> két kapcsoló van egymás fölött. Mindig az egyik vezet, tehát a kimenet a HIGH-t és a LOW-t is maga <strong>hajtja</strong> (adja).</li><li><strong>Tri-state</strong> (háromállapotú): ugyanez, de mindkét kapcsoló ki is kapcsolható. Ilyenkor a kimenet elengedi a vonalat. Ez a harmadik, <strong>nagyimpedanciás</strong> állapot.</li><li><strong>Open-collector</strong> (nyitott kollektoros): csak alsó kapcsolója van. Lehúzza a vonalat LOW-ra, vagy elengedi. A HIGH szintet a <strong>felhúzó ellenállás</strong> adja.</li><li><strong>Open-drain</strong> (nyitott drain): ugyanez, csak a kapcsoló másfajta tranzisztor.</li></ul><p>A <strong>tranzisztor</strong> elektronikus kapcsoló: egy jel kapcsolja be és ki. Két fajtája a bipoláris tranzisztor (open-collector) és a FET (open-drain). Az <strong>ellenállás</strong> az áramot korlátozó alkatrész; a felhúzó ellenállás a tápot köti össze a vonallal. <strong>Rövidzár:</strong> a táp és a föld szinte ellenállás nélkül összeér, ezért nagyon nagy áram folyik. Próbáld ki mind a négyet:</p>",
+        widget: outWidget(false),
+        keyPoints: ["A kimenet kapcsoló: a vonalat a tápra (HIGH) vagy a földre (LOW) köti.", "Totem-pole: mindkét szintet hajtja. Tri-state: ezen felül el is tudja engedni a vonalat.", "Open-collector, open-drain: csak lehúz; a HIGH-t a felhúzó ellenállás adja."]
       },
       {
-        id: "totem-pole",
-        title: "Totem-pole (push-pull) kimenet: TTL és CMOS",
-        html:
-          "<p>A totem-pole (push-pull, ellenütemű) kimenetben két aktív kapcsolóelem van egymás fölött: a felső a kimenetet a tápra (VCC/VDD), az alsó a földre kapcsolja. Stacionárius állapotban mindig pontosan az egyik vezet, ezért a kimenet <strong>mindkét szinten kis impedanciájú</strong>, és a terhelő kapacitást mindkét irányban aktívan, gyorsan tölti, illetve süti ki.</p>" +
-          "<h4>TTL megvalósítás (7400 kimeneti fokozata)</h4>" +
-          "<figure>" + FIG_TTL + "<figcaption>A standard TTL (pl. 7400) totem-pole kimeneti fokozata egyszerűsítve: Q2 fázisfordító, Q3 felső, Q4 alsó tranzisztor, D dióda, 130 Ω áramkorlátozó ellenállás (a multiemitteres bemeneti Q1 nincs rajzolva).</figcaption></figure>" +
-          "<p>Ha Q2 (fázisfordító, phase splitter) zárt, Q3 bázisa az 1,6 kΩ-on át magasra kerül: Q3 vezet, Q4 zárt → H kimenet. Ekkor VOH ≈ VCC − UBE(Q3) − UD, terheletlenül tipikusan kb. 3,4–3,6 V: a TTL H szintje tehát nem éri el a tápfeszültséget. Ha Q2 telítésben van, az emitterárama nyitja Q4-et → L kimenet, VOL ≈ UCE(sat) ≈ 0,2 V. Ilyenkor Q3 bázisa csak ≈ UCE(sat)(Q2) + UBE(Q4) ≈ 0,9 V-on van, Q3 + D nyitásához viszont ≈ 0,2 + 0,7 + 0,7 ≈ 1,6 V kellene: <strong>a D dióda biztosítja, hogy L állapotban Q3 zárva maradjon</strong>. A 130 Ω a rövid átkapcsolási idő alatt (amikor mindkét tranzisztor vezet) és rövidzárlatkor folyó áramot korlátozza. A TTL kimenet erősen aszimmetrikus: a 7400-nál IOL = 16 mA, IOH = −0,4 mA.</p>" +
-          "<h4>CMOS megvalósítás</h4>" +
-          "<p>CMOS-ban a felső elem P-csatornás, az alsó N-csatornás MOSFET: ez maga a CMOS inverter. H kimenetnél a PMOS vezet (gate-je L), L-nél az NMOS (gate-je H). Kis terhelésnél a kimenet gyakorlatilag a tápsínekig kitér (rail-to-rail): 74HC-nél VCC = 4,5 V-on, |IO| = 20 µA-nél VOH ≥ 4,4 V és VOL ≤ 0,1 V. Statikusan csak szivárgási áram folyik; a fogyasztás nagy része dinamikus, közelítőleg P ≈ C·VDD²·f (a kapacitások töltése-kisütése), plusz a keresztvezetési áram.</p>" +
-          "<figure>" + FIG_PPOD + "<figcaption>Kapcsolási vázlat. Bal: CMOS push-pull (ellenütemű) kimenet: a P-MOS a VDD-re, az N-MOS a földre kapcsol, közös gate-jüket az A jel hajtja (ez egy CMOS inverter, Y = NOT A). Jobb: open-drain kimenet: csak az N-MOS marad, a H szintet a külső Rp felhúzó ellenállás adja a VDD-ről. A = H esetén mindkét kimenet L, A = L esetén a push-pull kimenetet a P-MOS, az open-drain kimenetet Rp húzza H-ra.</figcaption></figure>" +
-          "<h4>Következmények</h4>" +
-          "<ul>" +
-          "<li><strong>Keresztvezetés</strong> (shoot-through, cross-conduction): átkapcsoláskor rövid ideig mindkét tranzisztor részben vezet → áramtüske a tápvezetéken. Ezért kell minden IC tápja mellé hidegítő (decoupling) kondenzátor, tipikusan 100 nF.</li>" +
-          "<li><strong>Két totem-pole kimenetet nem szabad összekötni</strong>: ha az egyik H-t, a másik L-t hajt, a tápból az egyik felső és a másik alsó tranzisztoron át kis ellenállású út alakul ki a föld felé. Nagy áram, határozatlan szint, melegedés, akár károsodás (buszütközés).</li>" +
-          "<li>A mikrovezérlők GPIO-lábai általában push-pull és open-drain kimeneti módba is konfigurálhatók (pl. STM32 HAL: GPIO_MODE_OUTPUT_PP, illetve GPIO_MODE_OUTPUT_OD).</li>" +
-          "</ul>",
-        keyPoints: [
-          "Totem-pole: stacionárius állapotban pontosan egy tranzisztor vezet, mindkét szint aktív és kis impedanciájú.",
-          "TTL: Q3–D–Q4 + 130 Ω; VOH ≈ 3,4 V (nem rail-to-rail); a D dióda tartja zárva Q3-at L állapotban.",
-          "CMOS: PMOS fent, NMOS lent, rail-to-rail kimenet, főleg dinamikus fogyasztás (≈ C·V²·f).",
-          "Push-pull kimeneteket összekötni tilos (buszütközés); átkapcsoláskor keresztáram → hidegítő kondenzátor."
-        ]
+        id: "szintek-alap", level: "alap", title: "HIGH és LOW: nem egy érték, hanem egy sáv", src: "D2, D3; G4 P33",
+        html: "<p>A HIGH nem pontosan 5 V, a LOW nem pontosan 0 V. Mindkettő egy <strong>feszültségtartomány</strong>, röviden sáv. Vannak kimeneti és bemeneti feszültségtartományok:</p><ul><li>a <strong>kimenet ígér</strong>: „a HIGH jelem legalább ennyi, a LOW jelem legfeljebb ennyi lesz”;</li><li>a <strong>bemenet elvár</strong>: „ettől fölfelé biztosan HIGH-nak, ettől lefelé biztosan LOW-nak olvasom”.</li></ul>" +
+          "<h3>Hasonlat: kiabálás és suttogás</h3><p>Ketten jeleznek egymásnak: a kiabálás az 1, a suttogás a 0. A beszélő a kimenet, a hallgató a bemenet, a hangerő a feszültség. A közepes hangerőről a hallgató nem tudja, melyiknek szánták. Ezért a beszélő jól érthetően kiabál vagy suttog: hangosabban és halkabban, mint amennyi a hallgatónak épp elég.</p>" +
+          fig(drawBands(OUTS[0], INS[0]), "Példa 5 V-os tápnál. A kimenet HIGH sávja a bemenet HIGH sávján belül van, a LOW sávja a bemenet LOW sávján belül. Ezért értik egymást.") +
+          "<p>Az ábrán négy határ látszik. A név első két betűje: V = feszültség, <strong>O</strong> = kimenet (output), <strong>I</strong> = bemenet (input). A harmadik: <strong>H</strong> = HIGH, <strong>L</strong> = LOW. Tehát <strong>VOH, VOL</strong> a kimenet, <strong>VIH, VIL</strong> a bemenet határa.</p>" +
+          "<p>A két sáv közötti rész a <strong>tiltott feszültségtartomány</strong>. Ott nem tudni, mit olvas a bemenet.</p>" +
+          "<h3>Nem mindenki ugyanazt a sávot használja</h3><p>Két elterjedt szintrendszer van, a <strong>TTL</strong> és a <strong>CMOS</strong>. A határaik eltérnek, és a tápfeszültség is lehet 5 V vagy 3,3 V. Két eszköz logikai szintjei akkor <strong>kompatibilisek</strong> (illenek össze), ha</p><ul><li>a kimenet HIGH-ja elég magas a bemenetnek,</li><li>a kimenet LOW-ja elég alacsony,</li><li>és a feszültség nem teszi tönkre a bemenetet.</li></ul>" +
+          "<p>Két tipikus baj: a 3,3 V-os eszköz HIGH jele kevés lehet egy 5 V-os bemenetnek; az 5 V-os jel pedig <strong>tönkreteheti</strong> a 3,3 V-os bemenetet.</p><p>" + MISS + "a LOW pontosan 0 V. Valójában egy sáv: 5 V-os TTL bemenetnél minden 0 és 0,8 V közötti feszültség LOW.</p>",
+        keyPoints: ["A HIGH és a LOW egy-egy feszültségsáv.", "VOH, VOL: a kimenet ígérete. VIH, VIL: a bemenet elvárása.", "Köztük van a tiltott feszültségtartomány.", "Összeköthető, ha a HIGH elég magas, a LOW elég alacsony, és a feszültség nem túl nagy."]
       },
       {
-        id: "tri-state",
-        title: "Tri-state kimenet és buszmegosztás",
-        html:
-          "<p>A tri-state (háromállapotú) kimenet egy push-pull fokozat, amelyet egy engedélyező bemenet (output enable, OE) vezérel. Engedélyezve úgy viselkedik, mint egy totem-pole kimenet (H vagy L), tiltva viszont <strong>mindkét kimeneti tranzisztor zárt</strong>. Ez a harmadik, nagyimpedanciás állapot (high impedance, Hi-Z): a kimenet gyakorlatilag le van választva a vonalról, csak kis szivárgási áram (IOZ, µA nagyságrend) folyik. Az engedélyező bemenet gyakran aktív alacsony (/OE): a 74HC125 egy pufferének kimenete /OE = H esetén Hi-Z.</p>" +
-          "<table><thead><tr><th>/OE</th><th>A</th><th>Y</th></tr></thead><tbody>" +
-          "<tr><td>L</td><td>L</td><td>L</td></tr><tr><td>L</td><td>H</td><td>H</td></tr><tr><td>H</td><td>X (közömbös)</td><td>Z (Hi-Z)</td></tr>" +
-          "</tbody></table>" +
-          "<figure>" + FIG_TRI + "<figcaption>Kapcsolási vázlat: tri-state kimeneti fokozat engedélyező logikával. A P-MOS gate-jét NAND(A, EN), az N-MOS gate-jét NOR(A, /EN) hajtja. EN = 1 esetén Y = A; EN = 0 esetén a NAND kimenete H (a P-MOS zárt), a NOR kimenete L (az N-MOS zárt), így a kimenet Hi-Z (Z).</figcaption></figure>" +
-          "<figure>" + FIG_BUS + "<figcaption>Három tri-state meghajtó egy buszvonalon: egyszerre csak egy lehet engedélyezve (itt az 1.), a többi Hi-Z.</figcaption></figure>" +
-          "<h4>Buszmegosztás (bus sharing)</h4>" +
-          "<ul>" +
-          "<li>Több tri-state kimenet köthető ugyanarra a vonalra (buszra), de <strong>egyszerre legfeljebb egy</strong> lehet engedélyezve. Ezt a címdekóder, a buszvezérlő vagy a protokoll biztosítja.</li>" +
-          "<li>Két engedélyezett meghajtó ellentétes szinttel <strong>buszütközést</strong> (bus contention) okoz, mint az összekötött push-pull kimenetek. Váltáskor ezért előbb az előző meghajtót kell letiltani (letiltási idő: tPHZ/tPLZ), és csak utána szabad engedélyezni a következőt (engedélyezési idő: tPZH/tPZL). Ez a holtidő (turnaround).</li>" +
-          "<li>Ha egyik meghajtó sem aktív, a busz <strong>lebeg</strong>, a CMOS bemenetek a tiltott tartományba sodródhatnak. Megoldás: felhúzó/lehúzó ellenállás vagy bus-hold (bus keeper) áramkör, amely gyenge visszacsatolással megtartja az utolsó szintet (pl. 74LVCH sorozat).</li>" +
-          "<li>Kétirányú busz: a 74HC245 busz adó-vevő a DIR bemenettel választja ki az irányt, a /OE-vel pedig mindkét oldalát Hi-Z-be teszi.</li>" +
-          "<li>IoT-példa: SPI-nál a (szabványosan viselkedő) slave a MISO vonalat csak kiválasztva (CS aktív) hajtja, egyébként Hi-Z, így több slave osztozhat egy MISO vonalon. A bemenetnek konfigurált GPIO-láb is gyakorlatilag Hi-Z.</li>" +
-          "</ul>" +
-          "<p>Próbáld ki a fenti felfedezőben a <em>Tri-state</em> módot: tiltsd le az OE-t, majd kapcsold be a 2. meghajtót; utána engedélyezd mindkettőt ellentétes szinttel.</p>",
-        keyPoints: [
-          "Hi-Z: mindkét kimeneti tranzisztor zárt, a kimenet le van választva (csak IOZ szivárgás).",
-          "Közös buszon egyszerre legfeljebb egy engedélyezett meghajtó; váltáskor előbb tiltás, aztán engedélyezés.",
-          "Meghajtatlan busz lebeg → felhúzó/lehúzó vagy bus-hold kell."
-        ]
+        id: "zajos-jel-alap", level: "alap", title: "Lassú, zajos jel és a Schmitt-trigger", src: "D3; G4 P36, P37",
+        html: "<p>A jel nem ugrik egyik szintről a másikra: a váltáshoz idő kell. Ez a <strong>jelváltozási idő</strong>. Közben a feszültség áthalad a tiltott tartományon.</p>" +
+          "<p>Ha az átmenet lassú, a jel sokáig van ezen a bizonytalan részen. A vezetéken mindig van egy kis <strong>zaj</strong>, vagyis apró feszültségingadozás. Ettől a jel többször is átlépheti azt a feszültséget (<strong>küszöböt</strong>), ahol a bemenet vált. Egyetlen szintváltásból így több is lehet.</p>" +
+          "<p>A megoldás a <strong>Schmitt-trigger</strong>: olyan bemenet, amelynek nem egy, hanem <strong>két küszöbe</strong> van. 1-re csak a felső fölött vált, 0-ra csak az alsó alatt. A kettő között marad, ami volt.</p>" +
+          fig(drawSch(0.4, 1.2, true), "Ugyanaz a jel két bemeneten. A sima bemenetnek egy küszöbe van (szaggatott vonal), a Schmitt-triggernek kettő (VT+ és VT−). Az érték példa.") +
+          "<h3>Hasonlat: fűtés termosztáttal</h3><p>A termosztát 20 °C alatt bekapcsolja a fűtést, 22 °C fölött kikapcsolja. Ha csak egyetlen határa volna, 21 °C körül folyton kapcsolgatna. A két határ a két küszöb, a hőmérséklet a bemenő feszültség, a fűtés állapota a kimenet (csak itt a kis érték kapcsol be).</p>",
+        keyPoints: ["A jelváltáshoz idő kell, közben a jel átmegy a tiltott tartományon.", "Lassú jelnél a zaj miatt egy váltásból sok lehet.", "A Schmitt-trigger két küszöbbel ad tiszta váltást."]
       },
       {
-        id: "open-collector-drain",
-        title: "Open-collector és open-drain: felhúzó, wired-AND, eltérő tápra húzás",
-        html:
-          "<p>Az <strong>open-collector</strong> (OC, nyitott kollektoros) kimenetben egyetlen NPN tranzisztor van, amelynek kollektora közvetlenül a kimeneti láb. Az <strong>open-drain</strong> (OD, nyitott drain-es) ugyanez N-csatornás MOSFET-tel, ott a drain a kimenet. A tranzisztor csak <strong>lehúzni</strong> tud: bekapcsolva L szintet ad (áramot nyel), kikapcsolva „elengedi” a vonalat (Hi-Z). A H szintet egy <strong>külső felhúzó ellenállás</strong> (pull-up, Rp) állítja elő a Vpu feszültségre, vagy a mikrovezérlő gyenge belső felhúzója (tipikusan néhányszor 10 kΩ).</p>" +
-          "<figure>" + FIG_WAND + "<figcaption>Három open-drain kimenet egy felhúzott vonalon. Yi az i-edik kapu logikai kimenete (H = a tranzisztor zárt, elenged). A vonal csak akkor H, ha mindhárom elenged: wired-AND.</figcaption></figure>" +
-          "<h4>Wired-AND és wired-OR</h4>" +
-          "<p>Ha több OC/OD kimenet hajtja ugyanazt a felhúzott vonalat, a vonal csak akkor H, ha <em>mindegyik</em> kimenet elenged: pozitív logikában Y = Y1·Y2·Y3: ez a huzalozott ÉS (wired-AND). Aktív alacsony jelekre nézve ugyanez VAGY-kapcsolat (wired-OR): ha <em>bármelyik</em> eszköz lehúzza a /INT vonalat, a megszakításkérés aktív. A lehúzással szemben csak az ellenállás „dolgozik”, ezért nincs buszütközés. Alkalmazások: I²C SDA és SCL (az arbitráció és a clock stretching a wired-AND-re épül), közös megszakítás- és reset-vonalak, 1-Wire, SMBus ALERT.</p>" +
-          "<h4>Eltérő tápfeszültségre húzás</h4>" +
-          "<p>Vpu-nak nem kell megegyeznie az IC saját tápjával: a H szint Vpu lesz. Így egy OD/OC kimenet <strong>szintillesztést</strong> végezhet (pl. 3,3 V-os IC → 5 V-os logika, vagy 5 V-os IC → 3,3 V-os logika), illetve nagyobb feszültségű terhelést kapcsolhat (relé, LED-sor). A korlát a kimeneti tranzisztor feszültségtűrése: a 7406/7407 kimenete 30 V-ig húzható (IOL legfeljebb 40 mA), az SN74LVC1G07 open-drain kimenete 5,5 V-ig, a saját tápjától függetlenül. Sok CMOS kimeneten azonban védődióda van a VCC felé: ilyenkor VCC fölé húzni tilos. VCC fölé csak az erre kifejezetten alkalmas („valódi” open-drain vagy 5 V-tűrő, pl. STM32-n FT jelölésű) láb húzható.</p>" +
-          "<h4>A felhúzó ellenállás méretezése</h4>" +
-          "<ul>" +
-          "<li><strong>Alsó korlát</strong> (a lehúzó tranzisztor áramkorlátja): Rp,min = (Vpu − VOL,max) / IOL. Pl. I²C-nél Vpu = 3,3 V, VOL,max = 0,4 V, IOL = 3 mA → Rp,min ≈ 967 Ω.</li>" +
-          "<li><strong>Felső korlát</strong> (a felfutó él sebessége): a felfutás passzív RC-töltés. 30 %→70 % között tr = 0,8473·Rp·Cb (az I²C definíciója), 10 %→90 % között ≈ 2,2·Rp·C. I²C Standard-mode-ban (tr ≤ 1000 ns) Cb = 200 pF mellett Rp,max ≈ 5,9 kΩ; Fast-mode-ban (tr ≤ 300 ns) ugyanekkora Cb-nél ≈ 1,77 kΩ.</li>" +
-          "<li>Nagyon nagy Rp-nél a szivárgási és bemeneti áramok által okozott feszültségesés (n·Ileak·Rp) is lerontja a H szintet.</li>" +
-          "</ul>" +
-          "<p>Hátrányok: lassú, a felhúzótól függő felfutó él, miközben a lefutó él aktív és gyors (aszimmetrikus élek); L állapotban folyamatos áram (Vpu/Rp) → fogyasztás. A felfedezőben próbáld ki: kapcsold ki a felhúzót, kapcsold be a 2. eszközt, és váltsd a Vpu értékét.</p>",
-        keyPoints: [
-          "OC/OD: csak lehúz; H szint = külső felhúzó (Rp) Vpu-ra, a felfutó él passzív (Rp·C).",
-          "Közös vonalon wired-AND (aktív alacsony jelekre wired-OR), buszütközés nélkül: I²C, /INT, reset.",
-          "Vpu eltérhet az IC tápjától → szintillesztés; korlát a kimenet feszültségtűrése (7406/7407: 30 V).",
-          "Rp,min = (Vpu − VOL)/IOL; Rp,max a felfutási időből (I²C: tr = 0,8473·Rp·Cb)."
-        ]
+        id: "szintillesztes-alap", level: "alap", title: "Szintillesztés egy irányba és két irányba", src: "D4, D5",
+        html: "<p>Ha két eszköz szintjei nem illenek össze, közéjük <strong>szintillesztő</strong> kapcsolás kell. Ez a jel feszültségét alakítja át, az üzenetet nem változtatja meg, vagy legfeljebb megfordítja (0-ból 1, 1-ből 0).</p>" +
+          "<h3>Hasonlat: tolmács</h3><p>A két ember nem érti egymás nyelvét. A tolmács ugyanazt az üzenetet adja tovább a másik nyelvén. Van, aki csak az egyik nyelvről fordít a másikra, és van, aki oda-vissza. A nyelv a feszültségszint, a tolmács a szintillesztő.</p>" +
+          fig(drawShift(), "Az irány dönti el, melyik kapcsolás jó. A feszültségek példák.") +
+          "<h3>Egyirányú jelszintillesztés</h3><p>A jel mindig ugyanattól az eszköztől jön. Három egyszerű kapcsolás:</p><ul><li><strong>feszültségosztó:</strong> két ellenállás, amely a feszültségnek csak egy részét engedi tovább;</li><li><strong>tranzisztoros:</strong> a bejövő jel egy tranzisztort kapcsol, az pedig a másik feszültségű vonalat húzza le;</li><li><strong>Zener-diódás:</strong> a <strong>Zener-dióda</strong> olyan alkatrész, amely egy adott feszültségnél (itt 3,3 V-nál) vezetni kezd, és nem engedi följebb a vonalat.</li></ul>" +
+          "<h3>Kétirányú jelszintillesztés</h3><p>Van vonal, amelyen mindkét eszköz küldhet, például az I²C busz adatvonala. Ide <strong>kétirányú MOSFET-alapú</strong> kapcsolás való. A <strong>MOSFET</strong> egy tranzisztorfajta. Ha bármelyik oldal lehúzza a vonalat, a MOSFET összeköti a két oldalt, és a másik is LOW lesz. Ha senki sem húzza le, szétválasztja őket, és mindkét oldalt a saját felhúzója viszi HIGH-ra: az egyiket 3,3 V-ra, a másikat 5 V-ra.</p>",
+        keyPoints: ["A szintillesztő a jel feszültségét alakítja át két eszköz között.", "Egyirányú: feszültségosztó, tranzisztoros, Zener-diódás kapcsolás.", "Kétirányú: MOSFET-es kapcsolás, mindkét oldalon felhúzóval."]
+      },
+
+      // ============================== HALADO
+      {
+        id: "totem-pole", level: "halado", title: "Totem-pole kimenet", src: "D1; G4 P29",
+        html: "<h3>A kapcsoló: tranzisztor</h3><ul><li><strong>Bipoláris tranzisztor</strong> (itt NPN típus): három lába a <strong>bázis</strong>, a <strong>kollektor</strong> és az <strong>emitter</strong>. A bázisba folyó kis áram hatására vezet a kollektor és az emitter között.</li><li><strong>MOSFET</strong>, röviden FET: lábai a <strong>gate</strong>, a <strong>drain</strong> és a <strong>source</strong>. A gate feszültsége vezérli. Az <strong>N-csatornás</strong> (source a földön) akkor vezet, ha a gate HIGH. A <strong>P-csatornás</strong> (source a tápon) akkor, ha a gate LOW.</li></ul>" +
+          "<h3>A kapcsolás</h3><p>Két tranzisztor van egymás fölött, a kimenet a közös pontjuk. Itt a mai, CMOS változat látható: felül P-, alul N-csatornás FET, közös vezérléssel. Ezt általában <strong>push-pull</strong> kimenetnek hívják.</p>" +
+          fig(pair("TP", "H", "L", ["HIGH állapot", "a felső FET vezet", "az alsó nem"], ["LOW állapot", "az alsó FET vezet", "a felső nem"], "Totem-pole kimenet két állapotban. Gate LOW: a felső P-csatornás FET vezet, a kimenet HIGH. Gate HIGH: az alsó N-csatornás FET vezet, a kimenet LOW"), "Színes: a vezető tranzisztor, halvány: amelyik nem vezet. A kör a P-csatornás FET gate-jén: LOW szintre vezet.") +
+          "<ul><li><strong>Előny:</strong> mindkét szintet tranzisztor hajtja, ezért a felfutó és a lefutó <strong>él</strong> (szintváltás) is gyors.</li><li><strong>Hátrány:</strong> átváltáskor rövid ideig mindkét tranzisztor vezethet. Ez rövid áramlökést (<strong>áramtüskét</strong>) okoz a tápon.</li><li><strong>Használat:</strong> olyan vonal, amelyet egyetlen eszköz hajt.</li></ul>" +
+          "<p><strong>Két totem-pole kimenetet nem szabad összekötni.</strong> Ha az egyik HIGH-ra, a másik LOW-ra hajt, az áram a két vezető tranzisztoron át a tápról egyenesen a földre folyik: rövidzár.</p>",
+        keyPoints: ["Felső tranzisztor vezet: HIGH. Alsó vezet: LOW.", "Előny: mindkét él gyors. Hátrány: áramtüske átváltáskor.", "Két ilyen kimenetet nem szabad összekötni.", "CMOS változata: felül P-, alul N-csatornás FET (push-pull)."]
       },
       {
-        id: "logikai-szintek",
-        title: "TTL és CMOS logikai szintek: VOH, VOL, VIH, VIL",
-        html:
-          "<p>A logikai szinteket négy határérték írja le. Mind <strong>garantált, legrosszabb esetre</strong> (worst-case) vonatkozó, a gyártó által szavatolt érték, adott tápfeszültség-, hőmérséklet- és áramfeltételek mellett, nem tipikus érték:</p>" +
-          "<ul>" +
-          "<li><strong>VOH</strong> (output high voltage, min.): H állapotú kimeneten, adott IOH terhelőáramnál legalább ennyi a feszültség.</li>" +
-          "<li><strong>VOL</strong> (output low voltage, max.): L állapotban, adott IOL-nél legfeljebb ennyi.</li>" +
-          "<li><strong>VIH</strong> (input high voltage, min.): a legkisebb bemeneti feszültség, amelyet a bemenet még garantáltan H-nak ismer fel.</li>" +
-          "<li><strong>VIL</strong> (input low voltage, max.): a legnagyobb bemeneti feszültség, amelyet garantáltan L-nek ismer fel.</li>" +
-          "</ul>" +
-          "<p>Egy jól tervezett család kimenete „szigorúbb”, mint amit a bemenete elvár: VOH > VIH és VOL < VIL. A tényleges átbillenési küszöb VIL és VIH között van, és példányonként, hőmérséklettel változik (TTL-nél kb. 1,3–1,4 V, 74HC-nél kb. VCC/2).</p>" +
-          "<table><thead><tr><th>Család (feltétel)</th><th>VOH min</th><th>VOL max</th><th>VIH min</th><th>VIL max</th></tr></thead><tbody>" +
-          "<tr><td>Standard TTL, 7400, VCC = 5 V ± 5 %</td><td>2,4 V (IOH = −0,4 mA)</td><td>0,4 V (IOL = 16 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>74LS, VCC = 5 V ± 5 %</td><td>2,7 V (−0,4 mA)</td><td>0,5 V (8 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>74HC, VCC = 4,5 V</td><td>4,4 V (−20 µA); 3,98 V (−4 mA, 25 °C)</td><td>0,1 V (20 µA); 0,26 V (4 mA, 25 °C)</td><td>3,15 V</td><td>1,35 V</td></tr>" +
-          "<tr><td>74HCT, VCC = 4,5 V</td><td>mint a 74HC</td><td>mint a 74HC</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>LVTTL, 3,3 V</td><td>2,4 V (IOH = −2 mA)</td><td>0,4 V (IOL = 2 mA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "<tr><td>LVCMOS, 3,3 V</td><td>VDD − 0,2 V (−100 µA)</td><td>0,2 V (100 µA)</td><td>2,0 V</td><td>0,8 V</td></tr>" +
-          "</tbody></table>" +
-          "<p>Az értékek <strong>logikai családonként és feltételenként eltérnek</strong>, mindig az adott alkatrész saját megadott értékei a mérvadók. A TTL-szintek a bipoláris 5 V-os 74xx/74LSxx családból erednek. A 74HC bemeneti határai a tápfeszültséggel arányosak (4,5 V-on 0,7·VCC és 0,3·VCC); VCC = 5 V-ra ebből ≈ 3,5 V és ≈ 1,5 V adódik. Ez közelítés, mert a gyártó csak 2, 4,5 és 6 V-ra ad értéket. A 74HCT ugyanaz a CMOS technológia, de TTL-kompatibilis bemeneti küszöbökkel. A 3,3 V-os LVTTL/LVCMOS szinteknél: VDD = 2,7–3,6 V, a bemenetre legfeljebb VDD + 0,3 V adható. Sok mikrovezérlő ettől eltérő, VDD-arányos határokat ad meg (pl. VIH = 0,7·VDD), ezért ott is az adott IC saját értékei számítanak.</p>" +
-          "<p>Gyakorlati következmény: a szabadon hagyott TTL-bemenet H-nak látszik (zajérzékenyen), a szabadon hagyott CMOS-bemenet viszont lebeg, és a tiltott tartományba sodródhat. A használaton kívüli CMOS-bemeneteket ezért mindig VCC-re vagy GND-re kell kötni (közvetlenül vagy ellenálláson át).</p>",
-        keyPoints: [
-          "VOH min / VOL max: a kimenet garanciája adott áramnál; VIH min / VIL max: a bemenet elvárása.",
-          "Standard TTL: VOH 2,4 V, VOL 0,4 V, VIH 2,0 V, VIL 0,8 V.",
-          "74HC (4,5 V): VIH 3,15 V, VIL 1,35 V (≈ 0,7/0,3·VCC); 74HCT: TTL-bemenet (2,0/0,8 V).",
-          "3,3 V LVTTL/LVCMOS: VIH 2,0 V, VIL 0,8 V; LVCMOS VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (100 µA). Az értékek családfüggők."
-        ]
+        id: "tri-state", level: "halado", title: "Tri-state kimenet", src: "D1; G4 P30",
+        html: "<p>Felépítése, mint a totem-pole kimeneté, de van egy <strong>engedélyező</strong> bemenete, jele <strong>OE</strong> (output enable). Ez mindkét tranzisztort ki tudja kapcsolni.</p>" +
+          fig(pair("TS", "H", "Z", ["OE = 1, adat = 1", "a felső FET vezet", "a kimenet HIGH"], ["OE = 0", "egyik sem vezet", "nagyimpedanciás"], "Tri-state kimenet. OE = 1 és adat = 1: a felső FET vezet, a kimenet HIGH. OE = 0: egyik FET sem vezet, a kimenet nagyimpedanciás"), "A téglalap az a kis áramkör, amely az adat és az OE alapján vezérli a két FET-et. A „szabad” vonalat a kimenet nem hajtja.") +
+          table(["OE", "Adat", "Vezet", "Kimenet"], [["1", "1", "a felső", "HIGH"], ["1", "0", "az alsó", "LOW"], ["0", "bármi", "egyik sem", "nagy~impedan~ciás"]]) +
+          "<p>A <strong>nagyimpedanciás</strong> kimenet nagyon nagy ellenállású, gyakorlatilag leválik a vonalról. Sem HIGH-ra, sem LOW-ra nem hajt.</p>" +
+          "<ul><li><strong>Előny:</strong> több eszköz is használhat egy közös vonalat, és az élek gyorsak maradnak.</li><li><strong>Hátrány:</strong> egyszerre <strong>csak egy</strong> lehet engedélyezve, különben rövidzár lehet. Ezt a vezérlésnek kell biztosítania.</li><li>Ha egyik sincs engedélyezve, a vonal <strong>lebeg</strong>: a szintje bizonytalan. Ezért sokszor felhúzó ellenállás is kell.</li><li><strong>Használat:</strong> közös adatvonalak, például az SPI <strong>MISO</strong> vonala. Ezen a slave-ek válaszolnak, és mindig csak a kiválasztott hajtja. Itt a felhúzó rendszerint elhagyható, mert a master csak kiválasztott slave mellett olvas.</li></ul>",
+        keyPoints: ["Három állapot: HIGH, LOW, nagyimpedanciás.", "OE = 0: egyik tranzisztor sem vezet, a kimenet leválik.", "Közös vonalon egyszerre csak egy lehet engedélyezve.", "Ha egyik sincs engedélyezve, a vonal lebeg."]
       },
       {
-        id: "zajtavolsag-kompatibilitas",
-        title: "Zajtávolság és a kompatibilitás feltételei",
-        html:
-          "<p>A <strong>zajtávolság</strong> (noise margin) megmutatja, mekkora zajfeszültség adódhat a jelre a meghajtó kimenete és a vevő bemenete között úgy, hogy a vevő még biztosan helyes szintet érzékeljen:</p>" +
-          "<ul><li>NMH = VOH,min(meghajtó) − VIH,min(vevő)</li><li>NML = VIL,max(vevő) − VOL,max(meghajtó)</li></ul>" +
-          "<p>Mindkettőnek pozitívnak kell lennie, a kisebbik a kapcsolat tényleges zajtávolsága. Példák: standard TTL → TTL: NMH = 2,4 − 2,0 = 0,4 V, NML = 0,8 − 0,4 = 0,4 V. 74LS → 74LS: 0,7 V és 0,3 V. 74HC → 74HC (4,5 V, 4 mA): 3,98 − 3,15 = 0,83 V és 1,35 − 0,26 = 1,09 V. LVCMOS → LVCMOS (VDD = 3,3 V): 3,1 − 2,0 = 1,1 V és 0,8 − 0,2 = 0,6 V.</p>" +
-          "<h4>A kompatibilitás feltételei</h4>" +
-          "<ol>" +
-          "<li><strong>H szint:</strong> VOH(meghajtó) ≥ VIH(vevő).</li>" +
-          "<li><strong>L szint:</strong> VOL(meghajtó) ≤ VIL(vevő).</li>" +
-          "<li><strong>Feszültségtűrés:</strong> a meghajtó legnagyobb kimeneti feszültsége (legrosszabb esetben ≈ a saját tápja) nem haladhatja meg a vevő megengedett bemeneti feszültségét. Normál CMOS-bemenetnél (pl. 74HC) az ajánlott üzemi bemeneti tartomány 0 … VCC. Az abszolút maximum (74HC-nél VCC + 0,5 V) károsodási határ, nem üzemi érték; efölött a VCC felé menő védődióda vezet, áramot injektál a vevő tápjába, latch-up vagy károsodás veszélyével. Kivétel az „5 V-tűrő” (5 V tolerant) bemenet: a 74LVC bemenetére 3,3 V-os tápnál is szabályos üzemi feltételként adható 5,5 V (abs. max. 6,5 V). Az LVTTL/LVCMOS bemenetre megadott VDD + 0,3 V szintén üzemi határ.</li>" +
-          "<li><strong>Áram (fan-out):</strong> |IOH| ≥ Σ IIH és IOL ≥ Σ |IIL|, mert a szintek csak ekkora terhelésig garantáltak.</li>" +
-          "<li><strong>Időzítés:</strong> a jelváltozási idők feleljenek meg a vevő követelményeinek (lásd a következő részt).</li>" +
-          "</ol>" +
-          "<h4>Tipikus esetek</h4>" +
-          "<ul>" +
-          "<li>TTL → 74HC (5 V): VOH = 2,4 V < VIH (3,15 V 4,5 V-on, ≈ 3,5 V 5 V-on) → <strong>nem garantált</strong>. Megoldás: 74HCT vevő, felhúzó ellenállás a TTL-kimenetre, vagy szintillesztő.</li>" +
-          "<li>74HC → 74LS: a szintek jók (3,98 ≥ 2,0 és 0,26 ≤ 0,8). Áramban: 74HC IOL = 4 mA, 74LS IIL = −0,4 mA → legfeljebb 10 LS-bemenet.</li>" +
-          "<li>3,3 V LVCMOS → 5 V-os 74HC: VOH ≤ 3,3 V < VIH → <strong>nem garantált</strong> (lehet, hogy „működik”, de zajtávolság nincs). Megoldás: 74HCT (VIH = 2,0 V) vagy szintillesztő.</li>" +
-          "<li>5 V-os 74HC → 3,3 V-os LVCMOS: a szintek jók, de a közel 5 V-os H szint > VDD + 0,3 = 3,6 V → <strong>túlfeszültség</strong>. Megoldás: 5 V-tűrő bemenet (74LVC, 5 V-tűrő MCU-láb), feszültségosztó, Zener + soros ellenállás vagy szintillesztő.</li>" +
-          "<li>3,3 V LVTTL/LVCMOS → 5 V TTL: VOH ≥ 2,4 V ≥ 2,0 V és VOL ≤ 0,4 V ≤ 0,8 V → kompatibilis.</li>" +
-          "</ul>" +
-          "<p>Az alábbi vonalzón válaszd ki a meghajtó és a vevő családját: a sávok, a tiltott tartomány és a zajtávolságok egymás mellett látszanak, alul a számítás és az ítélet.</p>",
-        widget: wLevelRuler,
-        keyPoints: [
-          "NMH = VOH − VIH, NML = VIL − VOL; mindkettő > 0 kell, a kisebbik számít.",
-          "Kompatibilis, ha VOH(m) ≥ VIH(v), VOL(m) ≤ VIL(v), és a meghajtó max. kimenete ≤ a vevő megengedett bemenete.",
-          "TTL vagy 3,3 V → 5 V-os 74HC: nem garantált (VIH túl magas) → 74HCT; 5 V → 3,3 V: túlfeszültség → 5 V-tűrő bemenet vagy illesztés.",
-          "A feszültségek mellett az áram (fan-out) és az időzítés is a kompatibilitás része."
-        ]
+        id: "open-collector-drain", level: "halado", title: "Open-collector és open-drain; mit szabad összekötni?", src: "D1; G4 P31, P32; H14, H21",
+        html: "<p>Mindkettőben csak az <strong>alsó</strong> tranzisztor van meg. Open-collectornál ez NPN tranzisztor, a kollektora a kimenet. Open-drainnél N-csatornás FET, a drainje a kimenet. A név innen jön: ez a láb „nyitott”, belül semmi sem köti a tápra.</p>" +
+          fig(svg(230, "Balra open-collector kimenet LOW állapotban: a bázis HIGH, az NPN tranzisztor vezet. Jobbra open-drain kimenet HIGH állapotban: a gate LOW, a FET nem vezet, a felhúzó ad HIGH szintet", cell(0, 0, "OC", "L", true, "open-collector", ["vezet: lehúzza", "a vonal LOW"]) + cell(170, 0, "OD", "Z", true, "open-drain", ["nem vezet: elengedi", "a felhúzó ad HIGH-t"])), "Balra a lehúzó, jobbra az elengedő állapot. Mindkét kimenet mindkettőre képes. A felhúzó az eszközön kívül van.") +
+          "<ul><li><strong>Előny:</strong> több kimenet is ugyanarra a vonalra köthető. A HIGH szintet a felhúzó tápja szabja meg, ez más is lehet, mint az eszköz saját tápja, ha a kimenet elviseli. Ezért szintillesztésre is jó.</li><li><strong>Hátrány:</strong> a felfutó él lassú, mert a vonalat csak az ellenállás tölti. Kisebb felhúzóval gyorsabb, de LOW szinten nagyobb áram folyik.</li><li><strong>Használat:</strong> közös vonalak, például az I²C busz (open-drain).</li></ul>" +
+          "<h3>Huzalozott ÉS</h3><p>Ha több ilyen kimenet van egy vonalon, a vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további elengedi. Bármelyik egymaga lehúzhatja 0-ra.</p>" +
+          "<h3>Mit szabad összekötni?</h3>" + table(["Típus", "HIGH-t adja", "Közös vonalon"], [["totem-pole", "felső tranzisz~tor", "soha"], ["tri-state", "felső tranzisz~tor", "igen, de egyszerre csak egy lehet engedé~lyezve"], ["open-collector, open-drain", "felhúzó ellen~állás", "mindig szabad, közös felhúzó~val"]]) +
+          "<p>Próbáld ki mindegyiket két kimenettel is:</p>",
+        widget: outWidget(true),
+        keyPoints: ["Csak lehúz vagy elenged; a HIGH-t a felhúzó adja.", "Open-collector: NPN kollektora. Open-drain: FET drainje.", "Huzalozott ÉS: a vonal csak akkor 1, ha mindenki elengedi.", "Előny: összeköthető, szintillesztésre jó. Hátrány: lassú felfutó él."]
       },
       {
-        id: "tiltott-tartomany-jelvaltas",
-        title: "Tiltott tartomány és jelváltozási idők",
-        html:
-          "<p>A <strong>tiltott (határozatlan) tartomány</strong> (undefined region) bemeneti oldalon a VIL és VIH közötti sáv, kimeneti oldalon a VOL és VOH közötti. Egy szabályos jel ebben a sávban statikusan nem tartózkodhat, csak átváltáskor halad át rajta. Ha a bemenet itt marad:</p>" +
-          "<ul>" +
-          "<li>a kimenet nem definiált: lehet H, L, vagy oszcillálhat;</li>" +
-          "<li>CMOS bemenetnél a bemeneti fokozat PMOS és NMOS tranzisztora egyszerre részben vezet → megnő a tápáram és a melegedés (ez külön paraméter, pl. ΔICC a 74HCT-nél TTL-szintű bemeneti feszültségre);</li>" +
-          "<li>lebegő CMOS-bemenet magától is ide sodródhat, ezért nem maradhat bekötetlenül.</li>" +
-          "</ul>" +
-          "<figure>" + FIG_EDGE + "<figcaption>Felfutási (tr) és lefutási (tf) idő a 10 % és 90 % szintek között; a VIL–VIH sáv a tiltott tartomány.</figcaption></figure>" +
-          "<h4>Jelváltozási idők</h4>" +
-          "<ul>" +
-          "<li><strong>Felfutási idő</strong> (rise time, tr): ennyi idő alatt jut el a jel a teljes szintkülönbség 10 %-áról 90 %-ára. <strong>Lefutási idő</strong> (fall time, tf): 90 %-ról 10 %-ra. Egyes szabványok más határokat használnak (pl. 20–80 %, az I²C 30–70 %-ot).</li>" +
-          "<li>A terjedési késleltetést (tPLH, tPHL) ettől elkülönítve, a bemeneti és a kimeneti átmenet referenciaszintje között mérik (CMOS-nál 50 %·VCC, TTL-nél 1,5 V).</li>" +
-          "<li>RC-töltésnél V(t) = V·(1 − e^(−t/RC)), így t(10→90 %) = RC·ln 9 ≈ 2,2·RC. Pl. 4,7 kΩ felhúzó és 100 pF vonalkapacitás: tr ≈ 2,2 · 470 ns ≈ 1,03 µs.</li>" +
-          "</ul>" +
-          "<h4>Miért veszélyes a lassú él?</h4>" +
-          "<ul>" +
-          "<li>Sokáig tartózkodik a tiltott tartományban → keresztáram, melegedés.</li>" +
-          "<li>A küszöb környékén a ráülő zaj <strong>többszörös átváltást</strong> (glitch, „pergés”) okozhat: egy számláló vagy flip-flop órajelbemenete több élt lát egy helyett.</li>" +
-          "<li>A különböző vevők küszöbe eltér, ezért lassú élnél ugyanazt a jelet eltérő időpontban látják (időzítési bizonytalanság, skew).</li>" +
-          "<li>Ezért a gyártók korlátozzák a bemeneti átmeneti időt: a 74HC00-nál legfeljebb 500 ns VCC = 4,5 V-on (1000 ns 2 V-on, 400 ns 6 V-on). Lassú vagy zajos jelhez Schmitt-trigger bemenet kell.</li>" +
-          "</ul>" +
-          "<p>Mellékszál: a túl <em>gyors</em> él sem jó. Hosszabb vezetéken reflexiót, túllövést, csillapodó lengést (ringing), áthallást és EMI-t okoz, sok egyszerre váltó kimenetnél földpattogást (ground bounce). Ezért korlátozzák néha soros ellenállással vagy a GPIO slew-rate (sebesség) beállításával.</p>",
-        keyPoints: [
-          "Tiltott tartomány: VIL < V < VIH; itt a kimenet nem definiált, CMOS-ban keresztáram folyik.",
-          "tr: 10 → 90 %, tf: 90 → 10 % (I²C: 30–70 %); RC-töltésnél t(10–90 %) ≈ 2,2·RC.",
-          "Lassú él + zaj → többszörös átváltás; a gyártó max. bemeneti átmeneti időt ír elő (74HC: 500 ns @ 4,5 V)."
-        ]
+        id: "logikai-szintek", level: "halado", title: "TTL és CMOS szintek: VOH, VOL, VIH, VIL", src: "D2; G4 P35; H15, H17",
+        html: "<ul><li><strong>TTL</strong> (Transistor-Transistor Logic): bipoláris tranzisztorokból épült áramkörcsalád. A küszöbei <strong>rögzített</strong> feszültségek.</li><li><strong>CMOS</strong> (Complementary Metal-Oxide-Semiconductor): P- és N-csatornás MOSFET-ek párjaiból épül. A bemeneti határai a <strong>tápfeszültséggel arányosak</strong>: VIL = 0,3 · VDD, VIH = 0,7 · VDD. A VDD a tápfeszültség jele (TTL-nél Vcc). 5 V-nál ez 1,5 V és 3,5 V. (Az alább szereplő 3,3 V-os bemeneteknél viszont a TTL-lel egyező, rögzített 0,8 V és 2,0 V a határ.)</li></ul>" +
+          "<h3>A négy határ</h3><ul><li><strong>VOH:</strong> a kimenet HIGH szintje legalább ennyi.</li><li><strong>VOL:</strong> a kimenet LOW szintje legfeljebb ennyi.</li><li><strong>VIH:</strong> a bemenet ettől fölfelé biztosan HIGH-t olvas.</li><li><strong>VIL:</strong> a bemenet ettől lefelé biztosan LOW-t olvas.</li></ul>" + FIG_LEVELS() +
+          table(["5 V-os táp", "TTL", "CMOS"], [["<strong>VOL</strong> legfeljebb", "0,5 V", "0,05 V"], ["<strong>VOH</strong> legalább", "2,7 V", "4,95 V"], ["<strong>VIL</strong> legfeljebb", "0,8 V", "1,5 V"], ["<strong>VIH</strong> legalább", "2,0 V", "3,5 V"]]) +
+          "<p>A TTL VOL értéke egyes típusoknál 0,4 V. A CMOS kimenet 0,05 és 4,95 V-ja szinte terheletlen kimenetre igaz: ha a kimenetnek áramot kell adnia vagy elvezetnie, VOL nő, VOH csökken.</p>" +
+          "<h3>3,3 V-os eszközök</h3><ul><li>Bemenet: VIL = 0,8 V, VIH = 2,0 V, ugyanaz, mint a TTL-nél.</li><li>CMOS kimenet: VOL legfeljebb 0,4 V, VOH legalább 2,4 V, 2 mA terhelésnél. Kis terhelésnél VOH legalább 3,0 V.</li></ul>" +
+          "<p>" + MISS + "a mai mikrovezérlők bipoláris, TTL áramkörök. Valójában CMOS technológiával készülnek; a bemenetük viszont sokszor TTL szintekkel is működik.</p>",
+        keyPoints: ["TTL: bipoláris, rögzített küszöbök. CMOS: MOSFET-pár, a táppal arányos küszöbök.", "TTL: VOL 0,5, VOH 2,7, VIL 0,8, VIH 2,0 V.", "5 V-os CMOS: VOL 0,05, VOH 4,95, VIL 1,5, VIH 3,5 V.", "3,3 V-os bemenet: VIL 0,8, VIH 2,0 V."]
       },
       {
-        id: "schmitt-trigger",
-        title: "Schmitt-trigger: hiszterézis, VT+ és VT−",
-        html:
-          "<p>A <strong>Schmitt-trigger</strong> pozitív visszacsatolású komparátor vagy kapu, amelynek két billenési küszöbe van. Növekvő bemenetnél a kimenet csak a <strong>VT+</strong> (positive-going threshold) átlépésekor vált, csökkenőnél csak a <strong>VT−</strong> (negative-going threshold) alatt. VT+ > VT−, a különbségük a <strong>hiszterézis</strong>: ΔVT = VT+ − VT−. A két küszöb között a kimenet megtartja előző állapotát, vagyis az áramkörnek „memóriája” van.</p>" +
-          "<figure>" + FIG_LOOP + "<figcaption>Neminvertáló Schmitt-trigger transzfer karakterisztikája (pl. 74LVC1G17). Az invertáló változat (pl. 74HC14) ennek tükörképe. A rajzjelben a kapu belsejében egy kis hiszterézishurok jelzi a Schmitt-bemenetet.</figcaption></figure>" +
-          "<ul>" +
-          "<li><strong>Zajelnyomás:</strong> ha a jelre ülő zaj csúcstól-csúcsig értéke kisebb, mint ΔVT, a küszöb körüli lassú áthaladás csak <em>egyetlen</em> kimeneti váltást okoz.</li>" +
-          "<li><strong>Élformálás:</strong> a kimeneti él a bemenet meredekségétől függetlenül gyors, így a lassú jelből szabályos digitális jel lesz.</li>" +
-          "<li><strong>Alkalmazások:</strong> nyomógomb-pergésmentesítés (RC-tag + Schmitt-trigger), lassú vagy szinuszos szenzorjel (pl. fototranzisztor, induktív érzékelő) négyszögesítése, hosszú vezetékek vétele, RC-oszcillátor (74HC14 + R + C).</li>" +
-          "<li>IC-k: 74HC14 (hat invertáló Schmitt-trigger), 74HC132 (NAND Schmitt-bemenetekkel), 74LVC1G17 (neminvertáló puffer). Sok mikrovezérlő GPIO-bemenete is Schmitt-triggeres. Az I²C Fast-mode bemenetekre legalább 0,05·VDD hiszterézis van előírva.</li>" +
-          "</ul>" +
-          "<h4>Komparátorból épített Schmitt-trigger</h4>" +
-          "<p>Invertáló kapcsolásban a jel a komparátor (−) bemenetére jut. A (+) bemenetre egy Rs ellenálláson át a Vref referencia, egy Rf visszacsatoló ellenálláson át a kimenet csatlakozik. Ideális komparátorral: V+ = (Vref·Rf + Vki·Rs) / (Rs + Rf). A két küszöb a kimenet két szintjéhez tartozik: VT+ = (Vref·Rf + VOH·Rs)/(Rs + Rf), VT− = (Vref·Rf + VOL·Rs)/(Rs + Rf), tehát ΔVT = (VOH − VOL)·Rs/(Rs + Rf).</p>" +
-          "<p>A lenti demóban egy lassú, zajos bemenetet kap egy egyszerű komparátor (egyetlen 2,5 V-os küszöb) és egy Schmitt-trigger. Állítsd a zajt és a hiszterézist, és figyeld a kimeneti váltások számát.</p>",
-        widget: wSchmitt,
-        keyPoints: [
-          "Két küszöb: VT+ (felfutó) > VT− (lefutó); ΔVT = VT+ − VT− a hiszterézis; köztük a kimenet tartja az állapotát.",
-          "Ha a zaj p-p értéke < ΔVT, nincs pergés; a kimeneti él a bemenet meredekségétől függetlenül gyors.",
-          "Felhasználás: lassú/zajos jelek, pergésmentesítés, RC-oszcillátor; pl. 74HC14, 74LVC1G17, MCU-bemenetek."
-        ]
+        id: "zajtavolsag-kompatibilitas", level: "halado", title: "Mikor köthető össze két eszköz? A kompatibilitás feltételei", src: "D2; G4 P33; H18",
+        html: "<p>A logikai szintek <strong>kompatibilitásának feltételei</strong>. Mind a három kell:</p><ol><li><strong>VOH ≥ VIH:</strong> a kimenet leggyengébb HIGH-ja is HIGH a bemenetnek.</li><li><strong>VOL ≤ VIL:</strong> a kimenet legrosszabb LOW-ja is LOW a bemenetnek.</li><li>A kimenet feszültsége <strong>nem haladja meg</strong> a bemenet legnagyobb megengedett feszültségét.</li></ol><p>A közös föld is szükséges, mert mindkét eszköz ahhoz méri a feszültséget.</p>" +
+          "<h3>Az öt tipikus eset</h3>" + table(["Kimenet → bemenet", "LOW", "HIGH", "Ered~mény"], [["5 V TTL → 5 V CMOS", "jó", "2,7 V &lt; 3,5 V", "nem garan~tált"], ["5 V CMOS → 5 V TTL", "jó", "4,95 V &gt; 2,0 V", "jó"], ["3,3 V CMOS → 5 V TTL", "jó", "2,4 V &gt; 2,0 V", "jó"], ["3,3 V CMOS → 5 V CMOS", "jó", "3,3 V &lt; 3,5 V", "illesz~tés kell"], ["5 V → 3,3 V", "jó", "túl nagy feszült~ség", "illesz~tés kell"]]) +
+          "<ul><li>A „nem garantált” azt jelenti: lehet, hogy működik, de nem számíthatunk rá.</li><li>3,3 V-ról 5 V-os CMOS-ra a teljes tápfeszültség (3,3 V) sem elég, a garantált VOH pedig ennél is kisebb.</li><li>Az 5 V-ról 3,3 V-ra menő jelnél a fő veszély a <strong>túlfeszültség</strong>: a bemenet károsodhat. Kivétel az olyan 3,3 V-os bemenet, amelyet 5 V elviselésére terveztek (<strong>5 V-tűrő</strong>).</li></ul><p>Válassz kimenetet és bemenetet. A nyilak a kimenet határától a bemenet határáig mutatnak:</p>",
+        widget: bandWidget,
+        keyPoints: ["VOH ≥ VIH, VOL ≤ VIL, és a feszültség nem lehet túl nagy a bemenetnek.", "5 V TTL → 5 V CMOS: nem garantált (2,7 V < 3,5 V).", "3,3 V CMOS → 5 V TTL: jó; 3,3 V CMOS → 5 V CMOS: illesztés kell.", "5 V → 3,3 V: illesztés kell, kivéve 5 V-tűrő bemenet."]
       },
       {
-        id: "szintillesztes-oszto",
-        title: "Egyirányú szintillesztés I.: feszültségosztó",
-        html:
-          "<p>Szintillesztés (level shifting) akkor kell, ha két eltérő tápú áramkör szintjei nem kompatibilisek, vagy a vevő bemenete nem tűri a meghajtó feszültségét. Két irány van: <em>lefelé</em> (pl. 5 V → 3,3 V, itt főleg a túlfeszültség a gond) és <em>felfelé</em> (pl. 3,3 V → 5 V, itt a VIH elérése).</p>" +
-          "<p>A legegyszerűbb lefelé illesztés a <strong>feszültségosztó</strong> (voltage divider): a meghajtó és a vevő közé soros R1, a vevő bemenetéről a föld felé R2 kerül. Ekkor Vout = Vin · R2 / (R1 + R2). 5 V → 3,3 V-hoz az arány ≈ 0,66, pl. R1 = 1 kΩ és R2 = 2 kΩ → 3,33 V; R1 = 10 kΩ és R2 = 20 kΩ szintén 3,33 V; R1 = 1,8 kΩ és R2 = 3,3 kΩ → 3,24 V.</p>" +
-          "<h4>Ellenőrzés</h4>" +
-          "<ul>" +
-          "<li>H szint: k = R2/(R1 + R2) mellett VIH(vevő) ≤ k·VOH,min(meghajtó) és k·VOH,max ≤ a vevő max. bemenete. Pl. 74HC kimenet (3,98…4,5 V) és k = 2/3 esetén 2,65…3,0 V, ez 2,0 V és 3,6 V közé esik.</li>" +
-          "<li>L szint: k·VOL < VOL, tehát automatikusan jó.</li>" +
-          "</ul>" +
-          "<h4>Korlátok</h4>" +
-          "<ul>" +
-          "<li><strong>Csak egy irányba</strong> (lefelé) működik; felfelé illesztésre és kétirányú vonalra (pl. I²C SDA) alkalmatlan.</li>" +
-          "<li><strong>Sebesség:</strong> a vevő bemeneti kapacitása (plusz a vezetéké) az osztó Thevenin-ellenállásával (R1 ∥ R2) aluláteresztő RC-tagot alkot. Pl. 10 k/20 k és 10 pF: τ = 6,67 kΩ · 10 pF ≈ 67 ns, tr ≈ 147 ns. Ez néhány 100 kHz-ig elég, gyors SPI-hoz nem.</li>" +
-          "<li><strong>Terhelés:</strong> a vevő bemeneti árama, belső fel- vagy lehúzója (R2-vel párhuzamos) elhangolja az arányt.</li>" +
-          "<li><strong>Statikus áram:</strong> H állapotban Vin/(R1 + R2) folyik (1 k/2 k esetén 1,67 mA), ezt a meghajtónak kell szolgáltatnia. Kis ellenállás: gyors, de sok áram; nagy ellenállás: takarékos, de lassú és terhelésérzékeny.</li>" +
-          "<li>Mellékszál: R1-gyel párhuzamos „gyorsító” kondenzátorral (kompenzált osztó: R1·C1 = R2·C2) az élek javíthatók.</li>" +
-          "</ul>" +
-          "<p>A kalkulátorban válaszd ki R1, R2, a terhelés és a kapacitás értékét; a sáv a vevő megengedett tartományát (2,0–3,6 V) mutatja.</p>",
-        widget: wDivider,
-        keyPoints: [
-          "Vout = Vin·R2/(R1 + R2); 5 → 3,3 V: pl. 1 k/2 k vagy 10 k/20 k (3,33 V).",
-          "Csak lefelé, egyirányú; R1∥R2 és a bemeneti kapacitás RC-szűrőt alkot → lassú él.",
-          "Terhelés (belső felhúzó, bemeneti áram) elhangolja; H állapotban statikus áram Vin/(R1 + R2)."
-        ]
+        id: "schmitt-trigger", level: "halado", title: "Tiltott tartomány, jelváltozási idők, Schmitt-trigger", src: "D3; G4 P36, P37; H16, H19",
+        html: "<h3>Tiltott feszültségtartomány</h3><p>A LOW és a HIGH sáv közötti rész. 5 V-os TTL-nél a <strong>bemeneten 0,8–2,0 V</strong>, a <strong>kimeneten 0,5–2,7 V</strong>. Az ilyen bemenő jel értelmezése bizonytalan: 0-nak és 1-nek is olvasható. CMOS bemenetnél ráadásul a fogyasztás is nő. A jelnek nem szabad tartósan itt maradnia, de szintváltáskor minden jel áthalad rajta.</p>" +
+          "<h3>Jelváltozási idők</h3>" + fig(drawEdge(), "A felfutási és a lefutási idő a VIL és a VIH szint között mérve. Példa TTL bemenettel.") +
+          "<ul><li>TTL jelnél az elvárt felfutási és lefutási idő <strong>50 ns-nál kisebb</strong>, a VIL és a VIH szint között mérve.</li><li>Másik szokásos mérés: a jel 10%-áról a 90%-áig. Ha a vonalat ellenállás tölti, ez kb. 2,2 · R · C. Itt C a vonal kapacitása (töltéstároló képessége). Például 4,7 kΩ és 100 pF esetén kb. 1 µs.</li></ul>" +
+          "<p>Lassú jel sokáig van a tiltott tartományban, és a zaj miatt többször is átlépheti a küszöböt.</p>" +
+          "<h3>Schmitt-trigger</h3>" + FIG_SCH() +
+          "<ul><li>Felső küszöb: <strong>VT+</strong>. A kimenet csak e fölött vált 1-re.</li><li>Alsó küszöb: <strong>VT−</strong>. A kimenet csak ez alatt vált 0-ra.</li><li><strong>Hiszterézis</strong> = VT+ − VT−. Ha a zaj teljes ingadozása ennél kisebb, egy él pontosan egy váltást okoz.</li></ul><p>Használat: nyomógomb, lassú szenzorjel. A mikrovezérlők bemenetein gyakori.</p>" +
+          "<p>" + MISS + "a Schmitt-trigger két küszöbe a VIL és a VIH. Valójában saját küszöbei vannak: a VT− és a VT+.</p><p>Állítsd a zajt és a hiszterézist, és számold a váltásokat:</p>",
+        widget: schWidget,
+        keyPoints: ["TTL tiltott tartomány: bemeneten 0,8–2,0 V, kimeneten 0,5–2,7 V.", "TTL jelnél a felfutási és a lefutási idő legyen 50 ns alatt.", "Schmitt-trigger: 1-re VT+ fölött, 0-ra VT− alatt vált.", "Hiszterézis = VT+ − VT−; ha a zaj teljes ingadozása kisebb nála, élenként egy váltás van."]
       },
       {
-        id: "szintillesztes-tranzisztor",
-        title: "Egyirányú szintillesztés II.: tranzisztoros kapcsolások",
-        html:
-          "<p>Felfelé (3,3 V → 5 V) illesztésre a legegyszerűbb egy kapcsolótranzisztor <strong>közös emitteres (közös source-ú) inverterként</strong>, a kollektorán (drainjén) a <em>cél</em> tápfeszültségre kötött felhúzó ellenállással. Ez lényegében egy diszkrét open-collector / open-drain kimenet.</p>" +
-          "<figure>" + FIG_NPN + "<figcaption>NPN-es szintillesztő: a 3,3 V-os jel telítésbe viszi a tranzisztort, a kimenet invertált 0/5 V-os jel.</figcaption></figure>" +
-          "<h4>NPN-es változat működése és méretezése</h4>" +
-          "<ul>" +
-          "<li>BE = H (3,3 V): IB = (3,3 − 0,7) V / 10 kΩ ≈ 0,26 mA. A tranzisztor telítésben van, KI ≈ UCE(sat) ≈ 0,1–0,2 V (L).</li>" +
-          "<li>BE = L: a tranzisztor zár, Rc a kimenetet 5 V-ra húzza (H). CMOS-bemenet terhelésénél gyakorlatilag 5 V.</li>" +
-          "<li>Telítés feltétele: β·IB ≫ IC. Itt IC ≈ (5 − 0,2) V / 10 kΩ ≈ 0,48 mA, βmin ≈ 100 feltételezésével β·IB ≈ 26 mA, tehát mély telítés.</li>" +
-          "<li>A bázis–föld 100 kΩ zárva tartja a tranzisztort, ha a bemenet lebeg (pl. a mikrovezérlő resetje alatt).</li>" +
-          "<li><strong>A kimenet invertált:</strong> ezt szoftverben vagy egy második fokozattal lehet kompenzálni.</li>" +
-          "<li><strong>Sebesség:</strong> a felfutó él passzív (Rc·C), a kikapcsolást a telítési töltéstárolás (storage time) is késlelteti. Javítás: kisebb Rc (több áram), Rb-vel párhuzamos gyorsító kondenzátor, Schottky-/Baker-diódás telítésgátlás, vagy MOSFET.</li>" +
-          "</ul>" +
-          "<figure>" + FIG_NMOS + "<figcaption>N-MOSFET-es változat: a gate-et közvetlenül a 3,3 V-os jel hajtja, a gate–föld ellenállás lebegő bemenetnél zárva tartja a FET-et.</figcaption></figure>" +
-          "<h4>N-MOSFET-es változat</h4>" +
-          "<ul>" +
-          "<li>Nem kell bázisáram, a gate-et közvetlenül a logikai kimenet hajtja. Feltétel: a meghajtó VOH-ja jóval a FET VGS(th) küszöbe fölött legyen (logikai szintű MOSFET). A BSS138 VGS(th) értéke 0,8–1,5 V, ez 3,3 V-ról jól vezérelhető. A 2N7002 küszöbe akár 2,5 V is lehet, ami 3,3 V-ról már határeset.</li>" +
-          "<li>A kimenet itt is invertált, a felfutó él itt is passzív (Rd·C).</li>" +
-          "</ul>" +
-          "<h4>IC-s tranzisztoros megoldások</h4>" +
-          "<ul>" +
-          "<li><strong>OD/OC puffer + felhúzó a cél tápra:</strong> pl. az SN74LVC1G07 neminvertáló open-drain puffer. A bemenete és a kimenete is 5,5 V-ot tűr, így 3,3 V-ról táplálva, 5 V-ra felhúzva neminvertáló 3,3 → 5 V illesztést ad.</li>" +
-          "<li><strong>Megfelelő bemenetű puffer:</strong> 3,3 V → 5 V-ra 5 V-ról táplált 74HCT (VIH = 2,0 V), aktív push-pull kimenettel. 5 V → 3,3 V-ra 3,3 V-ról táplált 74LVC (5 V-tűrő bemenet).</li>" +
-          "</ul>",
-        keyPoints: [
-          "NPN/N-MOSFET inverter + felhúzó a cél tápra = diszkrét OC/OD szintillesztő; a kimenet invertált.",
-          "NPN: Rb-vel telítésbe vezérelve (β·IB ≫ IC); felfutás passzív (Rc·C) + telítési tárolási idő.",
-          "MOSFET: VOH(meghajtó) ≫ VGS(th) kell (BSS138: 0,8–1,5 V); gate-lehúzó a lebegés ellen.",
-          "Neminvertáló alternatíva: OD puffer (74LVC1G07) felhúzóval, 74HCT 5 V-on, 74LVC 3,3 V-on."
-        ]
+        id: "szintillesztes-oszto", level: "halado", title: "Egyirányú szintillesztés feszültségosztóval", src: "D4; G4 P38",
+        html: "<p>A legegyszerűbb megoldás 5 V-ról 3,3 V-ra: két ellenállás sorba kötve. A <strong>feszültségosztó</strong> kimenete a két ellenállás közös pontja.</p>" + FIG_DIV() +
+          "<p><strong>U<sub>ki</sub> = U<sub>be</sub> · R2 / (R1 + R2)</strong></p><p>R1 a bemenő jel felől van, R2 a föld felől. A 3 V jó egy 3,3 V-os bemenetnek: több, mint a VIH (2,0 V), és kevesebb, mint a megengedett 3,3 V. LOW-nál a bemenő 0 V-ból 0 V lesz.</p>" +
+          "<ul><li><strong>Előny:</strong> olcsó, két alkatrész, nem fordítja meg a jelet.</li><li><strong>Csak lefelé</strong> illeszt: a feszültséget csökkenteni tudja, növelni nem. <strong>Kétirányú vonalra nem jó.</strong></li><li><strong>Lassít:</strong> a bemenet kapacitását az ellenállásokon át kell tölteni, ezért gyors jelhez kevésbé való.</li><li>HIGH szintnél <strong>folyamatosan áram folyik</strong> rajta: a példában 5 V / 25 kΩ = 0,2 mA.</li></ul><p>Keress jó ellenállásokat. Mi történik, ha a bemenő feszültség nagyobb, mint amire méretezted?</p>",
+        widget: divWidget,
+        keyPoints: ["Uki = Ube · R2 / (R1 + R2); R2 van a föld felől.", "Példa: 5 V, 10 kΩ, 15 kΩ → 3 V.", "Csak lefelé és csak egy irányba.", "Lassít, és HIGH-nál folyamatosan áram folyik rajta."]
+      },
+
+      // ============================== INTENZIV
+      {
+        id: "szintillesztes-tranzisztor", level: "intenziv", title: "Tranzisztoros szintillesztő", src: "D4; G4 P39; H20, H21, H48",
+        html: "<p>A 3,3 V-os jel egy tranzisztort kapcsol, a kimenetet pedig <strong>5 V-ra kötött felhúzó</strong> emeli. A kapcsolás az open-collector (NPN) vagy az open-drain (MOSFET) kimenettel azonos.</p>" + FIG_NPN() +
+          "<h3>Működés NPN tranzisztorral</h3><ul><li><strong>Bemenet HIGH (3,3 V):</strong> a bázis és az emitter között kb. 0,7 V esik, a többi a bázisellenálláson. A bázisáram (3,3 V − 0,7 V) / 10 kΩ = <strong>0,26 mA</strong>. A tranzisztor vezet, a kimenet kb. 0,1–0,2 V: <strong>LOW</strong>.</li><li><strong>Bemenet LOW:</strong> nincs bázisáram, a tranzisztor nem vezet. A felhúzó 5 V-ra emeli a kimenetet: <strong>HIGH</strong>.</li></ul><p>A kapcsolás tehát <strong>invertál</strong> (megfordítja a jelet). Ha ez baj, egy elé tett inverter (jelfordító) visszaállítja.</p>" +
+          "<h3>NPN vagy MOSFET?</h3><ul><li>Az NPN-hez <strong>bázisellenállás</strong> kell, mert enélkül a bázisáramot semmi sem korlátozná.</li><li>Az N-csatornás MOSFET gate-je állandósult állapotban szinte nem vesz fel áramot, ide nem kell ilyen ellenállás. Olyan FET kell, amelyik 3,3 V-os gate-feszültségnél már jól vezet.</li></ul>" +
+          "<h3>Tulajdonságok</h3><ul><li>Egyirányú, de <strong>felfelé és lefelé is</strong> illeszt: a kimenet HIGH szintjét a felhúzó tápja szabja meg.</li><li>Több ilyen kimenet köthető egy vonalra (huzalozott ÉS).</li><li>A felfutó él lassabb, mert csak a felhúzó tölti a vonalat.</li></ul>",
+        widget: trWidget,
+        keyPoints: ["Bemenet HIGH: vezet, a kimenet LOW. Bemenet LOW: nem vezet, a felhúzó HIGH-ra emel.", "Invertál; elé tett inverter visszaállítja.", "NPN: bázisellenállás kell, példa 0,26 mA. MOSFET-nél nem kell.", "A HIGH szintet a felhúzó tápja szabja meg."]
       },
       {
-        id: "szintillesztes-zener",
-        title: "Egyirányú szintillesztés III.: Zener-diódás korlátozás",
-        html:
-          "<p>A <strong>Zener-diódás korlátozó</strong> (Zener clamp) egy soros ellenállásból (Rs) és a vevő bemenete és a föld közé, záróirányban bekötött Zener-diódából áll (katód a jelvonalon). Lefelé illeszt, és különösen akkor hasznos, ha a bemenő feszültség nagyobb vagy ingadozó (pl. 12–24 V-os ipari érzékelőjel).</p>" +
-          "<figure>" + FIG_ZENER + "<figcaption>Zener-diódás szintkorlátozás: Vin > VZ esetén a Zener a bemenetet VZ-re korlátozza, a különbség Rs-en esik.</figcaption></figure>" +
-          "<ul>" +
-          "<li><strong>Vin > VZ:</strong> a Zener letörésben vezet, a csomópontot ≈ VZ-n tartja. A többletfeszültség Rs-en esik, a Zener-áram IZ = (Vin − VZ)/Rs (a vevő bemeneti áramát elhanyagolva).</li>" +
-          "<li><strong>Vin < VZ:</strong> ideálisan a Zener nem vezet, és Vout ≈ Vin, így az L szint változatlanul átjut. (Egyszerűsítés: lásd a puha karakterisztikát lent.)</li>" +
-          "<li><strong>VZ megválasztása:</strong> VIH(vevő) ≤ VZ ≤ a vevő max. bemenete; 3,3 V-os vevőhöz tipikusan 3,3 V-os Zener. A tűrést is figyelembe kell venni: pl. a BZX79-C3V3 VZ értéke 5 mA-nél 3,1–3,5 V.</li>" +
-          "<li><strong>Rs méretezése:</strong> Vin = 5 V, Rs = 1 kΩ → IZ = 1,7 mA, PZ = VZ·IZ ≈ 5,6 mW. Vin = 12 V, Rs = 4,7 kΩ → IZ ≈ 1,85 mA, PZ ≈ 6,1 mW, PR = (12 − 3,3)²/4,7 kΩ ≈ 16 mW.</li>" +
-          "</ul>" +
-          "<h4>Korlátok</h4>" +
-          "<ul>" +
-          "<li><strong>Egyirányú</strong>, csak felülről korlátoz; felfelé illeszteni nem tud.</li>" +
-          "<li><strong>Puha letörési karakterisztika:</strong> az alacsony feszültségű (≈ 3 V-os) Zenerek már VZ alatt is észrevehető áramot vezetnek, és kis áramnál a korlátozási feszültségük jóval az névleges VZ alá eshet. Ez a H szintet csökkentheti; a munkaáramot az alkatrész ajánlott IZ-jéhez kell igazítani.</li>" +
-          "<li><strong>Lassú:</strong> a Zener-dióda záróréteg-kapacitása (gyakran több tíz–száz pF) Rs-sel RC-szűrőt alkot.</li>" +
-          "<li>H állapotban folyamatos áram folyik a Zeneren.</li>" +
-          "<li>Rokon megoldás: soros ellenállás + a vevő saját (vagy külső Schottky) védődiódája a VDD felé. Ez csak akkor megengedett, ha az injektált áram a megengedett határon belül marad, és a VDD-sín el tudja nyelni.</li>" +
-          "</ul>",
-        keyPoints: [
-          "Soros Rs + Zener a föld felé: Vin > VZ esetén a bemenet ≈ VZ, IZ = (Vin − VZ)/Rs.",
-          "Lefelé illeszt és véd (12–24 V-os jelekhez is); egyirányú, lassú (Zener-kapacitás).",
-          "Alacsony VZ-nél puha a karakterisztika: már VZ alatt is vezet, a tűrés (pl. 3,1–3,5 V) számít."
-        ]
+        id: "szintillesztes-zener", level: "intenziv", title: "Zener-diódás szintillesztő és kétdiódás határoló", src: "D4; G4 P40; H22, H49",
+        html: "<p>A <strong>dióda</strong> egyik irányban (az anódtól a katód felé) vezet, a másikban nem. Vezetéskor kb. 0,7 V esik rajta, ez a <strong>nyitófeszültsége</strong>. A <strong>Zener-dióda</strong> visszafelé is vezet, ha a rá jutó feszültség elér egy meghatározott értéket. Ez a <strong>letörés</strong>. Nem árt neki, amíg az áramot ellenállás korlátozza. Itt 3,3 V-os Zener-dióda van, <strong>záróirányban</strong>: a katódja a jelvezetéken, az anódja a földön.</p>" + FIG_ZEN() +
+          "<ul><li><strong>Bemenet HIGH (5 V):</strong> a dióda letörésben vezet, és kb. 3,3 V-on tartja a kimenetet.</li><li><strong>Bemenet LOW:</strong> a dióda nem vezet, a kimenet közel 0 V.</li><li>Az <strong>ellenállás</strong> az áramot korlátozza, a <strong>dióda</strong> a feszültséget.</li></ul><p>Az áram: (5 V − 3,3 V) / 10 kΩ = <strong>0,17 mA</strong>.</p>" +
+          "<p>" + MISS + "az áram 5 V / 10 kΩ = 0,5 mA. Valójában az ellenálláson csak a különbség, 1,7 V esik, mert 3,3 V a diódán van.</p>" +
+          "<p>Csak lefelé és egy irányba illeszt, nem invertál. Kis áramnál a tényleges feszültség a névleges 3,3 V-nál kisebb lehet.</p>" +
+          "<h3>Kétdiódás határoló</h3>" + fig(drawClamp(), "Mindkét dióda katódja van felül: csak felfelé, a táp irányába vezethet. A 3,3 V és a 470 Ω példa.") +
+          "<p>Két dióda őrzi a két szélső értéket. Ha a bemenő jel jóval 3,3 V fölé megy, a felső dióda vezet. Ha 0 V alá, az alsó. A kimenet így a föld és a 3,3 V <strong>közelében</strong> marad: legfeljebb a dióda nyitófeszültségével lépi túl őket. A soros ellenállás itt is az áramot korlátozza. A mikrovezérlők bemenetén hasonló védelem van.</p>",
+        widget: zenWidget,
+        keyPoints: ["Soros ellenállás + záróirányú 3,3 V-os Zener-dióda a földre.", "HIGH: a dióda letörésben vezet, a kimenet kb. 3,3 V. LOW: nem vezet, kb. 0 V.", "Áram: (5 − 3,3) V / 10 kΩ = 0,17 mA.", "Kétdiódás határoló: felső dióda a 3,3 V-os tápra, alsó a földről."]
       },
       {
-        id: "ketiranyu-mosfet",
-        title: "Kétirányú MOSFET-es szintillesztő (BSS138)",
-        html:
-          "<p>Kétirányú, open-drain buszokhoz (I²C, SMBus) a klasszikus megoldás az alábbi kapcsolás. Vonalanként egy N-csatornás növekményes MOSFET kell (pl. BSS138) és két felhúzó ellenállás:</p>" +
-          "<ul>" +
-          "<li><strong>Gate</strong> → az alacsonyabb tápfeszültség (VDD1, pl. 3,3 V);</li>" +
-          "<li><strong>Source</strong> → az alacsony feszültségű oldal vonala (SDA1), felhúzó Rp1 → VDD1;</li>" +
-          "<li><strong>Drain</strong> → a magas feszültségű oldal vonala (SDA2), felhúzó Rp2 → VDD2 (pl. 5 V);</li>" +
-          "<li>a MOSFET testdiódája (body diode) a source (anód) és a drain (katód) között van, mert a test (body) a source-ra van kötve. Feltétel: VDD1 ≤ VDD2.</li>" +
-          "</ul>" +
-          "<h4>A három állapot</h4>" +
-          "<ol>" +
-          "<li><strong>Senki sem húz le:</strong> az alacsony oldalt Rp1 VDD1-re húzza, így VGS = VDD1 − VDD1 = 0 V, ami a küszöb alatt van: a FET zárt. A magas oldalt Rp2 VDD2-re húzza. A két oldal el van választva, mindkettő H a saját szintjén.</li>" +
-          "<li><strong>Az alacsony oldal húz le:</strong> a source ≈ 0 V, így VGS ≈ VDD1 > VGS(th): a csatorna vezet, és a drain oldalt is lehúzza. Mindkét oldal L.</li>" +
-          "<li><strong>A magas oldal húz le:</strong> a drain ≈ 0 V. Először a testdióda nyit, és a source-ot ≈ 0,6–0,7 V-ra húzza le. Ekkor VGS ≈ VDD1 − 0,7 V > VGS(th), ezért a csatorna is bekapcsol, és a source ≈ 0 V-ra kerül. Mindkét oldal L.</li>" +
-          "</ol>" +
-          "<p>Elengedéskor a felhúzók töltik a vonalak kapacitását. Amíg VS < VDD1 − VGS(th), a FET vezet, és a két oldal együtt emelkedik; utána a FET lezár, és mindkét vonal a saját tápjáig húzódik.</p>" +
-          "<h4>Tervezési szempontok</h4>" +
-          "<ul>" +
-          "<li>VDD1-nek bőven a FET küszöbe fölött kell lennie, hogy a FET bekapcsolt állapotban kis ellenállású legyen (BSS138: VGS(th) = 0,8–1,5 V). 1,8 V-os alacsony oldalnál ez már határeset.</li>" +
-          "<li>Amikor bármelyik oldal lehúz, <strong>mindkét felhúzó árama</strong> a lehúzó eszközön folyik át: közelítőleg IOL ≥ VDD1/Rp1 + VDD2/Rp2 kell. A túloldali L szint VOL + I·RDS(on).</li>" +
-          "<li>A felfutó élek passzívak (Rp·C), ezért I²C Standard- és Fast-mode sebességekhez (100/400 kHz) jellemző. Gyors push-pull jelekhez (SPI, tíz MHz felett) irányválasztós, kettős tápú fordító (pl. 74LVC1T45) való.</li>" +
-          "<li>IC-változatok: a TXS0102/TXS0108E ugyanezt a pass-FET elvet valósítja meg beépített felhúzókkal és élgyorsítókkal (open-drain buszokhoz). A TXB0108 automatikus irányérzékelésű push-pull fordító, felhúzós I²C-buszhoz nem ajánlott.</li>" +
-          "</ul>" +
-          "<p>A szimulátorban húzd le külön az alacsony, illetve a magas oldalt, és lépkedj a fázisokon: figyeld VGS-t, a csatornát és a testdióda vezetését.</p>",
-        widget: wBidir,
-        keyPoints: [
-          "BSS138: gate → VDD1 (alacsonyabb táp), source → LV oldal (Rp1), drain → HV oldal (Rp2); testdióda S → D.",
-          "Senki sem húz: VGS = 0 → FET zárt, mindkét oldal H a saját tápján.",
-          "LV oldal lehúz: VGS ≈ VDD1 → csatorna vezet → HV oldal is L.",
-          "HV oldal lehúz: testdióda nyit → VS ≈ 0,6 V → VGS > Vth → csatorna is vezet → LV oldal is L."
-        ]
+        id: "ketiranyu-mosfet", level: "intenziv", title: "Kétirányú MOSFET-alapú jelszintillesztés", src: "D5; G4 P41; H23, H24",
+        html: "<p>Olyan vonalhoz való, amelyet <strong>mindkét oldalról</strong> csak lehúznak vagy elengednek, tehát open-drain buszhoz, például az I²C-hez.</p><h3>A kapcsolás</h3>" + FIG_BI() +
+          "<ul><li>N-csatornás MOSFET;</li><li><strong>gate:</strong> az alacsonyabb tápon, itt 3,3 V-on;</li><li><strong>source:</strong> a 3,3 V-os oldal jelén;</li><li><strong>drain:</strong> az 5 V-os oldal jelén;</li><li>mindkét oldalon felhúzó (10 kΩ) a <strong>saját</strong> tápra;</li><li>a MOSFET belsejében eleve van egy <strong>testdióda</strong>, amely a source-tól a drain felé vezet.</li></ul>" +
+          "<p>A FET akkor vezet, ha a gate és a source közötti feszültség (<strong>VGS</strong>) elég nagy. A drain és a source közötti vezető út neve <strong>csatorna</strong>.</p>" +
+          "<h3>A három állapot</h3><ol><li><strong>Senki sem húz le:</strong> a source 3,3 V-on van, VGS = 0, a FET nem vezet. Mindkét oldal HIGH, a <strong>saját szintjén</strong>: 3,3 V és 5 V.</li><li><strong>A 3,3 V-os oldal húz le:</strong> a source kb. 0 V, VGS kb. 3,3 V. A FET vezet, és az 5 V-os oldalt is lehúzza.</li><li><strong>Az 5 V-os oldal húz le:</strong> az első pillanatban a <strong>testdióda</strong> nyit, és a source-ot kb. 0,7 V-ra húzza. Emiatt VGS megnő, a <strong>csatorna</strong> is vezet, és a 3,3 V-os oldal is közel 0 V lesz.</li></ol>" +
+          "<p>" + MISS + "a gate-et a magasabb tápra is köthetjük. Valójában az alacsonyabbra kell: 5 V-os gate mellett VGS nyugalomban is 1,7 V volna, és a FET vezethetne.</p><p>" + MISS + "az 5 V-os oldal lehúzásakor a másik oldalon végig megmarad a testdióda nyitófeszültsége. Valójában csak az első pillanatban, mert utána a csatorna is vezet.</p>" +
+          "<p>A felfutás itt is a felhúzóktól függ. Nem invertál. Húzd le hol az egyik, hol a másik oldalt:</p>",
+        widget: biWidget,
+        keyPoints: ["Gate: alacsonyabb táp; source: alacsonyabb oldal; drain: magasabb oldal; két felhúzó a saját tápra.", "Nyugalom: VGS = 0, nem vezet, mindkét oldal a saját HIGH szintjén.", "3,3 V-os oldal lehúz: VGS nagy, a FET vezet.", "5 V-os oldal lehúz: előbb a testdióda, majd a csatorna vezet."]
       },
       {
-        id: "osszefoglalo-valasztas",
-        title: "Összefoglalás: melyik illesztést mikor?",
-        html:
-          "<table><thead><tr><th>Módszer</th><th>Irány / jelleg</th><th>Mikor jó?</th></tr></thead><tbody>" +
-          "<tr><td>Feszültségosztó</td><td>csak lefelé, egyirányú, nem invertál</td><td>olcsó, lassú-közepes jelekhez (pl. UART RX); terhelés- és kapacitásérzékeny</td></tr>" +
-          "<tr><td>NPN / N-MOSFET inverter + felhúzó</td><td>fel és le, egyirányú, <strong>invertál</strong></td><td>egyszerű, nagyobb feszültségre is; passzív felfutás</td></tr>" +
-          "<tr><td>OD/OC puffer + felhúzó (pl. 74LVC1G07)</td><td>fel és le, egyirányú, nem invertál</td><td>IC-s, wired-AND-ra is alkalmas</td></tr>" +
-          "<tr><td>Zener + soros R</td><td>lefelé, egyirányú, korlátoz</td><td>ingadozó vagy nagy bemenő feszültség (12–24 V), védelem; lassú</td></tr>" +
-          "<tr><td>Puffer megfelelő bemenettel (74HCT 5 V-on, 74LVC 3,3 V-on)</td><td>egyirányú, aktív push-pull kimenet</td><td>gyors, tiszta élek</td></tr>" +
-          "<tr><td>Kettős tápú fordító (pl. 74LVC1T45, DIR bemenettel)</td><td>fel és le, irányválasztással</td><td>gyors push-pull jelek (SPI, UART)</td></tr>" +
-          "<tr><td>BSS138 pass-FET / TXS0108E</td><td><strong>kétirányú</strong>, open-drain buszokhoz</td><td>I²C, SMBus; sebesség a felhúzókon múlik</td></tr>" +
-          "</tbody></table>" +
-          "<p>Vizsgán a gondolatmenet: (1) ellenőrizd a négy szintet és a tűrést (kompatibilitás) → (2) ha nem jó, döntsd el az irányt (fel/le, egy- vagy kétirányú) → (3) válassz a sebesség, a fogyasztás és az alkatrészszám alapján → (4) rajzold fel a kapcsolást, és méretezd az ellenállásokat.</p>",
-        keyPoints: [
-          "Egyirányú lefelé: osztó, Zener, 5 V-tűrő bemenetű puffer; felfelé: tranzisztor/OD + felhúzó, 74HCT.",
-          "Kétirányú open-drain busz (I²C): BSS138-as pass-FET vagy TXS-típusú IC.",
-          "Gyors push-pull jelekhez aktív, kettős tápú fordító IC kell."
-        ]
+        id: "osszefoglalo-valasztas", level: "intenziv", title: "Zajtávolság, 5 V-tűrő bemenet, módszerválasztás", src: "D2, D4; G4 P34, P38–P41; H16, H49",
+        html: "<h3>Zajtávolság: mennyi a tartalék?</h3><p>A <strong>zajtávolság</strong> az a zaj, amelyet a jel a kimenettől a bemenetig még elvisel:</p><ul><li>HIGH-nál: <strong>VOH − VIH</strong>, 5 V-os TTL-nél 2,7 V − 2,0 V = <strong>0,7 V</strong>;</li><li>LOW-nál: <strong>VIL − VOL</strong>, 5 V-os TTL-nél 0,8 V − 0,5 V = <strong>0,3 V</strong>.</li></ul><p>A <strong>kisebb</strong> számít, itt a 0,3 V.</p><p>" + MISS + "a zajtávolság maga a tiltott tartomány. Valójában a kimeneti és a bemeneti határ különbsége.</p>" +
+          "<h3>5 V-tűrő bemenet: kell-e egyáltalán illeszteni?</h3><p>Van olyan 3,3 V-os eszköz, amelynek bizonyos lábaira 5 V-os jel is köthető. Ez az <strong>5 V-tűrő</strong> (five-volt tolerant) bemenet. A szokásos bemenet felső védődiódája a 3,3 V-os tápra megy, ezért 5 V-nál vezetne. Az 5 V-tűrő lábnál ez a dióda külön, 5 V-ot elviselő pontra csatlakozik, így nem vezet. 5 V-ról 3,3 V-ra ilyenkor nem kell illesztő.</p>" +
+          "<h3>Melyik módszert válasszam?</h3><p>Négy szempont dönt: egy- vagy kétirányú-e a vonal, milyen gyors a jel, milyen típusú a kimenet (totem-pole vagy open-drain), és mennyire terhelhető (ezt a kimeneti impedanciája, vagyis a belső ellenállása szabja meg).</p>" +
+          table(["Módszer", "Irány", "Fordít?", "Mikor jó?"], [["feszült~ség~osztó", "csak lefelé", "nem", "lassabb jel, a legolcsóbb"], ["tranzisz~toros", "le vagy fel", "igen", "felfelé is, több kimenet~hez is"], ["Zener-diódás", "csak lefelé", "nem", "a feszült~séget kell korlátoz~ni"], ["MOSFET-es", "két~irányú", "nem", "open-drain busz, pl. I²C"]]) +
+          "<p>Az első három egyirányú: a jel mindig ugyanabból az irányból jön.</p>",
+        keyPoints: ["Zajtávolság: VOH − VIH és VIL − VOL; TTL-nél 0,7 V és 0,3 V, a kisebb számít.", "5 V-tűrő bemenet: 3,3 V-os eszköz, amelyre 5 V-os jel is köthető.", "Kétirányú, open-drain vonalra: MOSFET-es kapcsolás.", "Felfelé, egy irányba: tranzisztoros kapcsolás."]
+      },
+      {
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "D1–D5; G4 P29–P41; G6",
+        html: "<p>Mondd végig hangosan, és közben rajzold le a hét ábrát. A szöveg kimondva 5–6 perc, a hét rajzzal együtt nagyjából 10–12 perc. Ha sürget az idő, a rajzokon spórolhatsz a legtöbbet: a feszültségosztós és a Zener-diódás kapcsolást elég szóban elmondani, ezzel kb. egy percet nyersz.</p>" +
+          "<h3>1. A digitális kimenetek típusai és működésük</h3><p>A kimenet kapcsoló: a vonalat a tápra (HIGH) vagy a földre (LOW) köti.</p><p><strong>Első rajz:</strong> a négy kimenet.</p>" + fig(drawFour(true), "A tri-state téglalapja az engedélyező áramkör. Felül P-csatornás, alul N-csatornás FET van; az open-collectornál NPN tranzisztor.") +
+          "<ul><li><strong>Totem-pole:</strong> felső tranzisztor: HIGH, alsó: LOW. Mindkét él gyors. Átváltáskor áramtüske lehet. Két ilyen kimenetet tilos összekötni, mert rövidzár lehet.</li><li><strong>Tri-state:</strong> ugyanez OE engedélyező bemenettel. OE = 0: egyik tranzisztor sem vezet, a kimenet nagyimpedanciás, vagyis gyakorlatilag leválik a vonalról. Közös vonalon egyszerre csak egy lehet engedélyezve. Példa: az SPI MISO vonala.</li><li><strong>Open-collector:</strong> csak alsó NPN tranzisztor, a HIGH-t felhúzó ellenállás adja. A felfutó él lassabb.</li><li><strong>Open-drain:</strong> ugyanez FET-tel, például az I²C-nél.</li><li>Az utóbbi kettő összeköthető, ez a <strong>huzalozott ÉS</strong>: a vonal csak akkor 1, ha mindenki elengedi.</li></ul>" +
+          "<h3>2. TTL és CMOS szintek, feszültségtartományok</h3><p><strong>Második rajz:</strong> a szintsávok.</p>" + FIG_LEVELS() +
+          "<ul><li><strong>TTL:</strong> bipoláris, rögzített küszöbök. <strong>CMOS:</strong> P- és N-csatornás MOSFET-pár, a küszöbök a táppal arányosak (5 V-os CMOS-nál 0,3 és 0,7 · VDD).</li><li><strong>VOH:</strong> a kimenet HIGH-ja legalább ennyi. <strong>VOL:</strong> a LOW-ja legfeljebb ennyi. <strong>VIH:</strong> ettől fölfelé biztosan HIGH a bemeneten. <strong>VIL:</strong> ettől lefelé biztosan LOW.</li><li>TTL: 0,5 és 2,7 V a kimeneten, 0,8 és 2,0 V a bemeneten. 5 V-os CMOS: 0,05 és 4,95 V, illetve 1,5 és 3,5 V.</li></ul>" +
+          "<h3>3. A kompatibilitás feltételei</h3><ul><li>VOH ≥ VIH; VOL ≤ VIL; és a kimenet feszültsége nem lehet nagyobb, mint amennyit a bemenet elvisel.</li><li>5 V TTL → 5 V CMOS: nem garantált, mert 2,7 V kisebb, mint 3,5 V. Fordítva jó.</li><li>3,3 V CMOS → 5 V TTL: jó, mert 2,4 V több, mint 2,0 V. 3,3 V CMOS → 5 V CMOS: illesztés kell, mert a teljes 3,3 V is kevesebb, mint 3,5 V.</li><li>5 V → 3,3 V: túlfeszültség, illesztés kell, kivéve 5 V-tűrő bemenet.</li><li>Zajtávolság: VOH − VIH = 0,7 V, VIL − VOL = 0,3 V TTL-nél." + SKIP + "</li></ul>" +
+          "<h3>4. Tiltott feszültségtartomány, jelváltozási idők, Schmitt-trigger</h3><ul><li><strong>Tiltott tartomány:</strong> a LOW és a HIGH sáv közötti rész, TTL bemenetnél 0,8–2,0 V. Itt a bemenet értéke bizonytalan.</li><li><strong>Jelváltozási idő:</strong> a jel nem ugrik. TTL-nél a felfutás és a lefutás a VIL és a VIH között 50 ns-nál rövidebb legyen. Lassú jelnél a zaj több váltást okozhat.</li></ul><p><strong>Harmadik rajz:</strong> a Schmitt-trigger.</p>" + FIG_SCH() +
+          "<ul><li>1-re csak VT+ fölött, 0-ra csak VT− alatt vált. A különbség a hiszterézis. Ha a zaj teljes ingadozása ennél kisebb, élenként egy váltás van. Használat: nyomógomb, lassú szenzorjel.</li></ul>" +
+          "<h3>5. Egyirányú jelszintillesztés</h3><p><strong>Negyedik rajz:</strong> feszültségosztó.</p>" + FIG_DIV() +
+          "<ul><li>U<sub>ki</sub> = U<sub>be</sub> · R2 / (R1 + R2). 5 V-ból 3 V lesz. Csak lefelé jó, lassít, és áram folyik rajta.</li></ul><p><strong>Ötödik rajz:</strong> tranzisztoros illesztő.</p>" + FIG_NPN() +
+          "<ul><li>Bemenet HIGH: a tranzisztor vezet, a kimenet LOW. Bemenet LOW: nem vezet, a felhúzó 5 V-ra emeli. Tehát invertál; egy inverter visszaállítja.</li><li>NPN-hez bázisellenállás kell. N-csatornás MOSFET-tel is működik.</li><li>A bázisáram 0,26 mA, a felhúzóé 0,5 mA." + SKIP + "</li></ul><p><strong>Hatodik rajz:</strong> Zener-diódás illesztő.</p>" + FIG_ZEN() +
+          "<ul><li>5 V-nál a Zener-dióda letörésben vezet, és kb. 3,3 V-on tartja a kimenetet. LOW-nál nem vezet. Az ellenállás az áramot korlátozza: 1,7 V / 10 kΩ = 0,17 mA.</li><li>Kétdiódás határoló: egy dióda a 3,3 V-os tápra, egy a földről." + SKIP + "</li></ul>" +
+          "<h3>6. Kétirányú MOSFET-alapú jelszintillesztés</h3><p><strong>Hetedik rajz:</strong> a MOSFET-es kapcsolás.</p>" + FIG_BI() +
+          "<ul><li>N-csatornás MOSFET: gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon. Mindkét oldalon felhúzó a saját tápra.</li><li><strong>Senki sem húz le:</strong> VGS = 0, a FET nem vezet, a két oldal 3,3 V és 5 V.</li><li><strong>A 3,3 V-os oldal lehúz:</strong> VGS kb. 3,3 V, a FET vezet, a másik oldal is LOW.</li><li><strong>Az 5 V-os oldal lehúz:</strong> előbb a testdióda vezet, ettől VGS megnő, majd a csatorna is vezet, a másik oldal is LOW.</li><li>Open-drain buszokhoz való, például I²C-hez.</li></ul>" +
+          "<h3>Zárómondat</h3><p>A kimenet típusa dönti el, mit szabad összekötni. A feszültségsávok döntik el, hogy a két eszköz érti-e egymást. Ha nem, szintillesztő kell: egy irányba osztó, tranzisztor vagy Zener-dióda, két irányba MOSFET.</p>",
+        keyPoints: ["Sorrend: négy kimenet, szintek, kompatibilitás, tiltott tartomány és Schmitt-trigger, egyirányú, kétirányú illesztés.", "Hét rajz: négy kimenet, szintsávok, Schmitt-trigger, osztó, tranzisztor, Zener, MOSFET.", "TTL fejből: 0,5 – 0,8 – 2,0 – 2,7 V. CMOS (5 V): 0,05 – 1,5 – 3,5 – 4,95 V."]
       }
     ],
+
     cards: [
-      { q: "Mi a totem-pole (push-pull) kimenet lényege?", a: "Két aktív kapcsoló egymás fölött: a felső a tápra (H), az alsó a földre (L) kapcsol. Stacionárius állapotban mindig pontosan az egyik vezet, ezért a kimenet mindkét szinten kis impedanciájú." },
-      { q: "Miért nem szabad két totem-pole kimenetet összekötni?", a: "Ellentétes szinteknél a tápból az egyik felső és a másik alsó tranzisztoron át kis ellenállású út alakul ki a föld felé: nagy áram, határozatlan szint, melegedés, akár károsodás (buszütközés)." },
-      { q: "Mi a keresztvezetés (shoot-through)?", a: "Átkapcsoláskor rövid ideig mindkét kimeneti tranzisztor részben vezet → áramtüske a tápon. Ezért kell IC-nként hidegítő kondenzátor (tipikusan 100 nF); a TTL-ben a 130 Ω korlátozza." },
-      { q: "Mi a 130 Ω és a D dióda szerepe a TTL totem-pole kimenetben?", a: "A 130 Ω az átkapcsoláskor és rövidzárlatkor folyó áramot korlátozza. A D dióda megemeli a Q3 bekapcsolásához szükséges feszültséget, így L kimenetnél Q3 biztosan zárva marad." },
-      { q: "Mekkora a standard TTL kimenet H szintje terheletlenül, és miért nem 5 V?", a: "Kb. 3,4–3,6 V, mert VOH ≈ VCC − UBE(Q3) − UD: a felső tranzisztor bázis–emitter feszültsége és a dióda nyitófeszültsége is leesik." },
-      { q: "Mi a tri-state kimenet harmadik állapota?", a: "Nagyimpedanciás (Hi-Z) állapot: mindkét kimeneti tranzisztor zárt, a kimenet gyakorlatilag le van választva (csak µA-es IOZ szivárgás). Az OE vezérli, ami gyakran aktív alacsony (/OE)." },
-      { q: "Mi a szabály tri-state meghajtók közös buszán?", a: "Egyszerre legfeljebb egy meghajtó lehet engedélyezve; váltáskor előbb tiltani, utána engedélyezni kell (holtidő). Ha senki sem hajt, a busz lebeg → felhúzó/lehúzó vagy bus-hold." },
-      { q: "Mi a bus-hold (bus keeper)?", a: "Gyenge visszacsatolású tárolóáramkör a bemeneten, amely megtartja a busz utolsó érvényes szintjét, ha minden meghajtó Hi-Z, így a busz nem lebeg (pl. 74LVCH sorozat)." },
-      { q: "Mi az open-collector, illetve open-drain kimenet?", a: "Csak egy lehúzó tranzisztor van kivezetve (NPN kollektor, ill. N-MOSFET drain). L szintet aktívan ad, H-hoz külső felhúzó ellenállás kell; kikapcsolva a kimenet elenged (Hi-Z)." },
-      { q: "Mi a huzalozott ÉS (wired-AND)?", a: "Több OC/OD kimenet egy közös felhúzott vonalon: a vonal csak akkor H, ha mindegyik elenged, vagyis pozitív logikában ÉS. Aktív alacsony jelekre (pl. /IRQ) ugyanez VAGY (wired-OR)." },
-      { q: "Hol használjuk a wired-AND kapcsolást?", a: "I²C SDA/SCL (arbitráció, clock stretching), közös megszakítás- és reset-vonal, 1-Wire, SMBus ALERT." },
-      { q: "Hogyan méretezzük a felhúzó ellenállást?", a: "Rp,min = (Vpu − VOL,max)/IOL (a lehúzó áramkorlátja). Rp,max a felfutási időből jön: I²C-nél tr = 0,8473·Rp·Cb (30–70 %), általánosan t(10–90 %) ≈ 2,2·Rp·C. Ezenkívül a szivárgási áramok is korlátozzák." },
-      { q: "Mire jó az open-drain kimenet eltérő tápfeszültségre húzása?", a: "A H szint Vpu lesz, így a kimenet más tápú logikát vagy nagyobb feszültségű terhelést hajthat (szintillesztés, relé). Csak akkor, ha a kimenet bírja: pl. 7406/7407 30 V-ig, SN74LVC1G07 5,5 V-ig." },
-      { q: "VOH és VOL definíciója?", a: "VOH: a H állapotú kimenet által adott IOH mellett garantált legkisebb feszültség. VOL: L állapotban adott IOL mellett garantált legnagyobb feszültség." },
-      { q: "VIH és VIL definíciója?", a: "VIH: az a legkisebb bemeneti feszültség, amelyet a bemenet garantáltan H-nak ismer fel. VIL: az a legnagyobb, amelyet garantáltan L-nek." },
-      { q: "Mik a standard 5 V-os TTL szintek?", a: "VOH ≥ 2,4 V, VOL ≤ 0,4 V, VIH = 2,0 V, VIL = 0,8 V; mindkét zajtávolság 0,4 V." },
-      { q: "Mik a 3,3 V-os LVTTL/LVCMOS szintek?", a: "Bemenet: VIH = 2,0 V, VIL = 0,8 V (max. VDD + 0,3 V). LVTTL kimenet: VOH ≥ 2,4 V (−2 mA), VOL ≤ 0,4 V (2 mA). LVCMOS kimenet: VOH ≥ VDD − 0,2 V, VOL ≤ 0,2 V (±100 µA)." },
-      { q: "Mik a 74HC és a 74HCT bemeneti szintjei VCC = 4,5 V-on?", a: "74HC: VIH = 3,15 V, VIL = 1,35 V (≈ 0,7·VCC és 0,3·VCC). 74HCT: VIH = 2,0 V, VIL = 0,8 V (TTL-kompatibilis)." },
-      { q: "Mi a zajtávolságok képlete?", a: "NMH = VOH,min − VIH,min; NML = VIL,max − VOL,max. Mindkettőnek pozitívnak kell lennie, a kisebbik a tényleges zajtávolság." },
-      { q: "Mik a logikai kompatibilitás feltételei?", a: "VOH(meghajtó) ≥ VIH(vevő), VOL(meghajtó) ≤ VIL(vevő), a meghajtó max. kimenete ≤ a vevő megengedett bemeneti feszültsége, továbbá elegendő áram (fan-out) és megfelelő időzítés." },
-      { q: "Miért nem hajthat egy 3,3 V-os kimenet garantáltan 5 V-os 74HC bemenetet?", a: "VOH ≤ 3,3 V, a 74HC VIH-ja pedig 3,15 V (4,5 V-on), illetve ≈ 3,5 V (5 V-on), így nincs garantált H szint. Megoldás: 74HCT vevő vagy szintillesztő." },
-      { q: "Mi a tiltott (határozatlan) tartomány?", a: "A VIL és VIH közötti bemeneti feszültségsáv: itt a vevő kimenete nem definiált, CMOS-ban keresztáram folyik. Jel statikusan nem tartózkodhat itt." },
-      { q: "Hogyan definiáljuk a felfutási és a lefutási időt?", a: "tr: a szintkülönbség 10 %-áról 90 %-ára, tf: 90 %-ról 10 %-ra jutás ideje. Egyes szabványok mást használnak (20–80 %, az I²C 30–70 %)." },
-      { q: "Miért veszélyes a lassú él?", a: "Sokáig a tiltott tartományban marad: keresztáram folyik, és a zaj többszörös átváltást (glitch, kettős órajel) okozhat. Ezért a gyártó max. bemeneti átmeneti időt ad meg (74HC: 500 ns 4,5 V-on)." },
-      { q: "Mi a Schmitt-trigger?", a: "Hiszterézises bemenet két küszöbbel: VT+ (felfutó) > VT− (lefutó), ΔVT = VT+ − VT−. Köztük a kimenet tartja az előző állapotát; ha a zaj p-p értéke < ΔVT, nincs pergés." },
-      { q: "Feszültségosztós szintillesztés 5 V → 3,3 V?", a: "Vout = Vin·R2/(R1 + R2), pl. 1 kΩ/2 kΩ → 3,33 V. Csak lefelé és egyirányúan működik; R1∥R2 a vevő kapacitásával RC-szűrőt alkot, a terhelés elhangolja." },
-      { q: "Hogyan működik az NPN-es 3,3 → 5 V szintillesztő?", a: "A 3,3 V-os jel bázisellenálláson át telítésbe viszi a tranzisztort, a kollektor felhúzója a cél tápra (5 V) megy. A kimenet invertált, a felfutó él passzív (Rc·C)." },
-      { q: "Hogyan működik a Zener-diódás szintkorlátozás?", a: "Soros R és a föld felé kötött Zener: ha Vin > VZ, a bemenet ≈ VZ, IZ = (Vin − VZ)/R. Egyirányú és lassú (Zener-kapacitás), alacsony VZ-nél puha a karakterisztika." },
-      { q: "Hogyan van bekötve a BSS138-as kétirányú szintillesztő?", a: "Gate: VDD1 (az alacsonyabb táp). Source: alacsony oldal (Rp1 → VDD1). Drain: magas oldal (Rp2 → VDD2). A testdióda source → drain irányban vezet." },
-      { q: "BSS138: mi történik, ha a magas oldal húz le?", a: "A testdióda kinyit, VS ≈ 0,6 V-ra esik, így VGS ≈ VDD1 − 0,6 V > Vth, és a csatorna is bekapcsol. Mindkét oldal L lesz." }
+      { level: "alap", q: "Mit csinál egy digitális kimenet belül?", a: "Kapcsolóként a vonalat a tápra (HIGH) vagy a földre (LOW) köti, vagy elengedi, ha a típusa ezt tudja." },
+      { level: "alap", q: "Mi a totem-pole kimenet lényege?", a: "Két kapcsoló van egymás fölött. A HIGH és a LOW szintet is maga hajtja." },
+      { level: "alap", q: "Mivel tud többet a tri-state kimenet a totem-pole-nál?", a: "Mindkét kapcsolóját ki tudja kapcsolni. Ez a nagyimpedanciás állapot: elengedi a vonalat." },
+      { level: "alap", q: "Mi adja a HIGH szintet open-collector és open-drain kimenetnél?", a: "A felhúzó ellenállás. A kimenet csak lehúzni vagy elengedni tudja a vonalat." },
+      { level: "alap", q: "Mit jelent a VOH, VOL, VIH, VIL?", a: "O: kimenet, I: bemenet; H: HIGH, L: LOW. A kimenet által ígért és a bemenet által elvárt feszültséghatárok." },
+      { level: "alap", q: "Mi a tiltott feszültségtartomány?", a: "A LOW és a HIGH sáv közötti rész. Itt nem tudni, 0-nak vagy 1-nek olvassa-e a bemenet a jelet." },
+      { level: "alap", q: "Mi a gond, ha 5 V-os jelet kötünk egy 3,3 V-os bemenetre?", a: "A túl nagy feszültség tönkreteheti a bemenetet, ha azt nem erre tervezték." },
+      { level: "alap", q: "Mit csinál a Schmitt-trigger?", a: "Két küszöbbel dolgozik: 1-re csak a felső fölött, 0-ra csak az alsó alatt vált. Így a kis zaj nem okoz fölösleges váltást." },
+      { level: "alap", q: "Mi a szintillesztő feladata?", a: "A jel feszültségét átalakítja két eltérő szintű eszköz között." },
+      { level: "alap", q: "Sorolj fel három egyirányú és egy kétirányú szintillesztőt!", a: "Egyirányú: feszültségosztós, tranzisztoros, Zener-diódás. Kétirányú: MOSFET-alapú." },
+
+      { level: "halado", q: "Miért nem szabad két totem-pole kimenetet összekötni?", a: "Ha az egyik HIGH-ra, a másik LOW-ra hajt, a két vezető tranzisztoron át rövidzár lesz a táp és a föld között." },
+      { level: "halado", q: "Mi az előnye és a hátránya a totem-pole kimenetnek?", a: "Előny: mindkét él gyors. Hátrány: átváltáskor rövid áramtüske lehet, és nem köthető össze másik ilyen kimenettel." },
+      { level: "halado", q: "Mi történik tri-state kimenetnél, ha OE = 0?", a: "Egyik tranzisztor sem vezet, a kimenet nagyimpedanciás, gyakorlatilag leválik a vonalról." },
+      { level: "halado", q: "Mikor köthető több tri-state kimenet egy vonalra?", a: "Ha egyszerre csak egy van engedélyezve. Ha egyik sincs, a vonal lebeg, ezért sokszor felhúzó is kell." },
+      { level: "halado", q: "Mi a különbség az open-collector és az open-drain között?", a: "Open-collector: NPN tranzisztor kollektora a kimenet. Open-drain: N-csatornás FET drainje a kimenet." },
+      { level: "halado", q: "Mi a huzalozott ÉS?", a: "Közös vonal felhúzóval és több open-collector vagy open-drain kimenettel. Csak akkor 1, ha mindegyik elengedi." },
+      { level: "halado", q: "Mi a fő különbség a TTL és a CMOS között?", a: "TTL: bipoláris tranzisztorok, rögzített küszöbök. CMOS: P- és N-csatornás MOSFET-pár, a tápfeszültséggel arányos küszöbök." },
+      { level: "halado", q: "Mik az 5 V-os TTL szintek?", a: "VOL legfeljebb 0,5 V, VOH legalább 2,7 V, VIL 0,8 V, VIH 2,0 V." },
+      { level: "halado", q: "Mik az 5 V-os CMOS szintek?", a: "VOL legfeljebb 0,05 V, VOH legalább 4,95 V (alig terhelve), VIL 1,5 V, VIH 3,5 V." },
+      { level: "halado", q: "Mi a logikai szintek kompatibilitásának három feltétele?", a: "VOH ≥ VIH; VOL ≤ VIL; és a kimenet feszültsége nem haladja meg a bemenet megengedett legnagyobb feszültségét." },
+      { level: "halado", q: "Összeköthető-e egy 5 V-os TTL kimenet egy 5 V-os CMOS bemenettel?", a: "Nem garantált: a VOH csak 2,7 V, a VIH viszont 3,5 V." },
+      { level: "halado", q: "Mennyi legyen a TTL jel felfutási és lefutási ideje?", a: "Kevesebb, mint 50 ns, a VIL és a VIH szint között mérve." },
+      { level: "halado", q: "Mi a Schmitt-trigger hiszterézise?", a: "A két küszöb különbsége: VT+ − VT−. Ha a zaj teljes ingadozása ennél kisebb, egy él egy váltást okoz." },
+      { level: "halado", q: "Írd fel a feszültségosztó képletét, és számolj 5 V-tal, R1 = 10 kΩ, R2 = 15 kΩ értékkel!", a: "Uki = Ube · R2 / (R1 + R2) = 5 V · 15 / 25 = 3 V." },
+      { level: "halado", q: "Mire nem jó a feszültségosztó?", a: "Felfelé illesztésre és kétirányú vonalra. Gyors jelhez kevésbé való, mert lassít." },
+
+      { level: "intenziv", q: "Mennyi a TTL zajtávolsága?", a: "HIGH-nál 2,7 − 2,0 = 0,7 V, LOW-nál 0,8 − 0,5 = 0,3 V. A kisebb számít." },
+      { level: "intenziv", q: "Hogyan működik az NPN tranzisztoros szintillesztő?", a: "HIGH bemenetnél vezet, a kimenet LOW. LOW bemenetnél nem vezet, a felhúzó a saját tápjára emeli a kimenetet. Invertál." },
+      { level: "intenziv", q: "Miért kell bázisellenállás az NPN-hez, és miért nem kell a MOSFET-hez?", a: "A bázisáramot korlátozni kell. A MOSFET gate-je állandósult állapotban szinte nem vesz fel áramot." },
+      { level: "intenziv", q: "Hogyan van bekötve a Zener-dióda a szintillesztőben?", a: "Soros ellenállás után, záróirányban: katódja a jelvezetéken, anódja a földön." },
+      { level: "intenziv", q: "Mekkora áram folyik a 3,3 V-os Zener-diódán 5 V-os bemenetnél, 10 kΩ-mal?", a: "(5 V − 3,3 V) / 10 kΩ = 0,17 mA, mert az ellenálláson csak a különbség esik." },
+      { level: "intenziv", q: "Mi az az 5 V-tűrő bemenet?", a: "3,3 V-os eszköz olyan bemenete, amelyre 5 V-os jel is köthető. A felső védődiódája külön, 5 V-ot elviselő pontra csatlakozik." },
+      { level: "intenziv", q: "Hová kötjük a kétirányú illesztő MOSFET-jének lábait?", a: "Gate: az alacsonyabb táp. Source: az alacsonyabb feszültségű oldal. Drain: a magasabb feszültségű oldal. Mindkét oldalon felhúzó." },
+      { level: "intenziv", q: "Mi történik a MOSFET-es illesztőben, ha a 3,3 V-os oldal húz le?", a: "A source 0 V közelébe kerül, VGS kb. 3,3 V, a FET vezet, és az 5 V-os oldalt is lehúzza." },
+      { level: "intenziv", q: "Mi történik a MOSFET-es illesztőben, ha az 5 V-os oldal húz le?", a: "Először a testdióda vezet, és lehúzza a source-ot. Ettől VGS megnő, a csatorna is vezet, a 3,3 V-os oldal közel 0 V lesz." }
     ],
+
     quiz: [
-      { q: "Melyik kimenettípust nem szabad közvetlenül összekötni egy másik, ugyanilyen kimenettel?",
-        options: ["Totem-pole (push-pull)", "Open-drain", "Open-collector", "Tri-state, ha egyszerre csak az egyik van engedélyezve"], answer: 0,
-        explain: "Két push-pull kimenet ellentétes szintnél rövidzárat képez a táp és a föld között (buszütközés). OC/OD kimenetek wired-AND-be köthetők, tri-state kimenetek pedig akkor, ha egyszerre csak egy engedélyezett." },
-      { q: "Mi jellemzi a tri-state kimenetet Hi-Z állapotban?",
-        options: ["Mindkét kimeneti tranzisztor vezet", "Mindkét kimeneti tranzisztor zárt", "A kimenet 0 V-ra van húzva", "A kimenet VCC/2-n áll"], answer: 1,
-        explain: "Hi-Z-ben a felső és az alsó tranzisztor is zárt, a kimenet gyakorlatilag lekapcsolódik a vonalról (csak µA-es szivárgás)." },
-      { q: "Három open-drain kimenet közös vonalon, egy felhúzó ellenállással. Mikor H a vonal?",
-        options: ["Ha bármelyik kimenet elenged", "Ha legalább kettő elenged", "Ha mindhárom kimenet elenged", "Soha, felhúzó mellett is lebeg"], answer: 2,
-        explain: "Wired-AND: bármelyik kimenet lehúzhatja a vonalat, így H csak akkor lehet, ha mindegyik elenged (Y = Y1·Y2·Y3)." },
-      { q: "I²C: Vpu = 3,3 V, VOL,max = 0,4 V, IOL = 3 mA. Mekkora a minimális felhúzó ellenállás?",
-        options: ["≈ 133 Ω", "≈ 967 Ω", "≈ 1,1 kΩ", "≈ 9,7 kΩ"], answer: 1,
-        explain: "Rp,min = (Vpu − VOL,max)/IOL = (3,3 − 0,4) V / 3 mA ≈ 967 Ω. Az 1,1 kΩ a VOL elhanyagolásával jönne ki." },
-      { q: "Mekkora a standard 5 V-os TTL H szintű zajtávolsága (NMH)?",
-        options: ["0,8 V", "1,2 V", "2,0 V", "0,4 V"], answer: 3,
-        explain: "NMH = VOH,min − VIH,min = 2,4 − 2,0 = 0,4 V (és NML = 0,8 − 0,4 = 0,4 V)." },
-      { q: "Egy 3,3 V-os LVCMOS kimenet (VOH = 3,1 V) egy VCC = 4,5 V-ról táplált 74HC bemenetet (VIH = 3,15 V) hajt. Kompatibilis?",
-        options: ["Igen, mert 3,1 V nagyobb, mint VCC/2", "Igen, a zajtartalék NMH = +1,1 V", "Nem, mert VOH < VIH (NMH = −0,05 V)", "Nem, mert a VOL nagyobb, mint a VIL"], answer: 2,
-        explain: "A H szint feltétele VOH(meghajtó) ≥ VIH(vevő); 3,1 V < 3,15 V, így a H szint nem garantált. Megoldás: 74HCT vevő vagy szintillesztő." },
-      { q: "Egy 5 V-os 74HC kimenet egy nem 5 V-tűrő, 3,3 V-os CMOS bemenetet hajt. Mi a fő probléma?",
-        options: ["A H szint nem éri el VIH-t, ezért bizonytalan az érték", "Az L szint nagyobb, mint VIL, ezért nem érzékeli", "A H szint a VDD + 0,3 V fölé megy: a védődióda vezet", "Nincs probléma, mert a CMOS bemenet minden szintet elvisel"], answer: 2,
-        explain: "A szintek rendben vannak (≈ 4–5 V ≥ 2,0 V), de a bemenet legfeljebb VDD + 0,3 ≈ 3,6 V-ot tűr. Efölött a VCC felé menő védődióda áramot injektál; ez károsodást vagy latch-upot okozhat." },
-      { q: "Melyik a feszültségszintek kompatibilitásának helyes feltétele?",
-        options: ["VOH(meghajtó) ≥ VIH(vevő) és VOL(meghajtó) ≤ VIL(vevő)", "VIH(meghajtó) ≥ VOH(vevő) és VIL(meghajtó) ≤ VOL(vevő)", "VOH(meghajtó) = VIH(vevő)", "VOL(meghajtó) ≥ VIL(vevő)"], answer: 0,
-        explain: "A kimenet garantált H szintjének el kell érnie a bemenet H küszöbét, az L szintnek pedig a bemenet L küszöbe alatt kell lennie. Ezt egészíti ki a feszültségtűrés és a fan-out." },
-      { q: "Hol van a bemeneti tiltott (határozatlan) tartomány?",
-        options: ["0 V és VOL között", "VIL és VIH között", "VIH és VCC között", "VOL és VIL között"], answer: 1,
-        explain: "VIL (max) és VIH (min) között a bemenet sem H-t, sem L-t nem érzékel garantáltan." },
-      { q: "Mi a felfutási idő (tr) szokásos definíciója?",
-        options: ["A jel 0 %-ról 100 %-ra jutásának ideje", "A bemeneti és kimeneti 50 %-os pontok közötti idő", "A jel 10 %-ról 90 %-ra jutásának ideje", "A jel 90 %-ról 10 %-ra jutásának ideje"], answer: 2,
-        explain: "tr: 10 % → 90 %; tf: 90 % → 10 %. Az 50 %-os pontok közötti idő a terjedési késleltetés. (Az I²C 30–70 %-ot használ.)" },
-      { q: "Egy RC-tagon töltődő jel 10 %-ról 90 %-ra jutásának ideje közelítőleg:",
-        options: ["0,69·RC", "RC", "5·RC", "2,2·RC"], answer: 3,
-        explain: "t = RC·ln(0,9/0,1) = RC·ln 9 ≈ 2,197·RC. A 0,69·RC (ln 2) az 50 %-os pont ideje." },
-      { q: "Neminvertáló Schmitt-trigger: VT+ = 3,0 V, VT− = 2,0 V. A kimenet eddig L volt, a bemenet most 2,6 V-ra emelkedik. Mi a kimenet?",
-        options: ["L marad", "H lesz", "Hi-Z lesz", "Oszcillál"], answer: 0,
-        explain: "2,6 V a két küszöb között van, ahol a kimenet megtartja előző állapotát. H-ra csak VT+ = 3,0 V fölött vált." },
-      { q: "Mikor szünteti meg a Schmitt-trigger a zaj okozta többszörös átváltást?",
-        options: ["Ha VT+ = VT−, így a küszöb pontosan egy szint", "Ha a zaj csúcstól-csúcsig értéke kisebb a hiszterézisnél", "Ha a bemeneti jel lassabban változik, mint a zaj", "Mindig, a zaj nagyságától függetlenül, minden jelszinten"], answer: 1,
-        explain: "A visszaváltáshoz a jelnek a másik küszöbön is át kell lépnie; ha a zaj p-p értéke < ΔVT, ez a zajtól nem következik be." },
-      { q: "Osztó 5 V → 3,3 V: R1 = 10 kΩ (soros), R2 = 20 kΩ (a föld felé), a vevő bemeneti kapacitása 10 pF. Mekkora az időállandó?",
-        options: ["≈ 67 ns", "≈ 100 ns", "≈ 200 ns", "≈ 300 ns"], answer: 0,
-        explain: "A kapacitás a Thevenin-ellenálláson át töltődik: R1∥R2 = 6,67 kΩ, τ = 6,67 kΩ · 10 pF ≈ 67 ns (tr ≈ 2,2·τ ≈ 147 ns). A 300 ns az R1 + R2 hibás használatával jönne ki." },
-      { q: "Közös emitteres NPN szintillesztő 3,3 V → 5 V (kollektor felhúzó 5 V-ra). Melyik igaz?",
-        options: ["A kimenet invertált", "Kétirányú", "Csak lefelé illeszt", "A felfutó élt aktívan hajtja a tranzisztor"], answer: 0,
-        explain: "H bemenetnél a tranzisztor telítésben van (L kimenet), L bemenetnél zár, és Rc 5 V-ra húzza a kimenetet (H). A felfutó él passzív (Rc·C)." },
-      { q: "BSS138-as kétirányú szintillesztő (VDD1 = 3,3 V, VDD2 = 5 V); egyik oldal sem húz le. Milyen állapotban van a FET?",
-        options: ["Vezet, mert VGS = 3,3 V", "Zárt, mert VGS ≈ 0 V", "A testdiódája vezet", "Lineáris tartományban van"], answer: 1,
-        explain: "A source-ot Rp1 3,3 V-ra húzza, a gate is 3,3 V-on van, tehát VGS = 0 V < Vth. A drain 5 V-on van, a testdióda záróirányú. A két oldal elszigetelt." },
-      { q: "BSS138-as kétirányú szintillesztő: a magas (5 V-os) oldal lehúzza a vonalat. Mi történik először?",
-        options: ["A gate feszültsége 0 V-ra esik, ezért a FET lezár, és a két oldal elszigetelt marad", "A testdióda nyit (VS ≈ 0,6 V), majd a megnőtt VGS miatt a csatorna is bekapcsol", "A FET lezár, az alacsony oldal H szinten marad, mert a testdióda záróirányú", "Az alacsony oldal felhúzója a drain-t 3,3 V-ra emeli, így a lehúzás nem jut át"], answer: 1,
-        explain: "A drain ≈ 0 V, a source (anód) 3,3 V: a testdióda nyitóirányú, VS ≈ 0,6 V. Ekkor VGS ≈ 2,7 V > Vth, a csatorna bekapcsol, és VS ≈ 0 V lesz." },
-      { q: "Zener-korlátozó: Vin = 5 V, VZ = 3,3 V, Rs = 1 kΩ, a vevő bemeneti árama elhanyagolható. Mekkora a Zener-áram?",
-        options: ["≈ 0,7 mA", "≈ 3,3 mA", "≈ 5 mA", "≈ 1,7 mA"], answer: 3,
-        explain: "IZ = (Vin − VZ)/Rs = (5 − 3,3) V / 1 kΩ = 1,7 mA." },
-      { q: "Miért alkalmas egy 5 V-ról táplált 74HCT puffer 3,3 V → 5 V illesztésre?",
-        options: ["Mert CMOS bemenete (VIH = 0,7·VCC) a 3,3 V-os H szintet is elfogadja, a kimenete pedig 5 V-os", "Mert TTL-kompatibilis bemenete (VIH = 2,0 V) elfogadja a 3,3 V-ot, kimenete 5 V-os", "Mert a bemenete 3,3 V-ot nem tűri, ezért a jelet belül újragenerálja", "Mert open-drain kimenete van, így a kimenete 5 V-ra felhúzható"], answer: 1,
-        explain: "A 74HCT VIH-ja 2,0 V, így a 3,3 V-os LVCMOS/LVTTL kimenet (VOH ≥ 2,4 V) garantáltan H-nak számít; a push-pull kimenete közel 5 V-ig kitér." }
+      { level: "alap", q: "Melyik kimenet tudja a HIGH és a LOW szintet is maga hajtani, de elengedni nem tudja a vonalat?", options: ["Tri-state", "Totem-pole", "Open-drain", "Open-collector"], answer: 1, explain: "A totem-pole kimenetben mindig vezet az egyik kapcsoló. A tri-state el is tudja engedni a vonalat, a másik kettő csak lehúzni vagy elengedni tudja." },
+      { level: "alap", q: "Mitől lesz HIGH a vonal egy open-drain kimenetnél?", options: ["A kimenet felső kapcsolója a tápra köti", "A vonal magától az 5 V-ra töltődik", "A kimenet alsó kapcsolója a tápra köti", "A felhúzó ellenállás a táp felé húzza"], answer: 3, explain: "Az open-drain kimenetnek csak a földre kapcsoló alsó kapcsolója van. Ha elengedi a vonalat, a felhúzó ellenállás viszi HIGH-ra." },
+      { level: "alap", q: "Egy 5 V-os TTL bemenetre 0,6 V jut. A bemenet LOW határa (VIL) 0,8 V. Mit olvas?", options: ["Biztosan LOW-t, mert a határ alatt van", "Bizonytalan, mert nem pontosan 0 V", "Biztosan HIGH-t, mert nagyobb, mint 0 V", "Bizonytalan, tiltott tartományban van"], answer: 0, explain: "A LOW nem egyetlen érték, hanem sáv: itt 0 és 0,8 V között minden feszültség LOW." },
+      { level: "alap", q: "Miért vált fölöslegesen sokat egy sima bemenet egy lassú, zajos jelnél?", options: ["A lassú jel feszültsége nagyobb a tápnál", "A lassú jel nem éri el a HIGH szintet", "A zaj többször átviszi a jelet a küszöbön", "A zaj miatt a bemenetnek két küszöbe lesz"], answer: 2, explain: "A lassú jel sokáig van a küszöb közelében, így egy kis ingadozás is többször átlépi. Két küszöbe a Schmitt-triggernek van, és az éppen segít." },
+      { level: "alap", q: "Két eszköz közös adatvonalon felváltva küld, mindkettő csak lehúzni vagy elengedni tudja a vonalat. Az egyik 3,3 V-os, a másik 5 V-os. Melyik szintillesztő való ide?", options: ["A Zener-diódás kapcsolás", "A feszültségosztós kapcsolás", "A MOSFET-alapú kapcsolás", "A jelfordító tranzisztoros kapcsolás"], answer: 2, explain: "A vonal kétirányú. A felsoroltak közül csak a MOSFET-alapú kapcsolás viszi át a jelet mindkét irányba, a többi egyirányú." },
+
+      { level: "halado", q: "Két összekötött totem-pole kimenet közül az egyik HIGH-ra, a másik LOW-ra hajt. Mi történik?", options: ["A vonal LOW lesz, mert a LOW szint az erősebb", "Rövidzár lesz a két vezető tranzisztoron át", "A vonal lebeg, mert a két kimenet kioltja egymást", "A vonal HIGH lesz, mert a táp az erősebb"], answer: 1, explain: "Az egyik felső és a másik alsó tranzisztora egyszerre vezet, így a tápról szinte akadály nélkül folyik az áram a földre." },
+      { level: "halado", q: "Egy tri-state kimenetnél OE = 0, az adat = 1. Mi a kimenet állapota?", options: ["LOW, az alsó tranzisztor vezet", "HIGH, a felső tranzisztor vezet", "Rövidzár, mindkettő vezet", "Nagyimpedanciás, egyik sem vezet"], answer: 3, explain: "OE = 0 esetén a kimenet nincs engedélyezve, ezért az adat értéke nem számít: mindkét tranzisztor ki van kapcsolva." },
+      { level: "halado", q: "Három open-drain kimenet közös, felhúzós vonalon van. Kettő elengedi, egy lehúzza. Milyen a vonal?", options: ["LOW, mert egyetlen lehúzó is elég", "HIGH, mert a többség elengedte", "Bizonytalan, mert a kimenetek ütköznek", "HIGH, mert a felhúzó az erősebb"], answer: 0, explain: "Ez a huzalozott ÉS: a vonal csak akkor 1, ha mind a három kimenet elengedi. Ütközés nincs, mert senki sem hajt HIGH-ra." },
+      { level: "halado", q: "Mit ad meg a VOH?", options: ["A bemenet által még LOW-nak olvasott legnagyobb értéket", "A kimenet HIGH szintjének legnagyobb értékét", "A kimenet HIGH szintjének legkisebb garantált értékét", "A bemenet által már HIGH-nak olvasott legkisebb értéket"], answer: 2, explain: "O: kimenet, H: HIGH. A kimenet azt ígéri, hogy a HIGH jele legalább ekkora. A bemenet megfelelő határa a VIH." },
+      { level: "halado", q: "Miért nem garantált az 5 V-os TTL kimenet és az 5 V-os CMOS bemenet kapcsolata?", options: ["A TTL LOW szintje, 0,5 V, több az 1,5 V-os VIL-nél", "A 2,7 V-os VOH kisebb, mint a 3,5 V-os VIH", "A TTL kimenet 5 V-ja károsítja a CMOS bemenetet", "A 2,0 V-os VIH kisebb, mint a 4,95 V-os VOH"], answer: 1, explain: "A VOH ≥ VIH feltétel nem teljesül. A LOW szinttel nincs gond, mert 0,5 V kisebb, mint 1,5 V, és a feszültség sem túl nagy." },
+      { level: "halado", q: "Egy 3,3 V-os CMOS kimenet VOH értéke 2,4 V, VOL értéke 0,4 V. Melyik 5 V-os bemenettel köthető össze közvetlenül?", options: ["TTL-lel igen, CMOS-szal nem", "CMOS-szal igen, TTL-lel nem", "Mindkettővel összeköthető", "Egyikkel sem köthető össze"], answer: 0, explain: "TTL: 2,4 V > 2,0 V és 0,4 V < 0,8 V, tehát jó. CMOS: 3,5 V kellene, de a teljes 3,3 V is kevés." },
+      { level: "halado", q: "Egy Schmitt-trigger küszöbei: VT+ = 3 V, VT− = 2 V. A kimenete 1, a bemenő jel 3,4 V-ról 2,5 V-ra esik. Mi lesz a kimenettel?", options: ["0-ra vált, mert a jel 3 V alá esett", "Bizonytalan lesz, amíg a jel 2 és 3 V között van", "1 marad, mert a jel nem esett 2 V alá", "0-ra vált, majd zaj hatására visszavált"], answer: 2, explain: "0-ra csak a VT− alatt vált. A két küszöb között megtartja a korábbi értékét, ami itt 1." },
+      { level: "halado", q: "Egy feszültségosztóban R1 = 10 kΩ, R2 = 10 kΩ (a föld felől), a bemenő jel 5 V. Mennyi a terheletlen kimenet?", options: ["3,3 V", "5,0 V", "1,7 V", "2,5 V"], answer: 3, explain: "5 V · 10 / (10 + 10) = 2,5 V. Ez egy 3,3 V-os bemenetnek jó, mert több a 2,0 V-os VIH-nál." },
+      { level: "halado", q: "Miért lassítja a feszültségosztó a jel éleit?", options: ["A bemenet kapacitása az ellenállásokon át töltődik", "HIGH szintnél folyamatosan áram folyik az osztón", "Az osztó a bemenő feszültségnek csak egy részét adja", "Az osztó kimenete LOW szintnél lebeg a föld fölött"], answer: 0, explain: "A bemenetnek kis kapacitása (töltéstároló képessége) van. Az ellenállások korlátozzák a töltőáramot, ezért a feszültség lassabban éri el a végértékét." },
+
+      { level: "intenziv", q: "Egy kimenet: VOH = 2,4 V, VOL = 0,4 V. A bemenet: VIH = 2,0 V, VIL = 0,8 V. Mekkora a HIGH szint zajtávolsága?", options: ["2,0 V", "1,6 V", "1,2 V", "0,4 V"], answer: 3, explain: "HIGH-nál VOH − VIH = 2,4 V − 2,0 V = 0,4 V. A 2,0 V a két kimeneti határ, az 1,2 V a két bemeneti határ távolsága." },
+      { level: "intenziv", q: "NPN tranzisztoros szintillesztő kimenetén 5 V-ra kötött felhúzó van. A bemenet LOW. Mi a kimenet?", options: ["LOW, mert a tranzisztor vezet", "HIGH, mert a tranzisztor nem vezet", "LOW, mert a jelet nem fordítja meg", "HIGH, mert a tranzisztor vezet"], answer: 1, explain: "Nincs bázisáram, a tranzisztor nem vezet, a felhúzó 5 V-ra emeli a kimenetet. A kapcsolás invertál." },
+      { level: "intenziv", q: "Egy 3,3 V-os Zener-dióda elé 1 kΩ-os ellenállást teszünk, a bemenet 5 V. Kb. mekkora áram folyik a diódán, ha a kimenetet más nem terheli?", options: ["5 mA", "3,3 mA", "1,7 mA", "8,3 mA"], answer: 2, explain: "Az ellenálláson 5 V − 3,3 V = 1,7 V esik, ezért az áram 1,7 V / 1 kΩ = 1,7 mA." },
+      { level: "intenziv", q: "Miért a 3,3 V-os tápra kötjük a gate-et a 3,3 V és 5 V közötti kétirányú MOSFET-es illesztőben?", options: ["Hogy lehúzáskor a FET ne vezessen", "Hogy a testdióda nyugalomban is vezessen", "Hogy nyugalomban VGS nulla legyen", "Hogy nyugalomban a drain is 3,3 V legyen"], answer: 2, explain: "Nyugalomban a source is 3,3 V-on van, így VGS = 0, és a FET nem vezet. 5 V-os gate mellett VGS 1,7 V volna, a FET vezethetne." },
+      { level: "intenziv", q: "A kétirányú MOSFET-es illesztő nyugalomban van, majd az 5 V-os oldal lehúzza a vonalat. Mi vezet az első pillanatban?", options: ["A testdióda, a source felől a drain felé", "A csatorna, mert a gate 5 V-ra emelkedik", "Semmi, a 3,3 V-os oldal HIGH marad", "A csatorna, mert VGS nyugalomban is nagy"], answer: 0, explain: "A testdióda anódja a source-on van. Lehúzza a source-ot, emiatt VGS megnő, és a csatorna is vezetni kezd." },
+      { level: "intenziv", q: "Egyirányú, 3,3 V-os jelet kell egy 5 V-os CMOS bemenetre illeszteni. Nem baj, ha a kapcsolás invertálja a jelet. Melyik kapcsolás jó?", options: ["Feszültségosztó, R2 a föld felől", "Tranzisztor, felhúzó ellenállással", "Zener-dióda, soros ellenállással", "Két dióda, a tápra és a földre kötve"], answer: 1, explain: "Felfelé kell illeszteni. A tranzisztoros kapcsolásnál a felhúzó tápja adja a HIGH szintet, a többi csak csökkenteni vagy korlátozni tudja a feszültséget. Közben invertálja a jelet, ami itt megengedett." }
     ],
-    sources: [
-      "Texas Instruments: SN5400/SN54LS00/SN7400/SN74LS00 adatlap (standard TTL és 74LS szintek, belső kapcsolás)",
-      "Texas Instruments: SN74HC00 és SN74HCT00 adatlap (74HC/HCT szintek, bemeneti átmeneti idő)",
-      "JEDEC JESD8C.01: Interface Standard for Nominal 3 V/3.3 V Supply Digital Integrated Circuits (LVTTL, LVCMOS)",
-      "Texas Instruments: SN74LVC245A, SN74LVC1G07, SN74HC125, SN7406/SN7407 adatlapok (5 V-tűrés, open-drain/open-collector, tri-state)",
-      "NXP AN10441: Level shifting techniques in I2C-bus design (BSS138 kétirányú szintillesztő)",
-      "NXP UM10204: I2C-bus specification and user manual, Rev. 7 (felhúzó méretezése, 30–70 % felfutási idő, Schmitt-hiszterézis)",
-      "onsemi BSS138 és 2N7002 adatlap (VGS(th)); Nexperia BZX79 adatlap (Zener-tűrés)",
-      "Texas Instruments: TXS0108E, TXB0108, SN74LVC1T45 adatlapok (szintillesztő IC-k)",
-      "P. Horowitz, W. Hill: The Art of Electronics, 3rd ed., Cambridge University Press, 2015 (digitális kimenetek, Schmitt-trigger, szintillesztés)"
-    ]
+
+    sources: ["docs/forras/NKXBP1HBNF.md: D (kimenetek, szintek, illesztés), G4 P29–P41, G6, H14–H24, H48, H49"]
   };
+  window.STUDY_TOPICS["09"].sections.forEach(function (s) { s.html = glue(s.html); s.keyPoints = s.keyPoints.map(glue); });
+  window.STUDY_TOPICS["09"].cards.forEach(function (c) { c.q = glue(c.q); c.a = glue(c.a); });
+  window.STUDY_TOPICS["09"].quiz.forEach(function (q) { q.q = glue(q.q); q.options = q.options.map(glue); q.explain = glue(q.explain); });
 })();
