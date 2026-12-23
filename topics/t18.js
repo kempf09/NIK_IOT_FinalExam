@@ -1,7 +1,8 @@
 /* Topic 18 – Robotprogramozás és koordinátarendszerek. Module contract: docs/topic-module-spec.md.
-   Content source: docs/forras/NBXRT1HBNF.md only (A1, A2, D, F, G3 R18–R24, G4 R25–R30, G5 R31–R36, R38, R39, R41, H17, H18, H28).
+   Content source: docs/forras/NBXRT1HBNF.md only (A1, A2, D, F, G3 R18–R24, G4 R25–R30, G5 R31–R36, R72, R38, R39, R41, H17, H18, H28;
+   real examples: G9 U1, U2, U6, U24 = Universal Robots exercise; G10 V1–V13 = simulated colour-sorting cell, Delta Electronics arm. Never mix the two).
    Conventions: "bázis" = frame at the robot's foot. All frames are right-handed. Top views: X right, Y up, Z out of the page (dot).
-   Side views: X right, Z up, Y into the page (cross). Tool frame: Z in the working direction. Dimensions and loads are example values. */
+   Side views: X right, Z up, Y into the page (cross). Tool frame: Z in the working direction. Dimensions and loads are example values unless a "Példa" box gives them. */
 (function () {
   "use strict";
 
@@ -109,6 +110,8 @@
     return '<div style="margin:14px 0"><svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>" +
       (cap ? '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p>" : "") + "</div>";
   }
+  // Real example, visibly separate from the theory.
+  function EX(inner, title) { return '<div style="border-left:4px solid var(--border);padding:2px 0 2px 12px;margin:14px 0"><h4 style="margin:0 0 6px">Példa: ' + title + "</h4>" + inner + "</div>"; }
   function shy(x) { return x.replace(/~/g, "\u00ad"); } // "~" in table cells marks a soft hyphen
   function table(head, rows, tight) { // tight: four-column text table on a phone
     var c = tight ? ' style="padding:6px 5px;font-size:.82rem"' : "";
@@ -276,10 +279,10 @@
     TUBE([120, 6], [120, 34], 14) + FL("88,42 152,42", TX, 6) + FT(82, 46, "végperem", BOLD, "end") +
     FL("120,46 120,130 200,206", C3, 8, "stroke-linecap:round;") + AXES([120, 42], [1, 0], [0, 1], 62, TX, "dot", ["", "", ""]) + FT(190, 38, "X") + FT(108, 108, "Z") +
     AXES([200, 206], [0.725, -0.688], [0.688, 0.725], 40, C4, "dot", ["", "", ""]) + FT(238, 176, "X", fc(C4)) + FT(236, 240, "Z", fc(C4)) + FT(190, 228, "TCP", fc(C4), "end") +
-    FL("126,42 296,42", BR, 1, DASH) + FL("208,206 296,206", BR, 1, DASH) + FA(284, 124, 284, 43) + FA(284, 124, 284, 205) + FT(292, 128, "Z: 164", BOLD, "start") +
-    FL("120,112 120,252", BR, 1, DASH) + FL("200,214 200,252", BR, 1, DASH) + FA(160, 246, 121, 246) + FA(160, 246, 199, 246) + FT(160, 259, "X: 80", BOLD) +
+    FL("126,42 296,42", BR, 1, DASH) + FL("208,206 296,206", BR, 1, DASH) + FA(284, 124, 284, 43) + FA(284, 124, 284, 205) + FT(292, 128, "Z", BOLD, "start") +
+    FL("120,112 120,252", BR, 1, DASH) + FL("200,214 200,252", BR, 1, DASH) + FA(160, 246, 121, 246) + FA(160, 246, 199, 246) + FT(160, 259, "X", BOLD) +
     FC(140, 142, 8, C2) + '<path d="M140 142 v-8 a8 8 0 0 1 8 8 z M140 142 v8 a8 8 0 0 1 -8 -8 z" style="fill:' + C2 + '"/>' + FT(154, 136, "súlypont", fc(C2), "start"),
-    "TCP-beállítás: a csúcs helye és iránya a végperemtől mérve, itt milliméterben (példaértékek). A súlypont a terhelési adatok közé tartozik.");
+    "TCP-beállítás: a csúcs helye és iránya a végperemtől mérve. Ennél a hajlított szerszámnál az X távolság sem nulla, és a szerszám kerete el is fordul. A súlypont a terhelési adatok közé tartozik.");
 
   // Worked example, scale 0.5 px/mm: user origin (400; 200), 30 degrees, local (100; 50)
   var FIG_TRANS = (function () {
@@ -290,6 +293,28 @@
       dashed(q, p, TX) + FC(p[0], p[1], 5, C3, C3) + FT(p[0] + 4, p[1] - 12, "P", BOLD + "font-size:15px;", "start") + FL(o[0] + "," + o[1] + " " + (o[0] + 74) + "," + o[1], BR, 1, DASH) +
       FT(o[0] + 60, o[1] - 7, "30°") + FT(128, 172, "P a felhasználóiban: (100; 50)", fc(C2), "start") + FT(128, 192, "P a bázisban: (461,6; 293,3)", fc(C1), "start") + FT(128, 212, "ugyanaz a pont, két számpár", MUT, "start");
     return fig(240, "Bázis és hozzá képest eltolt, 30 fokkal elforgatott felhasználói keret felülnézetben, a P pont mindkét keretben megadva", s, "Felülnézet, milliméterben. A Z tengely mindkét keretben feléd mutat.");
+  })();
+
+  // Colour-sorting cell, top view, 0.27 px/mm: World (0; 0), Base (0; -900) turned by +90 degrees, Part (0; -331.51)
+  var FIG_CELL = (function () {
+    var K = 0.27, W = [112, 52], B = [112, 295], T = [112, 141.5], q = [T[0] + 150 * K, T[1] + 150 * K], h1 = 215 * K;
+    var s = FR(f1(T[0] - h1), f1(T[1] - h1), f1(2 * h1), f1(2 * h1), BR, "var(--soft)", 3) + FR(B[0] - 20, B[1] - 20, 40, 40, BR, "var(--soft)", 5) +
+      FL("120,52 326,52", BR, 1, DASH) + FL("120,141.5 252,141.5", BR, 1, DASH) + FL("134,295 326,295", BR, 1, DASH) +
+      FA(186, 96, 186, 53) + FA(186, 96, 186, 140.5) + FT(192, 100, "331,51", "", "start") + FA(186, 218, 186, 142.5) + FA(186, 218, 186, 294) + FT(192, 222, "568,49", "", "start") + FA(268, 170, 268, 53) + FA(268, 170, 268, 294) + FT(274, 174, "900", "", "start") +
+      AXES(W, [1, 0], [0, -1], 36, TX, "dot", ["", "", ""]) + FT(156, 46, "X") + FT(124, 22, "Y") + FT(100, 57, "World", BOLD, "end") +
+      AXES(T, [1, 0], [0, -1], 40, C2, "dot", ["", "", ""]) + FT(149, 134, "X", fc(C2)) + FT(124, 112, "Y", fc(C2)) + FT(102, 146, "Part", fc(C2), "end") +
+      AXES(B, [0, -1], [-1, 0], 46, C1, "dot", ["", "", ""]) + FT(124, 254, "X", fc(C1)) + FT(62, 285, "Y", fc(C1)) + FT(112, 331, "Base (a robot talpa)", fc(C1)) +
+      FC(f1(q[0]), f1(q[1]), 4.5, C3, C3) + FT(f1(q[0] - 9), f1(q[1] + 4), "K", BOLD + "font-size:15px;", "end");
+    return fig(340, "Színválogató cella felülnézetben: a World keret fent, alatta a Part keret a tálca közepén, legalul a Base a robot talpánál, a Base elfordítva", s, "Felülnézet, távolságok milliméterben. A szürke négyzet a tálca (körvonala vázlatos). Mindhárom Z tengely feléd mutat.");
+  })();
+
+  // Empty gripper and gripper with part, 1 px/mm: flange, centre of gravity, TCP
+  var FIG_COG = (function () {
+    function G(x, y) { return FC(x, y, 7, C2) + '<path d="M' + x + " " + y + " v-7 a7 7 0 0 1 7 7 z M" + x + " " + y + " v7 a7 7 0 0 1 -7 -7 z\" style=\"fill:" + C2 + '"/>'; }
+    function one(x, t, m) { return FT(x + 14, 16, t, BOLD) + FT(x + 14, 34, m, fc(C2)) + TUBE([x, 48], [x, 56], 12) + FL((x - 24) + ",62 " + (x + 24) + ",62", TX, 6) + FL(x + ",65 " + x + ",106", C3, 9) + FL((x - 16) + ",164 " + (x - 16) + ",106 " + (x + 16) + ",106 " + (x + 16) + ",164", C3, 6); }
+    return fig(226, "Megfogó üresen és tárggyal: a súlypont üresen 50 mm-re, tárggyal 100 mm-re van a végperemtől", one(46, "üres megfogó", "0,5 kg") + G(46, 112) + FT(70, 106, "súlypont", fc(C2), "start") + FT(70, 122, "50 mm", fc(C2), "start") +
+      FL("170,8 170,218", "var(--border)", 1.5) + one(222, "tárggyal", "1,5 kg") + FR(208.5, 152, 27, 60, TX, "var(--bg)", 2) + G(222, 162) + FT(246, 158, "súlypont", fc(C2), "start") + FT(246, 174, "100 mm", fc(C2), "start") + FT(242, 206, "tárgy", MUT, "start") + FT(74, 66, "végperem", MUT, "start") + FT(250, 66, "végperem", MUT, "start"),
+      "A súlypont távolsága a végperem közepétől mérve. A megfogott tárgy nemcsak növeli a terhelést, hanem a közös súlypontot is kijjebb viszi.");
   })();
 
   // Several-point TCP measurement: same tip, different orientations
@@ -371,11 +396,11 @@
     function mark() { snap = values(); }
     function build() {
       clear(ctl);
-      var D = { asztal: [["asztal eltolása jobbra", 0, 100, 10, "dx", mm], ["asztal elfordítása", -15, 35, 5, "ta", deg]], kar: [["TCP a bázisban, X", 60, 300, 20, "x", mm], ["TCP a bázisban, Y", 230, 430, 20, "y", mm], ["szerszám elfordítása", -40, 80, 10, "dir", deg]], talp: [["robot talpának eltolása", -100, 100, 10, "bx", mm]] }[what];
+      var D = { asztal: [["asztal eltolása jobbra", 0, 60, 10, "dx", mm], ["asztal elfordítása", -15, 35, 5, "ta", deg]], kar: [["TCP a bázisban, X", 60, 300, 20, "x", mm], ["TCP a bázisban, Y", 230, 430, 20, "y", mm], ["szerszám elfordítása", -40, 80, 10, "dir", deg]], talp: [["robot talpának eltolása", -100, 100, 10, "bx", mm]] }[what];
       D.forEach(function (d) { ctl.appendChild(slider(ctx, d[0], d[1], d[2], d[3], st[d[4]], d[5], function (v) { st[d[4]] = v; draw(); }).el); });
     }
     function draw() {
-      var F = frames(), V = values(), S = 0.345, P = function (p) { return [24 + p[0] * S, 262 - p[1] * S]; }, L = new Labels(340, 292), p = P(out(F.u, HOLE)), s, ax = "";
+      var F = frames(), V = values(), S = 0.325, P = function (p) { return [24 + p[0] * S, 262 - p[1] * S]; }, L = new Labels(340, 292), p = P(out(F.u, HOLE)), s, ax = "";
       L.block(p[0], p[1], 7, 2);
       s = tableTop(P, F.u, 0, 190, 300, [HOLE]) + armTop(P, F.b.o, [st.x, st.y], st.dir, L);
       Object.keys(F).forEach(function (k) {
@@ -487,63 +512,106 @@
     pk.set(frame); build(); home(-90 + SL);
   }
 
-  // --- 4. the table is moved; three-point measurement. full: the third point may be taken on the wrong side
+  // --- 4. the table is moved; three-point measurement; the third point may be taken on the wrong side
   function frameFrom3(o, x, y) { // origin, point on +X, point on the +Y side; all in the base frame, taken in the plane of the table
     var a = Math.atan2(x[1] - o[1], x[0] - o[0]) / D2R, d = rot(plus(y, o, -1), -a);
     return { o: o, a: a, m: d[1] >= 0 ? 1 : -1 };
   }
-  function tableWidget(full) {
-    return function (el, ctx) {
-      var y0 = full ? -95 : 0, y1 = full ? 95 : 190, HO = full ? [[80, 25], [80, 70], [240, 70], [240, -45]] : [[60, 45], [60, 145], [240, 145], [240, 45]];
-      var UP = full ? { "1": [0, 0], "2": [270, 0], "3": [130, 95], "4": [130, -95] } : { "1": [0, 0], "2": [270, 0], "3": [0, 170] }, B = [250, 110];
-      var st = { dx: 0, a: 0 }, S0, got = [], pts = [], note = "", svg = svgBox(318, "Asztal felülnézetben négy furattal; keresztek mutatják, hová menne a robot"), box = live(), r = root(el);
-      function real() { return { o: plus(full ? [185, 330] : [185, 235], [st.dx, st.dx * 0.4]), a: 10 + st.a }; }
-      function restart() { st.dx = 0; st.a = 0; S0 = Object.assign({ m: 1 }, real()); got = []; pts = []; note = ""; }
-      restart();
-      var p = player(ctx, { end: function () { return 3; }, ms: function () { return 1100; }, cont: true, draw: function () { draw(); }, next: function (x) { return Math.floor(x + 1e-6) + 1; }, prev: function (x) { return Math.ceil(x - 1e-6) - 1; } });
-      p.pos = 0; p.fin = false;
-      var s1 = slider(ctx, "asztal eltolása", 0, 100, 10, 0, mm, function (v) { st.dx = v; moved(); }), s2 = slider(ctx, "asztal elfordítása", -15, 25, 5, 0, deg, function (v) { st.a = v; moved(); });
-      function moved() { p.stop(); if (got.length) note = got.length === 3 ? "Az asztal a mérés óta újra elmozdult." : "Az asztal mérés közben elmozdult, a három pontot elölről kell felvenni."; got = []; pts = []; draw(); }
-      function tap(k) {
-        p.stop(); note = "";
-        if (got.length === 3) { got = []; pts = []; }
-        var need = got.length + 1, n = Number(k);
-        if (n !== need && !(full && need === 3 && n === 4)) note = "Sorrendben haladj: most a(z) " + need + ". pont jön (" + ["az origó", "egy pont a +X tengelyen", "egy pont az XY síkban, a +Y oldalon"][need - 1] + ").";
-        else { got.push(k); pts.push(out(real(), UP[k])); if (got.length === 3) { S0 = frameFrom3(pts[0], pts[1], pts[2]); if (full && k === "4") S0.m = -1; } }
-        draw();
-      }
-      r.appendChild(svg); r.appendChild(s1.el); r.appendChild(s2.el);
-      r.appendChild(h("p", { class: "t18-lab", text: "A felhasználói keret mérése három ponttal" }));
-      var tb = {}; [["1", "1. origó"], ["2", "2. +X tengely"], ["3", "3. +Y oldal"]].concat(full ? [["4", "3. túloldal"]] : []).forEach(function (t) { tb[t[0]] = btn(t[1], function () { touch(ctx); tap(t[0]); }); });
-      r.appendChild(h("div", { class: full ? "t18-four2" : "t18-three" }, Object.keys(tb).map(function (k) { return tb[k]; })));
-      r.appendChild(box);
-      r.appendChild(h("p", { class: "t18-lab", text: "A robot végigmegy a négy ponton" })); r.appendChild(p.el);
-      r.appendChild(h("div", { class: "t18-row" }, btn("↺ Mindent alaphelyzetbe", function () { touch(ctx); p.stop(); p.pos = 0; restart(); s1.set(0); s2.set(0); draw(); })));
-      r.appendChild(h("p", { class: "t18-note", text: "Üres kör: a furat valódi helye. Kereszt: ahová a robot a tárolt kerettel menne. Számozott pont: a mérésnél megérintett pont." }));
-      function draw() {
-        var R = real(), S = 0.46, P = function (q) { return [54 + q[0] * S, 298 - q[1] * S]; }, L = new Labels(340, 318), er = 0, s, i;
-        var T = HO.map(function (q) { return out(S0, q); }); HO.forEach(function (q, j) { er = Math.max(er, dist(out(R, q), T[j])); });
-        i = Math.min(2, Math.floor(p.pos)); var g = p.pos - i, tc = plus(plus(T[i], T[i], -g), T[i + 1], g), dir = S0.a + 60, ok = S0.m > 0 && er < 0.5, a = S0.m > 0 ? armTop(P, B, plus(tc, B, -1), dir, L, 265) : null;
-        s = tableTop(P, R, y0, y1, 300, HO); HO.forEach(function (q) { var z = P(out(R, q)); L.block(z[0], z[1], 7, 1); });
-        var bp = P(B); if (!a) s += FR(bp[0] - 19, bp[1] - 19, 38, 38, BR, "var(--soft)", 5) + SYM("R1", bp);
-        s += AXES(P(S0.o), [cs(S0.a), -sn(S0.a)], [-sn(S0.a) * S0.m, -cs(S0.a) * S0.m], 44, C2, S0.m > 0 ? "dot" : "cross", ["X", "Y", ""], L);
-        if (a) s += a;
-        s += T.map(function (q) { var z = P(q); return FL(f1(z[0] - 6) + "," + f1(z[1] - 6) + " " + f1(z[0] + 6) + "," + f1(z[1] + 6), ok ? GO : BA, 3) + FL(f1(z[0] - 6) + "," + f1(z[1] + 6) + " " + f1(z[0] + 6) + "," + f1(z[1] - 6), ok ? GO : BA, 3); }).join("");
-        pts.forEach(function (q, j) { var z = P(q); s += FC(f1(z[0]), f1(z[1]), 4, C3, C3); L.block(z[0], z[1], 5, 1); L.put(z[0], z[1], (j + 1) + ".", fc(C3)); });
-        if (got.length === 3) { var zo = P(S0.o); s += (S0.m > 0 ? DOT : CROSS)(zo[0], zo[1], C2); } // Z mark above measured point 1
-        svg.innerHTML = s + L.svg();
-        Object.keys(tb).forEach(function (k) { press(tb[k], got.indexOf(k) >= 0); });
-        var l = [];
-        if (note) l.push([note.replace("a(z) 1", "az 1").replace("a(z)", "a")]);
-        if (S0.m < 0) l.push(["A 3. pont a túloldalra esett, ezért a tárolt +Y arra mutat, a +Z pedig a jobbkéz-szabály szerint az asztalba (kereszt).", "t18-no"], ["A pontok tükrözve jelennek meg, és a robot alulról, az asztal felől próbálná elérni őket. Mérd újra a három pontot!"]);
-        else if (ok) l.push([got.length === 3 ? "A keret újra a helyén van. Mind a négy pont stimmel, pedig egyiket sem tanítottuk újra." : "A tárolt keret az asztal helyén van, minden pont stimmel. Told el vagy fordítsd el az asztalt!", "t18-ok"]);
-        else l.push(["A robot mellémegy, legfeljebb " + num(er, 0) + " mm-rel.", "t18-no"], ["A tárolt keret (a narancs tengelyek) még a régi helyet mutatja. " + (got.length ? "Folytasd a mérést: " + got.length + " pont kész a háromból." : "Érintsd meg sorban a három mérőpontot!")]);
-        if (!a && S0.m > 0) l.push(["Az egyik pontot a kar innen nem éri el."]);
-        say(box, l); p.ui(); if (!a) p.el.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-      }
+  function tableWidget(el, ctx) {
+    var y0 = -95, y1 = 95, HO = [[80, 25], [80, 70], [240, 70], [240, -45]];
+    var UP = { "1": [0, 0], "2": [270, 0], "3": [130, 95], "4": [130, -95] }, B = [250, 110];
+    var st = { dx: 0, a: 0 }, S0, got = [], pts = [], note = "", svg = svgBox(318, "Asztal felülnézetben négy furattal; keresztek mutatják, hová menne a robot"), box = live(), r = root(el);
+    function real() { return { o: plus([185, 330], [st.dx, st.dx * 0.4]), a: 10 + st.a }; }
+    function restart() { st.dx = 0; st.a = 0; S0 = Object.assign({ m: 1 }, real()); got = []; pts = []; note = ""; }
+    restart();
+    var p = player(ctx, { end: function () { return 3; }, ms: function () { return 1100; }, cont: true, draw: function () { draw(); }, next: function (x) { return Math.floor(x + 1e-6) + 1; }, prev: function (x) { return Math.ceil(x - 1e-6) - 1; } });
+    p.pos = 0; p.fin = false;
+    var s1 = slider(ctx, "asztal eltolása", 0, 100, 10, 0, mm, function (v) { st.dx = v; moved(); }), s2 = slider(ctx, "asztal elfordítása", -15, 25, 5, 0, deg, function (v) { st.a = v; moved(); });
+    function moved() { p.stop(); if (got.length) note = got.length === 3 ? "Az asztal a mérés óta újra elmozdult." : "Az asztal mérés közben elmozdult, a három pontot elölről kell felvenni."; got = []; pts = []; draw(); }
+    function tap(k) {
+      p.stop(); note = "";
+      if (got.length === 3) { got = []; pts = []; }
+      var need = got.length + 1, n = Number(k);
+      if (n !== need && !(need === 3 && n === 4)) note = "Sorrendben haladj: most a(z) " + need + ". pont jön (" + ["az origó", "egy pont a +X tengelyen", "egy pont az XY síkban, a +Y oldalon"][need - 1] + ").";
+      else { got.push(k); pts.push(out(real(), UP[k])); if (got.length === 3) { S0 = frameFrom3(pts[0], pts[1], pts[2]); if (k === "4") S0.m = -1; } }
       draw();
-      return function () { p.stop(); };
-    };
+    }
+    r.appendChild(svg); r.appendChild(s1.el); r.appendChild(s2.el);
+    r.appendChild(h("p", { class: "t18-lab", text: "A felhasználói keret mérése három ponttal" }));
+    var tb = {}; [["1", "1. origó"], ["2", "2. +X tengely"], ["3", "3. +Y oldal"], ["4", "3. túloldal"]].forEach(function (t) { tb[t[0]] = btn(t[1], function () { touch(ctx); tap(t[0]); }); });
+    r.appendChild(h("div", { class: "t18-four2" }, Object.keys(tb).map(function (k) { return tb[k]; })));
+    r.appendChild(box);
+    r.appendChild(h("p", { class: "t18-lab", text: "A robot végigmegy a négy ponton" })); r.appendChild(p.el);
+    r.appendChild(h("div", { class: "t18-row" }, btn("↺ Mindent alaphelyzetbe", function () { touch(ctx); p.stop(); p.pos = 0; restart(); s1.set(0); s2.set(0); draw(); })));
+    r.appendChild(h("p", { class: "t18-note", text: "Üres kör: a furat valódi helye. Kereszt: ahová a robot a tárolt kerettel menne. Számozott pont: a mérésnél megérintett pont." }));
+    function draw() {
+      var R = real(), S = 0.46, P = function (q) { return [54 + q[0] * S, 298 - q[1] * S]; }, L = new Labels(340, 318), er = 0, s, i;
+      var T = HO.map(function (q) { return out(S0, q); }); HO.forEach(function (q, j) { er = Math.max(er, dist(out(R, q), T[j])); });
+      i = Math.min(2, Math.floor(p.pos)); var g = p.pos - i, tc = plus(plus(T[i], T[i], -g), T[i + 1], g), dir = S0.a + 60, ok = S0.m > 0 && er < 0.5, a = S0.m > 0 ? armTop(P, B, plus(tc, B, -1), dir, L, 265) : null;
+      s = tableTop(P, R, y0, y1, 300, HO); HO.forEach(function (q) { var z = P(out(R, q)); L.block(z[0], z[1], 7, 1); });
+      var bp = P(B); if (!a) s += FR(bp[0] - 19, bp[1] - 19, 38, 38, BR, "var(--soft)", 5) + SYM("R1", bp);
+      s += AXES(P(S0.o), [cs(S0.a), -sn(S0.a)], [-sn(S0.a) * S0.m, -cs(S0.a) * S0.m], 44, C2, S0.m > 0 ? "dot" : "cross", ["X", "Y", ""], L);
+      if (a) s += a;
+      s += T.map(function (q) { var z = P(q); return FL(f1(z[0] - 6) + "," + f1(z[1] - 6) + " " + f1(z[0] + 6) + "," + f1(z[1] + 6), ok ? GO : BA, 3) + FL(f1(z[0] - 6) + "," + f1(z[1] + 6) + " " + f1(z[0] + 6) + "," + f1(z[1] - 6), ok ? GO : BA, 3); }).join("");
+      pts.forEach(function (q, j) { var z = P(q); s += FC(f1(z[0]), f1(z[1]), 4, C3, C3); L.block(z[0], z[1], 5, 1); L.put(z[0], z[1], (j + 1) + ".", fc(C3)); });
+      if (got.length === 3) { var zo = P(S0.o); s += (S0.m > 0 ? DOT : CROSS)(zo[0], zo[1], C2); } // Z mark above measured point 1
+      svg.innerHTML = s + L.svg();
+      Object.keys(tb).forEach(function (k) { press(tb[k], got.indexOf(k) >= 0); });
+      var l = [];
+      if (note) l.push([note.replace("a(z) 1", "az 1").replace("a(z)", "a")]);
+      if (S0.m < 0) l.push(["A 3. pont a túloldalra esett, ezért a tárolt +Y arra mutat, a +Z pedig a jobbkéz-szabály szerint az asztalba (kereszt).", "t18-no"], ["A pontok tükrözve jelennek meg, és a robot alulról, az asztal felől próbálná elérni őket. Mérd újra a három pontot!"]);
+      else if (ok) l.push([got.length === 3 ? "A keret újra a helyén van. Mind a négy pont stimmel, pedig egyiket sem tanítottuk újra." : "A tárolt keret az asztal helyén van, minden pont stimmel. Told el vagy fordítsd el az asztalt!", "t18-ok"]);
+      else l.push(["A robot mellémegy, legfeljebb " + num(er, 0) + " mm-rel.", "t18-no"], ["A tárolt keret (a narancs tengelyek) még a régi helyet mutatja. " + (got.length ? "Folytasd a mérést: " + got.length + " pont kész a háromból." : "Érintsd meg sorban a három mérőpontot!")]);
+      if (!a && S0.m > 0) l.push(["Az egyik pontot a kar innen nem éri el."]);
+      say(box, l); p.ui(); if (!a) p.el.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    }
+    draw();
+    return function () { p.stop(); };
+  }
+
+  // --- 4b. tray of the colour-sorting cell: points stored in Part or in Base (all values in Base, mm; Base X up, Y left on the screen)
+  function trayWidget(el, ctx) {
+    var O = [568.49, 0], PT = [[150, -150], [0, -150], [-150, -150], [150, 0], [0, 0], [-150, 0], [150, 150], [0, 150], [-150, 150]];
+    var r = root(el), mode, dx, ta, S0, base, done, svg = svgBox(326, "Színválogató cella felülnézetben: lent a robot talpa, fent a tálca kilenc hellyel; keresztek mutatják, hová menne a robot"), box = live(), tab = h("div");
+    var pk = picker(ctx, "Melyik keretben tároltuk a pontokat?", [["p", "Part keretben"], ["b", "Base keretben"]], "t18-four2", function (k) { mode = k; draw(); });
+    var s1 = slider(ctx, "tálca eltolása jobbra", 0, 100, 10, 0, mm, function (v) { dx = v; moved(); }), s2 = slider(ctx, "tálca elfordítása", -20, 20, 5, 0, deg, function (v) { ta = v; moved(); });
+    var bf = btn("", function () {
+      touch(ctx); var R = real();
+      if (mode === "p") { S0 = R; done = true; } else { var k = wrong(base)[0]; base[k] = out(R, PT[k]); }
+      draw();
+    });
+    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keretben tároltuk a pontokat?" })); r.appendChild(pk.el); r.appendChild(svg); r.appendChild(s1.el); r.appendChild(s2.el);
+    r.appendChild(h("div", { class: "t18-four2" }, [bf, btn("↺ Alaphelyzet", function () { touch(ctx); reset(); })])); r.appendChild(box); r.appendChild(tab);
+    r.appendChild(h("p", { class: "t18-note", text: "Felülnézet a példaprojekt méreteivel. K: a kiemelt kocka. Négyzet: egy kocka valódi helye (szaggatott: üres lerakóhely). Kereszt: ahová a robot a tárolt adatok szerint menne. A tálca körvonala vázlatos, a kart nem rajzoltuk. Mindkét keret Z tengelye feléd mutat." }));
+    function real() { return { o: [O[0], -dx], a: -90 + ta }; }
+    function wrong(T) { var R = real(), o = []; T.forEach(function (q, k) { if (dist(q, out(R, PT[k])) > 0.5) o.push(k); }); return o; }
+    function moved() { done = false; draw(); }
+    function reset() { mode = "p"; dx = 0; ta = 0; S0 = real(); base = PT.map(function (q) { return out(S0, q); }); done = false; pk.set(mode); s1.set(0); s2.set(0); draw(); }
+    function draw() {
+      var S = 0.33, P = function (q) { return [170 - q[1] * S, 294 - q[0] * S]; }, R = real(), L = new Labels(340, 326), T = mode === "p" ? PT.map(function (q) { return out(S0, q); }) : base, bad = wrong(T), er = 0, F = mode === "p" ? S0 : R, s;
+      function sq(c, d) { return [[-d, -d], [d, -d], [d, d], [-d, d]].map(function (v) { return xy(P(out(R, plus(c, v)))); }).join(" "); }
+      s = '<polygon points="' + sq([0, 0], 215) + '" style="fill:var(--soft);stroke:' + BR + ';stroke-width:2"/>' + PT.map(function (c, k) { var z = P(out(R, c)); er = Math.max(er, dist(T[k], out(R, c))); return '<polygon points="' + sq(c, 50) + '" style="fill:var(--surface);stroke:' + (k ? BR : C3) + ";stroke-width:" + (k ? 1.5 : 3) + (k > 5 ? ";stroke-dasharray:4 3" : "") + '"/>'; }).join("");
+      s += FR(151, 275, 38, 38, BR, "var(--soft)", 5) + AXES([170, 294], [0, -1], [-1, 0], 46, C1, "dot", ["X", "Y", ""], L) + FT(196, 299, "Base (a robot talpa)", fc(C1), "start");
+      // Part axes without the Z mark, because a cross of the figure sits on the origin
+      var o = P(F.o), a = F.a, ax = [o[0] - sn(a) * 30, o[1] - cs(a) * 30], ay = [o[0] - cs(a) * 30, o[1] + sn(a) * 30];
+      s += [ax, ay].map(function (e) { return FL(xy(o) + " " + xy(e), C2, 3) + FA(+f1(o[0]), +f1(o[1]), +f1(e[0]), +f1(e[1]), C2); }).join("");
+      T.forEach(function (q, k) { var z = P(q), c = bad.indexOf(k) < 0 ? GO : BA; L.block(z[0], z[1], 7, 1); s += FL(f1(z[0] - 6) + "," + f1(z[1] - 6) + " " + f1(z[0] + 6) + "," + f1(z[1] + 6), c, 3) + FL(f1(z[0] - 6) + "," + f1(z[1] + 6) + " " + f1(z[0] + 6) + "," + f1(z[1] - 6), c, 3); });
+      var e1 = P(out(R, [215, -150])); s += FT(f1(Math.min(e1[0] + 12, 326)), f1(e1[1] + 5), "K", BOLD + "font-size:15px;" + HALO);
+      L.put(ax[0], ax[1], "X", fc(C2)); L.put(ay[0], ay[1], "Y", fc(C2));
+      svg.innerHTML = s + L.svg() + FT(6, 308, "narancs:", fc(C2), "start") + FT(6, 322, mode === "p" ? "a tárolt Part keret" : "a tálca Part kerete", fc(C2), "start");
+      bf.textContent = mode === "p" ? "Part keret újramérése" : "Egy pont újratanítása"; bf.disabled = !bad.length;
+      var l = [];
+      if (!bad.length) l.push([mode === "p" && done ? "Egyetlen keretet mértünk újra, és mind a kilenc pont jó. A pontok számaihoz nem nyúltunk." : mode === "b" && (dx || ta) ? "Mind a kilenc pont jó, de ehhez a rossz pontokat egyenként kellett újratanítani." : "A tálca ott van, ahol a program várja: mind a kilenc pont jó. Told el vagy fordítsd el a tálcát!", "t18-ok"]);
+      else {
+        l.push([bad.length === 1 ? "Egy pont még rossz, " + num(er, 0) + " mm-rel megy mellé." : "A robot " + bad.length + " pontnál megy mellé, legfeljebb " + num(er, 0) + " mm-rel.", "t18-no"]);
+        l.push([mode === "p" ? "A pontok a Part keretben tárolva jók, csak a keret tárolt helye régi. Mérd újra a keretet!" : "A pontok a robot talpához képest vannak tárolva, ezért nem követik a tálcát. Egyenként kell újratanítani őket."]);
+      }
+      say(box, l); clear(tab);
+      var bb = out(R, PT[0]), t0 = T[0], c2 = function (q) { return "(" + num(q[0], 0) + "; " + num(q[1], 0) + ")"; };
+      tab.appendChild(h("table", { class: "t18-tab" }, [h("thead", {}, h("tr", {}, ["K pont (mm)", "valójában", "a robot szerint"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", {}, [["Part keretben", PT[0], mode === "p" ? PT[0] : into(R, t0)], ["Base keretben", bb, t0]].map(function (q) { var ok = dist(q[1], q[2]) < 0.5; return h("tr", {}, [h("td", { text: q[0] }), h("td", { class: "n", text: c2(q[1]) }), h("td", { class: "n " + (ok ? "t18-ok" : "t18-no"), text: c2(q[2]) })]); }))]));
+    }
+    reset();
   }
 
   // --- 5. TCP error: flange turned about the point the controller believes to be the TCP
@@ -590,7 +658,7 @@
     var b1 = btn("Beállítás = valóság", function () { touch(ctx); set = { m: m, d: d }; draw(); }), b2 = btn("Beállítás: üres megfogó", function () { touch(ctx); set = { m: 2, d: 0.1 }; draw(); });
     r.appendChild(h("p", { class: "t18-lab", text: "A valódi teher" })); r.appendChild(pr.el); r.appendChild(sm.el); r.appendChild(sd.el); r.appendChild(svg);
     r.appendChild(h("p", { class: "t18-lab", text: "A vezérlőben megadott teher" })); r.appendChild(h("div", { class: "t18-cols" }, [b1, b2])); r.appendChild(box);
-    r.appendChild(h("p", { class: "t18-note", text: "Egyszerűsített modell: álló, vízszintes kar, csak a teher súlya számít. Az üres megfogó 2 kg, súlypontja 0,10 m-re van. A kar elhajlása erősen nagyítva látszik, az ütközésjelzés 5 N·m-es küszöbe kitalált érték." }));
+    r.appendChild(h("p", { class: "t18-note", text: "Egyszerűsített modell: álló, vízszintes kar, csak a teher súlya számít. Az „üres megfogó” itt 2 kg, súlypontja 0,10 m-re van a csuklótól; szándékosan nagy érték, hogy látsszon a hatás. A kar elhajlása erősen nagyítva látszik, az ütközésjelzés 5 N·m-es küszöbe kitalált érték." }));
     function draw() {
       var t = torque(m, d), c = torque(set.m, set.d), df = t - c, sag = clip(df * 0.5, -12, 12), S = 480, J = [70, 70], u = [cs(sag), sn(sag)], w = plus(J, u, d * S), e = plus(J, u, Math.max(d * S, 60)), sz = 9 + Math.sqrt(m) * 4, L = new Labels(340, 130);
       var same = Math.abs(df) < 0.05, xw = function (v) { return Math.max(2, v / 40 * 250); }, ar = 24 + m * 2.4, y2 = Math.min(162, w[1] + sz + ar);
@@ -601,7 +669,7 @@
       svg.innerHTML = s;
       press(pr.el.children[0], m === 5 && d === 0.15); press(pr.el.children[1], m === 5 && d === 0.3); press(pr.el.children[2], m === 2 && d === 0.1);
       press(b1, set.m === m && set.d === d); press(b2, set.m === 2 && set.d === 0.1);
-      var l = [["Megadva: " + fk(set.m) + ", " + fd(set.d) + ". Szükséges nyomaték: " + num(m, 1) + " · 9,81 · " + num(d, 2) + " = " + num(t, 1) + " N·m."]];
+      var l = [["Megadva: " + fk(set.m) + ", " + fd(set.d) + ". A valódi terhelés tartásához kell: " + num(m, 1) + " · 9,81 · " + num(d, 2) + " = " + num(t, 1) + " N·m."]];
       if (same) l.push([set.m === m && set.d === d ? "A beállítás egyezik a valósággal: a vezérlő a jó nyomatékkal tart." : "A két nyomaték most egyforma, pedig a megadott adat más. Tartáskor nem látszik a hiba, gyorsításkor kiderülhet.", "t18-ok"]);
       else {
         l.push([df > 0 ? "A valódi teher nagyobb nyomatékot kíván, mint amennyit a vezérlő számol: a kar kissé besüllyed." : "A vezérlő a kelleténél nagyobb nyomatékkal számol: a kar kissé feljebb áll be.", "t18-no"]);
@@ -683,7 +751,7 @@
 
       {
         id: "online-modszerek", level: "halado", title: "Programozás a roboton: betanító pult és kézi vezetés", src: "G3 R18–R20",
-        html: "<p>A módszereket aszerint osztjuk két csoportra, hogy kell-e hozzájuk a valódi robot:</p><ul><li><strong>Online</strong> programozás: magán a roboton történik. A termelés közben áll.</li><li><strong>Offline</strong> programozás: számítógépen, a robot nélkül.</li></ul><p>(Az online szó itt nem az internetet jelenti.)</p><p>A betanító pultos (teach-in) és a kézi vezetéses módszer online, a szimulációs programozás offline. A szöveges a program leírásának módja, a pontjait gyakran online tanítják be. A vegyes az online és az offline munkát egyesíti.</p>" +
+        html: "<p>A módszereket aszerint osztjuk két csoportra, hogy kell-e hozzájuk a valódi robot:</p><ul><li><strong>Online</strong> programozás: magán a roboton történik. A termelés közben áll.</li><li><strong>Offline</strong> programozás: számítógépen, a robot nélkül.</li></ul><p>(Az online szó itt nem az internetet jelenti.)</p><p>A betanító pultos (teach-in) és a kézi vezetéses (lead-through) módszer online, a szimulációs programozás offline. A szöveges a program leírásának módja, a pontjait gyakran online tanítják be. A vegyes az online és az offline munkát egyesíti.</p>" +
           "<h3>Betanító pultos programozás (teach-in)</h3><ol><li>A kezelő a betanító pult gombjaival a ponthoz viszi a robotot.</li><li>Elmenti a pontot.</li><li>Ugyanígy felveszi a többi pontot.</li><li>A pontokhoz mozgásutasítást rendel: milyen úton és milyen gyorsan menjen oda a robot.</li></ol>" +
           "<ul><li><strong>Előny:</strong> egyszerű, és a valódi helyzetet használja: ahol a darab tényleg van, ott lesz a pont.</li><li><strong>Hátrány:</strong> közben áll a gyártás, összetett pályánál pedig lassú.</li><li><strong>Hol jó:</strong> kevés pontnál, például egyszerű átrakásnál.</li></ul>" +
           "<h3>Kézi vezetés (lead-through, playback)</h3><p>A robotot vagy a szerszámot kézzel végigvezetjük a pályán. A vezérlő rögzíti, majd visszajátssza a mozgást, innen a playback név.</p>" +
@@ -693,27 +761,30 @@
       {
         id: "szoveges-offline-vegyes", level: "halado", title: "Szöveges, offline és vegyes programozás", src: "A1; G3 R21–R23",
         html: "<h3>Szöveges programozás</h3><p>A programot a robotgyártó nyelvén írjuk. Ugyanazok az elemek vannak benne, mint más programnyelvben: változók, elágazás, ciklus. Emellett kezeli a <strong>ki- és bemeneteket</strong>, vagyis a megfogót, a lámpákat, az érzékelők jeleit.</p>" +
-          '<pre style="overflow-x:auto;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;line-height:1.5;margin:8px 0"><code>ismételd 10-szer:\n  várj, amíg darab_érkezett\n  menj P1-re\n  fogd meg\n  menj P2-re\n  engedd el</code></pre>' +
-          "<p>(Kitalált nyelv, a valódi robotnyelvek gyártónként eltérnek.) A P1 és a P2 pont helyét gyakran betanítással adják meg.</p>" +
+          "<p>Egy ilyen program szavakkal elmondva: ismételd tízszer; várj, amíg az érzékelő darabot jelez; menj a felvételi pontra, fogd meg; menj a lerakási pontra, engedd el. A sorrendet és a feltételeket leírjuk, a két pont helyét viszont gyakran betanítással adják meg.</p>" +
           "<ul><li><strong>Előny:</strong> döntés, számlálás, érzékelő kezelése is leírható.</li><li><strong>Hátrány:</strong> ismerni kell a gyártó nyelvét, és a pontok helyét külön kell megadni.</li><li><strong>Hol jó:</strong> összetett feladatlogikánál.</li></ul>" +
           "<h3>Offline, szimulációs programozás</h3><p>A program a cella 3D modelljében készül, és ott ki is próbálható.</p>" +
-          "<ul><li><strong>Előny:</strong> nem áll a gyártás. Előre vizsgálható az ütközés és a <strong>ciklusidő</strong> (egy teljes munkamenet ideje). Összetett pálya a munkadarab tervezőprogramban készült, úgynevezett CAD-modelljéből is előállítható.</li>" +
+          "<ul><li><strong>Előny:</strong> nem áll a gyártás. Előre, veszély nélkül vizsgálható az ütközés, a robot útja és a <strong>ciklusidő</strong> (egy teljes munkamenet ideje). Összetett pálya a munkadarab tervezőprogramban készült, úgynevezett CAD-modelljéből is előállítható.</li>" +
           "<li><strong>Hátrány:</strong> pontos modell kell hozzá, a helyszínen pedig <strong>kalibrálni</strong> kell: a modellt a valódi méretekhez igazítjuk, és a pontokat kiigazítjuk.</li><li><strong>Hol jó:</strong> sok pontnál, összetett pályánál, vagy ha a gyártósor nem állhat le sokáig.</li></ul>" +
+          "<p><strong>Miért kell kalibrálni?</strong> A betanított pontot a valódi robot valódi helyén vettük fel. Az offline pontot viszont számok adják meg egy modellben. Ha a valódi asztal nem pontosan ott áll, ahol a modellben, vagy a szerszám csúcsa máshol van, a robot mellémegy.</p>" +
+          EX("<p>Egy színválogató cella csak számítógépen, 3D modellben készült el, valódi robot nélkül. Egy hattengelyes Delta Electronics kar leveszi egy tálca fedelét, majd hat kockát szín szerint három helyre rak, színenként kettőt egymásra. A szimuláció a teljes munkamenetre előre megadta az út hosszát, <strong>17,1 m</strong>, és az időt, <strong>46,8 s</strong>. Mindkettő a modellre igaz. Egy valódi cellában ugyanezt a programot kalibrálni kellene.</p>", "program valódi robot nélkül") +
           "<h3>Vegyes (hibrid) módszer</h3><p>A program szerkezete offline készül, a pontokat a valódi roboton pontosítják. A gyakorlatban ez gyakori: rövid a leállás, és a pontok a valósághoz igazodnak. Cserébe a modell és a robot is kell hozzá.</p>" +
           table(["Módszer", "Előny", "Hátrány"], [["Betanító pultos", "egyszerű, valódi hely~zet", "áll a gyártás, lassú"], ["Kézi vezetés", "mozdulat át~vehető", "a kéz pontos~ságán múlik"], ["Szöveges", "logika, ki- és bemenet", "nyelvet kell tudni"], ["Offline", "nem áll a gyártás", "modell és kalibrá~lás kell"], ["Vegyes", "rövid leállás, pontos hely", "modell és robot is kell"]], true) +
           "<h3>Melyiket választanád?</h3><p>Hat helyzet, öt módszer. Válassz, és olvasd el az indoklást! Próbáld ki a többi módszert is.</p>",
         widget: methodWidget,
-        keyPoints: ["Szöveges: gyártói nyelv, változók, elágazás, ciklus, ki- és bemenetek.", "Offline: 3D modellben, a gyártás közben is; ütközés és ciklusidő előre vizsgálható, de kalibrálni kell.", "Vegyes: a váz offline készül, a pontokat a roboton pontosítják."]
+        keyPoints: ["Szöveges: gyártói nyelv, változók, elágazás, ciklus, ki- és bemenetek.", "Offline: 3D modellben, a gyártás közben is; ütközés, út és ciklusidő előre vizsgálható, de kalibrálni kell.", "Vegyes: a váz offline készül, a pontokat a roboton pontosítják."]
       },
       {
-        id: "keretek", level: "halado", title: "A négy keret részletesen", src: "D; G4 R25–R29; H17",
-        html: "<h3>Csuklókoordináták és derékszögű koordináták</h3><p>A robot helyzetét kétféleképpen adhatjuk meg:</p><ul><li><strong>Csuklókoordináták:</strong> a csuklók szögei, csúszó csuklónál az elmozdulása. Hattengelyes karnál hat szám.</li><li><strong>Derékszögű (Descartes-) koordináták:</strong> a TCP helye (X, Y, Z) és <strong>orientációja</strong>, vagyis hogy merre fordul és dől a szerszám. Ez három szög. Itt mindig meg kell mondani, melyik keretben értjük.</li></ul>" +
+        id: "keretek", level: "halado", title: "A négy keret részletesen", src: "D; G4 R25–R29; H17; G9 U1, U2; G10 V1, V3, V5",
+        html: "<h3>Csuklókoordináták és derékszögű koordináták</h3><p>A robot helyzetét kétféleképpen adhatjuk meg:</p><ul><li><strong>Csuklókoordináták:</strong> a csuklók szögei, csúszó csuklónál az elmozdulása. Hattengelyes karnál hat szám.</li><li><strong>Derékszögű (Descartes-) koordináták:</strong> a TCP helye (X, Y, Z) és <strong>orientációja</strong>, vagyis hogy merre fordul és dől a szerszám. Ez három szög. Itt mindig meg kell mondani, melyik keretben értjük.</li></ul><p>A hely és az irány együtt a <strong>póz</strong> (pose). Universal Robots karnál ez hat szám: x, y, z milliméterben, majd rx, ry, rz radiánban. Az utóbbi három itt nem három külön szög, hanem egy <strong>forgásvektor</strong>: az iránya a forgás tengelye, a hossza az elfordulás szöge radiánban (180° = 3,14 radián).</p>" +
           "<h3>Hol van, mi mozdítja el, mire jó?</h3>" +
           "<ul><li><strong>Világ-koordinátarendszer</strong> (world): a cella közös, rögzített kerete. Több robotnál ez a közös alap. Egy robotnál gyakran egybeesik a bázissal.</li>" +
           "<li><strong>Bázis-koordinátarendszer</strong> (base): a robot talpához rögzített. Ebben számol a robot. Csak akkor mozdul el, ha a robotot áthelyezzük. Ilyenkor minden benne megadott pont vele megy, a környezethez képest tehát elcsúszik.</li>" +
           "<li><strong>Szerszám-koordinátarendszer</strong> (tool): az origója a TCP, a szerszámmal együtt mozog. A Z tengelye szokásosan a szerszám munkairányába mutat. Ezért a megközelítés és a visszahúzás egyszerű Z irányú mozgás, és a szerszámot a TCP körül lehet átfordítani.</li>" +
           "<li><strong>Felhasználói (munkadarab-) koordinátarendszer</strong> (user, work object): az asztalhoz, a befogó készülékhez vagy a raklaphoz rögzítjük, és mi adjuk meg. Ha az asztal elmozdul, elég ezt az egy keretet újramérni.</li></ul>" +
           '<p style="border:2px solid var(--warn);border-radius:10px;padding:10px 12px"><strong>Vigyázz, csapda!</strong> A „bázis” szót nem minden gyártó használja egyformán. Van, ahol a munkadarab keretét hívják így. A vizsgán a bázis a robot talpához rögzített keret; ezt mondd is ki.</p>' +
+          EX("<p>A színválogató cella három álló keretét nézzük: a <strong>World</strong> a világkeret, a <strong>Base</strong> a robot bázisa, a <strong>Part</strong> a tálca közepén felvett felhasználói keret. A negyedik, a szerszámkeret a megfogóval együtt mozog, ezért nincs a rajzon.</p>" + FIG_CELL +
+            "<p>A K pontból veszi fel a robot az egyik kockát. A helye a Part keretben (150; −150; 110), a Base keretben (418,49; −150; −4,4): <strong>egy pont, két számhármas</strong>. A −4,4 azt jelenti, hogy a pont 4,4 mm-rel a Base origója alatt van.</p><p>A robotprogramban is meg kell adni, melyik keretben értjük a pontokat. Universal Robots karnál ennek a neve Active Feature (aktív keret). Ha ez a Base, a pontok számait a robot talpától mérjük.</p>", "három keret egy cellában") +
           "<h3>Próbáld ki: egy pont, négy számpár</h3><p>Válassz keretet, majd mozgasd az asztalt, a szerszámot vagy a robot talpát. Mielőtt húzod a csúszkát, tippeld meg, melyik sor változik!</p>",
         widget: frameWidget,
         keyPoints: ["Csuklókoordináták: a csuklók állása. Derékszögű koordináták: a TCP helye és orientációja egy megadott keretben.", "Világ: a cella közös kerete. Bázis: a robot talpán, ebben számol a robot.", "Szerszám: origója a TCP, Z szokásosan a munkairányba mutat.", "Felhasználói: az asztalhoz, készülékhez, raklaphoz rögzített, a felhasználó adja meg.", "A bázis szó gyártótól függően a munkadarab keretét is jelentheti; a tételben a robot talpa."]
@@ -721,36 +792,39 @@
       {
         id: "kezi-mozgatas", level: "halado", title: "Üzemmódok és kézi mozgatás", src: "G3 R24; G4 R25, R27–R29; R41; H17",
         html: "<h3>Két üzemmód</h3><ul><li><strong>Kézi, csökkentett sebességű üzem:</strong> ebben tanítunk be. A TCP legfeljebb 250 mm/s sebességgel mozoghat, és csak addig, amíg a kezelő nyomva tartja az <strong>engedélyező gombot</strong>.</li><li><strong>Automata üzem:</strong> a program magától fut. A védőtér (a robot körüli elzárt terület) zárva van, ember nem tartózkodik benne. Kollaboratív alkalmazásnál más védelem is lehet, ezt a kockázatértékelés (a veszélyek előzetes felmérése) határozza meg.</li></ul>" +
-          "<p>A 250 mm/s tehát a kézi üzem határa, nem a kollaboratív robotoké.</p>" +
+          "<p>Gyakori tévedés, hogy a 250 mm/s a kollaboratív robotok sebességhatára. Valójában a kézi üzemé.</p>" +
           "<h3>Kézi mozgatás (jogging): melyik keret szerint?</h3><p>A betanító pulton kiválasztjuk a keretet, és utána nyomjuk a +X, −X, +Z, −Z gombot. Ugyanaz a gomb más keretben másfelé viszi a szerszámot.</p>" +
           "<ul><li><strong>Csuklónként:</strong> egyszerre egy tengely fordul. Jó, ha a kart egy kényelmes állásba akarjuk hajtani.</li><li><strong>Bázis szerint:</strong> egyenesen fel, le, előre, oldalra, a robot talpához igazodva.</li><li><strong>Szerszám szerint:</strong> a szerszám saját irányában. Ferde szerszámmal ez a jó a behatoláshoz és a visszahúzáshoz.</li><li><strong>Felhasználói szerint:</strong> az asztal vagy a munkadarab éleivel párhuzamosan.</li></ul>" +
           "<p>Az utolsó háromnál a vezérlő számolja ki, melyik csuklónak mennyit kell fordulnia. Ez az <strong>inverz kinematika</strong>: a TCP helyzetéből csuklószögek.</p>" +
-          '<p style="border:2px solid var(--bad);border-radius:10px;padding:10px 12px"><strong>Vigyázz, ütközésveszély!</strong> Az asztal fölött álló szerszámnál ugyanaz a felfelé mozgás a felfelé mutató Z tengelyű felhasználói keretben <strong>+Z</strong>, a munkadarab felé mutató Z tengelyű szerszámkeretben viszont <strong>−Z</strong>. Ha felcseréled őket, a szerszám a munkadarabnak megy. Mozgatás előtt nézd meg, melyik keret van kiválasztva!</p>',
+          '<p style="border:2px solid var(--bad);border-radius:10px;padding:10px 12px"><strong>Vigyázz, ütközésveszély!</strong> Az asztal fölött álló szerszámnál ugyanaz a felfelé mozgás a felfelé mutató Z tengelyű felhasználói keretben <strong>+Z</strong>, a munkadarab felé mutató Z tengelyű szerszámkeretben viszont <strong>−Z</strong>. Ha felcseréled őket, a szerszám a munkadarabnak megy. Mozgatás előtt nézd meg, melyik keret van kiválasztva!</p>' +
+          EX("<p>Universal Robots kar asztalon, a szerszám lefelé néz. A megfogót 100 mm-rel feljebb akarjuk vinni. A Base keretben ez Z irányban <strong>+100 mm</strong>, a szerszámkeretben <strong>−100 mm</strong>.</p>", "ugyanaz a mozdulat két előjellel"),
         widget: jogWidget,
         keyPoints: ["Kézi üzem: a TCP legfeljebb 250 mm/s, nyomva tartott engedélyező gombbal. Automata: a program magától fut, zárt védőtérrel.", "Ugyanaz a gomb más keretben más irányba visz.", "Az asztaltól felfelé: felhasználói +Z, de szerszám −Z. A keverésből ütközés lesz."]
       },
       {
-        id: "asztal-elmozdul", level: "halado", title: "Mire jó a felhasználói keret? Az elmozdult asztal", src: "G4 R29, R30",
-        html: "<p>Betanítottunk négy furatot. Este a takarítógép meglöki az asztalt. Reggel mind a négy pont rossz.</p>" +
-          "<ul><li>Ha a pontokat a <strong>bázisban</strong> adtuk meg, mindegyiket újra kell tanítani.</li><li>Ha a pontokat a <strong>felhasználói keretben</strong> adtuk meg, elég a keretet újramérni. A pontok számai az asztalhoz képest nem változtak.</li></ul>" +
+        id: "asztal-elmozdul", level: "halado", title: "Mire jó a felhasználói keret? Az elmozdult tálca", src: "G4 R27, R29, R30; G10 V1, V3–V5",
+        html: "<p>A robot egy tálcáról dolgozik, és sok pontot ismer rajta. Valaki meglöki a tálcát. Mi lesz a pontokkal? Ez attól függ, <strong>melyik keretben tároltuk őket</strong>.</p>" +
+          "<ul><li><strong>Bázisban:</strong> a számok a robot talpától mérnek. Nem követik a tálcát, ezért mindegyik pontot újra kell tanítani.</li><li><strong>Felhasználói keretben:</strong> a számok a tálcától mérnek, és a tálcához képest semmi sem változott. Elég a <strong>keretet</strong> újramérni.</li></ul>" +
           "<p>A keretet szokásosan <strong>három ponttal</strong> mérjük be, mindegyiket a TCP-vel érintjük meg: az origó, egy pont az X tengely pozitív felén, és egy pont az XY síkban, a pozitív Y oldalon. (A pontok szerepe gyártónként eltérhet.)</p>" +
-          "<p>Ugyanez segít, ha több egyforma munkahely van: ugyanaz a program fut mindenhol, csak másik kerettel.</p>" +
-          "<p>Told el az asztalt, indítsd el a robotot, és nézd meg, mennyivel megy mellé! Utána mérd újra a keretet sorban a három ponttal.</p>",
-        widget: tableWidget(false),
-        keyPoints: ["Elmozdult asztalnál csak a felhasználói keretet kell újramérni, a pontokat nem kell újratanítani.", "Bemérés három ponttal: origó, +X tengely, +Y oldal.", "Több azonos munkahely: ugyanaz a program, másik felhasználói keret."]
+          "<h3>További előny: több azonos munkahely</h3><p>Ugyanaz a program fut mindenhol, csak másik kerettel. A pontokat egyszer kell megadni.</p>" +
+          "<h3>Mire nem jó?</h3><p>A keret az egész tálcát egyben igazítja. Ha a tálca a helyén van, és csak egy darab csúszott el rajta, azon a keret újramérése nem segít.</p>" +
+          EX("<p>A színválogató cellában a tálca minden helye a <strong>Part</strong> keretben van megadva: hat felvételi hely és három lerakási hely. A K pont X és Y koordinátája itt mindig (150; −150), akárhol áll a tálca. Tárold a pontokat előbb a Part, majd a Base keretben, told el a tálcát, és hasonlítsd össze, mennyi munka a javítás!</p>", "kilenc hely egy tálcán"),
+        widget: trayWidget,
+        keyPoints: ["Ha a pontokat a felhasználói keretben tároltuk, az asztal vagy a tálca elmozdulása után elég a keretet újramérni, a pontokat nem kell újratanítani.", "A bázisban tárolt pontok nem követik a tálcát: mindegyiket javítani kell.", "Bemérés három ponttal: origó, +X tengely, +Y oldal.", "Több azonos munkahely: ugyanaz a program, másik felhasználói keret."]
       },
       {
-        id: "tcp-teher-adatok", level: "halado", title: "Mit tartalmaz a TCP-beállítás és a terhelési adat?", src: "A2; F; G5 R31, R34, R35",
+        id: "tcp-teher-adatok", level: "halado", title: "Mit tartalmaz a TCP-beállítás és a terhelési adat?", src: "A2; F; G5 R31, R34, R35; G9 U1, U6; G10 V4",
         html: "<h3>TCP-beállítás: hat szám</h3><p>A szerszám munkapontjának helye és iránya a <strong>végperemhez</strong> képest:</p><ul><li><strong>X, Y, Z:</strong> mennyivel van odébb a TCP a végperem közepétől;</li><li><strong>három szög:</strong> merre fordul a szerszám kerete a végperem keretéhez képest.</li></ul>" + FIG_OFFSET +
           "<p>Beállítás nélkül a vezérlő nem tudja, hol a szerszám csúcsa. Két különböző szerszámnak két külön TCP-adata van.</p>" +
-          "<h3>Terhelési adatok: három dolog</h3><ul><li><strong>Tömeg</strong> (kg): mekkora a teher.</li><li><strong>Súlypont</strong> helye (X, Y, Z): az a pont, ahová a teher súlya egyetlen erőként összevonható.</li><li><strong>Tehetetlenségi nyomaték</strong> (kg·m²): mennyire áll ellen a teher annak, hogy elforgassuk. A forgástengelytől távolabbi tömeg többet számít. Kinyújtott karral nehezebb gyorsan megpördülni, mint a testhez húzott karral.</li></ul>" +
+          EX("<ul><li>Laborgyakorlat Universal Robots karral: <strong>[0, 0, 100, 0, 0, 0]</strong>. Az első három szám a hely milliméterben, a másik három az elfordulás. A munkapont tehát 100 mm-re van a végperem közepétől, egyenesen előre, a perem Z tengelye mentén, a szerszám kerete pedig nem fordul el a végpereméhez képest.</li><li>Színválogató cella, vákuumos (szívókorongos) megfogó: <strong>(0; 0; 130)</strong> mm, elfordítás nélkül. A TCP itt 130 mm-re van a peremtől.</li></ul>", "két egyenes szerszám") +
+          "<h3>Terhelési adatok (Payload): három dolog</h3><ul><li><strong>Tömeg</strong> (kg): mekkora a teher.</li><li><strong>Súlypont</strong> helye (X, Y, Z): az a pont, ahová a teher súlya egyetlen erőként összevonható.</li><li><strong>Tehetetlenségi nyomaték</strong> (kg·m²): mennyire áll ellen a teher annak, hogy elforgassuk. A forgástengelytől távolabbi tömeg többet számít. Kinyújtott karral nehezebb gyorsan megpördülni, mint a testhez húzott karral.</li></ul>" +
           "<p>Két dolog terheli a robotot: a <strong>szerszám</strong> és a <strong>megfogott munkadarab</strong>. A vezérlőtől függ, hogy ezeket külön vagy összevontan kell megadni.</p>" +
           table(["Mikor?", "Mi a teher?"], [["üres megfogóval", "csak a szerszám"], ["megfogás után", "szerszám + munka~darab"], ["elengedés után", "újra csak a szerszám"]]),
-        keyPoints: ["TCP-beállítás: X, Y, Z és három szög, a végperemhez képest.", "Terhelési adatok: tömeg, súlypont helye, tehetetlenségi nyomaték.", "Megfogáskor és elengedéskor át kell váltani a terhelést."]
+        keyPoints: ["TCP-beállítás: X, Y, Z és három szög, a végperemhez képest.", "Terhelési adatok: tömeg, súlypont helye, tehetetlenségi nyomaték.", "Megfogáskor és elengedéskor át kell váltani a terhelést. A TCP helye ettől nem változik."]
       },
 
       {
-        id: "transzformacio", level: "intenziv", title: "Átszámítás egyik keretből a másikba", src: "D; H18, H19, H28; R31, R41",
+        id: "transzformacio", level: "intenziv", title: "Átszámítás egyik keretből a másikba", src: "D; H18, H19, H28; R31, R41, R72; G10 V3, V5",
         html: "<p>Egy tárgy helyzete két részből áll: <strong>pozíció</strong> (hol van) és <strong>orientáció</strong> (merre fordul). Térben ez 3 + 3 adat. Két keret viszonyát <strong>transzformáció</strong> írja le: egy eltolás és egy forgatás.</p>" +
           "<p>Itt a transzformációt <strong>passzívan</strong> értelmezzük: a pont nem mozdul, csak másik keretben írjuk le. (Aktív értelmezésnél a tárgyat mozgatnánk.)</p>" +
           "<h3>Kézzel, síkban</h3><p>A felhasználói keret origója a bázisban (400; 200), és a keret 30°-kal el van forgatva. A P pont a felhasználói keretben (100; 50). Hol van P a bázisban?</p>" + FIG_TRANS +
@@ -758,6 +832,7 @@
           "<ol><li>Forgatás:<br>x′ = x · cos γ − y · sin γ = 100 · 0,866 − 50 · 0,5 = 61,6<br>y′ = x · sin γ + y · cos γ = 100 · 0,5 + 50 · 0,866 = 93,3</li><li>Eltolás:<br>X = 400 + 61,6 = 461,6<br>Y = 200 + 93,3 = 293,3</li></ol>" +
           "<p>Gyors ellenőrzés: a forgatás nem változtat hosszt. √(100² + 50²) = 111,8 és √(61,6² + 93,3²) = 111,8.</p>" +
           "<p><strong>Visszafelé</strong> fordított a sorrend: előbb kivonjuk az origót, aztán −30°-kal forgatunk. (461,6 − 400; 293,3 − 200) = (61,6; 93,3), ebből újra (100; 50).</p>" +
+          EX("<p>A színválogató cellában a Part origója a Base keretben (568,49; 0; −114,4), a Part pedig −90°-kal van elforgatva a Base-hez képest. Ez a két keret World-beli helyéből számolható. A Base origója (0; −900; 914,4), a Part origója (0; −331,51; 800). A Base X tengelye a World Y irányába mutat, ezért a Base-ben X = −331,51 − (−900) = 568,49, a magasság pedig Z = 800 − 914,4 = −114,4. A Base +90°-kal fordult el a World-höz képest, a Part nem, ezért a Part a Base-hez képest −90°-kal áll.</p><p>A K pont a Part keretben (150; −150; 110).</p><ol><li>Forgatás −90°-kal: x′ = y = −150, y′ = −x = −150.</li><li>Eltolás: X = 568,49 − 150 = 418,49 és Y = 0 − 150 = −150.</li><li>A Z tengelyek párhuzamosak, ezért ott csak összeadunk: 110 − 114,4 = −4,4.</li></ol><p>K a Base keretben tehát (418,49; −150; −4,4).</p>", "Part keretből Base keretbe") +
           "<h3>Térben</h3><p>A forgatást 3×3-as mátrix írja le. Z tengely <em>körüli</em> forgatásnál:</p><pre style=\"padding:10px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;line-height:1.5;margin:8px 0;overflow-x:auto\"><code>         | cos γ  −sin γ  0 |\nR_z(γ) = | sin γ   cos γ  0 |\n         |   0       0    1 |</code></pre><p>Az oszlopai az elforgatott keret tengelyei, a másik keretben felírva. Az inverze a transzponáltja, a determinánsa +1. A pozitív forgásirány a jobbkéz-szabályból adódik.</p>" +
           "<h3>Homogén mátrix: lánc szorzással</h3><p>A 4×4-es <strong>homogén transzformáció</strong> a forgatást (R) és az eltolást (d) egy mátrixba teszi: bal felül a 3×3-as R áll, mellette a d oszlop, az alsó sor 0, 0, 0, 1. Így a keretek egymás után <strong>összeszorozhatók</strong>. A robot ezt az egyenlőséget oldja meg, amikor egy betanított ponthoz megy:</p>" +
           "<p style=\"text-align:center;font-size:.82rem\">(bázis → végperem) · (végperem → TCP)<br>=<br>(bázis → felhasználói) · (felhasználói → pont)</p>" +
@@ -769,60 +844,82 @@
         html: "<p>Miért éppen három pont kell? Mert mindegyik mást rögzít:</p><ol><li><strong>Origó:</strong> megadja a helyet.</li><li><strong>Pont a +X tengelyen:</strong> az origóból ide mutat az X tengely.</li><li><strong>Pont az XY síkban, a +Y oldalon:</strong> megadja a síkot, és azt, hogy melyik oldalon van a pozitív Y. Nem kell pontosan az Y tengelyre esnie: a vezérlő az X-re merőlegesen veszi fel az Y-t.</li></ol>" +
           "<p>A Z tengelyt nem mérjük. Az iránya a <strong>jobbkéz-szabályból</strong> adódik: ha az ujjaid X-től Y felé hajlanak, a hüvelykujjad mutatja a +Z-t.</p>" +
           "<h3>Mi lesz, ha a 3. pont a túloldalra kerül?</h3><p>Akkor a +Y megfordul, és vele együtt a +Z is. Asztalnál ez azt jelenti, hogy a felfelé várt Z az asztalba mutat. Próbáld ki az ábrán a „3. túloldal” gombbal!</p>" +
-          "<p>Két gyakorlati tanács:</p><ul><li>A pontokat jól beállított TCP-vel kell felvenni, mert a robot a TCP helyét jegyzi meg.</li><li>Az első két pont legyen távol egymástól. Rövid szakaszon ugyanaz az érintési hiba nagyobb szöghibát ad.</li></ul>" +
+          "<p><strong>Ha a keretet pontatlanul mérjük be,</strong> minden benne megadott pont vele együtt tolódik vagy fordul el. Szöghibánál minél messzebb van egy pont az origótól, annál nagyobb az eltérése.</p><p>Két gyakorlati tanács:</p><ul><li>A pontokat jól beállított TCP-vel kell felvenni, mert a robot a TCP helyét jegyzi meg.</li><li>Az első két pont legyen távol egymástól. Rövid szakaszon ugyanaz az érintési hiba nagyobb szöghibát ad.</li></ul>" +
           "<p>(A pontok szerepe gyártónként eltérhet.)</p>",
-        widget: tableWidget(true),
+        widget: tableWidget,
         keyPoints: ["1. pont: origó. 2. pont: az X tengely iránya. 3. pont: az XY sík és a +Y oldala.", "A +Z a jobbkéz-szabályból adódik, nem mérjük.", "Rossz oldalon felvett 3. pont: +Y és +Z is megfordul."]
       },
       {
-        id: "tcp-bemeres", level: "intenziv", title: "A TCP bemérése, és mi történik, ha rossz", src: "G5 R32–R34; G6 R38, R39",
-        html: "<h3>Bemérés több ponttal</h3><p>A szerszám csúcsát egy <strong>rögzített mérőcsúcshoz</strong> visszük többször, jól eltérő orientációval. A csúcs mindig ugyanott van, a végperem mindig máshol. A vezérlő ezekből kiszámolja, hol van a csúcs a végperemhez képest.</p>" + FIG_TIP +
-          "<ul><li>Gyakran négy pontot vesznek fel (négypontos módszer), de a szám gyártófüggő.</li><li>Ez csak a TCP <strong>helyét</strong> adja meg (X, Y, Z). A szerszám <strong>irányát</strong> külön kell megadni: számmal, vagy a szerszám tengelyei mentén felvett további pontokkal.</li><li>Más út: a hat adatot a szerszám rajzából írjuk be.</li></ul>" +
-          "<h3>Ellenőrzés: átfordítás a TCP körül</h3><p>Vidd a csúcsot a rögzített mérőcsúcshoz, és döntsd a szerszámot a TCP körül. Jó beállításnál a csúcs a helyén marad. Rossznál elvándorol, mert a robot egy másik pontot tart egy helyben. Játszd le!</p>" +
-          "<h3>Mekkora a hiba?</h3><p>Tegyük fel, hogy a csúcs X, Y, Z helyét a szerszám hosszából számolták, de a szerszám irányát 1°-kal elvétették. 200 mm-es szerszámnál a megadott TCP ekkor ennyivel kerül odébb a valódi csúcstól: 200 mm · tg 1° ≈ <strong>3,5 mm</strong>. Hosszabb szerszámnál arányosan nagyobb.</p>" +
-          "<h3>Miért fontos a mozgásoknál?</h3><ul><li><strong>Lineáris</strong> mozgásnál a TCP egyenesen, <strong>körmozgásnál</strong> köríven halad. Az előírt pálya a TCP-re vonatkozik.</li><li>A <strong>programozott sebesség</strong> ilyenkor szintén a TCP sebessége.</li></ul>" +
-          "<p>Rossz TCP-nél a vezérlő egy másik pontot visz az előírt pályán, az előírt sebességgel. Ha menet közben a szerszám iránya is változik, a valódi csúcs más pályán és más sebességgel mozog. Egy varratnál vagy ragasztócsíknál ez a kész munkán is meglátszhat.</p>" +
-          "<h3>Mikor látszik a hiba, és mikor nem?</h3><p>Ha egy pontot ugyanazzal a rossz TCP-vel tanítunk be és játszunk vissza, a csúcs pontosan odaér, mert a végperem ugyanabba a helyzetbe tér vissza. A hiba ezekben az esetekben látszik:</p><ul><li>a szerszám átfordul egy lineáris vagy körpálya pontjai között, ekkor a csúcs útja és sebessége is eltér a programozottól;</li><li>a pontot számokkal adjuk meg, vagy offline programból jön;</li><li>a pontot rossz TCP-vel tanították be, és azóta a TCP-adatot kijavították, vagy szerszámot cseréltek.</li></ul>" +
-          "<h3>Szerszámcsere, kopás</h3><p>Új vagy megkopott szerszámnál a TCP-t újra be kell mérni, vagy másik, már bemért szerszámadatot kell kiválasztani. A betanított pontok ekkor maradhatnak, mert a TCP helyét írják le, nem a végperemét.</p>",
-        widget: tcpWidget,
-        keyPoints: ["Bemérés: ugyanaz a rögzített mérőcsúcs, jól eltérő orientációk; gyakran négy pont, gyártófüggő.", "A több pontos módszer csak a TCP helyét adja, az irányt külön kell megadni.", "Ha a csúcs helyét a hosszból, 1° iránybeli hibával számolták: 200 mm-es szerszámnál kb. 3,5 mm az eltérés.", "Ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot a csúcs pontosan eléri.", "Lineáris és körmozgásnál a pálya és a sebesség is a TCP-re vonatkozik.", "Szerszámcsere után: új bemérés vagy másik szerszámadat, a pontok maradhatnak."]
+        id: "tcp-bemeres", level: "intenziv", title: "Hogyan adjuk meg a TCP-t? Számokkal vagy beméréssel", src: "G5 R31, R33, R34; G9 U6; G10 V13",
+        html: "<p>A vezérlőnek hat szám kell: a munkapont helye és iránya a végperemhez képest. Ezekhez két úton jutunk.</p>" +
+          "<h3>1. út: megadás számokkal</h3><p>A hat adatot a szerszám rajzából vagy ismert méreteiből beírjuk.</p><ul><li><strong>Előny:</strong> gyors, és az irányt is megadja.</li><li><strong>Hátrány:</strong> csak akkor jó, ha a valódi szerszám megegyezik a rajzzal. A kopást, az elhajlást vagy a pontatlan felszerelést a rajz nem mutatja.</li></ul>" +
+          "<h3>2. út: bemérés több ponttal</h3><ol><li>A szerszám csúcsát egy <strong>rögzített mérőcsúcshoz</strong> visszük, és elmentjük az állást.</li><li>Megismételjük többször, jól eltérő orientációval. A csúcs mindig ugyanott van, a végperem mindig máshol.</li><li>A vezérlő ezekből kiszámolja, hol van a csúcs a végperemhez képest.</li></ol>" + FIG_TIP +
+          "<ul><li>Gyakran négy pontot vesznek fel (<strong>négypontos módszer</strong>), de a szám gyártófüggő.</li><li>Ez csak a TCP <strong>helyét</strong> adja meg (X, Y, Z). A szerszám <strong>irányát</strong> külön kell megadni: számmal, vagy a szerszám tengelyei mentén felvett további pontokkal.</li><li><strong>Előny:</strong> a valódi, felszerelt szerszámot méri. <strong>Hátrány:</strong> a robotnál kell elvégezni, és a pontossága azon is múlik, milyen pontosan érintjük a mérőcsúcsot.</li></ul>" +
+          "<p>Miért kell jól eltérő orientáció? Ha mindig ugyanúgy állna a szerszám, a végperem is mindig ugyanott lenne, és az új állásokból a vezérlő semmi újat nem tudna meg.</p>" +
+          "<h3>Szerszámcsere, kopás</h3><p>Új vagy megkopott szerszámnál a TCP-t újra be kell mérni, vagy másik, már megadott szerszámadatot kell kiválasztani. Ha a pontokat jól beállított TCP-vel tanították be, maradhatnak, mert a TCP helyét írják le, nem a végperemét.</p>" +
+          EX("<p>A laborgyakorlaton, Universal Robots karon az első utat használtuk: a megfogó TCP-jét számokkal írtuk be, például [0, 0, 100, 0, 0, 0]. Több pontos bemérés nem volt.</p>", "TCP begépelve"),
+        keyPoints: ["Két út: számokkal a szerszám rajzából, vagy beméréssel egy rögzített mérőcsúcson.", "Bemérés: ugyanaz a mérőcsúcs, jól eltérő orientációk; gyakran négy pont, gyártófüggő.", "A több pontos módszer csak a TCP helyét adja, az irányt külön kell megadni.", "Szerszámcsere után: új bemérés vagy másik szerszámadat, a pontok maradhatnak."]
       },
       {
-        id: "terhelesi-adatok", level: "intenziv", title: "A terhelési adatok beállításának jelentősége", src: "F; G5 R35, R36",
+        id: "tcp-hiba", level: "intenziv", title: "Mi történik, ha rossz a TCP?", src: "G5 R32, R34, R72; G6 R38, R39",
+        html: "<h3>Miért fontos a mozgásoknál?</h3><ul><li><strong>Lineáris</strong> mozgásnál a TCP egyenesen, <strong>körmozgásnál</strong> köríven halad. Az előírt pálya a TCP-re vonatkozik.</li><li>A <strong>programozott sebesség</strong> ilyenkor szintén a TCP sebessége.</li></ul>" +
+          "<p>Rossz TCP-nél a vezérlő egy másik pontot visz az előírt pályán, az előírt sebességgel. Ha menet közben a szerszám iránya is változik, a valódi csúcs más pályán és más sebességgel mozog. Egy varratnál vagy ragasztócsíknál ez a kész munkán is meglátszhat.</p>" +
+          "<h3>Mikor látszik a hiba, és mikor nem?</h3><p>Gyakori tévedés, hogy rossz TCP-vel a robot minden pontot elvét. Valójában az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot a csúcs pontosan eléri, mert a végperem ugyanabba a helyzetbe tér vissza. A hiba ezekben az esetekben látszik:</p>" +
+          "<ul><li><strong>útközben:</strong> a szerszám átfordul egy lineáris vagy körpálya pontjai között, ekkor a csúcs útja és sebessége is eltér a programozottól;</li><li><strong>számmal megadott pontnál:</strong> a pontot begépeltük, vagy offline programból jön;</li><li><strong>javítás után:</strong> a pontot rossz TCP-vel tanították be, és azóta a TCP-adatot kijavították, vagy szerszámot cseréltek.</li></ul>" +
+          "<h3>Mekkora a hiba?</h3><p>Tegyük fel, hogy a csúcs X, Y, Z helyét a szerszám hosszából számolták, de a szerszám irányát 1°-kal elvétették. 200 mm-es szerszámnál a megadott TCP ekkor ennyivel kerül odébb a valódi csúcstól: 200 mm · tg 1° ≈ <strong>3,5 mm</strong>. Hosszabb szerszámnál arányosan nagyobb.</p>" +
+          "<h3>Ellenőrzés: átfordítás a TCP körül</h3><p>Vidd a csúcsot egy rögzített mérőcsúcshoz, és döntsd a szerszámot a TCP körül. Jó beállításnál a csúcs a helyén marad. Rossznál elvándorol, mert a robot egy másik pontot tart egy helyben. Játszd le!</p>",
+        widget: tcpWidget,
+        keyPoints: ["Lineáris és körmozgásnál a pálya és a sebesség is a TCP-re vonatkozik.", "Ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot a csúcs pontosan eléri.", "Látszik a hiba: útközben átforduló szerszámnál, számmal vagy offline megadott pontnál, a TCP javítása vagy szerszámcsere után.", "Ha a csúcs helyét a hosszból, 1° iránybeli hibával számolták: 200 mm-es szerszámnál kb. 3,5 mm az eltérés."]
+      },
+      {
+        id: "terhelesi-adatok", level: "intenziv", title: "A terhelési adatok beállításának jelentősége", src: "F; G5 R35, R36; G9 U4, U6, U24",
         html: "<h3>Mire használja a vezérlő?</h3><p>Ezekből számolja, mekkora <strong>nyomatékot</strong> kell adniuk a motoroknak. Két dologra kell nyomaték:</p><ul><li><strong>tartásra:</strong> a teher súlya ellen, ehhez a tömeg és a súlypont kell;</li><li><strong>gyorsításra:</strong> a teher lendületbe hozásához és megállításához, ehhez a tehetetlenségi nyomaték is kell.</li></ul>" +
           "<h3>A súlypont távolsága is számít</h3><p>A súly nyomatéka egy csuklótengelyen: tömeg · g · vízszintes távolság, ahol g = 9,81 m/s².</p>" +
           table(["Tömeg", "Távolság", "Nyomaték"], [["5 kg", "0,15 m", "7,4 N·m"], ["5 kg", "0,30 m", "14,7 N·m"]]) +
-          "<p>Ugyanaz a tömeg kétszer olyan messze kétszer akkora nyomatékot ad. Ezért nem elég csak a kilogrammot beírni.</p>" +
-          "<h3>Mi történik hibás adatnál?</h3><ul><li>pontatlan pálya, lengés;</li><li>túlterhelés és gyorsabb kopás;</li><li><strong>hibás vagy elmaradó ütközésérzékelés:</strong> ha a vezérlő a számolt és a valódi nyomaték eltéréséből ismeri fel az ütközést, a rossz terhelés is ütközésnek látszhat, vagy eltakarhat egy valódit;</li><li>kézi vezetésnél a kar elmászhat: magától süllyed vagy emelkedik.</li></ul>" +
+          "<p>Ugyanaz a tömeg kétszer olyan messze kétszer akkora nyomatékot ad. Gyakori tévedés, hogy elég a tömeget megadni. Valójában a súlypont helye ugyanúgy beleszól a nyomatékba.</p>" +
+          "<h3>Mi történik hibás adatnál?</h3><ul><li>pontatlan pálya, lengés;</li><li>túlterhelés és gyorsabb kopás;</li><li><strong>hibás vagy elmaradó ütközésérzékelés:</strong> ha a vezérlő a számolt és a valódi nyomaték eltéréséből ismeri fel az ütközést, a rossz terhelés is ütközésnek látszhat, vagy eltakarhat egy valódit;</li><li>kézi vezetésnél a kar elmászhat: magától süllyed vagy emelkedik.</li></ul><p>Universal Robots karnál a rossz terhelési adat jellemző jele a pontatlan, nyugtalan mozgás és a <strong>védelmi leállás</strong> (protective stop): a robot magától megáll.</p>" +
           "<h3>Honnan vannak az adatok?</h3><ul><li>katalógusból vagy a CAD-modellből;</li><li>méréssel;</li><li>sok vezérlőnél <strong>automatikus terhelésazonosítással:</strong> a robot próbamozgásokat végez, és ezekből megbecsüli a terhet.</li></ul>" +
-          "<h3>Átváltás megfogáskor</h3><p>Megfogás után a szerszám és a darab együtt a teher, elengedés után megint csak a szerszám. A programban mindkét helyen át kell váltani. Az ábrán nézd meg, mi történik, ha a beállítás az üres megfogónál marad!</p>",
+          "<h3>Átváltás megfogáskor</h3><p>Megfogás után a szerszám és a darab együtt a teher, elengedés után megint csak a szerszám. A programban mindkét helyen át kell váltani.</p>" +
+          EX(FIG_COG + "<p>Laborgyakorlat Universal Robots karral. Az üres megfogó 0,5 kg, a súlypontja 50 mm-re van a végperemtől. A megfogott tárggyal együtt 1,5 kg, a súlypont 100 mm-re. A tömeg háromszoros, a távolság kétszeres. Vízszintesen tartott szerszámnál tehát a súly nyomatéka a végperemnél <strong>hatszoros</strong>.</p>", "terhelés üresen és tárggyal") +
+          "<p>Az ábrán állítsd be a valódi terhet, és nézd meg, mi történik, ha a vezérlőben az üres megfogó adata marad!</p>",
         widget: loadWidget,
-        keyPoints: ["A vezérlő a tömegből, a súlypontból és a tehetetlenségi nyomatékból számolja a szükséges nyomatékot.", "5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.", "Hibás adat: pontatlan pálya, lengés, túlterhelés, kopás, rossz ütközésérzékelés, kézi vezetésnél elmászó kar.", "Honnan: katalógus, CAD, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor váltani kell."]
+        keyPoints: ["A vezérlő a tömegből, a súlypontból és a tehetetlenségi nyomatékból számolja a szükséges nyomatékot.", "5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.", "Hibás adat: pontatlan pálya, lengés, túlterhelés, kopás, rossz ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás.", "Honnan: katalógus, CAD, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor váltani kell."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3–G5; D; F; H17, H18",
-        html: "<p>Mondd végig hangosan, és rajzold fel közben a négy keretet. A rajzolással együtt körülbelül 8–9 perc.</p>" +
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3–G5; D; F; H17, H18; G9 U2, U6, U24; G10 V1–V5, V9, V13",
+        html: "<p>Mondd végig hangosan, és rajzold fel közben a négy keretet. A rajzolással együtt körülbelül 8–10 perc. A példák elhagyhatók, ha kevés az idő.</p>" +
           "<h3>1. Az ipari robotok programozásának alapvető módszerei</h3><p>Két csoport: <strong>online</strong> (a roboton, közben áll a termelés) és <strong>offline</strong> (számítógépen, robot nélkül).</p>" +
-          "<ul><li><strong>Betanító pultos (teach-in):</strong> a pulttal a ponthoz viszem a robotot, elmentem, mozgásutasítást rendelek hozzá. Előny: egyszerű, a valódi helyzetet használja. Hátrány: áll a gyártás, összetett pályánál lassú. Jó: kevés pontnál, egyszerű átrakásnál.</li><li><strong>Kézi vezetés (lead-through, playback):</strong> kézzel végigvezetem a robotot, a vezérlő rögzíti és visszajátssza. Előny: a mozdulat programnyelv nélkül átvehető. Hátrány: a roboton történik, és a pálya csak olyan jó, mint a vezető keze. Jó: festésnél, kollaboratív robotnál.</li><li><strong>Szöveges:</strong> a gyártó nyelvén írom, változókkal, elágazással, ciklussal, ki- és bemenetekkel. Előny: döntés, számlálás, érzékelők kezelése is leírható. Hátrány: ismerni kell a nyelvet, a pontokat külön kell megadni. Jó: összetett feladatlogikánál.</li><li><strong>Offline, szimulációs:</strong> a cella 3D modelljében készül és próbálható ki. Előny: nem áll a gyártás, ütközés és ciklusidő előre vizsgálható, pálya CAD-modellből is készülhet. Hátrány: pontos modell és helyszíni kalibrálás kell. Jó: sok pontnál, összetett pályánál, ha a sor nem állhat le sokáig.</li><li><strong>Vegyes (hibrid):</strong> a program szerkezete offline készül, a pontokat a valódi roboton pontosítják. Előny: rövid a leállás, a pontok a valósághoz igazodnak. Hátrány: a modell és a robot is kell hozzá. Jó: sok pontnál, ha csak rövid leállás fér bele; a gyakorlatban gyakori.</li></ul><p>A teach-in és a kézi vezetés online, a szimulációs offline; a szöveges a program leírásának módja, a pontjait gyakran online tanítják be; a vegyes az online és az offline munkát egyesíti.</p>" +
-          "<p>Üzemmódok: kézi (a TCP legfeljebb 250 mm/s, nyomva tartott engedélyező gombbal) és automata (a program magától fut, zárt védőtérrel; kollaboratív alkalmazásnál a kockázatértékelés szerinti más védelemmel).</p>" +
-          "<h3>2. A bázis-, szerszám- (TCP) és felhasználói koordinátarendszer szerepe</h3><p>Koordináta-rendszer (keret): origó és irányok. Helyzet = pozíció + orientáció. A robot állása megadható csuklókoordinátákkal, vagy a TCP derékszögű koordinátáival egy adott keretben.</p>" + FIG_FOUR +
-          "<ul><li><strong>Világ</strong> (röviden): a cella közös, rögzített kerete. Egy robotnál gyakran egybeesik a bázissal.</li><li><strong>Bázis:</strong> a robot talpához rögzített, ebben számol a robot. Áthelyezéskor a benne megadott pontok a robottal mennek. Mondd ki: van gyártó, ahol a bázis szó a munkadarab keretét jelenti.</li><li><strong>Szerszám:</strong> origója a TCP, a szerszámmal mozog. Z szokásosan a munkairányba mutat, ezért a megközelítés és a visszahúzás Z irányú mozgás, és a TCP körül át lehet fordítani a szerszámot.</li><li><strong>Felhasználói (munkadarab-):</strong> az asztalhoz, készülékhez, raklaphoz rögzítjük. Ha az asztal elmozdul, csak ezt mérjük újra. Több azonos munkahelyen ugyanaz a program fut másik kerettel.</li></ul>" +
+          "<ul><li><strong>Betanító pultos (teach-in):</strong> a pulttal a ponthoz viszem a robotot, elmentem, mozgásutasítást rendelek hozzá. Egyszerű, és a valódi helyzetet használja. Viszont áll a gyártás, és összetett pályánál lassú. Kevés pontnál jó.</li>" +
+          "<li><strong>Kézi vezetés (lead-through, playback):</strong> kézzel végigvezetem a robotot, a vezérlő rögzíti és visszajátssza. Nem kell hozzá programnyelv, de a pálya csak olyan jó, mint a vezető keze. Festésnél és kollaboratív robotnál gyakori.</li>" +
+          "<li><strong>Szöveges:</strong> a gyártó nyelvén írom, változókkal, elágazással, ciklussal, ki- és bemenetekkel. Összetett logikánál jó. Ismerni kell a nyelvet, a pontokat pedig gyakran betanítással adják meg.</li>" +
+          "<li><strong>Offline, szimulációs:</strong> a cella 3D modelljében készül és próbálható ki. Nem áll a gyártás, ütközés és ciklusidő előre vizsgálható, a pálya CAD-modellből is készülhet. Viszont pontos modell és helyszíni kalibrálás kell. Sok pontnál, összetett pályánál jó, vagy ha a gyártósor nem állhat le sokáig.</li>" +
+          "<li><strong>Vegyes (hibrid):</strong> a program szerkezete offline készül, a pontokat a valódi roboton pontosítják. Rövid a leállás, a pontok a valósághoz igazodnak; a gyakorlatban gyakori. Cserébe a modell és a robot is kell hozzá.</li></ul>" +
+          "<p><strong>Példa:</strong> egy színválogató cella programja valódi robot nélkül, 3D modellben készült el. A szimuláció előre megadta az utat (17,1 m) és az időt (46,8 s).</p>" +
+          "<p><strong>Üzemmódok:</strong> kézi (a TCP legfeljebb 250 mm/s, nyomva tartott engedélyező gombbal) és automata (a program magától fut, zárt védőtérrel; kollaboratív alkalmazásnál a kockázatértékelés szerinti más védelemmel).</p>" +
+          "<h3>2. A bázis-, szerszám- (TCP) és felhasználói koordinátarendszer szerepe</h3><p>Koordináta-rendszer (keret): origó és irányok. Helyzet = pozíció + orientáció. A robot állása megadható <strong>csuklókoordinátákkal</strong>, vagy a TCP <strong>derékszögű koordinátáival</strong> egy adott keretben.</p>" + FIG_FOUR +
+          "<ul><li><strong>Világ</strong> (röviden): a cella közös, rögzített kerete. Egy robotnál gyakran egybeesik a bázissal.</li><li><strong>Bázis</strong> (Base): a robot talpához rögzített, ebben számol a robot. Áthelyezéskor a benne megadott pontok a robottal mennek. Mondd ki: van gyártó, ahol a bázis szó a munkadarab keretét jelenti.</li>" +
+          "<li><strong>Szerszám:</strong> origója a TCP, a szerszámmal mozog. Z szokásosan a munkairányba mutat, ezért a megközelítés és a visszahúzás Z irányú mozgás, és a TCP körül át lehet fordítani a szerszámot.</li><li><strong>Felhasználói (munkadarab-):</strong> az asztalhoz, készülékhez, raklaphoz rögzítjük. Ha az asztal elmozdul, csak ezt mérjük újra. Több azonos munkahelyen ugyanaz a program fut másik kerettel.</li></ul>" +
           "<p>Megadása három ponttal: origó, pont a +X tengelyen, pont a +Y oldalon; a +Z a jobbkéz-szabályból adódik. Átszámítás: p (bázis) = origó + R · p (felhasználói). A kereteket homogén mátrixok szorzásával láncoljuk.</p>" +
           "<p>Figyelmeztetés: az asztaltól felfelé a felhasználói keretben +Z, a szerszámkeretben −Z. A keverésből ütközés lesz.</p>" +
-          "<h3>3. A TCP beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> A munkapont helye és iránya a végperemhez képest: X, Y, Z és három szög.</li><li><strong>Hogyan?</strong> Rögzített mérőcsúcs, több, jól eltérő orientáció, gyakran négy pont (gyártófüggő). Ez a helyet adja, az irányt külön kell megadni. Vagy a szerszám rajzából.</li><li><strong>Miért fontos?</strong> Lineáris és körmozgásnál a pálya és a sebesség a TCP-re vonatkozik. Rossz TCP-nél a számmal vagy offline megadott pontot a csúcs elvéti. Ha a szerszám pálya közben átfordul, a csúcs más úton és más sebességgel halad. A rossz TCP-vel betanított pontokat a TCP javítása vagy szerszámcsere után nem találja el. Az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot viszont pontosan eléri, mert a végperem ugyanoda tér vissza. Példa: ha a csúcs helyét a hosszból, 1° iránybeli hibával számolták, 200 mm-nél kb. 3,5 mm az eltérés.</li><li><strong>Szerszámcsere, kopás:</strong> új bemérés vagy másik szerszámadat; jól beállított TCP mellett a pontok maradhatnak.</li></ul>" +
-          "<h3>4. A terhelési adatok beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> Tömeg, súlypont, tehetetlenségi nyomaték; a szerszámé és a munkadarabé.</li><li><strong>Miért fontos?</strong> Ebből számolja a vezérlő a tartáshoz és gyorsításhoz szükséges nyomatékot. Példa: 5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.</li><li><strong>Hibás adatnál:</strong> pontatlan pálya, lengés, túlterhelés, gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés, kézi vezetésnél elmászó kar.</li><li><strong>Honnan?</strong> Katalógus, CAD-modell, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor át kell váltani.</li></ul>" +
-          "<h3>Zárómondat</h3><p>A felhasználói keret megmondja, hol a munka, a TCP azt, hol a szerszám csúcsa, a terhelési adat pedig azt, mekkora terhet mozgat a robot; ebből számolja a vezérlő, mekkora nyomatékkal kell tartani és mozgatni.</p>",
-        keyPoints: ["Sorrend: módszerek, keretek rajzzal, TCP-beállítás, terhelési adatok.", "Minden módszernél: hogyan működik, előny, hátrány, hol jó.", "Minden keretnél: hol van, mi mozdítja el, mire jó.", "Két szám fejből: 200 mm és 1° ≈ 3,5 mm; 5 kg 0,15 m-en ≈ 7,4 N·m."]
+          "<p><strong>Példa:</strong> a színválogató cellában mind a kilenc hely a tálca keretében van megadva. Ha a tálca elmozdul, egy keretet mérek újra. Bázisban tárolva mind a kilenc pont rossz lenne.</p>" +
+          "<h3>3. A TCP beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> A munkapont helye és iránya a végperemhez képest: X, Y, Z és három szög.</li><li><strong>Hogyan?</strong> Számokkal a szerszám rajzából, vagy beméréssel: rögzített mérőcsúcs, több, jól eltérő orientáció, gyakran négy pont (gyártófüggő). A bemérés a helyet adja, az irányt külön kell megadni.</li>" +
+          "<li><strong>Miért fontos?</strong> Lineáris és körmozgásnál a pálya és a sebesség a TCP-re vonatkozik.</li><li><strong>Mikor látszik, ha rossz?</strong> Ha a szerszám pálya közben átfordul; ha a pontot számmal vagy offline adták meg; ha a rossz TCP-vel betanított pontok után a TCP-t kijavítják, vagy szerszámot cserélnek. Az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot viszont a csúcs eléri, mert a végperem ugyanoda tér vissza.</li>" +
+          "<li><strong>Szerszámcsere, kopás:</strong> új bemérés vagy másik szerszámadat; jól beállított TCP mellett a pontok maradhatnak.</li></ul>" +
+          "<p><strong>Példa:</strong> a laborgyakorlaton számokkal adtuk meg, például [0, 0, 100, 0, 0, 0], vagyis a munkapont 100 mm-re van a végperemtől, elfordítás nélkül.</p>" +
+          "<h3>4. A terhelési adatok beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> Tömeg, súlypont, tehetetlenségi nyomaték; a szerszámé és a munkadarabé.</li><li><strong>Miért fontos?</strong> Ebből számolja a vezérlő a tartáshoz és gyorsításhoz szükséges nyomatékot. A súlypont távolsága is számít: 5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.</li>" +
+          "<li><strong>Hibás adatnál:</strong> pontatlan pálya, lengés, túlterhelés, gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás.</li><li><strong>Honnan?</strong> Katalógus, CAD-modell, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor át kell váltani.</li></ul>" +
+          "<p><strong>Példa:</strong> üres megfogó 0,5 kg, súlypont 50 mm; tárggyal 1,5 kg, súlypont 100 mm.</p>" +
+          "<h3>Zárómondat</h3><p>A felhasználói keret megmondja, hol a munka, a TCP azt, hol a szerszám csúcsa, a terhelési adat pedig azt, mekkora terhet mozgat a robot.</p>",
+        keyPoints: ["Sorrend: módszerek, keretek rajzzal, TCP-beállítás, terhelési adatok.", "Minden módszernél: hogyan működik, előny, hátrány, hol jó.", "Minden keretnél: hol van, mi mozdítja el, mire jó.", "Részenként legfeljebb egy rövid példa; előbb mindig az elmélet."]
       }
     ],
 
     cards: [
-      { level: "alap", q: "Milyen három ötletből nőnek ki a robotprogramozás alapvető módszerei?", a: "Megmutatjuk a robotnak, leírjuk szövegként, vagy előbb számítógépen, 3D modellben próbáljuk ki." },
       { level: "alap", q: "Mi a koordináta-rendszer (keret, frame)?", a: "Egy origó, ahonnan mérünk, és az X, Y, Z tengely iránya." },
       { level: "alap", q: "Miért mások egy pont számai két különböző keretben?", a: "Mert máshonnan és más irányokban mérünk. Maga a pont nem mozdult." },
       { level: "alap", q: "Mi a TCP?", a: "Tool Center Point: a szerszám munkapontja, például a megfogó két pofája közti pont. A robot ezt viszi a célpontra." },
       { level: "alap", q: "Hol van a bázis-, a szerszám- és a felhasználói koordinátarendszer?", a: "Bázis: a robot talpánál. Szerszám: a TCP-nél, a szerszámmal együtt mozog. Felhasználói: az asztalnál vagy a munkadarabnál." },
-      { level: "alap", q: "Hogyan jelöljük rajzon a lapra merőleges tengelyt?", a: "Körben pont: feléd mutat. Körben kereszt: tőled elfelé mutat." },
+      { level: "halado", q: "Mit nevezünk a robotnál póznak (pose)?", a: "A TCP helyét és irányát együtt. Universal Robots karnál hat szám: x, y, z milliméterben és rx, ry, rz radiánban (forgásvektor)." },
       { level: "alap", q: "Hogyan adja meg a jobbkéz-szabály a +Z irányát?", a: "A jobb kéz ujjai X-től Y felé hajlanak a rövidebb úton, a hüvelykujj a +Z irányába mutat." },
       { level: "alap", q: "Miért kell a robotnak tudnia, milyen nehéz a szerszáma?", a: "Ebből számolja, mekkora nyomatékkal tartsa és mozgassa a kart. Rossz adatnál a kar besüllyedhet vagy felfelé térhet el." },
 
@@ -831,29 +928,30 @@
       { level: "halado", q: "Mi a betanító pultos módszer előnye és hátránya?", a: "Előny: egyszerű, a valódi helyzetet használja. Hátrány: áll a gyártás, összetett pályánál lassú." },
       { level: "halado", q: "Mi a kézi vezetés (lead-through, playback), és hol gyakori?", a: "A robotot vagy a szerszámot kézzel végigvezetjük, a vezérlő rögzíti a pályát. Festésnél és kollaboratív robotnál gyakori." },
       { level: "halado", q: "Mit tud a szöveges robotprogram, amit a puszta pontfelvétel nem?", a: "Változókat, elágazást, ciklust kezel, és írja, olvassa a ki- és bemeneteket." },
-      { level: "halado", q: "Mik az offline, szimulációs programozás előnyei?", a: "Nem áll a gyártás, az ütközés és a ciklusidő előre vizsgálható, összetett pálya CAD-modellből is készülhet." },
-      { level: "halado", q: "Mi az offline programozás hátránya?", a: "Pontos modell kell hozzá, a helyszínen pedig kalibrálni kell, és a pontokat igazítani." },
+      { level: "halado", q: "Mi az offline, szimulációs programozás előnye és hátránya?", a: "Előny: nem áll a gyártás, az ütközés és a ciklusidő előre vizsgálható, a pálya CAD-modellből is készülhet. Hátrány: pontos modell kell, a helyszínen kalibrálni és a pontokat igazítani kell." },
+      { level: "halado", q: "Miért kell egy offline készült programot a helyszínen kalibrálni?", a: "A pontjait számok adják meg egy modellben. Ha a valódi asztal vagy szerszámcsúcs máshol van, mint a modellben, a robot mellémegy." },
       { level: "halado", q: "Mi a vegyes (hibrid) programozás?", a: "A program szerkezete offline készül, a pontokat a valódi roboton pontosítják. A gyakorlatban gyakori." },
       { level: "halado", q: "Mi jellemzi a kézi, csökkentett sebességű üzemet?", a: "Ebben tanítunk be: a TCP legfeljebb 250 mm/s sebességgel mozog, és az engedélyező gombot nyomva kell tartani." },
       { level: "halado", q: "Csuklókoordináták és derékszögű koordináták: mit adnak meg?", a: "Csukló: a csuklók szögét vagy elmozdulását. Derékszögű: a TCP helyét (X, Y, Z) és orientációját (három szög) egy megadott keretben." },
       { level: "halado", q: "Mi a világ-koordinátarendszer?", a: "A cella közös, rögzített kerete. Több robotnál a közös alap, egy robotnál gyakran egybeesik a bázissal." },
       { level: "halado", q: "Mi a bázis-koordinátarendszer szerepe, és milyen elnevezési csapda van vele?", a: "A robot talpához rögzített, ebben számol a robot. Van gyártó, ahol a bázis szó a munkadarab keretét jelenti; a tételben a robot talpa értendő." },
       { level: "halado", q: "Miért hasznos, hogy a szerszámkeret Z tengelye a munkairányba mutat?", a: "A megközelítés és a visszahúzás egyszerű Z irányú mozgás, dőlt szerszámnál is." },
-      { level: "halado", q: "Mire jó a felhasználói koordinátarendszer?", a: "Ha az asztal elmozdul, elég ezt az egy keretet újramérni. Több azonos munkahelyen ugyanaz a program fut másik kerettel." },
+      { level: "halado", q: "Elmozdult a tálca. Mi a teendő, ha a pontokat a felhasználói keretben, és mi, ha a bázisban tároltuk?", a: "Felhasználói keretben: egyetlen keretet kell újramérni. Bázisban: minden pontot újra kell tanítani, mert a számok a robot talpától mérnek." },
       { level: "halado", q: "Függőleges szerszám áll az asztal fölött. Melyik gomb emeli fel felhasználói, és melyik szerszámkeretben?", a: "Felfelé mutató Z tengelyű felhasználói keretben a +Z, a munkadarab felé mutató Z tengelyű szerszámkeretben a −Z." },
       { level: "halado", q: "Mit tartalmaz a TCP-beállítás?", a: "A munkapont helyét és irányát a végperemhez képest: X, Y, Z és három szög." },
       { level: "halado", q: "Mik a terhelési adatok?", a: "Tömeg, a súlypont helye és a tehetetlenségi nyomaték, a szerszámra és a megfogott munkadarabra." },
 
       { level: "intenziv", q: "Hogyan számolunk át egy pontot a felhasználói keretből a bázisba?", a: "p (bázis) = origó (bázis) + R · p (felhasználói). Előbb forgatunk, aztán eltolunk." },
-      { level: "intenziv", q: "Mit jelent a passzív transzformáció?", a: "A pont nem mozdul, ugyanazt a helyzetet írjuk le egy másik keretben." },
       { level: "intenziv", q: "Mire jó a 4×4-es homogén mátrix?", a: "Egybefogja a forgatást és az eltolást, így a keretek szorzással láncolhatók." },
       { level: "intenziv", q: "Melyik három ponttal szokás bemérni a felhasználói keretet?", a: "Origó, egy pont a +X tengelyen, egy pont az XY síkban a +Y oldalon. A +Z a jobbkéz-szabályból adódik. (Gyártónként eltérhet.)" },
+      { level: "intenziv", q: "Milyen két úton adható meg a TCP?", a: "Számokkal, a szerszám rajzából vagy ismert méreteiből, illetve beméréssel, egy rögzített mérőcsúcson felvett több ponttal." },
       { level: "intenziv", q: "Hogyan mérjük be a TCP helyét több ponttal?", a: "A csúcsot ugyanahhoz a rögzített mérőcsúcshoz visszük több, jól eltérő orientációval. A vezérlő ebből számolja a helyét. Gyakran négy pont kell, de ez gyártófüggő." },
       { level: "intenziv", q: "Mit nem ad meg a több pontos TCP-bemérés?", a: "A szerszám irányát. Azt számmal, vagy a szerszám tengelyei mentén felvett további pontokkal adjuk meg." },
-      { level: "intenziv", q: "Mi a következménye a rossz TCP-nek?", a: "A számmal vagy offline megadott pontot a csúcs elvéti. Ha a szerszám pálya közben átfordul, a valódi csúcs más úton és más sebességgel halad. Az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot viszont pontosan eléri." },
-      { level: "intenziv", q: "Mi a teendő szerszámcserekor?", a: "Újra bemérjük a TCP-t, vagy másik szerszámadatot választunk. A pontok maradhatnak. A terhelési adatokat is frissítjük." },
-      { level: "intenziv", q: "Mekkora nyomatékot ad 5 kg súlya 0,15 m és 0,30 m vízszintes távolságban?", a: "5 · 9,81 · 0,15 ≈ 7,4 N·m, illetve 5 · 9,81 · 0,30 ≈ 14,7 N·m." },
-      { level: "intenziv", q: "Mi történhet hibás terhelési adatoknál?", a: "Pontatlan pálya, lengés, túlterhelés, gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés, kézi vezetésnél elmászó kar." },
+      { level: "intenziv", q: "Mikor látszik, hogy rossz a TCP?", a: "Ha a szerszám lineáris vagy körmozgás közben átfordul; ha a pontot számmal vagy offline adták meg; ha a betanítás után a TCP-t javítják, vagy szerszámot cserélnek." },
+      { level: "intenziv", q: "Miért ér célba a robot, ha egy pontot ugyanazzal a rossz TCP-vel tanítottak be és játszanak vissza?", a: "Mert a végperem ugyanabba a helyzetbe tér vissza, így a csúcs is." },
+      { level: "intenziv", q: "Mi a teendő szerszámcserekor?", a: "Újra bemérjük a TCP-t, vagy másik szerszámadatot választunk. A jól beállított TCP-vel betanított pontok maradhatnak. A terhelési adatokat is frissítjük." },
+      { level: "intenziv", q: "Miért kell a tömeg mellett a súlypontot is megadni?", a: "A súly nyomatéka a vízszintes távolsággal is arányos: 5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m." },
+      { level: "intenziv", q: "Mi történhet hibás terhelési adatoknál?", a: "Pontatlan pálya, lengés, túlterhelés, gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás." },
       { level: "intenziv", q: "Honnan szerezhetők be a terhelési adatok, és mikor kell átváltani?", a: "Katalógusból, CAD-modellből, méréssel vagy automatikus terhelésazonosítással. Váltani megfogáskor és elengedéskor kell." }
     ],
 
@@ -865,24 +963,24 @@
       { level: "alap", q: "A robot egy 6 kg-os darabot tart, de a vezérlő 1 kg-osnak hiszi. Mi várható?", options: ["a kar kissé feljebb emelkedik", "a kar kissé besüllyed", "a TCP adatai átíródnak", "a megfogó magától kinyílik"], answer: 1, explain: "A vezérlő kisebb nyomatékkal számol a szükségesnél, ezért a kar kissé besüllyedhet. A TCP helyét és a megfogót ez az adat nem állítja át." },
 
       { level: "halado", q: "Egy üzemben a gyártás alatt, a robot leállítása nélkül kell új programot készíteni. Melyik módszer való erre?", options: ["kézi vezetés", "teach-in", "offline programozás", "playback"], answer: 2, explain: "Offline a cella modelljében dolgozunk, ehhez a robot nem kell. A teach-in és a kézi vezetés (playback) a valódi roboton történik." },
-      { level: "halado", q: "Egy szimulációban elkészült a program. Mi a következő teendő a valódi cellában?", options: ["a keretek törlése és a világkeret használata", "a teljes program újraírása a betanító pulton", "a sebességhatár megemelése kézi üzemben", "a kalibrálás és a pontok igazítása"], answer: 3, explain: "A modell és a valóság méretei eltérnek, ezért a helyszínen kalibrálunk, és a pontokat kiigazítjuk. A program szerkezete megmarad." },
+      { level: "halado", q: "Egy 3D modellben, ütközés nélkül lefutott a program. Mi a következő teendő a valódi cellában?", options: ["a keretek törlése és a világkeret használata", "a teljes program újraírása a betanító pulton", "a sebességhatár megemelése kézi üzemben", "a kalibrálás és a pontok igazítása"], answer: 3, explain: "A modell és a valóság méretei eltérnek, ezért a helyszínen kalibrálunk, és a pontokat kiigazítjuk. A program szerkezete megmarad." },
       { level: "halado", q: "Mire vonatkozik a 250 mm/s-os határ?", options: ["a TCP sebességére kézi, csökkentett üzemben", "a csuklók sebességére automata üzemben", "a kollaboratív robotok sebességére automata üzemben", "a szalag sebességére palettázás közben"], answer: 0, explain: "Betanításkor a TCP legfeljebb 250 mm/s sebességgel mozoghat. Kollaboratív alkalmazásnál a megengedett sebességet a kockázatértékelés adja." },
       { level: "halado", q: "A robot talpát 100 mm-rel arrébb, elfordítás nélkül csavarozzák fel, az asztal a helyén marad. Mi történik a bázisban megadott pontokkal?", options: ["az asztalhoz képest a helyükön maradnak", "az asztalhoz képest 100 mm-rel elcsúsznak", "a TCP-hez rögzülnek, és azzal mozognak", "a vezérlő az új helyhez igazítja a számaikat"], answer: 1, explain: "A bázis a talppal együtt mozdul, a benne megadott pontok is vele mennek. A számaik nem változnak, ezért a valódi helyük csúszik el." },
       { level: "halado", q: "Ferdén álló hegesztőpisztolyt a saját tengelye mentén akarunk visszahúzni. Melyik keret szerint a legegyszerűbb?", options: ["a bázis szerint", "a világkeret szerint", "a szerszámkeret szerint", "csuklónként mozgatva"], answer: 2, explain: "A szerszámkeret Z tengelye szokásosan a munkairányba mutat, így a visszahúzás egyetlen −Z mozgás. A többi esetben több irányt kellene összehangolni." },
       { level: "halado", q: "A szerszám függőlegesen áll az asztal fölött, Z tengelye a munkadarab felé mutat. A pulton a szerszámkeret van kiválasztva. Mit tesz a +Z gomb?", options: ["süllyeszti a szerszámot a darab felé", "felemeli a szerszámot a darabtól", "oldalra viszi az asztal éle mentén", "elforgatja a függőleges tengely körül"], answer: 0, explain: "A +Z a tengely irányába visz, ez most lefelé mutat. Felemelni a −Z gombbal lehet. A felfelé mutató Z tengelyű felhasználói keretben éppen a +Z emelne." },
-      { level: "halado", q: "Húsz pontot a felhasználói keretben tanítottak be, majd az asztalt elfordították. Mi a legkevesebb munkával járó helyes lépés?", options: ["mind a húsz pont újratanítása", "a TCP újbóli bemérése", "a robot talpának elfordítása", "a felhasználói keret újramérése"], answer: 3, explain: "A pontok számai az asztalhoz képest jók maradtak, csak a keret helye változott meg. A TCP-vel nincs gond, mert a szerszám ugyanaz." },
+      { level: "halado", q: "Húsz pontot a felhasználói keretben tanítottak be, majd az asztalt a rajta lévő darabokkal együtt elfordították. Mi a legkevesebb munkával járó helyes lépés?", options: ["mind a húsz pont újratanítása", "a TCP újbóli bemérése", "a robot talpának elfordítása", "a felhasználói keret újramérése"], answer: 3, explain: "A pontok számai az asztalhoz képest jók maradtak, csak a keret helye változott meg. A TCP-vel nincs gond, mert a szerszám ugyanaz." },
+      { level: "intenziv", q: "A megfogott darab tömege nem változik, de a súlypontja kétszer olyan messze kerül a csuklótengelytől, vízszintesen mérve. Hogyan változik a megtartásához szükséges nyomaték?", options: ["nem változik, mert a tömeg ugyanannyi", "a felére csökken, mert nagyobb az erőkar", "a négyszeresére nő, mint a távolság négyzete", "a kétszeresére nő, ahogyan a távolság"], answer: 3, explain: "A súly nyomatéka tömeg · g · vízszintes távolság, tehát egyenesen arányos a távolsággal. Ezért kell a tömeg mellett a súlypontot is megadni." },
       { level: "halado", q: "Melyik adat tartozik a TCP-beállításhoz?", options: ["a szerszám tömege", "a szerszám iránya", "a súlypont helye", "az asztal helye"], answer: 1, explain: "A TCP-beállítás a munkapont helye és iránya a végperemhez képest. A tömeg és a súlypont a terhelési adatokhoz, az asztal helye a felhasználói kerethez tartozik." },
 
       { level: "intenziv", q: "A felhasználói keret origója a bázisban (300; 100), a keret 90°-kal el van forgatva (X-től Y felé). Hol van a bázisban a helyi (50; 20) pont?", options: ["(350; 120)", "(320; 50)", "(280; 150)", "(250; 80)"], answer: 2, explain: "90°-os forgatásnál x′ = −y = −20 és y′ = x = 50. Az origót hozzáadva: (300 − 20; 100 + 50) = (280; 150)." },
       { level: "intenziv", q: "Vízszintes asztal bemérésekor a 3. pontot véletlenül az X tengely másik oldalán veszik fel. Mi lesz a tárolt kerettel?", options: ["a Z tengelye az asztalba mutat", "az X tengelye ellenkező irányba fordul", "az origója átkerül a 3. pontba", "a tengelyei nem lesznek merőlegesek"], answer: 0, explain: "A +Y a mért oldalra kerül, tehát megfordul, és a jobbkéz-szabály miatt vele fordul a +Z is. Az origó és az X tengely az első két pontból adódik." },
-      { level: "intenziv", q: "Mit kap meg a vezérlő, ha a szerszámcsúcsot négy különböző dőléssel ugyanahhoz a rögzített mérőcsúcshoz visszük?", options: ["a szerszám tömegét és súlypontját", "a szerszám munkairányának három szögét", "a felhasználói keret origóját és síkját", "a TCP helyét a végperemhez képest"], answer: 3, explain: "A közös pontból a csúcs helye számolható ki. Az irányt külön kell megadni, a terhelési adatokhoz más mérés kell." },
-      { level: "intenziv", q: "A TCP X, Y, Z helyét egy 400 mm-es szerszám hosszából számolták, de a szerszám irányát 1°-kal elvétették. Mennyivel kerül odébb a megadott TCP a valódi csúcstól?", options: ["kb. 3,5 mm", "kb. 7 mm", "kb. 14 mm", "kb. 40 mm"], answer: 1, explain: "400 mm · tg 1° ≈ 7 mm. Ez kétszerese a 200 mm-es szerszámnál kapott 3,5 mm-nek, mert az eltérés a hosszal arányos." },
+      { level: "intenziv", q: "Mi derül ki abból, hogy a szerszámcsúcsot négy különböző dőléssel ugyanahhoz a rögzített mérőcsúcshoz visszük?", options: ["a szerszám tömege és súlypontja", "a szerszám munkairányának három szöge", "a felhasználói keret origója és síkja", "a TCP helye a végperemhez képest"], answer: 3, explain: "A közös pontból a csúcs helye számolható ki. Az irányt külön kell megadni, a terhelési adatokhoz más mérés kell." },
+      { level: "intenziv", q: "Egy pontot hibás TCP-vel tanítottak be. A beállításokat és a szerszámot nem változtatták meg. Mi történik a pont visszajátszásakor?", options: ["a csúcs a TCP hibájával megy a pont mellé", "a csúcs pontosan a betanított helyre ér", "a csúcs minden körben odébb kerül", "a robot a pont előtt hibával megáll"], answer: 1, explain: "A végperem ugyanabba a helyzetbe tér vissza, és vele a csúcs is. A hiba akkor jön elő, ha a szerszám útközben átfordul, a pontot számmal adják meg, vagy a TCP-adat később megváltozik." },
       { level: "intenziv", q: "A TCP rosszul van beállítva. Lineáris mozgás közben a szerszám iránya is változik. Mi várható a valódi csúcsnál?", options: ["egyenesen halad, csak lassabban a megadottnál", "az előírt pályán halad, csak késve ér a célba", "az előírttól eltérő pályán és sebességgel halad", "a mozgás elején megáll, mert hibás az adat"], answer: 2, explain: "A vezérlő egy másik pontot visz egyenesen, az előírt sebességgel. A valódi csúcs közben ehhez képest el is fordul, ezért más pályán és más sebességgel halad." },
-      { level: "intenziv", q: "Egy 4 kg-os teher súlypontja 0,25 m-re van vízszintesen a csuklótengelytől. Mekkora nyomaték kell a megtartásához?", options: ["kb. 1,0 N·m", "kb. 39,2 N·m", "kb. 16,0 N·m", "kb. 9,8 N·m"], answer: 3, explain: "4 kg · 9,81 m/s² · 0,25 m ≈ 9,8 N·m. A 39,2 a súly newtonban, a távolsággal szorzás nélkül." },
       { level: "intenziv", q: "A robot minden megfogás után, ütközés nélkül is ütközést jelez, üres megfogóval viszont hibátlanul fut. Mit ellenőrizzünk először?", options: ["átvált-e a program a darabbal növelt terhelésre", "jól van-e megadva a felhasználói keret iránya", "elég pontos-e a szerszám rajza a TCP-hez", "egybeesik-e a világkeret a robot bázisával"], answer: 0, explain: "Megfogáskor nő a teher. Ha a beállítás az üres megfogónál marad, a vezérlő a többletnyomatékot ütközésnek vélheti. A keretek és a TCP adatai a megfogástól nem változnak." }
     ],
 
-    sources: ["docs/forras/NBXRT1HBNF.md: A1, A2, D, F, hibatábla H17–H19, H28", "docs/forras/NBXRT1HBNF.md: G3 (R18–R24), G4 (R25–R30), G5 (R31–R36), R38, R39, R41 – jóváhagyott tankönyvi pótlás"]
+    sources: ["docs/forras/NBXRT1HBNF.md: A1, A2, D, F, hibatábla H17–H19, H28", "docs/forras/NBXRT1HBNF.md: G3 (R18–R24), G4 (R25–R30), G5 (R31–R36, R72), R38, R39, R41 – jóváhagyott tankönyvi pótlás", "docs/forras/NBXRT1HBNF.md: G9 (U1, U2, U4, U6, U24), G10 (V1–V9, V13) – valós példák"]
   };
   window.STUDY_TOPICS["18"].sections.forEach(function (s) { s.html = nbf(s.html); s.keyPoints = s.keyPoints.map(nbf); });
   window.STUDY_TOPICS["18"].cards.forEach(function (c) { c.q = nb(c.q); c.a = nb(c.a); });

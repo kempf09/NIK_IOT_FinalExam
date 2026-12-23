@@ -430,6 +430,32 @@ A tárgy három hivatalos gyakorlati feladatlapjának (négy lap) kivonata. **A 
 - **U23.** ➕ Elég a négy sarkot és egy darabnál a megközelítést megadni: a többi helyet a vezérlő számolja, a megközelítést és az eltávolodást helyről helyre eltolja. Új rétegnél a z a tárgy magasságával (100 mm) nő.
 - **U24.** ➕ **Hibás payload következménye Universal Robots karnál:** pontatlan, nyugtalan mozgás és **védelmi leállás** (protective stop). Tömeget és súlypontot minden felvételkor és lerakáskor frissíteni kell. (A gyártó dokumentációja megerősíti.)
 
+## G10. Saját szimulációs projekt RoboDK-ban (18. és 19. tétel, példa)
+
+Egy színválogató pick-and-place projekt (RoboDK állomásfájl) adatai, közvetlenül a fájlból kiolvasva, a futásról készült videóval ellenőrizve. `➕` = számítás. Egy független bíráló a nyers fájlból újra kiolvasta, és mindent azonosnak talált. Példaként használható; nem hivatalos tananyag.
+
+- **V1.** **Cella:** Delta Electronics DC06 hattengelyes kar állványon, egykorongos vákuumos megfogó (Robotiq EPick), két asztal, tálca 3 × 3 hellyel, fedél, hat darab 100 mm-es kocka: két-két sárga (Y), piros (R), zöld (G); A = alsó, B = felső. (Nem Universal Robots kar.)
+- **V2.** **Módszer:** offline, szimulációs programozás: a cella 3D modelljében készült, valódi robot nélkül.
+- **V3.** **Keretek (mm):** World = a cella közös kerete. Base a World-ben: (0; −900; 914,4), Z körül 90°-kal elfordítva. **Part** (felhasználói keret) a World-ben: (0; −331,51; 800), elfordítás nélkül. ➕ Part a Base-ben: (568,49; 0; −114,4), −90°; a programok ugyanezt az értéket tárolják. ➕ A Part origója 800 mm-en, az asztal névleges magasságában van.
+- **V4.** **TCP:** (0; 0; 130) mm a peremtől, elfordítás nélkül. Minden alprogram elején: Set Ref: Part, Set Tool: a megfogó.
+- **V5.** **Pontok a Part keretben (x; y; z):** Pick: YA (150; −150), GA (0; −150), RB (−150; −150), RA (150; 0), YB (0; 0), GB (−150; 0), mind z = 110. Megközelítés: ugyanaz az x, y, z = 300. Lerakás: G (150; 150), R (0; 150), Y (−150; 150); A: z = 110, B: z = 210. Megközelítés a lerakáshoz: App_G, App_R, App_Y, z = 320, az A és a B darabhoz közös. ➕ A B darab egy kockamagassággal (100 mm) kerül följebb. A szerszám Z tengelye mindenhol lefelé néz.
+- **V6.** **Fedél:** Pick_LID (0; 0; 150), App_LID (0; 0; 300), lerakás (0; −1200; 125), fölötte (0; −1200; 300). ➕ A Base-ben ez (568; 0) és (−632; 0): a robot két ellentétes oldala.
+- **V7.** **Főprogram:** ReplaceObject (tárgyak visszaállítása), LID_PICK, LID_PLACE, majd Pick és Place párban: YA, RA, GA, YB, GB, RB. ➕ Előbb a három alsó, utána a három felső darab. Van HOME alprogram is (MoveJ a Half_App_Place_LID pontba, Part: (−600; −600; 300)), de a főprogram nem hívja meg.
+- **V8.** **Pick alprogram:** Set Ref, Set Tool, MoveJ a megközelítési pontba, MoveL a Pick pontba, Attach (rögzítés a megfogóhoz), 500 ms szünet, MoveL vissza. **Place:** ugyanez Detach-csel. Kivétel: a LID_PICK végén MoveJ van vissza a megközelítési pontba.
+- **V9.** **Mért adatok (a program írja ki):** teljes út 17 091,5 mm, idő 46,8 s. LID_PLACE 3254,0 mm; 4,1 s. Pick_RA 728,8 mm; 3,1 s. Place_YA 879,3 mm; 3,5 s.
+- **V10.** ➕ **Csuklómozgás útja és az egyenes:** alprogramút − a két lineáris szakasz = a MoveJ útja.
+
+| MoveJ | Megtett út | Egyenes távolság | Eltérés |
+|---|---|---|---|
+| Pick_GB | 153,4 mm | 151,3 mm | +1 % |
+| Pick_RA | 348,8 mm | 336,0 mm | +4 % |
+| Place_YA | 459,3 mm | 424,7 mm | +8 % |
+| LID_PLACE | 2904,0 mm | 1200,0 mm | 2,4-szeres |
+
+- **V11.** ➕ A fedélnél az egyenes út a robot saját tengelyén haladna át (a két pont a Base két ellentétes oldalán, y = 0), ezért MoveL ide nem való; a MoveJ nagy ívben kerül.
+- **V13.** **Laborgyakorlat:** a valódi (Universal Robots) roboton a TCP-t **számokkal megadva** állították be, nem többpontos beméréssel. A többpontos módszer (R33) ettől még vizsgaanyag. MoveC használata bizonytalan, ezért a körmozgás csak az elmélet (R40) alapján szerepel.
+- **V12.** **Nincs a projektben:** MoveC, terhelési adat, külön sebesség-, gyorsulás- vagy átsimítás-utasítás, valódi megfogó-kimenet (az Attach/Detach csak szimuláció), érzékelő. Ezekről a projekt alapján **semmit nem állítunk**.
+
 ---
 
 # Hibák és pontatlanságok a jegyzetben
