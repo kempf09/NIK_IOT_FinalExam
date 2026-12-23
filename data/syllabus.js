@@ -203,7 +203,7 @@ window.SYLLABUS = {
       "subject": "rob",
       "title": "Robotmozgások: csukló, lineáris, kör",
       "prompt": "Ismertesse a csukló-, lineáris és körinterpolációs robotmozgások közötti különbségeket! Mutassa be a mozgásutasítások legfontosabb paramétereit, valamint az egyes mozgástípusok gyakorlati alkalmazási lehetőségeit!",
-      "module": false
+      "module": true
     },
     {
       "id": "20",

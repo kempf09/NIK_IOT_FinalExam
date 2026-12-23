@@ -263,7 +263,7 @@ Négy kapcsoló: A (bal felső), B (jobb felső), C (bal alsó), D (jobb alsó);
 
 # G) Pótlások általános tankönyvi ismeretből
 
-A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17., R72 a 18. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
+A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17., R72 a 18., R73–R74 a 19. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
 
 ## G1. Robottípusok kiegészítése (16. tétel)
 
@@ -360,6 +360,8 @@ A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak 
 - **R48.** **Átsimítás (blending, zóna):** a robot a pont megadott környezetébe érve megállás nélkül továbbfordul a következő pont felé; a pontot nem érinti pontosan. Mértékét gyártótól függően sugárral (mm) vagy 0–100 közötti értékkel (CNT) adják meg. Rövidebb ciklusidő, egyenletesebb mozgás. Köztes, akadálykerülő pontoknál jó.
 - **R49.** **Orientáció, konfiguráció:** a célpontnál a szerszám iránya és a kar állása (pl. könyök fent) is megadandó, különben a robot váratlanul átfordulhat.
 - **R50.** **Alkalmazás:** csukló: gyors átállás szabad térben, a kiinduló helyzet felvétele. Lineáris: megközelítés, visszahúzás, beillesztés, hegesztés, ragasztás, vágás egyenes mentén. Kör: köríves varrat, tömítőanyag felhordása, kerek él sorjázása.
+- **R73.** **Pontosítás a csuklómozgáshoz (R38):** a pálya *általában* nem egyenes. *Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett* a leggyorsabb. A TCP tényleges útjának kell szabadnak lennie, és a kar sem ütközhet; az egyenes szabad volta se nem szükséges, se nem elég.
+- **R74.** **Szóhasználat:** csuklóhatár = szöghatár; csuklósebesség- és gyorsuláshatár = külön fogalom; karállás (konfiguráció) = melyik inverz megoldás (könyök fent/lent); szinguláris *karhelyzet*. Szingularitás közelében a robot gyártótól függően lelassul vagy hibával megáll.
 
 ## G8. Pick-and-place (20. tétel)
 

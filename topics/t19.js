@@ -1,0 +1,902 @@
+/* Topic 19 – Robotmozgások: csukló, lineáris, kör. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NBXRT1HBNF.md only (A1, A2, G4 R25, R28, G5 R32, G6 R37–R43, G7 R44–R50, G8 R53–R57, G3 R24).
+   Conventions: top views with X right, Y up. Two-link arm (R1, R2), links 400 mm each. Angles counter-clockwise positive. All dimensions,
+   speeds and limits are example values. */
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- helpers
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function setAttrs(e, a) {
+    if (!a) return;
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = nb(String(v));
+      else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : String(v));
+    });
+  }
+  function addKids(e, kids) {
+    if (kids === null || kids === undefined) return;
+    if (!Array.isArray(kids)) kids = [kids];
+    kids.forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      e.appendChild(typeof c === "string" ? document.createTextNode(nb(c)) : c);
+    });
+  }
+  function h(tag, attrs, kids) { var e = document.createElement(tag); setAttrs(e, attrs); addKids(e, kids); return e; }
+  function sv(tag, attrs, kids) { var e = document.createElementNS(SVGNS, tag); setAttrs(e, attrs); addKids(e, kids); return e; }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  function txt(x, y, s, cls, anchor) { return sv("text", { x: x, y: y, "text-anchor": anchor || "middle", class: cls || null, text: s }); }
+  function row(kids) { return h("div", { class: "t19-row" }, kids); }
+  // Hungarian number format: decimal comma, typographic minus, no "−0".
+  function num(v, d) {
+    var s = Math.abs(v).toFixed(d);
+    return (v < 0 && Number(s) !== 0 ? "−" : "") + s.replace(".", ",");
+  }
+  function slider(ctx, label, min, max, step, val, fmt, on) {
+    var out = h("b", { text: fmt(val) });
+    var i = h("input", { type: "range", min: min, max: max, step: step, value: val, "aria-label": label, "aria-valuetext": fmt(val) });
+    var s = {
+      el: h("label", { class: "t19-sl" }, [h("span", {}, [label + ": ", out]), i]),
+      set: function (v) { i.value = v; out.textContent = nb(fmt(v)); i.setAttribute("aria-valuetext", fmt(v)); }
+    };
+    i.addEventListener("input", function () { touch(ctx); s.set(Number(i.value)); on(Number(i.value)); });
+    return s;
+  }
+
+  // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
+  var CSS =
+    ".t19w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
+    ".t19w *{box-sizing:border-box}" +
+    ".t19w .t19-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}" +
+    ".t19w button{min-height:44px;min-width:44px;padding:6px 12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;max-width:100%;touch-action:manipulation;margin:0}" +
+    ".t19w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t19w button:disabled{opacity:.45;cursor:default}" +
+    ".t19w svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}" +
+    ".t19w svg text{fill:var(--text);font-size:13px;font-family:inherit;pointer-events:none}" +
+    ".t19w .t19-sl{display:block;margin:6px 0;font-weight:600}" +
+    ".t19w .t19-sl b{color:var(--accent)}" +
+    ".t19w .t19-sl input{display:block;width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:pan-y}" +
+    ".t19w .t19-box{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t19w .t19-box p{margin:0 0 4px}" +
+    ".t19w .t19-note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t19w .t19-lab{font-weight:700;margin:10px 0 2px}" +
+    ".t19w .t19-ok{color:var(--good);font-weight:700}" +
+    ".t19w .t19-no{color:var(--bad);font-weight:700}" +
+    ".t19w .t19-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:8px 0}" +
+    ".t19w .t19-cols button{width:100%;padding:6px 4px;font-size:14px}" +
+    ".t19w .t19-four2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}" +
+    ".t19w dl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:4px 10px;margin:4px 0 8px}" +
+    ".t19w .t19-four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}" +
+    ".t19w .t19-four button{padding:6px 2px;font-size:14px}" +
+    ".t19w .t19-three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}" +
+    ".t19w .t19-three button{padding:6px 2px;font-size:14px}" +
+    ".t19w dt{color:var(--muted)}" +
+    ".t19w dd{margin:0;font-weight:600;min-width:0}";
+
+  function root(el) {
+    clear(el);
+    el.appendChild(h("style", { text: CSS }));
+    var r = h("div", { class: "t19w" });
+    el.appendChild(r);
+    return r;
+  }
+
+  // ---------------------------------------------------------------- static figures (strings)
+  function FT(x, y, s, st, anchor) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" style="font-size:13px;fill:var(--text);' + (st || "") + '">' + s + "</text>";
+  }
+  var BOLD = "font-weight:700;", MUT = "fill:var(--muted);";
+  function FL(pts, col, w, extra) { return '<polyline points="' + pts + '" style="fill:none;stroke:' + (col || "var(--text)") + ";stroke-width:" + (w || 2) + ";stroke-linejoin:round;" + (extra || "") + '"/>'; }
+  function FR(x, y, w, hh, col, fill, rx) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (rx === undefined ? 8 : rx) + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--muted)") + ';stroke-width:2"/>'; }
+  function FC(x, y, r, col, fill) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--text)") + ';stroke-width:2"/>'; }
+  function FA(x1, y1, x2, y2, col) { // arrow
+    var a = Math.atan2(y2 - y1, x2 - x1), c = col || "var(--text)";
+    function p(d) { return (x2 - 8 * Math.cos(a + d)).toFixed(1) + "," + (y2 - 8 * Math.sin(a + d)).toFixed(1); }
+    return FL(x1 + "," + y1 + " " + x2 + "," + y2, c) + FL(p(0.5) + " " + x2 + "," + y2 + " " + p(-0.5), c);
+  }
+  function fig(hh, label, inner, cap) {
+    return '<div style="margin:14px 0"><svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>" +
+      (cap ? '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p>" : "") + "</div>";
+  }
+  function shy(x) { return x.replace(/~/g, "\u00ad"); } // "~" in table cells marks a soft hyphen
+  function table(head, rows, tight) { // tight: four-column text table on a phone
+    var c = tight ? ' style="padding:6px 5px;font-size:.82rem"' : "";
+    return shy("<table><thead><tr>" + head.map(function (x) { return "<th" + c + ">" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>");
+  }
+  // No-break space between a number and its unit.
+  function nb(x) { return x.replace(/(\d) (mm\/s²|mm\/s|mm|cm|°\/s|m|s|%|fok|fokos|fokkal|pont|ponttal)(?![\wáéíóöőúüű])/g, "$1\u00a0$2"); }
+  function nbf(x) { return nb(x).replace(/ ([·/−]) /g, "\u00a0$1\u00a0"); } // keep short formulas together
+  var C1 = "var(--sig1)", C2 = "var(--sig2)", C3 = "var(--sig3)", C4 = "var(--sig4)", BR = "var(--muted)", GO = "var(--good)", BA = "var(--bad)", TX = "var(--text)";
+  var AC = "var(--accent)";
+  var DASH = "stroke-dasharray:4 4";
+  function fc(c) { return "font-weight:700;fill:" + c + ";"; }
+  // Transport: back / step / play / restart. o = {end(), ms(), draw(), cont, next(pos), prev(pos)}
+  function player(ctx, o) {
+    var p = { pos: 0 }, raf = 0, last = 0, acc = 0;
+    function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; acc = 0; }
+    function go(v) { p.fin = false; p.pos = Math.max(0, Math.min(o.end(), v)); o.draw(); }
+    function frame(ts) {
+      var e = o.end();
+      if (last) {
+        acc += Math.min(100, ts - last) / o.ms();
+        var d = o.cont ? acc : Math.floor(acc);
+        if (d) { acc -= d; p.pos = Math.min(e, p.pos + d); }
+      }
+      last = ts;
+      if (p.pos >= e) stop(); else raf = requestAnimationFrame(frame);
+      o.draw();
+    }
+    var nx = o.next || function (x) { return x + 1; }, pv = o.prev || function (x) { return x - 1; };
+    var bB = btn("← Vissza", function () { touch(ctx); stop(); go(pv(p.pos)); });
+    var bN = btn("Lépés →", function () { touch(ctx); stop(); go(nx(p.pos)); });
+    var bP = btn("", function () {
+      touch(ctx);
+      if (raf) { stop(); o.draw(); }
+      else if (ctx && ctx.reducedMotion) go(p.pos >= o.end() ? 0 : o.end());
+      else { p.fin = false; if (p.pos >= o.end()) p.pos = 0; raf = requestAnimationFrame(frame); o.draw(); }
+    });
+    var bR = btn("↺ Elölről", function () { touch(ctx); stop(); go(0); });
+    p.el = h("div", { class: "t19-four2" }, [bB, bN, bP, bR]);
+    p.stop = stop;
+    p.run = function () { stop(); p.fin = false; if (ctx && ctx.reducedMotion) p.pos = o.end(); else { p.pos = 0; raf = requestAnimationFrame(frame); } o.draw(); }; // from the start
+    p.playing = function () { return !!raf; };
+    p.ui = function () {
+      var e = p.pos >= o.end(), z = p.pos <= 0;
+      bB.disabled = z; bN.disabled = e; bR.disabled = z && !raf;
+      bP.disabled = o.end() <= 0;
+      bP.textContent = ctx && ctx.reducedMotion ? (e && !z ? "Vissza az elejére" : "Ugrás a végére") : raf ? "⏸ Szünet" : e && !z ? "▶ Újra" : z ? "▶ Lejátszás" : "▶ Folytatás";
+    };
+    if (ctx && ctx.reducedMotion) { p.pos = o.end(); p.fin = true; }
+    return p;
+  }
+
+  // ---------------------------------------------------------------- planar geometry (mm, degrees, counter-clockwise positive)
+  var D2R = Math.PI / 180;
+  function cs(a) { return Math.cos(a * D2R); }
+  function sn(a) { return Math.sin(a * D2R); }
+  function f1(v) { return v.toFixed(1); }
+  function clip(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rot(p, a) { return [p[0] * cs(a) - p[1] * sn(a), p[0] * sn(a) + p[1] * cs(a)]; }
+  function plus(p, q, k) { k = k === undefined ? 1 : k; return [p[0] + k * q[0], p[1] + k * q[1]]; }
+  function dist(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); }
+  function mm(v) { return num(v, 0) + " mm"; }
+  function deg(v) { return num(v, 0) + "°"; }
+  function xy(p) { return f1(p[0]) + "," + f1(p[1]); }
+
+  // ---------------------------------------------------------------- drawing parts (SVG strings)
+  var HALO = "paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;";
+  // Labels: every label tries a few places around its anchor and takes the first free one.
+  function Labels(W, H) {
+    var used = [], s = "";
+    function hit(r) { var b = 0; used.forEach(function (u) { var x = Math.min(r[2], u[2]) - Math.max(r[0], u[0]), y = Math.min(r[3], u[3]) - Math.max(r[1], u[1]); if (x > 0 && y > 0) b += x * y * (u[4] || 1); }); return b; }
+    this.block = function (x, y, r, w) { used.push([x - r, y - r, x + r, y + r, w || 0.3]); };
+    this.put = function (x, y, t, st, gap) {
+      var w = t.replace(/<[^>]*>/g, "").length * 7.4 + 4, g = gap || 8, best = null;
+      [[0, -g - 1, 0], [g, 4, 1], [-g, 4, -1], [0, g + 11, 0], [g, -g, 1], [-g, -g, -1], [g, g + 9, 1], [-g, g + 9, -1], [0, -g - 15, 0], [0, g + 25, 0], [g + 14, 4, 1], [-g - 14, 4, -1], [g + 8, -g - 16, 1], [-g - 8, -g - 16, -1], [g + 8, g + 24, 1], [-g - 8, g + 24, -1]].forEach(function (k, i) {
+        var X = x + k[0] + (k[2] < 0 ? -w : k[2] ? 0 : -w / 2), Y = y + k[1];
+        X = clip(X, 2, W - w - 2); Y = clip(Y, 13, H - 4);
+        var r = [X - 1, Y - 12, X + w + 1, Y + 4], b = hit(r) + i * 1.5;
+        if (best === null || b < best[0]) best = [b, X + w / 2, Y, r];
+      });
+      used.push(best[3]); s += FT(f1(best[1]), f1(best[2]), t, st + HALO);
+    };
+    this.svg = function () { return s; };
+  }
+  function SYM(n, p) { return FC(f1(p[0]), f1(p[1]), n ? 13 : 6, TX) + (n ? FT(f1(p[0]), f1(p[1] + 4.7), n, BOLD) : ""); } // rotary joint: circle
+  function TUBE(a, b, w) { return FL(xy(a) + " " + xy(b), TX, (w || 8) + 4, "stroke-linecap:round;") + FL(xy(a) + " " + xy(b), "var(--soft)", w || 8, "stroke-linecap:round;"); }
+  function TCPM(p, hollow) { return '<path d="M' + f1(p[0]) + " " + f1(p[1] - 6) + ' l6 6 l-6 6 l-6 -6 z" style="fill:' + (hollow ? "var(--surface)" : C4) + ";stroke:" + (hollow ? C4 : "var(--surface)") + ";stroke-width:" + (hollow ? 2 : 1) + '"/>'; }
+  function GROUND(x1, x2, y) { var s = FL(x1 + "," + y + " " + x2 + "," + y, TX, 2), x; for (x = x1 + 6; x <= x2; x += 12) s += FL(x + "," + y + " " + (x - 6) + "," + (y + 7), BR, 1.2); return s; }
+  function dashed(a, b, c) { return FL(xy(a) + " " + xy(b), c, 2, "stroke-dasharray:5 4;"); }
+
+  function svgBox(hh, label) { return sv("svg", { viewBox: "0 0 340 " + hh, role: "img", "aria-label": label }); }
+  function picker(ctx, label, list, cls, on) { // [[key, text]]
+    var bs = {}, el = h("div", { class: cls, role: "group", "aria-label": label }, list.map(function (t) {
+      bs[t[0]] = btn(t[1], function () { touch(ctx); set(t[0]); on(t[0]); }); return bs[t[0]];
+    }));
+    function set(k) { list.forEach(function (t) { press(bs[t[0]], t[0] === k); }); }
+    return { el: el, set: set };
+  }
+  function live() { return h("div", { class: "t19-box", "aria-live": "polite" }); }
+  function say(box, lines) { clear(box); lines.forEach(function (l) { box.appendChild(h("p", { class: l[1] || null, text: l[0] })); }); }
+
+  // ---------------------------------------------------------------- motion models
+  var LK = 400;                                                   // both links of the planar arm, mm
+  // Speed profile: distance s, speed v, acceleration a (deceleration the same). at(t) -> [distance, speed]
+  function prof(s, v, a) {
+    var tri = v * v / a > s + 1e-9, p = tri ? Math.sqrt(s * a) : v, ta = p / a, tc = tri ? 0 : (s - p * p / a) / p, T = 2 * ta + tc;
+    return { T: T, ta: ta, tc: tc, p: p, tri: tri, at: function (t) {
+      t = clip(t, 0, T);
+      if (t < ta) return [a * t * t / 2, a * t];
+      if (t <= ta + tc) return [p * ta / 2 + p * (t - ta), p];
+      var r = T - t; return [s - a * r * r / 2, a * r];
+    } };
+  }
+  function fk(q) { var e = [LK * cs(q[0]), LK * sn(q[0])]; return { e: e, t: plus(e, [cs(q[0] + q[1]), sn(q[0] + q[1])], LK) }; }
+  // TCP -> [q1, q2]; side +1: elbow counter-clockwise from the direction of the TCP, -1: the other elbow. null: out of reach
+  function ik(p, side) {
+    var r = Math.hypot(p[0], p[1]), c = r / (2 * LK); if (c > 1 + 1e-9) return null;
+    var hf = Math.acos(Math.min(1, c)) / D2R, d = r < 1e-6 ? 90 : Math.atan2(p[1], p[0]) / D2R;
+    return [d + side * hf, -2 * side * hf];
+  }
+  // Circle through three points: {c, R, a0 (deg), sw (signed sweep, deg), at(f)}; null when (nearly) on one line
+  function arc3(p, q, r) {
+    var ax = q[0] - p[0], ay = q[1] - p[1], bx = r[0] - p[0], by = r[1] - p[1], D = 2 * (ax * by - ay * bx), m = Math.max(dist(p, q), dist(q, r), dist(p, r));
+    if (m < 1e-9 || Math.abs(D) / (2 * m) < 12 || Math.min(dist(p, q), dist(q, r), dist(p, r)) < 1e-9) return null; // smallest height of the triangle under 12 mm
+    var A = ax * ax + ay * ay, B = bx * bx + by * by, c = [p[0] + (by * A - ay * B) / D, p[1] + (ax * B - bx * A) / D], R = dist(c, p);
+    function an(z) { return Math.atan2(z[1] - c[1], z[0] - c[0]) / D2R; }
+    function m360(x) { return ((x % 360) + 360) % 360; }
+    var a0 = an(p), sw = m360(an(r) - a0); if (m360(an(q) - a0) > sw) sw -= 360;
+    return { c: c, R: R, a0: a0, sw: sw, len: R * Math.abs(sw) * D2R, at: function (f) { return plus(c, [cs(a0 + sw * f), sn(a0 + sw * f)], R); } };
+  }
+  function helperOf(A, B) { var d = plus(B, A, -1), m = plus(A, d, 0.5), n = [-d[1], d[0]]; if (n[1] < 0) n = [-n[0], -n[1]]; return plus(m, n, 0.1); }
+  var JV = 180, JA = 720, TV = 400, TA = 2000;                    // example limits: joints deg/s, deg/s2; TCP mm/s, mm/s2
+  // One move of the planar arm. at(t) -> {q, t}
+  function move(type, A, B) {
+    if (type === "j") {
+      var q0 = ik(A, 1), q1 = ik(B, 1), d = [q1[0] - q0[0], q1[1] - q0[1]], P = prof(Math.max(Math.abs(d[0]), Math.abs(d[1]), 1e-6), JV, JA), mx = Math.max(Math.abs(d[0]), Math.abs(d[1]), 1e-6);
+      return { T: P.T, at: function (t) { var f = P.at(t)[0] / mx, q = [q0[0] + d[0] * f, q0[1] + d[1] * f]; return { q: q, t: fk(q).t }; } };
+    }
+    var arc = type === "c" ? arc3(A, helperOf(A, B), B) : null, L = arc ? arc.len : dist(A, B), Q = prof(L, TV, TA);
+    return { T: Q.T, at: function (t) { var f = Q.at(t)[0] / L, p = arc ? arc.at(f) : plus(A, plus(B, A, -1), f); return { q: ik(p, 1), t: p }; } };
+  }
+  function samples(M, n) { var o = [], i; for (i = 0; i <= n; i++) o.push(M.at(M.T * i / n)); return o; }
+  function hitAt(M, O, R) { for (var i = 0; i <= 400; i++) if (dist(M.at(M.T * i / 400).t, O) <= R) return i / 400; return null; }
+
+  // Joint speeds needed for a TCP velocity (inverse of the Jacobian), deg/s; null in a singular pose
+  function qdot(q, v) {
+    var a = q[0], b = q[0] + q[1], D = LK * LK * sn(q[1]);
+    if (Math.abs(sn(q[1])) < 1e-7) return null;
+    var w1 = (LK * cs(b) * v[0] + LK * sn(b) * v[1]) / D, w2 = (-(LK * cs(a) + LK * cs(b)) * v[0] - (LK * sn(a) + LK * sn(b)) * v[1]) / D;
+    return [w1 / D2R, w2 / D2R];
+  }
+  // Singularity figure. kind "out": towards the stretched pose, "in": past the axis of R1; dl: distance from the singular pose, mm
+  var SV = 400;
+  function singPath(kind, dl) {
+    var A = kind === "out" ? [200, 200] : [-400, dl], B = kind === "out" ? [Math.sqrt((2 * LK - dl) * (2 * LK - dl) - 200 * 200), 200] : [400, dl];
+    return { A: A, B: B, T: (B[0] - A[0]) / SV };
+  }
+  function singAt(kind, dl, type, f) { // f: 0..1 -> {q, w (joint speeds)}
+    var S = singPath(kind, dl), side = -1;
+    if (type === "l") { var p = plus(S.A, plus(S.B, S.A, -1), f), q = ik(p, side); return { q: q, w: qdot(q, [SV, 0]) }; }
+    var q0 = ik(S.A, side), q1 = ik(S.B, side), d = [q1[0] - q0[0], q1[1] - q0[1]], T = S.T, ta = T / 4, pk = 1 / (T - ta), t = f * T; // same time, trapezoid with T/4 ramps
+    var k = t < ta ? pk * t * t / (2 * ta) : t <= T - ta ? pk * (t - ta / 2) : 1 - pk * (T - t) * (T - t) / (2 * ta), sp = t < ta ? pk * t / ta : t <= T - ta ? pk : pk * (T - t) / ta;
+    return { q: [q0[0] + d[0] * k, q0[1] + d[1] * k], w: [d[0] * sp, d[1] * sp] };
+  }
+
+  // Corner P1 -> P2 -> P3, both legs LEG long, right angle. r: distance from P2 where the path leaves the line (0: exact stop); quarter circle in between.
+  var LEG = 300, CA = 600;
+  function corner(r, v) {
+    var vc = r > 0 ? Math.min(v, Math.sqrt(CA * r)) : 0, s = LEG - r, up = v * v / (2 * CA), dn = (v * v - vc * vc) / (2 * CA), pk = v;
+    if (up + dn > s) { pk = Math.sqrt((2 * CA * s + vc * vc) / 2); up = pk * pk / (2 * CA); dn = (pk * pk - vc * vc) / (2 * CA); }
+    var t1 = pk / CA, t2 = (s - up - dn) / pk, t3 = (pk - vc) / CA, al = r * Math.PI / 2, t4 = r > 0 ? al / vc : 0, H = t1 + t2 + t3, T = 2 * H + t4;
+    function half(t) { // from the start: distance, speed
+      if (t < t1) return [CA * t * t / 2, CA * t];
+      if (t < t1 + t2) return [up + pk * (t - t1), pk];
+      var z = Math.min(t - t1 - t2, t3); return [up + pk * t2 + pk * z - CA * z * z / 2, pk - CA * z];
+    }
+    return { T: T, vc: vc, gap: r * (Math.SQRT2 - 1), len: 2 * s + al, at: function (t) { // -> {p: [x, y] with P1 = (0,0), P2 = (LEG,0), P3 = (LEG,LEG), v}
+      t = clip(t, 0, T); var z;
+      if (t <= H) { z = half(t); return { p: [z[0], 0], v: z[1] }; }
+      if (t >= T - H) { z = half(T - t); return { p: [LEG, LEG - z[0]], v: z[1] }; }
+      var w = (t - H) * vc / r / D2R; return { p: [LEG - r + r * sn(w), r - r * cs(w)], v: vc };
+    } };
+  }
+
+  // Chart frame. o: x, y, w, h (screen), tx: time end, y0, y1: value range, yt: [[value, label]], xt: [[time, label]], xl, yl: axis names
+  function plot(o) {
+    function X(t) { return o.x + t / o.tx * o.w; }
+    function Y(v) { return o.y + o.h - (clip(v, o.y0, o.y1) - o.y0) / (o.y1 - o.y0) * o.h; }
+    var s = "";
+    (o.yt || []).forEach(function (k) { s += FL(o.x + "," + f1(Y(k[0])) + " " + (o.x + o.w) + "," + f1(Y(k[0])), "var(--border)", 1) + FT(o.x - 5, f1(Y(k[0]) + 4.5), k[1], MUT, "end"); });
+    (o.xt || []).forEach(function (k) { s += FL(f1(X(k[0])) + "," + (o.y + o.h) + " " + f1(X(k[0])) + "," + (o.y + o.h + 4), TX, 1.5) + FT(f1(X(k[0])), o.y + o.h + 19, k[1], MUT); });
+    s += FL(o.x + "," + (o.y - 4) + " " + o.x + "," + (o.y + o.h) + " " + (o.x + o.w + 4) + "," + (o.y + o.h), TX, 1.5);
+    if (o.yl) s += FT(o.x - 5, o.y - 10, o.yl, BOLD, "start");
+    if (o.xl) s += FT(o.x + o.w, o.y + o.h + 34, o.xl, BOLD, "end");
+    return { X: X, Y: Y, svg: s, line: function (pts, c, w, ex) { return FL(pts.map(function (p) { return f1(X(p[0])) + "," + f1(Y(p[1])); }).join(" "), c, w || 2.5, ex); } };
+  }
+  function ticks(T) { // whole, readable time marks
+    var st = [0.1, 0.2, 0.5, 1, 2, 5].filter(function (k) { return T / k <= 5.01; })[0] || 10, o = [], t;
+    for (t = 0; t <= T + 1e-9; t += st) o.push([t, num(t, st < 1 ? 1 : 0)]);
+    return o;
+  }
+  function sec(v) { return num(v, 2) + " s"; }
+  function dps(v) { return num(v, 0) + " °/s"; }
+
+  // ---------------------------------------------------------------- static figures
+  var JC = C1, LC = C2, CC = C3;                                  // colours of the three motion types everywhere in this topic
+  function armV(P, q, faded) { // two-link arm from above
+    var k = fk(q), b = P([0, 0]), e = P(k.e), t = P(k.t);
+    return (faded ? '<g style="opacity:.45">' : "<g>") + FR(f1(b[0] - 18), f1(b[1] - 18), 36, 36, BR, "var(--soft)", 5) + TUBE(b, e) + TUBE(e, t) + SYM("R1", b) + SYM("R2", e) + TCPM(t) + "</g>";
+  }
+  function path(P, M, n) { return samples(M, n || 60).map(function (z) { return xy(P(z.t)); }).join(" "); }
+  function dotP(p, c, r) { return FC(f1(p[0]), f1(p[1]), r || 5, c || TX, c || TX); }
+  var PA = [-550, 260], PB = [450, 450];
+
+  var FIG_DOTS = fig(120, "Két megadott pont, köztük a vezérlő által kiszámolt sok köztes hely",
+    (function () {
+      var s = "", i, x, y; for (i = 1; i < 17; i++) { x = 40 + i * 260 / 17; y = 78 - 44 * i / 17; s += FC(f1(x), f1(y), 2.6, C2, C2); }
+      return s + dotP([40, 78], TX, 7) + dotP([300, 34], TX, 7) + FT(40, 102, "A pont", BOLD) + FT(300, 18, "B pont", BOLD) + FT(214, 86, "kiszámolt köztes helyek", fc(C2));
+    })(),
+    "Példa egyenes útra. Te két pontot adsz meg, a köztes helyeket a vezérlő számolja, a valóságban sokkal sűrűbben.");
+
+  function waysFig(cap, exam) {
+    return fig(268, "Felülnézet: két forgó csuklós kar, az A és a B pont között három különböző út: a csuklómozgás görbe vonala, az egyenes és a körív", (function () {
+      var P = function (p) { return [166 + p[0] * 0.23, 218 - p[1] * 0.23]; }, a = P(PA), b = P(PB), S = P(helperOf(PA, PB));
+      return armV(P, ik(PA, 1), true) + FL(path(P, move("j", PA, PB)), JC, 3) + FL(path(P, move("l", PA, PB)), LC, 3, "stroke-dasharray:9 5;") + FL(path(P, move("c", PA, PB)), CC, 3, "stroke-dasharray:2 5;stroke-linecap:round;") +
+        dotP(a, TX, 6) + dotP(b, TX, 6) + FT(f1(a[0] - 11), f1(a[1] - 9), "A", BOLD + "font-size:16px;") + FT(f1(b[0] + 13), f1(b[1] - 6), "B", BOLD + "font-size:16px;") +
+        (exam ? dotP(S, CC, 4.5) + FT(f1(S[0] - 6), f1(S[1] - 8), "S", fc(CC) + HALO) : "") +
+        FT(150, 54, "csuklómozgás", fc(JC)) + FT(206, 98, "kör", fc(CC) + HALO) + FT(214, 152, "lineáris", fc(LC) + HALO);
+    })(), cap);
+  }
+  var FIG_WAYS = waysFig("Felülnézet. Mindhárom út ugyanott kezdődik és ugyanott végződik. A csuklómozgás vonala a kar felépítésétől és állásától függ, itt egy kétcsuklós karra számoltuk ki.");
+  var FIG_WAYS2 = waysFig("Rajzold le: A és B, folytonos görbe a csuklómozgás, szaggatott egyenes a lineáris, pontozott körív a kör, rajta az S segédpont.", true);
+
+  var FIG_ORDER = fig(238, "Egy mozgásutasítás részei: mozgástípus, célpont, sebesség és gyorsulás, megállás vagy átsimítás, szerszám, keret",
+    [["Hogyan?", "lineárisan", LC], ["Hová?", "a P2 pontba", TX], ["Milyen gyorsan?", "100 mm/s, 500 mm/s²", TX], ["Megálljon?", "igen, pontosan a pontban", TX], ["Mivel?", "szerszám: megfogó", C4], ["Honnan mérve?", "keret: asztal", C1]].map(function (t, i) {
+      var y = 4 + i * 39; return FR(4, y, 122, 33, BR, "var(--soft)", 6) + FT(12, y + 21, t[0], BOLD, "start") + FR(130, y, 206, 33, BR, "var(--surface)", 6) + FT(140, y + 21, nb(t[1]), t[2] === TX ? "" : fc(t[2]), "start");
+    }).join(""),
+    "Egy mozgásutasítás hat kérdésre válaszol. A számok példaértékek.");
+
+  var FIG_ARC3 = fig(196, "Balra: körív a kezdőpontból a segédponton át a végpontba. Jobbra: teljes kör két ívből, mindkettőnek saját segédpontja van",
+    (function () {
+      function p(c, r, a) { return [c[0] + r * cs(a), c[1] - r * sn(a)]; }
+      function arcs(c, r, a, b) { var o = [], i; for (i = 0; i <= 30; i++) o.push(xy(p(c, r, a + (b - a) * i / 30))); return o.join(" "); }
+      var c = [88, 118], r = 62, K = p(c, r, 200), S = p(c, r, 110), V = p(c, r, 10), d = [262, 112], R = 46, h1 = p(c, r, 58), h0 = p(c, r, 62), g1 = p(d, R, 48), g0 = p(d, R, 52), g3 = p(d, R, 228), g2 = p(d, R, 232);
+      function head(a, b, col) { return FA(+f1(a[0]), +f1(a[1]), +f1(b[0]), +f1(b[1]), col); }
+      return FL("174,8 174,188", "var(--border)", 1.5) + FT(88, 16, "egy körív", BOLD) + FT(260, 16, "teljes kör: két ív", BOLD) +
+        FL(arcs(c, r, 10, -160), BR, 1.5, "stroke-dasharray:3 5;") + FL(arcs(c, r, 200, 10), CC, 3.5) + head(h0, h1, CC) + dotP(K, TX) + dotP(V, TX) + dotP(S, CC) +
+        FT(f1(K[0] + 9), f1(K[1] + 5), "kezdőpont", HALO, "start") + FT(86, 88, "segédpont", fc(CC) + HALO) + FT(f1(V[0] - 9), f1(V[1] - 2), "végpont", HALO, "end") +
+        FL(arcs(d, R, 180, 0), CC, 3.5) + FL(arcs(d, R, 0, -180), C2, 3.5) + head(g0, g1, CC) + head(g2, g3, C2) + dotP(p(d, R, 90), CC) + dotP(p(d, R, -90), C2) + dotP(p(d, R, 180), TX) + dotP(p(d, R, 0), TX) +
+        FT(262, 58, "1. ív", fc(CC)) + FT(262, 180, "2. ív", fc(C2)) + FT(262, 88, "S1", fc(CC)) + FT(262, 146, "S2", fc(C2)) + FT(206, 117, "K", BOLD, "end") + FT(318, 117, "F", BOLD, "start");
+    })(),
+    "Balra: három pontból egyetlen kör adódik. Jobbra: az első ív K-ból S1-en át F-be, a második F-ből S2-n át vissza K-ba.");
+
+  var FIG_ZONE = fig(150, "Balra pontos megállás: az út eléri a P2 pontot. Jobbra átsimítás: az út a P2 környezetében lekerekítve halad el mellette",
+    FL("170,8 170,142", "var(--border)", 1.5) + FT(85, 16, "pontos megállás", BOLD) + FT(255, 16, "átsimítás", BOLD) +
+    FL("20,56 110,56 110,130", LC, 3.5) + dotP([110, 56], TX, 6) + FT(122, 50, "P2", BOLD, "start") + FT(100, 80, "itt megáll", "", "end") +
+    FC(280, 56, 30, BR, "none") + FL("190,56 250,56", LC, 3.5) + '<path d="M250 56 A30 30 0 0 1 280 86" style="fill:none;stroke:var(--sig2);stroke-width:3.5"/>' + FL("280,86 280,130", LC, 3.5) + dotP([280, 56], TX, 6) + FT(315, 60, "P2", BOLD, "start") + FT(228, 108, "nem áll meg", "", "middle"),
+    "A szürke kör a P2 megadott környezete, a zóna. Átsimításkor az út a zónában letér az egyenesről, és a P2-t nem érinti.");
+
+  function trapFig(x, y, w, hh, s, v, a, col) { // small profile, screen box
+    var p = prof(s, v, a); return FL([[0, 0], [p.ta, p.p], [p.ta + p.tc, p.p], [p.T, 0]].map(function (k) { return f1(x + k[0] / 2.5 * w) + "," + f1(y - k[1] / 250 * hh); }).join(" "), col, 3.5);
+  }
+  var FIG_PROF = fig(206, "Balra trapéz alakú sebességprofil 0,5; 1,5 és 0,5 másodperces szakaszokkal, jobbra háromszög alakú profil rövid úton",
+    FT(262, 14, "rövid út: háromszög", BOLD) + '<g transform="translate(0 18)">' + FT(30, 24, "sebesség", BOLD, "start") + FT(250, 24, "sebesség", BOLD, "start") + FT(336, 180, "idő", BOLD, "end") +
+    FL("30,34 30,130 224,130", TX, 1.5) + dashed([30, 52], [222, 52], BR) + trapFig(30, 130, 180, 78, 500, 250, 500, LC) +
+    dashed([66, 52], [66, 130], BR) + dashed([174, 52], [174, 130], BR) + FT(120, 46, "250 mm/s", fc(LC)) + FT(48, 146, "0,5 s") + FT(120, 146, "1,5 s") + FT(192, 146, "0,5 s") + FT(44, 164, "gyorsít", MUT) + FT(120, 164, "állandó", MUT) + FT(192, 164, "lassít", MUT) + FT(224, 180, "idő", BOLD, "end") +
+    FL("250,34 250,130 334,130", TX, 1.5) + dashed([250, 52], [332, 52], BR) + trapFig(250, 130, 180, 78, 80, 250, 500, LC) + FT(279, 146, "0,8 s") + FT(279, 164, "80 mm", MUT) + "</g>",
+    "Balra 500 mm út: összesen 2,5 s. Jobbra 80 mm út ugyanazzal a gyorsulással: az előírt 250 mm/s-ot (szaggatott) el sem éri.");
+
+  var FIG_ELBOW = fig(216, "Ugyanaz a TCP-helyzet két karállással: könyök fent és könyök lent",
+    (function () {
+      var B = [56, 116], T = [262, 100], L = 118, d = dist(B, T), hh = Math.sqrt(L * L - d * d / 4), m = [(B[0] + T[0]) / 2, (B[1] + T[1]) / 2], n = [(T[1] - B[1]) / d, -(T[0] - B[0]) / d], u = plus(m, n, hh), l = plus(m, n, -hh);
+      return GROUND(14, 98, 196) + FL("56,196 56,120", TX, 8) + '<g style="opacity:.6">' + TUBE(B, l) + TUBE(l, T) + SYM("R3", l) + "</g>" + TUBE(B, u) + TUBE(u, T) + SYM("R2", B) + SYM("R3", u) + TCPM(T) +
+        FT(f1(u[0]), f1(u[1] - 20), "könyök fent", BOLD) + FT(f1(l[0]), f1(l[1] + 28), "könyök lent", BOLD) + FT(274, 105, "TCP", fc(C4), "start") + FT(196, 208, "", "");
+    })(),
+    "Oldalnézet, két csukló. A csuklószögekből egyetlen TCP-helyzet adódik. Ebből a TCP-helyzetből visszafelé két megoldás van.");
+
+  var FIG_SING = fig(424, "Hattengelyes kar három szinguláris helyzete: a 4. és a 6. tengely egy egyenesben, kinyújtott kar, a kézcsukló középpontja az 1. tengely fölött",
+    (function () {
+      function ax(a, b) { return FL(xy(a) + " " + xy(b), C1, 2.5, "stroke-dasharray:8 4;"); }
+      function head(y, a, b) { return FT(8, y + 18, a, BOLD, "start") + FT(8, y + 35, b, "", "start"); }
+      var a = 76, s = head(0, "1. Kézcsukló", "a 4. és a 6. tengely egy egyenesben");
+      s += TUBE([40, a + 6], [296, a + 6]) + ax([10, a + 6], [332, a + 6]) + SYM("R4", [84, a + 6]) + SYM("R5", [180, a + 6]) + SYM("R6", [252, a + 6]) + TCPM([300, a + 6]) + FT(84, a + 38, "4. tengely", fc(C1)) + FT(180, a + 38, "5. tengely", MUT) + FT(262, a + 38, "6. tengely", fc(C1));
+      s += FL("4,128 336,128", "var(--border)", 1.5) + head(130, "2. Könyök", "a kar teljesen kinyúlik") + GROUND(20, 100, 268) + FL("60,268 60,240", TX, 8) + dashed([60, 236], [322, 154], BR) + TUBE([60, 236], [166, 203]) + TUBE([166, 203], [272, 170]) + SYM("R2", [60, 236]) + SYM("R3", [166, 203]) + SYM("R5", [272, 170]) + FT(332, 204, "kézcsukló közepe", "", "end") + FT(332, 240, "R2, R3 és R5 egy vonalban", fc(BR), "end");
+      s += FL("4,282 336,282", "var(--border)", 1.5) + FT(332, 302, "3. Váll", BOLD, "end") + FT(332, 319, "a kézcsukló közepe", "", "end") + FT(332, 336, "az 1. tengely fölött", "", "end") + GROUND(50, 130, 412) + FL("90,412 90,372 116,372", TX, 8) + TUBE([116, 372], [150, 330]) + TUBE([150, 330], [90, 308]) + ax([90, 288], [90, 410]) + SYM("R1", [90, 394]) + SYM("R2", [116, 372]) + SYM("R3", [150, 330]) + SYM("R5", [90, 308]) + FT(76, 350, "1. tengely", fc(C1), "end");
+      return s;
+    })(),
+    "A kék szaggatott vonal forgástengely; amelyik körön nem megy át ilyen, annak a tengelye merőleges a rajzra (az 1. és a 3. képen az R5-é is).");
+
+  var FIG_GLUE = fig(218, "Lekerekített sarkú keret ragasztása: az út egyenes és negyedkör szakaszokból áll, a kezdőpont az alsó oldal közepén van",
+    (function () {
+      var x0 = 56, x1 = 281, y0 = 24, y1 = 174, r = 30, G = Math.SQRT1_2, s = "";
+      function q(cx, cy, sx, sy) { return dotP([cx + sx * r * G, cy + sy * r * G], CC, 4); }
+      s += '<rect x="' + (x0 - 14) + '" y="' + (y0 - 14) + '" width="' + (x1 - x0 + 28) + '" height="' + (y1 - y0 + 28) + '" rx="42" style="fill:var(--soft);stroke:var(--muted);stroke-width:1.5"/><rect x="' + (x0 + 18) + '" y="' + (y0 + 18) + '" width="' + (x1 - x0 - 36) + '" height="' + (y1 - y0 - 36) + '" rx="14" style="fill:var(--bg);stroke:var(--muted);stroke-width:1.5"/>';
+      s += [[x0 + r, y1, x1 - r, y1], [x1, y1 - r, x1, y0 + r], [x1 - r, y0, x0 + r, y0], [x0, y0 + r, x0, y1 - r]].map(function (l) { return FL(l[0] + "," + l[1] + " " + l[2] + "," + l[3], LC, 3.5); }).join("");
+      s += '<path d="M' + (x1 - r) + " " + y1 + " A30 30 0 0 0 " + x1 + " " + (y1 - r) + " M" + x1 + " " + (y0 + r) + " A30 30 0 0 0 " + (x1 - r) + " " + y0 + " M" + (x0 + r) + " " + y0 + " A30 30 0 0 0 " + x0 + " " + (y0 + r) + " M" + x0 + " " + (y1 - r) + " A30 30 0 0 0 " + (x0 + r) + " " + y1 + '" style="fill:none;stroke:' + CC + ';stroke-width:3.5"/>';
+      s += q(x1 - r, y1 - r, 1, 1) + q(x1 - r, y0 + r, 1, -1) + q(x0 + r, y0 + r, -1, -1) + q(x0 + r, y1 - r, -1, 1) + FA(200, y1, 226, y1, LC) + dotP([168, y1], TX, 6) + FT(168, 150, "kezdő- és végpont", BOLD) + FT(168, 66, "lineáris: egyenes oldalak", fc(LC)) + FT(168, 88, "kör: négy sarok", fc(CC)) + FT(168, 110, "lila pont: segédpont", fc(CC));
+      return s + FT(168, 210, "csík 300 × 200 mm, sarok sugara 40 mm");
+    })(),
+    "Felülnézet. Öt egyenes és négy körív követi egymást, mert a kezdőpont kettévágja az alsó oldalt.");
+
+  // ---------------------------------------------------------------- interactive figures
+  var MT = { j: "Csukló", l: "Lineáris", c: "Kör" }, MC = { j: JC, l: LC, c: CC };
+  function cont(o) { return { end: function () { return 1; }, ms: o.ms, cont: true, draw: o.draw, next: function (x) { return Math.floor(x * 10 + 1 + 1e-6) / 10; }, prev: function (x) { return Math.ceil(x * 10 - 1 - 1e-6) / 10; } }; }
+
+  // --- 1. same two points, three paths. full: sliders, obstacle, joint angles
+  function pathsWidget(full) {
+    return function (el, ctx) {
+      var SETS = { sza: { A: PA, B: PB, o: null }, kul: { A: [-550, 250], B: [450, 450], o: [0, 615] }, bel: { A: [-550, 250], B: [450, 450], o: [-100, 335] } };
+      var r = root(el), type = "j", A, B, O, OR = 50, M, svg = svgBox(262, "Felülnézet: kétcsuklós kar az A pontból a B pontba megy a választott mozgástípussal"), g2 = full ? svgBox(168, "A két csukló szöge az idő függvényében") : null, box = live();
+      var pt = picker(ctx, "Mozgástípus", [["j", "Csukló"], ["l", "Lineáris"], ["c", "Kör"]], "t19-three", function (k) { type = k; plan(); if (!full) p.run(); });
+      var p = player(ctx, cont({ ms: function () { return M.T * 1500; }, draw: function () { draw(); } }));
+      r.appendChild(h("p", { class: "t19-lab", text: "Mozgástípus" })); r.appendChild(pt.el); r.appendChild(svg); if (g2) r.appendChild(g2); r.appendChild(p.el); r.appendChild(box);
+      var sl = {}, ps;
+      if (full) {
+        ps = picker(ctx, "Akadály", [["sza", "Nincs akadály"], ["kul", "Akadály kívül"], ["bel", "Akadály belül"]], "t19-three", load);
+        r.appendChild(h("p", { class: "t19-lab", text: "Akadály (a gomb a pontokat is visszaállítja)" })); r.appendChild(ps.el);
+        [["ax", "A pont, X", -600, -150, function (v) { A = [v, A[1]]; }], ["ay", "A pont, Y", 200, 500, function (v) { A = [A[0], v]; }], ["bx", "B pont, X", 150, 600, function (v) { B = [v, B[1]]; }], ["by", "B pont, Y", 200, 500, function (v) { B = [B[0], v]; }]].forEach(function (d) {
+          sl[d[0]] = slider(ctx, d[1], d[2], d[3], 10, 200, mm, function (v) { d[4](v); plan(); }); r.appendChild(sl[d[0]].el);
+        });
+      }
+      r.appendChild(h("p", { class: "t19-note", text: full ? "Felülnézet, két forgó csuklós kar; a kar az akadály fölött jár, csak a lelógó szerszám ütközhet. A szerszámot egyetlen pontnak vesszük, a valóságban a szélessége is számít. Példahatárok: csuklónként 180 °/s, a TCP 400 mm/s. A lejátszás másfélszer lassabb a valóságnál." : "Felülnézet, két forgó csuklós kar. A halvány vonalak a másik két út. A lejátszás másfélszer lassabb a valóságnál." }));
+      function load(k) { var S = SETS[k]; A = S.A.slice(); B = S.B.slice(); O = S.o; if (full) { ps.set(k); sl.ax.set(A[0]); sl.ay.set(A[1]); sl.bx.set(B[0]); sl.by.set(B[1]); } plan(); }
+      function plan() { p.stop(); M = move(type, A, B); p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
+      function draw() {
+        var P = function (q) { return [170 + q[0] * 0.22, 204 - q[1] * 0.22]; }, L = new Labels(340, 262), z = M.at(M.T * p.pos), a = P(A), b = P(B), k = fk(z.q), n = Math.max(1, Math.round(p.pos * 60)), done = [], i, hit = O ? hitAt(M, O, OR) : null, s = "";
+        [P([0, 0]), P(k.e), P(z.t)].forEach(function (q, j) { L.block(q[0], q[1], j === 2 ? 8 : 15, 1); }); L.block(a[0], a[1], 6, 1); L.block(b[0], b[1], 6, 1);
+        for (i = 0; i <= n; i++) done.push(xy(P(M.at(M.T * p.pos * i / n).t)));
+        if (O) { var o = P(O); s += FC(f1(o[0]), f1(o[1]), OR * 0.22, BA, "var(--soft)"); L.block(o[0], o[1], 12, 1); }
+        ["j", "l", "c"].forEach(function (t) { if (t !== type) s += '<g style="opacity:.55">' + FL(path(P, move(t, A, B), 40), MC[t], 1.8, "stroke-dasharray:3 5;") + "</g>"; });
+        s += FL(path(P, M), MC[type], 2, "stroke-dasharray:7 4;") + armV(P, z.q) + (p.pos > 0 ? FL(done.join(" "), MC[type], 4) : "") + dotP(a, TX, 5) + dotP(b, TX, 5) + TCPM(P(z.t));
+        if (type === "c") { var S = P(helperOf(A, B)); s += dotP(S, CC, 4); L.block(S[0], S[1], 5, 1); L.put(S[0], S[1], "segédpont", fc(CC)); }
+        L.put(a[0], a[1], "A", BOLD + "font-size:15px;"); L.put(b[0], b[1], "B", BOLD + "font-size:15px;"); if (O) L.put(P(O)[0], P(O)[1], "akadály", fc(BA), 12);
+        svg.innerHTML = s + L.svg();
+        if (g2) {
+          var Z = samples(M, 60), T = M.T, c = plot({ x: 46, y: 24, w: 270, h: 104, tx: T, y0: -180, y1: 240, yt: [[-180, "−180"], [0, "0"], [180, "180"]], xt: ticks(T), xl: "idő (s)", yl: "csuklószög (fok)" });
+          g2.innerHTML = c.svg + c.line(Z.map(function (q, j) { return [T * j / 60, q.q[0]]; }), C4) + c.line(Z.map(function (q, j) { return [T * j / 60, q.q[1]]; }), BR) + FL(f1(c.X(T * p.pos)) + ",20 " + f1(c.X(T * p.pos)) + ",128", TX, 1.2, DASH) +
+            dotP([c.X(T * p.pos), c.Y(z.q[0])], C4, 4) + dotP([c.X(T * p.pos), c.Y(z.q[1])], BR, 4) + FT(262, 14, "R1", fc(C4)) + FT(300, 14, "R2", fc(BR));
+        }
+        var tx = { j: "Csuklómozgás: a két csukló egyszerre indul és egyszerre ér célba. A TCP útja ebből adódik, itt nem egyenes.", l: "Lineáris mozgás: a TCP az A és a B közti egyenesen halad. A csuklók ehhez igazodnak.", c: "Körmozgás: a TCP az A ponton, a segédponton és a B ponton átmenő köríven halad." }[type];
+        var l = [[tx]];
+        if (full) {
+          l.push(["Idő a példahatárokkal: " + ["j", "l", "c"].map(function (t) { return { j: "csukló ", l: "lineáris ", c: "kör " }[t] + sec(move(t, A, B).T); }).join(", ") + "."]);
+          if (O) l.push(hit === null ? ["Ez az út elkerüli az akadályt.", "t19-ok"] : [p.pos >= hit ? "Ütközés! A szerszám belement az akadályba. (Az ábra csak jelzi, a rajzolt kar továbbmegy.)" : "Ez az út belemegy az akadályba.", "t19-no"]);
+        }
+        say(box, l); p.ui();
+      }
+      pt.set(type); load("sza");
+      return function () { p.stop(); };
+    };
+  }
+
+  // --- 2. synchronised and unsynchronised joint move
+  function syncWidget(el, ctx) {
+    var V = [120, 120, 240], D = [90, 45, 60], NM = ["R1", "R2", "R3"], CO = [C1, C2, C4], mode = "s", r = root(el), svg = svgBox(214, "Három csukló elfordulása az idő függvényében"), box = live();
+    var p = player(ctx, cont({ ms: function () { return Tm() * 1500; }, draw: function () { draw(); } }));
+    var pk = picker(ctx, "Összehangolás", [["s", "Szinkron"], ["n", "Külön-külön"]], "t19-four2", function (k) { mode = k; reset(); });
+    function t0(i) { return D[i] / V[i]; }
+    function Tm() { return Math.max(t0(0), t0(1), t0(2)); }
+    function reset() { p.stop(); p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
+    r.appendChild(pk.el); r.appendChild(svg); r.appendChild(p.el); r.appendChild(box);
+    NM.forEach(function (n, i) { r.appendChild(slider(ctx, n + " elfordulása", 10, 150, 5, D[i], deg, function (v) { D[i] = v; reset(); }).el); });
+    r.appendChild(h("p", { class: "t19-note", text: "Példahatárok: R1 és R2 legfeljebb 120 °/s, R3 legfeljebb 240 °/s. A gyorsítást és a lassítást itt elhagytuk, ezért egyenesek a vonalak. A lejátszás másfélszer lassabb a valóságnál." }));
+    function draw() {
+      var T = Tm(), c = plot({ x: 40, y: 26, w: 250, h: 140, tx: T, y0: 0, y1: 160, yt: [[0, "0"], [50, "50"], [100, "100"], [150, "150"]], xt: ticks(T), xl: "idő (s)", yl: "elfordulás (fok)" }), s = c.svg, now = T * p.pos, ys = [], slow = [0, 1, 2].filter(function (i) { return Math.abs(t0(i) - T) < 1e-9; });
+      var ord = [0, 1, 2].sort(function (a, b) { return D[b] - D[a]; }), last = -99;
+      [0, 1, 2].forEach(function (i) { var e = mode === "s" ? T : t0(i); s += c.line([[0, 0], [e, D[i]], [T, D[i]]], CO[i], 3); s += dotP([c.X(Math.min(now, T)), c.Y(D[i] * Math.min(1, now / e))], CO[i], 4.5); });
+      ord.forEach(function (i) { ys[i] = Math.max(c.Y(D[i]) + 4.5, last + 15); last = ys[i]; });
+      var over = Math.max(0, last - 168); // keep the lowest label above the axis
+      ord.forEach(function (i) { s += FT(296, f1(ys[i] - over), NM[i], fc(CO[i]), "start"); });
+      s += FL(f1(c.X(now)) + ",24 " + f1(c.X(now)) + ",166", TX, 1.2, DASH);
+      svg.innerHTML = s;
+      var w = slow.map(function (i) { return NM[i]; }).join(" és "), l = [];
+      l.push([(slow.length === 3 ? "Mindhárom csuklónak ugyanannyi idő kell: " : (slow.length > 1 ? "A legtöbb idő ezeknek a csuklóknak kell: " : "A legtöbb idő a következő csuklónak kell: ") + w + ", ") + sec(T) + "."]);
+      if (mode === "s") l.push(["Szinkron: mindhárom egyszerre érkezik. Sebességük: " + NM.map(function (n, i) { return n + " " + dps(D[i] / T); }).join(", ") + ".", "t19-ok"]);
+      else l.push(slow.length === 3 ? ["Most véletlenül egyszerre érnek célba."] : ["Összehangolás nélkül mindegyik a saját határán fut: " + NM.map(function (n, i) { return n + " " + sec(t0(i)); }).join(", ") + ". A mozgás így sem ér véget hamarabb."]);
+      say(box, l); p.ui();
+    }
+    pk.set(mode); reset();
+    return function () { p.stop(); };
+  }
+
+  // --- 3. circular move from three points
+  var WX = 340, WY = 240, CS = 0.49;                              // workspace half sizes (mm) and drawing scale
+  function inWork(C) { // exact: the end points and every axis-direction extreme that lies on the arc
+    var fs = [0, 1].concat([0, 90, 180, 270].map(function (a) { return ((((a - C.a0) * (C.sw > 0 ? 1 : -1)) % 360 + 360) % 360) / Math.abs(C.sw); }).filter(function (f) { return f < 1; }));
+    return fs.every(function (f) { var q = C.at(f); return Math.abs(q[0]) <= WX + 1e-6 && Math.abs(q[1]) <= WY + 1e-6; });
+  }
+  function circleWidget(el, ctx) {
+    var K = [-180, -60], H, E, r = root(el), svg = svgBox(252, "Körmozgás: rögzített kezdőpont, mozgatható segédpont és végpont, a rajtuk átmenő körív"), box = live(), sl = {}, C, bad;
+    var SETS = { fel: [[0, 100], [180, -60]], le: [[0, -200], [180, -60]], nagy: [[60, 160], [-60, -160]], egy: [[20, -60], [200, -60]] };
+    var p = player(ctx, cont({ ms: function () { return C ? Math.max(900, C.len / 300 * 1000) : 1000; }, draw: function () { draw(); } }));
+    var pk = picker(ctx, "Kiinduló helyzet", [["fel", "Fölső ív"], ["le", "Alsó ív"], ["nagy", "Hosszú ív"], ["egy", "Egy egyenesen"]], "t19-four2", load);
+    r.appendChild(pk.el); r.appendChild(svg); r.appendChild(p.el); r.appendChild(box);
+    [["hx", "segédpont, X", 300, function (v) { H = [v, H[1]]; }], ["hy", "segédpont, Y", 200, function (v) { H = [H[0], v]; }], ["ex", "végpont, X", 300, function (v) { E = [v, E[1]]; }], ["ey", "végpont, Y", 200, function (v) { E = [E[0], v]; }]].forEach(function (d) {
+      sl[d[0]] = slider(ctx, d[1], -d[2], d[2], 20, 0, mm, function (v) { d[3](v); pk.set(""); plan(); }); r.appendChild(sl[d[0]].el);
+    });
+    r.appendChild(h("p", { class: "t19-note", text: "Felülnézet. A szaggatott téglalap a robot munkatere ebben a példában (" + 2 * WX + "\u00a0×\u00a0" + 2 * WY + "\u00a0mm). A kezdőpont az, ahol a szerszám éppen áll, ezért nem mozgatható." }));
+    function load(k) { H = SETS[k][0].slice(); E = SETS[k][1].slice(); pk.set(k); sl.hx.set(H[0]); sl.hy.set(H[1]); sl.ex.set(E[0]); sl.ey.set(E[1]); plan(); }
+    function plan() {
+      p.stop(); C = arc3(K, H, E); bad = null;
+      if (dist(K, E) < 1) bad = "A végpont a kezdőpontra esik, így csak két különböző pont van. Végtelen sok kör megy át rajtuk, ezért a teljes kört jellemzően két ívből rakjuk össze.";
+      else if (dist(K, H) < 1 || dist(H, E) < 1) bad = "A segédpont egy másik pontra esik, így csak két különböző pont van. Ez nem határoz meg kört.";
+      else if (!C) { var m = Math.abs((H[0] - K[0]) * (E[1] - K[1]) - (H[1] - K[1]) * (E[0] - K[0])); var R0 = m < 1e-6 ? 0 : dist(K, H) * dist(H, E) * dist(K, E) / (2 * m); bad = (m < 1e-6 ? "A három pont egy egyenesen van: nincs kör, amely mindhármon átmegy." : R0 >= 1000 ? "A három pont szinte egy egyenesen van: a kör óriási lenne (sugara " + mm(R0) + "), és egy apró hiba is egészen más ívet adna." : "A három pont túl közel van egymáshoz, vagy majdnem egy egyenesre esik: egy apró hiba is egészen más ívet adna. Vidd távolabb egymástól a pontokat!") + " A körmozgás így nem indítható."; }
+      else if (!inWork(C)) { bad = "Az ív kilógna a robot munkateréből, ezért ez a mozgás nem hajtható végre. Mozgasd közelebb a pontokat!"; }
+      if (bad) C = null;
+      p.pos = ctx && ctx.reducedMotion && C ? 1 : 0; draw();
+    }
+    function draw() {
+      var S = CS, P = function (q) { return [170 + q[0] * S, 126 - q[1] * S]; }, L = new Labels(340, 252), k = P(K), g = P(H), e = P(E), s = '<rect x="' + f1(170 - WX * S) + '" y="' + f1(126 - WY * S) + '" width="' + f1(2 * WX * S) + '" height="' + f1(2 * WY * S) + '" style="fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 5"/>', i, d = [], f = [], t = C ? P(C.at(p.pos)) : k;
+      if (C) {
+        for (i = 0; i <= 80; i++) { d.push(xy(P(C.at(i / 80)))); f.push(xy(P(C.at(i / 80 * p.pos)))); }
+        if (Math.abs(C.c[0]) + C.R < WX - 4 && Math.abs(C.c[1]) + C.R < WY - 4) { var c = P(C.c); s += FC(f1(c[0]), f1(c[1]), f1(C.R * S), "var(--border)", "none") + FL(f1(c[0] - 4) + "," + f1(c[1]) + " " + f1(c[0] + 4) + "," + f1(c[1]), BR, 1.5) + FL(f1(c[0]) + "," + f1(c[1] - 4) + " " + f1(c[0]) + "," + f1(c[1] + 4), BR, 1.5); L.block(c[0], c[1], 5, 1); }
+        s += FL(d.join(" "), CC, 2, "stroke-dasharray:6 4;") + (p.pos > 0 ? FL(f.join(" "), CC, 4.5) : "");
+        for (i = 0; i <= 16; i++) { var z = P(C.at(i / 16)); L.block(z[0], z[1], 6, 0.5); }
+        var m1 = P(C.at(0.72)), m2 = P(C.at(0.74)); s += FA(+f1(m1[0]), +f1(m1[1]), +f1(m2[0]), +f1(m2[1]), CC);
+      }
+      [k, g, e, t].forEach(function (q) { L.block(q[0], q[1], 7, 1); });
+      s += dotP(k, TX, 5.5) + dotP(e, TX, 5.5) + dotP(g, CC, 5.5) + TCPM(t);
+      L.put(k[0], k[1], "kezdőpont", BOLD); L.put(g[0], g[1], "segédpont", fc(CC)); L.put(e[0], e[1], "végpont", BOLD);
+      svg.innerHTML = s + L.svg();
+      say(box, bad ? [[bad, "t19-no"]] : [["A körív sugara " + mm(C.R) + ", hossza " + mm(C.len) + ", középponti szöge " + deg(Math.abs(C.sw)) + "."], ["Az irány az óramutató járásával " + (C.sw > 0 ? "ellentétes" : "megegyező") + ", mert a szerszám a segédponton át megy a végpontba."]]);
+      p.ui(); if (!C) p.el.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    }
+    load("fel");
+    return function () { p.stop(); };
+  }
+
+  // --- 4. which motion type?
+  var TASKS = [
+    { t: "Az alaphelyzetből a munkadarab fölé kell menni, 900 mm-re. Az út mentén bőven van szabad hely.", v: { j: [2, "Jó választás. Szabad térben az út alakja mellékes, és a megadott korlátok mellett ez a leggyorsabb."], l: [1, "Megoldható, de feleslegesen lassabb lehet, és egyenes útra itt nincs szükség."], c: [0, "Nem célszerű. Segédpontot is meg kellene adni, pedig semmi nem kíván körívet."] } },
+    { t: "A fúvóka 100 mm-t ereszkedik a munkadarab felszínéhez. Mellette, 5 mm-re egy szorító áll.", v: { l: [2, "Jó választás. Az egyenes út kiszámítható, a fúvóka nem tér ki a szorító felé."], j: [0, "Nem célszerű. A csuklómozgás útja általában nem egyenes, és kis kitérés is ütközés lehet."], c: [0, "Nem célszerű. A körív oldalra tér ki, éppen a szorító mellett."] } },
+    { t: "Ragasztócsíkot kell húzni egy egyenes él mentén, végig azonos sebességgel.", v: { l: [2, "Jó választás. Egyenes pálya és előírt TCP-sebesség kell, a lineáris mozgás mindkettőt adja."], j: [0, "Nem célszerű. Nem követi biztosan az élt, és a TCP sebessége sincs előírva."], c: [0, "Nem célszerű. Az egyenes élt a körív nem követi."] } },
+    { t: "A ragasztócsík egy 40 mm sugarú, lekerekített sarokhoz ér.", v: { c: [2, "Jó választás. Egy segédponttal a sarok közepén pontosan leírható az ív."], l: [1, "Megoldható sok rövid egyenessel, de sok pont kell hozzá, és a sarok szögletes marad."], j: [0, "Nem célszerű. A TCP útja nincs előírva, a csík letérne a sarokról."] } },
+    { t: "Egy kerek fedél pereme mentén, teljes körben kell tömítőanyagot felhordani.", v: { c: [2, "Jó választás. A teljes kört jellemzően két ívből rakjuk össze."], l: [1, "Megoldható sok rövid egyenessel, de sok pont kell hozzá, és csak közelíti a kört."], j: [0, "Nem célszerű. A csuklómozgás nem írja elő a TCP útját."] } },
+    { t: "Egy csapot kell betolni egy szűk furatba.", v: { l: [2, "Jó választás. A csap a furat tengelye mentén, egyenesen halad, nem feszül be."], j: [0, "Nem célszerű. Ha a TCP letér a furat tengelyéről, a csap megszorul."], c: [0, "Nem célszerű. A furat egyenes, a csap útja sem lehet íves."] } },
+    { t: "Két pont között egy oszlop áll a csuklómozgás útjában. Az egyenes út szabad.", v: { l: [2, "Jó választás. Az egyenes útról tudjuk, hogy szabad, és nem kell hozzá újabb pont."], j: [2, "Jó választás, ha egy köztes pontot is felveszünk, amely elviszi a kart az oszlop mellett. Ott átsimítással nem kell megállni."], c: [1, "Megoldható, ha az ív az oszlop mellett halad el, de ellenőrizni kell az egész ívet."] } },
+    { t: "Karbantartás után a kar tetszőleges helyzetben áll. Vissza kell vinni az alaphelyzetbe, a környék szabad.", v: { j: [2, "Jó választás. A csuklók a saját célszögükre fordulnak, közben szingularitás sem akasztja meg."], l: [1, "Megoldható lehet, de útközben szingularitáson vagy csuklóhatáron megakadhat."], c: [0, "Nem célszerű. Ívre nincs szükség, és az út közben szintén megakadhat."] } }
+  ];
+  function chooserWidget(el, ctx) {
+    var i = 0, ans = {}, r = root(el), lab = h("p", { class: "t19-lab" }), q = h("p"), box = live();
+    var pk = picker(ctx, "Mozgástípus", [["j", "Csukló"], ["l", "Lineáris"], ["c", "Kör"]], "t19-three", function (k) { ans[i] = k; draw(); });
+    var bp = btn("← Előző", function () { touch(ctx); i--; draw(); }), bn = btn("Következő →", function () { touch(ctx); i++; draw(); });
+    [lab, q, pk.el, box, h("div", { class: "t19-four2" }, [bp, bn])].forEach(function (e) { r.appendChild(e); });
+    function draw() {
+      var T = TASKS[i], a = ans[i], n = Object.keys(ans).length;
+      lab.textContent = i + 1 + ". helyzet a " + TASKS.length + "-ból"; q.textContent = nb(T.t); pk.set(a || ""); bp.disabled = i === 0; bn.disabled = i === TASKS.length - 1;
+      say(box, a ? [[T.v[a][1], ["t19-no", null, "t19-ok"][T.v[a][0]]], [n === TASKS.length ? "Mind a nyolc helyzetre válaszoltál. Jól illő választás: " + Object.keys(ans).filter(function (k) { return TASKS[k].v[ans[k]][0] === 2; }).length + "." : "Nézd meg a másik két típus indoklását is!"]] : [["Válassz mozgástípust! Néhol több jó megoldás is van."]]);
+    }
+    draw();
+  }
+
+  // --- 5. singularity
+  function singWidget(el, ctx) {
+    var kind = "out", type = "l", dl = 30, r = root(el), svg = svgBox(272, "Felülnézet: kétcsuklós kar egyenes út mentén, a szinguláris helyzet közelében"), g = svgBox(196, "A két csukló szükséges sebessége az idő függvényében"), box = live(), CAP = 400;
+    var p = player(ctx, cont({ ms: function () { return singPath(kind, dl).T * 2000; }, draw: function () { draw(); } }));
+    var pk = picker(ctx, "Hol van a szinguláris helyzet?", [["out", "Kinyújtás felé"], ["in", "A talp mellett"]], "t19-four2", function (k) { kind = k; reset(); });
+    var pt = picker(ctx, "Mozgástípus", [["l", "Lineáris"], ["j", "Csukló"]], "t19-four2", function (k) { type = k; reset(); });
+    r.appendChild(h("p", { class: "t19-lab", text: "Melyik szinguláris helyzet felé?" })); r.appendChild(pk.el); r.appendChild(h("p", { class: "t19-lab", text: "Mozgástípus" })); r.appendChild(pt.el); r.appendChild(svg); r.appendChild(g); r.appendChild(p.el);
+    var sd = slider(ctx, "távolság a szinguláris helyzettől", 0, 150, 5, dl, mm, function (v) { dl = v; reset(); }); r.appendChild(sd.el); r.appendChild(box);
+    r.appendChild(h("p", { class: "t19-note", text: "Modell: két egyforma, 400 mm-es tagból álló síkbeli kar felülnézetben. Szinguláris helyzete a teljesen kinyújtott helyzet, és az is, amikor a TCP az R1 tengelyére kerül (összecsukott kar). A lineáris mozgásnál a TCP végig 400 mm/s-mal halad, a gyorsítást elhagytuk. A csuklómozgás ugyanannyi idő alatt ér ugyanabba a pontba. A 180 °/s-os csuklósebesség-határ példaérték. A lejátszás fele olyan gyors, mint a valóság." }));
+    function reset() { p.stop(); p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
+    function draw() {
+      var S = kind === "out" ? 0.34 : 0.29, O = kind === "out" ? [54, 162] : [170, 136], P = function (q) { return [O[0] + q[0] * S, O[1] - q[1] * S]; }, W = singPath(kind, dl), L = new Labels(340, 272), z = singAt(kind, dl, type, p.pos), s = "", i, k = fk(z.q), a = P(W.A), b = P(W.B), N = 240, w = [[], []], tr = [], mx = [0, 0], inf = dl === 0 && type === "l";
+      [P([0, 0]), P(k.e)].forEach(function (q) { L.block(q[0], q[1], 15, 1); }); L.block(P(k.t)[0], P(k.t)[1], 7, 1);
+      for (i = 0; i <= N; i++) { var q = singAt(kind, dl, type, i / N), v = q.w; tr.push(xy(P(fk(q.q).t))); if (v) [0, 1].forEach(function (j) { mx[j] = Math.max(mx[j], Math.abs(v[j])); w[j].push([W.T * i / N, v[j]]); }); }
+      if (kind === "out") { var o = []; for (i = -36; i <= 36; i++) o.push(xy(P([800 * cs(i), 800 * sn(i)]))); s += FL(o.slice(20).join(" "), BR, 1.5, "stroke-dasharray:3 4;") + FT(300, 262, "a kar határa", MUT, "end"); }
+      s += FL(tr.join(" "), MC[type], 2.5, "stroke-dasharray:7 4;") + armV(P, z.q) + dotP(a, TX, 4.5) + dotP(b, TX, 4.5) + TCPM(P(k.t));
+      L.put(a[0], a[1], "A", BOLD + "font-size:15px;"); L.put(b[0], b[1], "B", BOLD + "font-size:15px;"); svg.innerHTML = s + L.svg();
+      var c = plot({ x: 46, y: 26, w: 276, h: 130, tx: W.T, y0: -CAP, y1: CAP, yt: [[-400, "−400"], [-180, "−180"], [0, "0"], [180, "180"], [400, "400"]], xt: ticks(W.T), xl: "idő (s)", yl: "csuklósebesség (°/s)" }), X = c.X(W.T * p.pos), lim = [180, -180].map(function (v) { return dashed([46, c.Y(v)], [322, c.Y(v)], BA); }).join("");
+      s = c.svg + lim + c.line(w[0], C4, 3) + c.line(w[1], BR, 3) + FL(f1(X) + ",24 " + f1(X) + ",156", TX, 1.2, DASH) + FT(262, 14, "R1", fc(C4)) + FT(300, 14, "R2", fc(BR));
+      if (inf && kind === "in") s += FL(f1(c.X(W.T / 2)) + "," + f1(c.Y(0)) + " " + f1(c.X(W.T / 2)) + "," + f1(c.Y(-CAP)), C4, 3); // the half turn in no time
+      if (z.w) s += dotP([X, c.Y(z.w[0])], C4, 4) + dotP([X, c.Y(z.w[1])], BR, 4);
+      g.innerHTML = s;
+      var top = Math.max(mx[0], mx[1]), wh = mx[0] >= mx[1] ? "R1" : "R2", l = [];
+      if (type === "j") l.push(["Csuklómozgás: a legnagyobb csuklósebesség " + dps(top) + ", a határ alatt marad.", "t19-ok"], ["Mindkét csukló egyszerűen a célszögére fordul. A TCP közben nem az egyenesen halad."]);
+      else if (inf) l.push([kind === "out" ? "Az út vége maga a kinyújtott helyzet: a csuklóknak ott elvileg végtelen gyorsan kellene fordulniuk." : "Az út áthalad az R1 tengelyén: ha a kar megtartja a könyökállását, az R1-nek egyetlen pillanat alatt fél fordulatot kellene tennie.", "t19-no"], ["Ilyen sebesség nincs, a TCP nem tarthatja a 400 mm/s-ot." + (kind === "in" ? " A grafikonon a függőleges vonal jelzi ezt a pillanatot." : "")]);
+      else if (top > JV) l.push(["A legnagyobb szükséges csuklósebesség " + dps(top) + " (" + wh + "), a határ 180 °/s.", "t19-no"], ["Ezt a csukló nem tudja. A robot az előírt sebességgel nem mehet végig: gyártótól függően lelassul vagy hibával megáll."]);
+      else l.push(["A legnagyobb szükséges csuklósebesség " + dps(top) + " (" + wh + "), a határ alatt marad.", "t19-ok"], ["Elég messze vagyunk a szinguláris helyzettől, az egyenes végigjárható."]);
+      if (top > CAP && !inf) l.push(["A grafikon 400 °/s-nál levágja a vonalat."]);
+      say(box, l); p.ui();
+    }
+    pk.set(kind); pt.set(type); reset();
+    return function () { p.stop(); };
+  }
+
+  // --- 6. speed profile
+  function profWidget(el, ctx) {
+    var st = { s: 500, v: 250, a: 500 }, r = root(el), svg = svgBox(222, "Sebességprofil: a sebesség az idő függvényében, alatta a megtett út"), box = live(), M, sl = {};
+    var SETS = { pl: [500, 250, 500], ha: [125, 250, 500], ro: [80, 250, 500] };
+    var p = player(ctx, cont({ ms: function () { return clip(M.T, 0.8, 5) * 1000; }, draw: function () { draw(); } }));
+    var pk = picker(ctx, "Példák", [["pl", "500 mm"], ["ha", "125 mm"], ["ro", "80 mm"]], "t19-three", function (k) { st = { s: SETS[k][0], v: SETS[k][1], a: SETS[k][2] }; ["s", "v", "a"].forEach(function (j) { sl[j].set(st[j]); }); reset(); });
+    r.appendChild(h("p", { class: "t19-lab", text: "Példák 250 mm/s sebességgel és 500 mm/s² gyorsulással" })); r.appendChild(pk.el); r.appendChild(svg); r.appendChild(p.el);
+    [["s", "út", 20, 1000, 5, mm], ["v", "előírt sebesség", 50, 500, 10, function (v) { return num(v, 0) + " mm/s"; }], ["a", "gyorsulás és lassulás", 100, 2000, 50, function (v) { return num(v, 0) + " mm/s²"; }]].forEach(function (d) { sl[d[0]] = slider(ctx, d[1], d[2], d[3], d[4], st[d[0]], d[5], function (v) { st[d[0]] = v; pk.set(""); reset(); }); r.appendChild(sl[d[0]].el); });
+    r.appendChild(box); r.appendChild(h("p", { class: "t19-note", text: "A gyorsulás és a lassulás itt egyforma. Az 5 másodpercnél hosszabb mozgásokat felgyorsítva, a 0,8 másodpercnél rövidebbeket lassítva játsszuk le." }));
+    function reset() { p.stop(); M = prof(st.s, st.v, st.a); p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
+    function draw() {
+      var c = plot({ x: 46, y: 26, w: 276, h: 110, tx: M.T, y0: 0, y1: 520, yt: [[0, "0"], [250, "250"], [500, "500"]], xt: ticks(M.T), xl: "idő (s)", yl: "sebesség (mm/s)" }), now = M.T * p.pos, z = M.at(now), pts = [[0, 0], [M.ta, M.p], [M.ta + M.tc, M.p], [M.T, 0]], x = 24 + z[0] / st.s * 292;
+      svg.innerHTML = c.svg + '<polygon points="' + pts.map(function (k) { return f1(c.X(k[0])) + "," + f1(c.Y(k[1])); }).join(" ") + '" style="fill:var(--soft);stroke:none"/>' + dashed([46, c.Y(st.v)], [322, c.Y(st.v)], BA) + c.line(pts, LC, 3.5) + FL(f1(c.X(now)) + ",22 " + f1(c.X(now)) + ",136", TX, 1.2, DASH) + dotP([c.X(now), c.Y(z[1])], C4, 5) +
+        FL("24,190 316,190", BR, 5, "stroke-linecap:round;") + dotP([24, 190], TX, 4) + dotP([316, 190], TX, 4) + TCPM([x, 190]) + FT(24, 214, "0 mm", "", "middle") + FT(316, 214, nb(st.s + " mm"), "", "end") + FT(170, 214, nb("megtett út: " + num(z[0], 0) + " mm"), fc(C4));
+      var L = st.v * st.v / st.a, l = [];
+      if (M.tri) l.push(["Háromszög: a mozgás csak " + num(M.p, 0) + " mm/s-ig gyorsul, az előírt " + num(st.v, 0) + " mm/s-ot nem éri el."], ["Gyorsít " + sec(M.ta) + ", lassít " + sec(M.ta) + ", összesen " + sec(M.T) + "."]);
+      else if (M.tc < 1e-9) l.push(["Határeset: a mozgás éppen eléri az előírt sebességet, és rögtön lassít."], ["Gyorsít " + sec(M.ta) + ", lassít " + sec(M.ta) + ", összesen " + sec(M.T) + "."]);
+      else l.push(["Trapéz: gyorsít, állandó sebességgel halad, lassít."], ["Gyorsít " + sec(M.ta) + ", állandó " + sec(M.tc) + ", lassít " + sec(M.ta) + ", összesen " + sec(M.T) + "."]);
+      l.push(["Határ: v²/a = " + num(L, L < 10 ? 1 : 0) + " mm. Ennél rövidebb úton lesz háromszög a profil."]);
+      say(box, l); p.ui();
+    }
+    pk.set("pl"); reset();
+    return function () { p.stop(); };
+  }
+
+  // --- 7. exact stop and smoothing side by side
+  function zoneWidget(el, ctx) {
+    var R = 50, V = 300, r = root(el), svg = svgBox(236, "Két robot útja a P1, P2, P3 pontokon: pontos megállással és átsimítással"), g = svgBox(176, "A két robot sebessége az idő függvényében"), box = live(), E, Z;
+    var p = player(ctx, cont({ ms: function () { return E.T * 1300; }, draw: function () { draw(); } }));
+    r.appendChild(svg); r.appendChild(g); r.appendChild(p.el);
+    r.appendChild(slider(ctx, "átsimítás sugara (zóna)", 10, 150, 5, R, mm, function (v) { R = v; reset(); }).el); r.appendChild(box);
+    r.appendChild(h("p", { class: "t19-note", text: "A szürke pontozott ív a zóna széle: itt tér le az út az egyenesről. Mindkét szakasz 300 mm, az előírt sebesség 300 mm/s, a gyorsulás 600 mm/s². A lekerekítést negyedkörnek vettük, amelyen a szerszám annyira lassít, hogy a kanyarodáshoz szükséges gyorsulás se legyen több 600 mm/s²-nél. A valódi vezérlők gyártónként más görbét is használhatnak. A lejátszás kissé lassított." }));
+    function reset() { p.stop(); E = corner(0, V); Z = corner(R, V); p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
+    function draw() {
+      var S = 0.6, P = function (q) { return [70 + q[0] * S, 34 + q[1] * S]; }, now = E.T * p.pos, e = E.at(now), z = Z.at(now), c2 = P([LEG, 0]), pts = [], i, L = new Labels(340, 236);
+      for (i = 0; i <= 120; i++) pts.push(Z.at(Z.T * i / 120));
+      var a = P([0, 0]), b = P([LEG, LEG]), zo = []; // edge of the zone, only the part between the two legs
+      for (i = 0; i <= 20; i++) zo.push(xy(P([LEG - R * cs(i * 4.5), R * sn(i * 4.5)])));
+      var s = FL(zo.join(" "), BR, 1.5, "stroke-dasharray:3 4;");
+      s += FL([a, c2, b].map(xy).join(" "), LC, 2.5, "stroke-dasharray:6 4;") + FL(pts.map(function (k) { return xy(P(k.p)); }).join(" "), C4, 3.5) + dotP(a, TX, 5) + dotP(c2, TX, 5) + dotP(b, TX, 5);
+      s += FT(f1(a[0]), 22, "P1", BOLD) + FT(f1(c2[0] + 14), 22, "P2", BOLD) + FT(f1(b[0] + 12), f1(b[1] + 5), "P3", BOLD, "start") + dotP(P(e.p), LC, 6) + TCPM(P(z.p)) +
+        FC(24, 134, 6, LC, LC) + FT(38, 139, "pontos megállás", fc(LC), "start") + TCPM([24, 160]) + FT(38, 165, "átsimítás", fc(C4), "start");
+      svg.innerHTML = s;
+      var c = plot({ x: 46, y: 26, w: 276, h: 106, tx: E.T, y0: 0, y1: 330, yt: [[0, "0"], [150, "150"], [300, "300"]], xt: ticks(E.T), xl: "idő (s)", yl: "sebesség (mm/s)" }), v1 = [], v2 = [];
+      for (i = 0; i <= 300; i++) { v1.push([E.T * i / 300, E.at(E.T * i / 300).v]); v2.push([Z.T * i / 300, Z.at(Z.T * i / 300).v]); }
+      g.innerHTML = c.svg + c.line(v1, LC, 2.5, "stroke-dasharray:6 4;") + c.line(v2, C4, 3) + FL(f1(c.X(now)) + ",22 " + f1(c.X(now)) + ",132", TX, 1.2, DASH) + dotP([c.X(now), c.Y(e.v)], LC, 4.5) + dotP([c.X(now), c.Y(z.v)], C4, 4.5);
+      say(box, [["Pontos megállás: " + sec(E.T) + ". Átsimítás: " + sec(Z.T) + ", tehát " + sec(E.T - Z.T) + "-mal rövidebb."], ["Az átsimított út " + num(Z.gap, 0) + " mm-re halad el a P2 mellett, nem érinti."], [Z.vc < V - 0.5 ? "A kanyarban " + num(Z.vc, 0) + " mm/s-ra lassul, de nem áll meg." : "Ekkora sugárnál a kanyarban sem kell lassítania."]]);
+      p.ui();
+    }
+    reset();
+    return function () { p.stop(); };
+  }
+
+  // ---------------------------------------------------------------- content
+  var WARN = '<p style="border:2px solid var(--warn);border-radius:10px;padding:10px 12px">';
+  (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["19"] = {
+    id: "19",
+    sections: [
+      {
+        id: "alap-harom-ut", level: "alap", title: "Két pont, három út: csuklómozgás, lineáris mozgás, körmozgás", src: "A1; A2; G6 R37–R40",
+        html: "<p>A robotkar tagokból és <strong>csuklókból</strong> áll. A csukló a kar egy mozgatható tengelye, mint a vállad vagy a könyököd. A kar végén szerszám van. A szerszám munkapontja a <strong>TCP</strong> (Tool Center Point), például a megfogó két pofája közti pont. Ezt viszi a robot a célba.</p>" +
+          "<h3>Kevés pontot kap, a többit kiszámolja</h3><p>A robotnak csak néhány pontot adunk meg: „itt az A, ott a B”. Azt, hogy közben hol járjon, a <strong>vezérlő</strong>, vagyis a robot számítógépe számolja ki. Ennek a neve <strong>interpoláció</strong>: a megadott pontok közötti köztes helyzetek kiszámítása.</p>" + FIG_DOTS +
+          "<h3>Három mód A-ból B-be</h3>" + FIG_WAYS +
+          "<ul><li><strong>Csuklómozgás</strong> (csuklóinterpoláció): minden csukló egyszerűen elfordul a saját célszögéig. Hogy közben a TCP milyen vonalat rajzol, azt nem írjuk elő. Ez a vonal általában görbe.</li>" +
+          "<li><strong>Lineáris mozgás</strong> (lineáris interpoláció): a TCP egyenes vonalat húz A-ból B-be.</li>" +
+          "<li><strong>Körmozgás</strong> (körinterpoláció): a TCP köríven megy. Ehhez egy harmadik pont is kell, a segédpont, amelyen az ív átmegy.</li></ul>" +
+          "<p>Hétköznapi hasonlat, a saját karoddal: ha kinyújtott karral csak a válladat fordítod el, az ujjad ívet ír le, nem egyenest. Ha vonalzó mentén húzod a ceruzát, a hegye egyenesen halad, miközben a vállad és a könyököd folyamatosan igazodik hozzá. Ha körzővel rajzolsz, a hegye köríven jár.</p>" +
+          "<p>Válts a három mozgás között, és figyeld a kart!</p>",
+        widget: pathsWidget(false),
+        keyPoints: ["Interpoláció: a vezérlő kiszámolja a megadott pontok közötti köztes helyzeteket.", "Csuklómozgás: a csuklók a célszögükig fordulnak, a TCP útja általában görbe.", "Lineáris mozgás: a TCP egyenesen halad. Körmozgás: a TCP köríven halad.", "A kezdő- és a végpont mindháromnál lehet ugyanaz, az út különbözik."]
+      },
+      {
+        id: "alap-parameterek", level: "alap", title: "Mit kell megmondani a robotnak minden mozgásnál?", src: "G4 R28, R29; G7 R44–R48",
+        html: "<p>A robot programja mozgásutasításokból áll. Egy <strong>mozgásutasítás</strong> ennyit jelent: „menj oda, így”. A mozgásutasítások legfontosabb <strong>paraméterei</strong>, vagyis beállítható adatai hat kérdésre válaszolnak.</p>" + FIG_ORDER +
+          "<ul><li><strong>Hogyan?</strong> A mozgástípus: csukló-, lineáris vagy körmozgás.</li>" +
+          "<li><strong>Hová?</strong> A célpont. Körmozgásnál még a segédpont, amelyen az ív átmegy.</li>" +
+          "<li><strong>Milyen gyorsan?</strong> A sebesség, és a gyorsulás: milyen hirtelen indul és fékez.</li>" +
+          "<li><strong>Megálljon?</strong> Vagy pontosan megáll a pontban, vagy megállás nélkül, lekerekítve elhalad mellette. Olyan ez, mint amikor egy sarkon megállsz és elfordulsz, vagy lendületből levágod a sarkot.</li>" +
+          "<li><strong>Mivel?</strong> Melyik szerszám van a robotkaron. Ebből tudja a vezérlő, hol a TCP.</li>" +
+          "<li><strong>Honnan mérve?</strong> Melyik <strong>keretben</strong> (koordináta-rendszerben) értjük a célpont számait, például az asztal sarkától mérve.</li></ul>" +
+          "<p>Ha bármelyik rossz, a robot máshová vagy máshogy megy, mint ahogy szeretnéd.</p>",
+        keyPoints: ["Mozgásutasítás: mozgástípus, célpont, sebesség és gyorsulás, megállás vagy továbbhaladás, szerszám, keret.", "Körmozgásnál a célponton kívül a segédpont is kell az ívhez.", "Megfogás előtt meg kell állni a pontban; egy köztes pont mellett elég elhaladni."]
+      },
+      {
+        id: "alap-mire-jo", level: "alap", title: "Mire jó a három mozgás?", src: "G7 R47, R50; G8 R55, R56",
+        html: "<p>A gyakorlati alkalmazási lehetőségek egy kérdésből adódnak: <strong>számít-e, milyen úton megy a szerszám?</strong></p>" +
+          "<ul><li><strong>Nem számít, csak érjen oda: csuklómozgás.</strong> Például a robot üres térben átmegy az egyik asztaltól a másikig.</li>" +
+          "<li><strong>Egyenesen kell mennie: lineáris mozgás.</strong> Például a megfogó egyenesen leereszkedik egy tárgyra, hogy ne sodorja el.</li>" +
+          "<li><strong>Körív mentén kell mennie: körmozgás.</strong> Például ragasztót húz egy kerek fedél peremére.</li></ul>" +
+          table(["Mozgás", "A TCP útja", "Tipikus feladat"], [["Csukló", "általában görbe, nem írjuk elő", "gyors átállás szabad térben"], ["Lineáris", "egyenes", "ráereszkedés a tárgyra"], ["Kör", "körív", "ragasztás kerek perem mentén"]]) +
+          "<h3>Egy kis program szavakkal</h3><ol><li>Csuklómozgással a doboz fölé.</li><li>Lineárisan, lassan le a dobozig. Pontosan megáll.</li><li>A megfogó bezár.</li><li>Lineárisan fel.</li><li>Csuklómozgással a másik asztal fölé.</li></ol>" +
+          "<p>A leereszkedés azért egyenes, mert így tudjuk, merre jár a megfogó. Az átmenet azért csuklómozgás, mert ott csak az számít, hogy gyors legyen, és szabad legyen a tér.</p>",
+        keyPoints: ["Szabad térben, gyorsan: csuklómozgás.", "Ráereszkedés, egyenes él: lineáris mozgás.", "Kerek él, ív: körmozgás.", "Az első kérdés mindig: számít-e, milyen úton megy a szerszám?"]
+      },
+
+      {
+        id: "csuklomozgas", level: "halado", title: "Csuklómozgás: minden csukló egyszerre ér célba", src: "G4 R25; G6 R38, R43; G7 R45, R50",
+        html: "<p>A csuklómozgás neve sok helyen pont–pont mozgás (point-to-point, PTP). Az utasítás neve gyártófüggő, például PTP vagy MoveJ.</p>" +
+          "<h3>Mit interpolál?</h3><p>A <strong>csuklók szögeit</strong>. Úgy is mondjuk: az interpoláció a <strong>csuklók terében</strong> történik. A vezérlő tudja, hány fokon áll most minden csukló, és hány fokon kell állnia a célban. A kettő között egyenletesen osztja el a szögeket, a TCP útjával közben nem foglalkozik.</p>" +
+          "<h3>Szinkron csuklómozgás</h3><p>Az egyik csuklónak sokat, a másiknak keveset kell fordulnia. <strong>Szinkron</strong> mozgásnál mégis <strong>egyszerre indulnak és egyszerre érkeznek</strong>. A tempót a leglassabb adja: az a csukló, amelyiknek a legtöbb időre van szüksége. A többi ehhez lassul.</p>" +
+          "<p>Állítsd be a három csukló elfordulását, és hasonlítsd össze a két módot!</p>" +
+          "<h3>Röviden</h3><ul><li><strong>A TCP pályája:</strong> nem előírt, általában nem egyenes.</li>" +
+          "<li><strong>Sebesség:</strong> jellemzően a legnagyobb csuklósebesség százalékában adjuk meg (gyártófüggő).</li>" +
+          "<li><strong>Meg kell adni:</strong> a célpontot.</li>" +
+          "<li><strong>Előny:</strong> két pont között, adott csuklósebesség- és gyorsuláshatárok mellett ez a leggyorsabb, mert a leglassabb csukló végig a saját határai szerint mozoghat. A szingularitás sem okoz gondot. (Szingularitás: olyan karhelyzet, ahol a robot elveszít egy mozgásirányt. Később részletesen is lesz róla szó.)</li>" +
+          "<li><strong>Hátrány:</strong> ránézésre nem látszik, merre megy közben a szerszám.</li>" +
+          "<li><strong>Használat:</strong> gyors átállás szabad térben, a kiinduló helyzet felvétele.</li></ul>",
+        widget: syncWidget,
+        keyPoints: ["Interpoláció a csuklók terében: a szögeket osztja el, nem a TCP útját.", "Szinkron: a csuklók egyszerre indulnak és érkeznek, a leglassabbhoz igazodva.", "Sebessége jellemzően a legnagyobb csuklósebesség százaléka (gyártófüggő).", "Adott csuklósebesség- és gyorsuláshatárok mellett két pont között ez a leggyorsabb mozgás."]
+      },
+      {
+        id: "ut-nem-egyenes", level: "halado", title: "Miért nem egyenes a csuklómozgás útja, és miért számít ez?", src: "G6 R38, R39; G8 R55, R56; A2",
+        html: "<p>Forgó csuklónál a kar vége köríven mozdul. Ha két ilyen csukló egyszerre fordul, a két elfordulásból összetett görbe lesz. Egyenes általában csak akkor jönne ki, ha a szögek éppen a megfelelő, folyton változó arányban változnának. A csuklómozgás ilyen arányra nem figyel.</p>" +
+          "<h3>Két dolog, amit külön kell választani</h3><ul><li><strong>A célpont pontos.</strong> A csuklómozgás a végén ugyanoda ér, mint a lineáris.</li><li><strong>A köztes út nem magától értetődő.</strong> A TCP tényleges útjának szabadnak kell lennie, és a kar sem ütközhet semmibe. Ez az út általában nem az egyenes.</li></ul>" +
+          "<p>Nézd meg az ábrán! Az „Akadály kívül” helyzetben a csuklómozgás ütközik, a lineáris nem. Az „Akadály belül” helyzetben fordítva. Egyik mozgás sem biztonságos önmagában: mindig a tényleges utat kell ellenőrizni.</p>" +
+          "<p>Az alsó grafikonon a két csukló szöge látszik. Csuklómozgásnál a két csukló együtt indul és együtt áll meg, és minden pillanatban a saját teljes elfordulásának ugyanakkora hányadánál tart. Lineáris mozgásnál a csuklók szöge egymáshoz képest változó ütemben halad, így marad a TCP az egyenesen.</p>",
+        widget: pathsWidget(true),
+        keyPoints: ["A csuklómozgás célpontja pontos, a közbenső útja általában nem egyenes.", "Ezért a TCP tényleges útjának szabadnak kell lennie, és a kar sem ütközhet semmibe. Ez az út általában nem az egyenes.", "A lineáris mozgás is ütközhet: a tényleges utat mindig ellenőrizni kell."]
+      },
+      {
+        id: "linearis-mozgas", level: "halado", title: "Lineáris mozgás: a TCP egyenest húz", src: "G4 R25; G5 R32; G6 R39, R41, R43; G7 R45, R50; G8 R55",
+        html: "<p>Az utasítás neve gyártófüggő, például LIN vagy MoveL.</p>" +
+          "<h3>Mit interpolál?</h3><p>A <strong>TCP helyét és irányát</strong> a <strong>derékszögű térben</strong>. A helyét X, Y, Z koordináták, az irányát három szög írja le. A vezérlő az egyenest sűrűn egymást követő pontokra bontja. Minden pontnál kiszámolja, milyen csuklószögek tartoznak hozzá. Ezt a visszafelé számolást <strong>inverz kinematikának</strong> hívjuk: a TCP helyzetéből csuklószögek.</p>" +
+          "<p>A szerszám iránya, az <strong>orientáció</strong> is változhat közben: folyamatosan megy át a kezdeti irányból a célpontban megadottba.</p>" +
+          "<h3>Röviden</h3><ul><li><strong>A TCP pályája:</strong> egyenes.</li>" +
+          "<li><strong>Sebesség:</strong> a TCP pályasebessége, például mm/s-ban. A <strong>pályasebesség</strong> az, amilyen gyorsan a TCP a pályán halad.</li>" +
+          "<li><strong>Meg kell adni:</strong> a célpontot. A kezdőpont az a hely, ahol a robot éppen áll.</li>" +
+          "<li><strong>Előny:</strong> az út és a sebesség is előírt, ezért kiszámítható.</li>" +
+          "<li><strong>Hátrány:</strong> lassabb lehet, mint a csuklómozgás. Szingularitáson vagy csuklóhatáron (ahol egy csukló nem fordulhat tovább) megakadhat, pedig a két végpont külön-külön elérhető.</li>" +
+          "<li><strong>Használat:</strong> megközelítés, visszahúzás, beillesztés; hegesztés, ragasztás, vágás egyenes mentén.</li></ul>" +
+          WARN + "<strong>Vigyázz, csapda!</strong> Az egyenest a <strong>TCP</strong> húzza, nem a kar vége. Ha a TCP rosszul van beállítva, és a szerszám útközben átfordul, a valódi csúcsa nem egyenesen halad, és a sebessége sem az előírt.</p>",
+        keyPoints: ["Interpoláció a derékszögű térben, közben sűrű inverz kinematika.", "Előírt az út (egyenes) és a TCP pályasebessége, például mm/s-ban.", "Az orientáció folyamatosan megy át a célpontban megadottba.", "Szingularitáson vagy csuklóhatáron megakadhat."]
+      },
+      {
+        id: "kormozgas", level: "halado", title: "Körmozgás: körív három pontból", src: "G6 R40, R43; G7 R45, R50",
+        html: "<p>Az utasítás neve gyártófüggő, például CIRC vagy MoveC.</p><h3>Három pont</h3><ul><li><strong>Kezdőpont:</strong> ahol a robot éppen áll. Ezt nem írjuk az utasításba.</li><li><strong>Segédpont:</strong> az íven, a kezdő- és a végpont között.</li><li><strong>Végpont:</strong> a cél, ahol az ív véget ér.</li></ul>" + FIG_ARC3 +
+          "<p>Miért éppen három? Két ponton át végtelen sok kör rajzolható. A harmadik pont választja ki közülük az egyetlen jót, és azt is megmondja, melyik irányban menjen a robot.</p>" +
+          "<p><strong>A három pont nem eshet egy egyenesre</strong>, mert azon nem megy át kör. Ha majdnem egy egyenesen vannak, a kör óriási lesz, és egy apró pontatlanság is egészen más ívet ad. A segédpontot ezért érdemes az ív közepe tájára tenni.</p>" +
+          "<p><strong>Teljes kör</strong> jellemzően két ívből áll. Egyetlen ívnél a kezdő- és a végpont egybeesne, és csak két különböző pontunk maradna.</p>" +
+          "<h3>Röviden</h3><ul><li><strong>Mit interpolál:</strong> a TCP helyét a derékszögű térben, sűrű inverz kinematikával.</li><li><strong>A TCP pályája:</strong> körív.</li><li><strong>Sebesség:</strong> a TCP pályasebessége, például mm/s-ban.</li><li><strong>Meg kell adni:</strong> a segédpontot és a végpontot.</li><li><strong>Előny:</strong> egy ívhez egyetlen utasítás elég, sok apró egyenes szakasz helyett.</li><li><strong>Hátrány:</strong> eggyel több pont kell, és ez is megakadhat szingularitáson vagy csuklóhatáron.</li><li><strong>Használat:</strong> köríves varrat, tömítőanyag felhordása, kerek él sorjázása (a vágás után maradt éles perem leszedése).</li></ul><p>Mozgasd a segédpontot és a végpontot!</p>",
+        widget: circleWidget,
+        keyPoints: ["Három pont: kezdőpont (ahol áll), segédpont az íven, végpont.", "A három pont nem eshet egy egyenesre.", "A segédpont dönti el, melyik irányban fut az ív.", "Teljes kör jellemzően két ívből készül."]
+      },
+      {
+        id: "parameterek", level: "halado", title: "A mozgásutasítás paraméterei egyenként", src: "G4 R28, R29; G5 R32; G7 R44–R49; G8 R57; G3 R24",
+        html: "<h3>1. Mozgástípus</h3><p>Csukló-, lineáris vagy körmozgás.</p>" +
+          "<h3>2. Célpont</h3><p>A TCP helye és orientációja a célban. Körmozgásnál a segédpont is ide tartozik. A célponthoz a <strong>karállás (konfiguráció)</strong> is hozzátartozik (például könyök fent), mert ugyanazt a helyet többféle karállással is el lehet érni.</p>" +
+          "<h3>3. Sebesség</h3><ul><li>Csuklómozgásnál jellemzően a legnagyobb csuklósebesség százaléka (gyártónként eltérhet).</li><li>Lineáris és körmozgásnál a TCP pályasebessége, például mm/s-ban.</li></ul><p>Szabad térben, teher nélkül lehet gyors, a tárgy közelében legyen lassú. Kézi, csökkentett sebességű üzemben a TCP legfeljebb 250 mm/s-mal mehet, akármit írunk a programba.</p>" +
+          "<h3>4. Gyorsulás</h3><p>Megmondja, milyen gyorsan éri el a robot az előírt sebességet, és milyen gyorsan fékez le. Nagyobb gyorsulással rövidebb ideig tart a mozgás.</p>" +
+          "<h3>5. Pontos megállás vagy átsimítás</h3>" + FIG_ZONE +
+          "<ul><li><strong>Pontos megállás</strong> (fine, exact stop): a robot pontosan eléri a pontot, és megáll. Megfogáskor és elengedéskor ez kell.</li><li><strong>Átsimítás</strong> (blending): a robot a pont megadott környezetébe, a <strong>zónába</strong> érve megállás nélkül továbbfordul a következő pont felé. A pontot nem érinti pontosan. Rövidebb a ciklusidő (egy teljes munkamenet ideje), egyenletesebb a mozgás. Köztes, akadálykerülő pontoknál jó.</li></ul><p>Az átsimítás mértéke gyártótól függően sugár mm-ben, vagy egy 0 és 100 közötti érték.</p>" +
+          "<h3>6. Szerszám (TCP)</h3><p>Lineáris és körmozgásnál a pálya és a sebesség is a TCP-re vonatkozik. Rossz szerszámadattal a vezérlő egy másik pontot visz végig a pályán.</p>" +
+          "<h3>7. Felhasználói keret</h3><p>Az asztalhoz vagy a munkadarabhoz rögzített koordináta-rendszer, ebben értjük a célpont számait. Ha az asztal elmozdul, elég ezt az egy keretet újramérni.</p>" +
+          table(["Paraméter", "Mire válaszol", "Példa"], [["Mozgástípus", "hogyan", "lineáris"], ["Célpont", "hová, milyen szerszám~iránnyal", "P2"], ["Sebesség", "milyen gyorsan", "100 mm/s vagy 50 %"], ["Gyorsulás", "milyen hirtelen", "500 mm/s²"], ["Megállás, átsimítás", "megáll-e", "20 mm sugár"], ["Szerszám", "hol a TCP", "megfogó"], ["Felhaszná~lói keret", "honnan mérve", "asztal"]]) +
+          "<p>(A példák oszlopában kitalált értékek állnak.)</p>",
+        keyPoints: ["Hét paraméter: mozgástípus, célpont, sebesség, gyorsulás, pontos megállás vagy átsimítás, szerszám, felhasználói keret.", "Sebesség: csuklómozgásnál jellemzően %, lineáris és körmozgásnál TCP-sebesség, például mm/s.", "Pontos megállás: megfogáskor, elengedéskor. Átsimítás: köztes pontokon.", "Átsimításkor a robot nem érinti pontosan a pontot, de rövidebb a ciklusidő."]
+      },
+      {
+        id: "alkalmazasok", level: "halado", title: "Gyakorlati alkalmazások: melyik feladathoz melyik mozgás?", src: "G7 R47, R48, R50; G8 R53–R57",
+        html: table(["Feladat", "Mozgás", "Miért?"], [["Átállás szabad térben", "csukló", "gyors, az út alakja mellékes"], ["Kiinduló helyzet felvétele", "csukló", "a csuklók célszögre fordulnak"], ["Megközelí~tés, vissza~húzás", "lineáris", "kiszámítható, nem sodor el semmit"], ["Beillesztés", "lineáris", "a furat tengelye mentén kell haladni"], ["Egyenes hegesztés, ragasztás, vágás", "lineáris", "egyenes pálya, előírt sebesség"], ["Köríves varrat, tömítő~anyag", "kör", "ív és előírt sebesség"], ["Kerek él sorjázása", "kör", "a szerszám az él ívét követi"]]) +
+          "<h3>Átrakási feladat (pick-and-place)</h3><p>Az átrakás a csukló- és a lineáris mozgás tipikus párosa. A <strong>megközelítési pont</strong> a tárgy fölött van, a példában 100 mm-rel.</p>" +
+          "<ol><li>Csuklómozgás a tárgy fölé, a megközelítési pontba.</li><li>Lineárisan, lassan le a tárgyhoz, pontos megállás, a megfogó zár.</li><li>Lineárisan fel.</li><li>Csuklómozgás a lerakóhely fölé, útközben átsimítással.</li><li>Lineárisan, lassan le, pontos megállás, a megfogó nyit.</li><li>Lineárisan fel.</li></ol>" +
+          "<p><strong>Miért lineáris a le és a fel?</strong> A megfogó így nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédos darabba, és a tárgy egyenesen emelhető ki a helyéről. <strong>Miért csuklómozgás a két hely között?</strong> Szabad térben az út alakja mellékes, a sebesség számít.</p>" +
+          "<h3>Te hogyan döntenél?</h3><p>Nyolc helyzet, három mozgástípus. Válassz, és olvasd el az indoklást!</p>",
+        widget: chooserWidget,
+        keyPoints: ["Csukló: gyors átállás szabad térben, kiinduló helyzet felvétele.", "Lineáris: megközelítés, visszahúzás, beillesztés; egyenes hegesztés, ragasztás, vágás.", "Kör: köríves varrat, tömítőanyag felhordása, kerek él sorjázása.", "Átrakásnál: a két hely között csukló-, a tárgynál le és fel lineáris mozgás."]
+      },
+
+      {
+        id: "kinematika", level: "intenziv", title: "Direkt és inverz kinematika, orientáció, karállás", src: "G6 R39–R41; G7 R49; A2",
+        html: "<h3>Két irányú számolás</h3><ul><li><strong>Direkt kinematika:</strong> csuklószögekből a TCP helyzete. Soros karnál (ahol a tagok egymás után, egyetlen láncban kapcsolódnak) az eredmény egyértelmű.</li><li><strong>Inverz kinematika:</strong> a TCP helyzetéből csuklószögek. Itt több megoldás is lehet, vagy egy sem, ha a pont a kar hatótávolságán kívül van.</li></ul>" + FIG_ELBOW +
+          "<h3>Miért kell az inverz kinematika végig a pályán?</h3><p>A motorok csuklókat forgatnak, a lineáris és a körpálya viszont a TCP-re van előírva. A vezérlőnek ezért a pálya sűrűn egymást követő pontjain mindenütt ki kell számolnia a csuklószögeket. Így a pálya <strong>minden</strong> pontjának elérhetőnek kell lennie, nem csak a két végének.</p>" +
+          "<p>Csuklómozgásnál erre nincs szükség. Ha a célpontot csuklószögekkel adtuk meg, egyáltalán nem kell inverz kinematika. Ha a TCP helyzetével, akkor elég a célpontra kiszámolni.</p>" +
+          "<h3>Karállás (konfiguráció)</h3><p>Az, hogy a kar a lehetséges megoldások közül melyikben áll, például könyök fent vagy könyök lent. A célponttal együtt ezt is meg kell adni, különben a robot váratlanul átfordulhat a másik állásba.</p>" +
+          "<h3>Az orientáció változása a pályán</h3><ul><li><strong>Lineáris mozgásnál</strong> az orientáció folyamatosan megy át a kezdetiből a célpontban megadottba.</li><li><strong>Körmozgásnál</strong> gyártófüggő, hogyan alakul az orientáció az ív mentén: ezt a robot leírásában kell megnézni.</li><li><strong>Csuklómozgásnál</strong> az orientációt sem írjuk elő útközben, csak a célban.</li></ul>" +
+          "<p>Ha a TCP alig mozdul, de a szerszám nagyot fordul, akkor az út hossza helyett az átfordulás szabhatja meg a mozgás idejét.</p>",
+        keyPoints: ["Direkt: csuklószögekből TCP-helyzet, soros karnál egyértelmű.", "Inverz: TCP-helyzetből csuklószögek, több megoldás is lehet (könyök fent, könyök lent), vagy egy sem.", "Lineáris és körmozgásnál a pálya minden sűrűn vett pontjára kell inverz kinematika.", "A célponthoz az orientációt és a karállást is meg kell adni, különben a robot váratlanul átfordulhat."]
+      },
+      {
+        id: "szingularitas", level: "intenziv", title: "Szingularitás: ahol a robot elveszít egy mozgásirányt", src: "G6 R38, R39, R42; A2; A3",
+        html: "<p>A <strong>szingularitás</strong> (szinguláris helyzet) olyan karhelyzet, ahol a robot elveszít egy mozgásirányt. Próbáld ki: nyújtsd ki teljesen a karod. A kezed oldalra és fel-le mozgatható, de a kar irányában kifelé már nem, és befelé is csak úgy indul el, ha a könyököd behajlik.</p>" +
+          "<h3>Mi történik a közelében?</h3><p>Ha a TCP-nek állandó sebességgel kell haladnia, a szinguláris helyzet közelében egyes csuklóknak egyre gyorsabban kellene fordulniuk. Magában a szinguláris helyzetben a szükséges csuklósebesség elvileg végtelen lehet. Valódi motor erre nem képes, ezért a lineáris vagy a körmozgás megakadhat.</p>" +
+          "<h3>A hattengelyes kar három tipikus helye</h3><p>A <strong>kézcsukló</strong> az utolsó három csukló együttese, a középpontja a 4., 5. és 6. tengely közös pontja.</p>" + FIG_SING +
+          "<ol><li><strong>Kézcsukló:</strong> a 4. és a 6. tengely egy egyenesbe esik. Ilyenkor mindkettő ugyanazt a forgatást végzi.</li><li><strong>Könyök:</strong> a kar teljesen kinyúlik.</li><li><strong>Váll:</strong> a kézcsukló középpontja az 1. tengely fölé kerül.</li></ol>" +
+          "<h3>Hogyan kerüljük el?</h3><ul><li>más orientációt adunk meg, például kissé megdöntjük a szerszámot;</li><li>más pontokat vagy másik munkadarab-helyet választunk;</li><li>ahol a pálya alakja nem számít, csuklómozgást használunk.</li></ul>" +
+          "<p><strong>Miért nem gond a csuklómozgásnak?</strong> Mert nem a TCP sebességét írjuk elő. A csuklók a saját célszögük felé fordulnak, a saját sebességhatárukon belül.</p>" +
+          "<p>Az ábrán egy kétcsuklós kar két szinguláris helyzetét közelítheted meg. Vidd a csúszkát 0 felé!</p>",
+        widget: singWidget,
+        keyPoints: ["Szingularitás: a robot elveszít egy mozgásirányt; a közelében egyes csuklóknak elvileg végtelen gyorsan kellene fordulniuk.", "Hattengelyes karnál: 4. és 6. tengely egy egyenesben; kinyújtott kar; kézcsukló középpontja az 1. tengely fölött.", "Elkerülés: más orientáció, más pont vagy csuklómozgás.", "Csuklómozgásnál nem gond, mert nem a TCP sebessége az előírt."]
+      },
+      {
+        id: "sebessegprofil", level: "intenziv", title: "Sebességprofil: trapéz és háromszög", src: "G7 R45, R46",
+        html: "<p>A robot nem ugrik azonnal az előírt sebességre. <strong>Gyorsít, állandó sebességgel halad, majd lassít.</strong> Ha a sebességet az idő függvényében rajzoljuk, trapéz jön ki. Ez a <strong>sebességprofil</strong>.</p>" + FIG_PROF +
+          "<h3>Számpélda</h3><p>Út: 500 mm, előírt sebesség: 250 mm/s, gyorsulás és lassulás: 500 mm/s².</p><ol><li>Gyorsítás ideje: v / a = 250 / 500 = 0,5 s.</li><li>Közben megtett út: v² / (2 · a) = 250² / (2 · 500) = 62,5 mm. Lassításkor ugyanennyi.</li><li>Állandó sebességre marad: 500 − 2 · 62,5 = 375 mm, ez 375 / 250 = 1,5 s.</li><li>Összesen: 0,5 + 1,5 + 0,5 = <strong>2,5 s</strong>.</li></ol><p>Gyorsítás nélkül 500 / 250 = 2 s lenne. A gyorsítás és a lassítás fél másodpercet tesz hozzá.</p>" +
+          "<h3>Mikor lesz háromszög?</h3><p>Rövid úton nincs idő elérni az előírt sebességet: a robot félútig gyorsít, utána rögtön lassít. A határeset az az út, amelyen éppen eléri: 2 · 62,5 = <strong>125 mm</strong>, képlettel <strong>v² / a</strong>. Ennél rövidebb úton a profil háromszög. Ilyenkor hiába írunk elő nagyobb sebességet, a mozgás ideje nem lesz rövidebb; csak a nagyobb gyorsulás segít.</p><p>Az ábrán a görbe alatti terület a megtett út.</p>",
+        widget: profWidget,
+        keyPoints: ["Trapéz: gyorsítás, állandó sebesség, lassítás.", "500 mm, 250 mm/s, 500 mm/s²: 0,5 + 1,5 + 0,5 = 2,5 s.", "Határeset: v²/a, a példában 125 mm. Rövidebb úton háromszög a profil.", "Háromszögnél az előírt sebesség növelése nem rövidíti a mozgás idejét."]
+      },
+      {
+        id: "atsimitas", level: "intenziv", title: "Pontos megállás vagy átsimítás: út és idő", src: "G7 R46–R48; G8 R56",
+        html: "<p>Pontos megállásnál a robot a pont előtt nullára lassít, aztán újra gyorsít. Átsimításnál a zónába érve letér az egyenesről, és lendületben marad.</p>" +
+          table(["Szempont", "Pontos megállás", "Átsimítás"], [["Eléri a pontot?", "igen, pontosan", "nem, elhalad mellette"], ["Sebesség a pontnál", "nulla", "nem csökken nullára"], ["Ciklusidő", "hosszabb", "rövidebb"], ["Hol kell?", "megfogás, elengedés, beillesztés vége", "köztes, akadály~kerülő pontok"]]) +
+          "<p>Minél nagyobb a zóna, annál gyorsabban vehető a kanyar (legfeljebb az előírt sebességgel), de annál messzebb marad az út a ponttól. A nagy zóna <strong>levágja a sarkot</strong>. Ha a pontot éppen egy akadály kikerülésére vettük fel, a levágott úton is szabadnak kell lennie a térnek.</p>" +
+          "<p>A zóna mértékét gyártótól függően sugárral (mm) vagy 0 és 100 közötti értékkel adjuk meg.</p><p>Az ábrán két robot egyszerre indul ugyanazon a három ponton. Növeld a sugarat!</p>",
+        widget: zoneWidget,
+        keyPoints: ["Átsimítás: nem áll meg, rövidebb a ciklusidő, de a pontot nem érinti.", "Nagyobb zóna: gyorsabb kanyar, nagyobb eltérés a ponttól.", "A levágott sarok helyén is szabad térnek kell lennie.", "Ahol a pontos helyzet számít (megfogás, elengedés), pontos megállás kell."]
+      },
+      {
+        id: "osszevetes-valasztas", level: "intenziv", title: "Teljes összevetés és választás egy feladathoz", src: "G6 R38–R43; G7 R44–R50; G8 R55, R56",
+        html: table(["", "Csukló", "Lineáris", "Kör"], [["Mit inter~polál?", "csukló~szögeket", "TCP-t, derék~szögű térben", "TCP-t, derék~szögű térben"], ["TCP pályája", "nem előírt, általában görbe", "egyenes", "körív"], ["Sebesség", "jellem~zően % (gyártó~függő)", "TCP, pl. mm/s", "TCP, pl. mm/s"], ["Megadott pont", "cél", "cél", "segéd~pont és cél"], ["Inverz kinema~tika", "legfel~jebb a célnál", "végig a pályán", "végig a pályán"], ["Szingu~laritás", "nem gond", "gond lehet", "gond lehet"], ["Előny", "a leg~gyorsabb*", "ismert út és sebes~ség", "ív egyetlen utasí~tással"], ["Hátrány", "az út nem látszik előre", "lassabb lehet, meg~akadhat", "több pont, meg~akadhat"], ["Hol?", "szabad tér", "megkö~zelítés, egyenes varrat", "köríves varrat, kerek él"]], true) +
+          "<p>* Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett.</p>" +
+          "<h3>A választás menete</h3><ol><li><strong>Előírt a szerszám útja?</strong> Ha nem, és szabad a tér: csuklómozgás.</li><li><strong>Ha előírt, milyen alakú?</strong> Egyenes: lineáris. Körív: kör.</li><li><strong>Történik valami a pontban?</strong> Ha igen (megfogás, elengedés): pontos megállás. Ha csak áthaladunk: átsimítás.</li><li><strong>Végigjárható?</strong> Ellenőrizzük az ütközést, a szingularitást, a csuklóhatárokat.</li></ol>" +
+          "<h3>Kidolgozott példa: keret ragasztása</h3><p>Egy keretre körben ragasztócsíkot húzunk. A csík 300 × 200 mm-es, az oldalai egyenesek, a sarkai 40 mm sugarú negyedkörök. Ez egy lehetséges jó megoldás:</p>" + FIG_GLUE +
+          table(["Lépés", "Mozgás", "Beállítás"], [["1. A keret fölé", "csukló", "gyors, a megkö~zelítési pontba"], ["2. Le a kezdő~pontra", "lineáris", "lassú, pontos megállás, ragasztó be"], ["3. Egyenes oldalak", "lineáris", "100 mm/s, átsimítás"], ["4. Négy sarok", "kör", "100 mm/s, segédpont a sarok közepén"], ["5. Vissza a kezdő~pontra", "lineáris", "pontos megállás, ragasztó ki"], ["6. Fel", "lineáris", "a visszahúzási pontba"], ["7. Alap~helyzetbe", "csukló", "gyors"]]) +
+          "<p><strong>Miért?</strong> A ragasztásnál végig azonos TCP-sebesség kell: ha a robot megállna a sarkon, ott több ragasztó gyűlne össze. Az egyenesek érintőlegesen, törés nélkül futnak bele az ívekbe, ezért a csatlakozásnál nem kell megállni, és az átsimítás is alig térít el.</p>" +
+          "<p><strong>Mennyi idő?</strong> A csík hossza: 2 · 220 + 2 · 120 + 2 · π · 40 ≈ 931 mm. 100 mm/s-mal ez kb. 9,3 s, a rövid gyorsítást és lassítást nem számolva.</p>" +
+          "<p>A pontokat a kerethez rögzített felhasználói keretben érdemes megadni: ha a munkadarab odébb kerül, csak ezt a koordináta-rendszert kell újramérni.</p>",
+        keyPoints: ["Első kérdés: előírt-e a szerszám útja. Ha nem: csuklómozgás, ha a tér szabad.", "Előírt út: egyenes szakaszra lineáris, ívre körmozgás.", "Ha a pontban történik valami, pontos megállás; ha csak áthaladunk, átsimítás.", "Ragasztásnál, hegesztésnél az állandó TCP-sebesség is fontos, ezért ott lineáris és körmozgás kell."]
+      },
+      {
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "A1; G6 R37–R43; G7 R44–R50; G8 R53–R56",
+        html: "<p>Mondd végig hangosan, és rajzold le közben a három ábrát. A rajzolással együtt körülbelül 8–9 perc.</p>" +
+          "<h3>1. A csukló-, lineáris és körinterpolációs robotmozgások közötti különbségek</h3><p><strong>Interpoláció:</strong> a vezérlő a megadott pontok között kiszámolja a közbülső helyzeteket. A korai robotok csak pont–pont mozgást tudtak, később jött az egyenes és a kör menti interpoláció.</p><p><strong>Első rajz:</strong> ugyanaz a két pont, három út.</p>" + FIG_WAYS2 +
+          "<ul><li><strong>Csuklómozgás</strong> (gyártófüggő néven például PTP, MoveJ): a csuklók terében interpolál. Szinkron: a csuklók egyszerre indulnak és egyszerre érkeznek, a leglassabbhoz igazodva. A célpont pontos, a TCP pályája nem előírt, általában nem egyenes, ezért a TCP tényleges útjának kell szabadnak lennie, és a kar sem ütközhet semmibe. Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett ez a leggyorsabb. A szingularitás nem okoz gondot.</li>" +
+          "<li><strong>Lineáris</strong> (például LIN, MoveL): a derékszögű térben interpolál. A TCP egyenesen halad, előírt pályasebességgel, az orientáció folyamatosan megy át a célpontban megadottba. Közben sűrűn inverz kinematikát számol. Lassabb lehet, és szingularitáson vagy csuklóhatáron megakadhat.</li>" +
+          "<li><strong>Kör</strong> (például CIRC, MoveC): szintén a derékszögű térben interpolál, a TCP köríven halad, előírt pályasebességgel. Három pont határozza meg: kezdőpont, segédpont, végpont. Nem eshetnek egy egyenesre. Teljes kör jellemzően két ívből.</li></ul>" +
+          "<p><strong>Második rajz:</strong> körmozgás három ponttal, mellette a teljes kör.</p>" + FIG_ARC3 +
+          "<p><strong>Kinematika:</strong> direkt: csuklószögekből TCP-helyzet, soros karnál egyértelmű. Inverz: TCP-helyzetből csuklószögek, több megoldás is lehet (könyök fent, könyök lent), vagy egy sem.</p>" +
+          "<p><strong>Szingularitás:</strong> a robot elveszít egy mozgásirányt, a közelében egyes csuklóknak elvileg végtelen gyorsan kellene fordulniuk. Hattengelyes karnál: a 4. és a 6. tengely egy egyenesben, teljesen kinyújtott kar, a kézcsukló középpontja az 1. tengely fölött. Elkerülés: más orientáció, más pont, csuklómozgás.</p>" +
+          "<h3>2. A mozgásutasítások legfontosabb paraméterei</h3><ul><li><strong>Mozgástípus.</strong></li><li><strong>Célpont:</strong> hely, orientáció és karállás; körnél segédpont is. Karállás nélkül a robot váratlanul átfordulhat.</li><li><strong>Sebesség:</strong> csuklómozgásnál jellemzően a legnagyobb csuklósebesség százaléka (gyártófüggő), lineáris és körmozgásnál a TCP pályasebessége, például mm/s.</li><li><strong>Gyorsulás:</strong> megmondja, milyen gyorsan éri el a robot az előírt sebességet, és milyen gyorsan fékez le. A robot gyorsít, állandó sebességgel halad, majd lassít, ettől lesz trapéz a sebességprofil. <strong>Harmadik rajz:</strong></li></ul>" + FIG_PROF +
+          "<p>500 mm, 250 mm/s, 500 mm/s²: 0,5 + 1,5 + 0,5 = 2,5 s. Ha az út rövidebb, mint v²/a (itt 125 mm), háromszög a profil.</p>" +
+          "<ul><li><strong>Pontos megállás</strong> (fine): eléri a pontot és megáll; megfogáskor, elengedéskor kell. <strong>Átsimítás</strong> (blending, zóna): megállás nélkül továbbfordul, a pontot nem érinti pontosan; rövidebb ciklusidő, egyenletesebb mozgás; köztes pontoknál jó. Mértéke gyártótól függően sugár vagy 0 és 100 közötti érték.</li><li><strong>Szerszám (TCP):</strong> a lineáris és a körpálya és a sebesség erre a pontra vonatkozik.</li><li><strong>Felhasználói keret:</strong> ebben értjük a célpontot; ha az asztal elmozdul, elég ezt újramérni.</li></ul>" +
+          "<h3>3. Az egyes mozgástípusok gyakorlati alkalmazási lehetőségei</h3><ul><li><strong>Csukló:</strong> gyors átállás szabad térben, a kiinduló helyzet felvétele.</li><li><strong>Lineáris:</strong> megközelítés, visszahúzás, beillesztés; hegesztés, ragasztás, vágás egyenes mentén.</li><li><strong>Kör:</strong> köríves varrat, tömítőanyag felhordása, kerek él sorjázása.</li></ul>" +
+          "<p><strong>Példa, átrakás:</strong> csuklómozgás a tárgy fölé; lineárisan, lassan le; pontos megállás, megfogás; lineárisan fel; csuklómozgás a lerakóhely fölé; lineárisan, lassan le; pontos megállás, elengedés; lineárisan fel.</p><p><strong>Példa, keret ragasztása:</strong> az egyenes oldalakon lineáris, a lekerekített sarkokon körmozgás, állandó TCP-sebességgel; a keret fölé és onnan vissza csuklómozgás, le és fel lineáris.</p>" +
+          "<h3>Zárómondat</h3><p>Ha csak a célpont számít, és szabad a tér, csuklómozgást választok; ha a szerszám útja és sebessége is számít, akkor egyenes szakaszra lineáris, ívre körmozgást.</p>",
+        keyPoints: ["Sorrend: különbségek, paraméterek, alkalmazások.", "Három rajz: három út két pont között; kör három pontból; trapéz és háromszög profil.", "Minden mozgásnál: mit interpolál, a TCP pályája, a sebesség megadása, a megadott pontok, szingularitás.", "Számok fejből: 0,5 + 1,5 + 0,5 = 2,5 s, a határeset 125 mm."]
+      }
+    ],
+
+    cards: [
+      { level: "alap", q: "Mit jelent az interpoláció a robotmozgásoknál?", a: "A vezérlő a megadott pontok között kiszámolja a közbülső helyzeteket." },
+      { level: "alap", q: "Mi történik csuklómozgásnál?", a: "Minden csukló elfordul a saját célszögéig. A TCP útját nem írjuk elő, ez általában görbe." },
+      { level: "alap", q: "Milyen vonalat ír le a TCP lineáris, és milyet körmozgásnál?", a: "Lineárisnál egyenest, körmozgásnál körívet." },
+      { level: "alap", q: "Milyen kérdésekre válaszol egy mozgásutasítás?", a: "Hogyan (mozgástípus), hová, milyen gyorsan, megálljon-e a pontban, melyik szerszámmal, és melyik keretben mérve." },
+      { level: "alap", q: "Mikor elég a csuklómozgás?", a: "Ha nem számít, milyen úton megy a szerszám, és szabad a tér. Például átállás egyik asztaltól a másikig." },
+      { level: "alap", q: "Miért lineáris mozgással ereszkedik a megfogó a tárgyra?", a: "Mert az egyenes út kiszámítható, és így nem sodorja el a tárgyat." },
+      { level: "alap", q: "Mondj egy tipikus feladatot a körmozgásra!", a: "Ragasztó felhordása egy kerek fedél pereme mentén." },
+
+      { level: "halado", q: "Melyik térben interpolál a csuklómozgás, és melyikben a lineáris és a kör?", a: "A csuklómozgás a csuklók terében (szögeket oszt el), a lineáris és a kör a derékszögű térben (a TCP helyét)." },
+      { level: "halado", q: "Mit jelent a szinkron csuklómozgás?", a: "A csuklók egyszerre indulnak és egyszerre érkeznek. A tempót a leglassabb adja, vagyis amelyiknek a legtöbb idő kell." },
+      { level: "halado", q: "Milyen feltétellel mondhatjuk, hogy a csuklómozgás a leggyorsabb?", a: "Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett." },
+      { level: "halado", q: "Mi pontos és mi nem magától értetődő a csuklómozgásnál?", a: "A célpont pontos. A TCP tényleges útjának szabadnak kell lennie, és a kar sem ütközhet semmibe. Ez az út általában nem az egyenes." },
+      { level: "halado", q: "Hogyan adjuk meg a sebességet a három mozgástípusnál?", a: "Csuklómozgásnál jellemzően a legnagyobb csuklósebesség százalékában (gyártófüggő). Lineáris és körmozgásnál a TCP pályasebességével, például mm/s-ban." },
+      { level: "halado", q: "Mi a lineáris mozgás előnye és hátránya?", a: "Előny: az út és a sebesség előírt, kiszámítható. Hátrány: lassabb lehet, és szingularitáson vagy csuklóhatáron megakadhat." },
+      { level: "halado", q: "Melyik három pont határozza meg a körmozgást?", a: "A kezdőpont (ahol a robot áll), egy segédpont az íven és a végpont. Nem eshetnek egy egyenesre." },
+      { level: "halado", q: "Miért két ívből rakják össze jellemzően a teljes kört?", a: "Egyetlen ívnél a kezdő- és a végpont egybeesne, és a maradék két különböző pont nem határoz meg kört." },
+      { level: "halado", q: "Sorold fel a mozgásutasítás hét paraméterét!", a: "Mozgástípus, célpont (körnél segédpont is), sebesség, gyorsulás, pontos megállás vagy átsimítás, szerszám (TCP), felhasználói keret." },
+      { level: "halado", q: "Mi a pontos megállás, és mikor kell?", a: "A robot pontosan eléri a pontot, és megáll. Megfogáskor és elengedéskor kell." },
+      { level: "halado", q: "Mi az átsimítás (blending, zóna)?", a: "A robot a pont megadott környezetébe érve megállás nélkül továbbfordul a következő pont felé. A pontot nem érinti pontosan, de rövidebb a ciklusidő." },
+      { level: "halado", q: "Hogyan adják meg az átsimítás mértékét?", a: "Gyártófüggő: sugárral mm-ben, vagy 0 és 100 közötti értékkel." },
+      { level: "halado", q: "Mik a lineáris mozgás tipikus alkalmazásai?", a: "Megközelítés, visszahúzás, beillesztés; hegesztés, ragasztás, vágás egyenes mentén." },
+      { level: "halado", q: "Mik a körmozgás tipikus alkalmazásai?", a: "Köríves varrat, tömítőanyag felhordása, kerek él sorjázása." },
+      { level: "halado", q: "Átrakásnál melyik szakasz csukló-, és melyik lineáris mozgás?", a: "A két hely között csuklómozgás. A tárgyhoz le és onnan fel lineáris, lent lassan, pontos megállással." },
+
+      { level: "intenziv", q: "Mi a direkt és mi az inverz kinematika?", a: "Direkt: csuklószögekből TCP-helyzet, soros karnál egyértelmű. Inverz: TCP-helyzetből csuklószögek, több megoldás is lehet, vagy egy sem." },
+      { level: "intenziv", q: "Miért kell lineáris és körmozgásnál végig inverz kinematikát számolni?", a: "A pálya a TCP-re van előírva, a motorok viszont csuklókat forgatnak. A pálya sűrűn egymást követő pontjain ki kell számolni a csuklószögeket." },
+      { level: "intenziv", q: "Miért kell a célponthoz a karállást (konfigurációt) is megadni?", a: "Ugyanazt a helyzetet több karállás is adhatja, például könyök fent vagy lent. Nélküle a robot váratlanul átfordulhat." },
+      { level: "intenziv", q: "Mi a szingularitás?", a: "Olyan karhelyzet, ahol a robot elveszít egy mozgásirányt. A közelében egyes csuklóknak elvileg végtelen gyorsan kellene fordulniuk, ha a TCP sebességét tartani akarjuk." },
+      { level: "intenziv", q: "Mi a hattengelyes kar három tipikus szinguláris helyzete?", a: "A 4. és a 6. tengely egy egyenesbe esik; a kar teljesen kinyúlik; a kézcsukló középpontja az 1. tengely fölé kerül." },
+      { level: "intenziv", q: "Hogyan kerülhető el a szingularitás?", a: "Más orientációval, más ponttal, vagy csuklómozgással, ha a pálya alakja nem számít." },
+      { level: "intenziv", q: "Miért nem okoz gondot a szingularitás csuklómozgásnál?", a: "Mert nem a TCP sebessége az előírt: a csuklók a saját célszögük felé fordulnak, a saját sebességhatárukon belül." },
+      { level: "intenziv", q: "Mennyi ideig tart 500 mm út 250 mm/s sebességgel és 500 mm/s² gyorsulással?", a: "Gyorsít 0,5 s-ig, állandó sebességgel megy 1,5 s-ig, lassít 0,5 s-ig: összesen 2,5 s." },
+      { level: "intenziv", q: "Mikor lesz háromszög alakú a sebességprofil?", a: "Ha az út rövidebb, mint v²/a: a robot nem éri el az előírt sebességet. 250 mm/s és 500 mm/s² mellett ez 125 mm." },
+      { level: "intenziv", q: "Mi az ára a nagyobb átsimítási zónának?", a: "Az út messzebb marad a ponttól, levágja a sarkot. Ezért a levágott úton is szabadnak kell lennie a térnek." },
+      { level: "intenziv", q: "Mi a mozgástípus kiválasztásának menete?", a: "Előírt-e a szerszám útja? Ha nem, és szabad a tér: csukló. Ha igen: egyenesre lineáris, ívre kör. Utána: megállás vagy átsimítás, végül ütközés, szingularitás és csuklóhatár ellenőrzése." },
+      { level: "intenziv", q: "Hogyan ragasztanál körbe egy lekerekített sarkú keretet?", a: "Csuklómozgással a keret fölé, lineárisan le; az oldalakon lineáris, a sarkokon körmozgás, állandó TCP-sebességgel, átsimítva; lineárisan fel, csuklómozgással vissza." }
+    ],
+
+    quiz: [
+      { level: "alap", q: "Két megadott pont között ki vagy mi dönti el, hol jár a szerszám útközben?", options: ["a kezelő, aki a kart kézzel végigvezeti A-ból B-be", "a megfogó érzékelője, menet közben mérve", "a vezérlő, a köztes helyzetek kiszámításával", "a munkadarab alakja, amelyet a kar letapogat"], answer: 2, explain: "A vezérlő kiszámolja a köztes helyzeteket, ez az interpoláció. A kezelő csak a pontokat és a mozgás módját adta meg." },
+      { level: "alap", q: "Milyen út várható, ha két forgó csukló egyszerűen a célszögéig fordul?", options: ["görbe, a kar felépítésétől függő alakú", "szabályos félkör a két pont között", "két egyenes szakasz, egy töréssel", "a legrövidebb egyenes a két pont között"], answer: 0, explain: "Forgó csuklónál a kar vége íven mozdul, a két elfordulásból rendszerint görbe út lesz. Az egyeneshez a szögeket külön össze kellene hangolni." },
+      { level: "alap", q: "Egy kerek tányér pereme mentén kell végigvinni az ecsetet. Melyik mozgás illik hozzá a legjobban?", options: ["csuklómozgás, kis, egyenletes sebességgel", "körmozgás, egyenletes sebességgel", "lineáris mozgás, lassan", "csuklómozgás, megállással"], answer: 1, explain: "A perem körív, ezt a körmozgás írja le. Csuklómozgásnál a TCP útja nincs előírva, egyenes szakaszokkal pedig csak közelíteni lehetne." },
+      { level: "alap", q: "A megfogó egy pohár fölött áll, a pohár két másik között van. Hogyan ereszkedjen le?", options: ["csuklómozgással, hogy minél gyorsabb legyen", "körmozgással, a pohárhoz oldalról érkezve", "csuklómozgással, a pohár mellé, onnan oldalról hozzá", "lineáris mozgással, lassan, függőlegesen lefelé"], answer: 3, explain: "Az egyenes út kiszámítható, így a megfogó nem sodorja el a szomszédos poharakat. A tárgy közelében lassú sebesség való." },
+      { level: "alap", q: "Melyik adat mondja meg a vezérlőnek, honnan mérjük a célpont számait?", options: ["a sebesség (a TCP pályasebessége)", "a gyorsulás", "a szerszám (a TCP adatai)", "a keret (koordináta-rendszer)"], answer: 3, explain: "A keret (koordináta-rendszer) adja meg, honnan és merre mérünk. A szerszám azt mondja meg, hol a TCP." },
+
+      { level: "halado", q: "Szinkron csuklómozgásnál R1-nek 60°-ot, R2-nek 30°-ot kell fordulnia, a sebességhatáruk azonos. Mi történik?", options: ["R2 feleakkora sebességgel fordul", "R2 előbb ér célba, majd vár", "R2 ugyanakkora sebességgel fordul", "R2 csak R1 megállása után indul"], answer: 0, explain: "R1-nek kell a több idő, ő adja a tempót. R2 ugyanennyi idő alatt fele akkora szöget tesz meg, így egyszerre érkeznek." },
+      { level: "halado", q: "Lineáris mozgásnál 200 mm/s sebességet írunk elő. Minek a sebessége ez?", options: ["a leggyorsabb csuklóé", "a TCP-é a pályán", "a kar végéé", "a könyökcsuklóé"], answer: 1, explain: "Lineáris és körmozgásnál a TCP pályasebességét adjuk meg. A kar vége (ahová a szerszámot szereljük) ettől eltérő sebességgel is mozoghat, ha a szerszám közben átfordul." },
+      { level: "halado", q: "Egy robot a P1 pontban áll. Milyen pontokat kell a körmozgás utasításában megadni?", options: ["a kör középpontját és a végpontot", "a kezdőpontot és a segédpontot", "a segédpontot és a végpontot", "a kezdőpontot és a középpontot"], answer: 2, explain: "A kezdőpont az a hely, ahol a robot áll. Ehhez jön a segédpont az íven és a végpont." },
+      { level: "halado", q: "A kezdőpont (0; 0), a segédpont (50; 50), a végpont (100; 100). Mi lesz a körmozgással?", options: ["félkört ír le, 100 mm-es sugárral a pontokon át", "a segédpontnál megáll, majd onnan visszafordul", "negyedkörrel éri el a megadott végpontot", "nem hajtható végre, mert nincs ilyen kör"], answer: 3, explain: "A három pont egy egyenesen van, ezért nincs kör, amely mindhármon átmegy. A segédpontot az egyenesen kívül kell felvenni." },
+      { level: "halado", q: "Hol indokolt a pontos megállás?", options: ["egy akadályt kerülő köztes pontnál", "a tárgy megfogásának pontjában", "a két asztal közti út felénél", "két összefüggő varratszakasz határán"], answer: 1, explain: "Megfogáskor a robotnak pontosan a helyén kell állnia. Köztes pontokon az átsimítás rövidebb ciklusidőt ad, a varratnál pedig a megállás látszana." },
+      { level: "halado", q: "A robot egy akadály mellett felvett köztes ponton 40 mm-es sugárral átsimít. Mi igaz erre a pontra?", options: ["a robot elhalad mellette", "a robot megáll benne", "a robot kétszer érinti", "a robot kihagyja, és visszatér"], answer: 0, explain: "A zónába érve az út letér az egyenesről, és a következő pont felé fordul. A sarok levágott részén is szabad térnek kell lennie." },
+      { level: "halado", q: "Csuklómozgással a robot nekiment egy oszlopnak, pedig a kezdő- és a célpont közti egyenes szabad volt. Mi a magyarázat?", options: ["a vezérlő az egyenes végén pontatlanul számolta ki a célt", "a csuklók nem egyszerre, hanem különböző időben érkeztek", "a TCP útközben görbe vonalat írt le", "a sebességet százalék helyett mm/s-ban adták meg"], answer: 2, explain: "A csuklómozgás útja általában nem egyenes, ezért a TCP tényleges útjának kell szabadnak lennie, és a kar sem ütközhet semmibe. A célpontot egyébként pontosan elérte volna." },
+      { level: "halado", q: "Melyik feladatnál a legkevésbé fontos a TCP útjának alakja?", options: ["csap betolása furatba", "tömítőanyag felhordása", "egyenes varrat hegesztése", "átállás szabad térben"], answer: 3, explain: "Szabad térben csak az számít, hogy a robot gyorsan odaérjen, ezért ott csuklómozgás való. A másik háromnál az út maga a feladat része." },
+
+      { level: "intenziv", q: "Egy lineáris mozgás kezdő- és végpontja is elérhető, a robot mégis hibával megáll útközben. Mi lehet az oka?", options: ["a pálya egy szakasza szingularitás közelében halad", "a direkt kinematikának két megoldása van", "a csuklók egyszerre indultak el", "a célpontnál átsimítás van beállítva"], answer: 0, explain: "A lineáris pálya minden pontján teljesülnie kell a feltételeknek. A szingularitás közelében a szükséges csuklósebesség túl nagy lehet. A direkt kinematika soros karnál egyértelmű." },
+      { level: "intenziv", q: "Melyik karhelyzet szinguláris egy hattengelyes karnál?", options: ["a 4. tengely merőleges a 6. tengelyre", "a könyök 90 fokban be van hajlítva", "a 4. és a 6. tengely egy egyenesben van", "a szerszám függőlegesen lefelé néz"], answer: 2, explain: "Ilyenkor a 4. és a 6. tengely ugyanazt a forgatást végzi, egy mozgásirány elvész. A függőleges szerszám önmagában nem jelent szinguláris helyzetet." },
+      { level: "intenziv", q: "Út 300 mm, előírt sebesség 200 mm/s, gyorsulás és lassulás 400 mm/s². Mennyi ideig tart a mozgás?", options: ["1,5 s", "2,0 s", "2,5 s", "1,0 s"], answer: 1, explain: "Gyorsítás 200 / 400 = 0,5 s, közben 50 mm; lassítás ugyanennyi. Marad 200 mm, ez 1 s. Összesen 0,5 + 1 + 0,5 = 2 s." },
+      { level: "intenziv", q: "Előírt sebesség 300 mm/s, gyorsulás 900 mm/s². Mekkora útnál lesz háromszög a sebességprofil?", options: ["250 mm-nél", "180 mm-nél", "120 mm-nél", "80 mm-nél"], answer: 3, explain: "A határ v²/a = 300² / 900 = 100 mm. Csak a 80 mm rövidebb ennél, a másik három úton a robot eléri a 300 mm/s-ot." },
+      { level: "intenziv", q: "Egy 60 mm-es mozgás sebességprofilja háromszög. Mitől lesz rövidebb az ideje?", options: ["nagyobb gyorsulástól", "nagyobb előírt sebességtől", "másik felhasználói kerettől", "pontos megállástól"], answer: 0, explain: "Háromszögnél a robot el sem éri az előírt sebességet, ezért annak növelése nem segít. Nagyobb gyorsulással hamarabb ér a felezőpontig, és hamarabb meg is áll." },
+      { level: "intenziv", q: "Mi a következménye, ha a célpontnál a karállás nincs rögzítve?", options: ["a robot a célponttól távolabb áll meg", "a TCP sebessége nullára csökken a pályán", "a könyök a várttal ellentétes oldalra kerülhet", "a szerszám adatai elvesznek a mozgás végén"], answer: 2, explain: "Ugyanahhoz a TCP-helyzethez több csuklóállás tartozhat, például könyök fent és könyök lent. Ha nem adjuk meg, melyik kell, a robot a másikat is választhatja." },
+      { level: "intenziv", q: "Ragasztócsík egyenes oldallal és negyedkör alakú sarokkal, egyenletes vastagságban. Melyik beállítás a jó?", options: ["két lineáris mozgás, a sarokponton pontos megállással", "lineáris és körmozgás, azonos TCP-sebességgel, átsimítva", "két csuklómozgás, azonos százalékos sebességgel", "lineáris és körmozgás, köztük pontos megállással"], answer: 1, explain: "Az egyenletes vastagsághoz állandó TCP-sebesség kell, ezért nem állhat meg a robot az oldal és a sarok között. Megállásnál több ragasztó gyűlne össze egy helyen." }
+    ],
+
+    sources: ["docs/forras/NBXRT1HBNF.md: A1, A2, A3", "docs/forras/NBXRT1HBNF.md: G3 (R24), G4 (R25, R28, R29), G5 (R32), G6 (R37–R43), G7 (R44–R50), G8 (R53–R57) – jóváhagyott tankönyvi pótlás"]
+  };
+  window.STUDY_TOPICS["19"].sections.forEach(function (s) { s.html = nbf(s.html); s.keyPoints = s.keyPoints.map(nbf); });
+  window.STUDY_TOPICS["19"].cards.forEach(function (c) { c.q = nb(c.q); c.a = nb(c.a); });
+})();
