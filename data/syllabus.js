@@ -195,7 +195,7 @@ window.SYLLABUS = {
       "subject": "rob",
       "title": "Robotprogramozás és koordinátarendszerek",
       "prompt": "Ismertesse az ipari robotok programozásának alapvető módszereit! Mutassa be a bázis-, szerszám- (TCP) és felhasználói koordinátarendszerek szerepét, valamint a TCP és a terhelési adatok beállításának jelentőségét!",
-      "module": false
+      "module": true
     },
     {
       "id": "19",

@@ -263,7 +263,7 @@ Négy kapcsoló: A (bal felső), B (jobb felső), C (bal alsó), D (jobb alsó);
 
 # G) Pótlások általános tankönyvi ismeretből
 
-A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
+A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17., R72 a 18. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
 
 ## G1. Robottípusok kiegészítése (16. tétel)
 
@@ -329,6 +329,7 @@ A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak 
 - **R32.** **Miért fontos?** A lineáris és a körmozgás pályája és programozott sebessége a TCP-re vonatkozik. Rossz TCP-vel a szerszám valódi csúcsa átorientáláskor elvándorol a pontról, és nem a kívánt pályán, nem a kívánt sebességgel halad. Példa: 200 mm hosszú szerszámnál 1° iránybeli hiba kb. 3,5 mm eltérést ad a csúcson.
 - **R33.** **Bemérése több ponttal (gyakran négypontos módszer):** a szerszámcsúcsot egy rögzített hegyhez visszük több, jól eltérő orientációval; a vezérlő ezekből kiszámolja a TCP **helyét** (a szükséges pontszám gyártófüggő). A szerszám **irányát** külön kell megadni: számmal vagy a szerszám tengelyei mentén felvett további pontokkal. Alternatíva: megadás a szerszám rajzából.
 - **R34.** **Szerszámcsere, kopás:** a TCP-t újra be kell mérni vagy másik szerszámadatot kell kiválasztani; a pontok ekkor maradhatnak.
+- **R72.** **Mikor látszik a rossz TCP?** Az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot a robot pontosan eléri, mert a végperem ugyanoda tér vissza (T_perem = T_pont · T_TCP⁻¹). A hiba látszik: a pontok között lineáris és körmozgásnál, ha a szerszám átfordul (út és sebesség is eltér); számmal vagy offline megadott pontnál; ha a rossz TCP-vel betanított pontok után a TCP-t kijavítják vagy szerszámot cserélnek.
 - **R35.** **Terhelési adatok:** tömeg, súlypont helye, tehetetlenségi nyomaték; a szerszámé és a megfogott munkadarabé (gyártótól függően külön vagy összevontan megadva). Megfogáskor és elengedéskor át kell váltani. **Megadás:** katalógusból vagy a CAD-modellből, méréssel, vagy sok vezérlőnél automatikus terhelésazonosító mozgással.
 - **R36.** **Miért fontos?** A vezérlő ezekből számolja a szükséges nyomatékot (súly, gyorsítás). Hibás adatnál: pontatlan pálya, lengés, túlterhelés és gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés; kézi vezetésnél a kar elmászhat. A súlypont távolsága is számít: 5 kg tömeg súlya a csuklótengelytől vízszintesen mérve 0,15 m-re kb. 7,4 N·m, 0,30 m-re kb. 14,7 N·m nyomatékot ad.
 
