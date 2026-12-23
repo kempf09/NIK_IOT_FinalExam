@@ -179,7 +179,7 @@ window.SYLLABUS = {
       "subject": "rob",
       "title": "Ipari robotok típusai, robotválasztás",
       "prompt": "Ismertesse az ipari robotok alaptípusait kinematikai felépítés szerint. Mutassa a be az egyes robottípusok tipikus alkalmazási területeit. Ismertesse a robotválasztás szempontjait és az adott feladathoz megfelelő felépítésű robotkar megválasztásának módszerét.",
-      "module": false
+      "module": true
     },
     {
       "id": "17",
