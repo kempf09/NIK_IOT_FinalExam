@@ -1,7 +1,7 @@
 /* Topic 20 – Pick-and-place feladat programozása. Module contract: docs/topic-module-spec.md.
-   Content source: docs/forras/NBXRT1HBNF.md only (A2, A4, D, F, G1 R8, R9, G3 R18–R24, G4 R28, R29, G5 R31–R36, R72, G6 R38–R43, R73, R74, G7 R44–R50, G8 R51–R66).
-   Conventions: side views with X right, Z up, base origin at the foot of the arm; mm and degrees, counter-clockwise positive.
-   Only the joints that move the arm in the drawing plane are modelled (R2, R3, R5). All dimensions, speeds and times are example values. */
+   Content source: docs/forras/NBXRT1HBNF.md only; primary: G9 (U1–U24, course exercises), supplementary: A, D, G1, G3–G8.
+   Conventions: Base frame, X towards the viewer, Y right, Z up; mm and degrees. The arm is simplified (no sideways link offset);
+   its link lengths, the size of the objects and the table heights in the figures are example values. */
 (function () {
   "use strict";
 
@@ -109,7 +109,7 @@
       rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>");
   }
   // No-break space between a number and its unit.
-  function nb(x) { return x.replace(/(\d) (mm\/s²|mm\/s|m\/s²|mm|cm|°\/s|m|s|kg|N|%|fok|fokos|fokkal|pont|ponttal)(?![\wáéíóöőúüű])/g, "$1\u00a0$2"); }
+  function nb(x) { return x.replace(/(\d) (mm\/s²|mm\/s|m\/s²|mm|cm|m|s|kg|N|%|rad|fok|fokos|fokkal|pont|ponttal)(?![\wáéíóöőúüű])/g, "$1\u00a0$2"); }
   function nbf(x) { return nb(x).replace(/ ([·/−]) /g, "\u00a0$1\u00a0"); } // keep short formulas together
   var C1 = "var(--sig1)", C2 = "var(--sig2)", C3 = "var(--sig3)", C4 = "var(--sig4)", BR = "var(--muted)", GO = "var(--good)", BA = "var(--bad)", TX = "var(--text)";
   var AC = "var(--accent)";
@@ -161,9 +161,7 @@
   function f1(v) { return v.toFixed(1); }
   function clip(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function plus(p, q, k) { k = k === undefined ? 1 : k; return [p[0] + k * q[0], p[1] + k * q[1]]; }
-  function dist(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); }
   function mm(v) { return num(v, 0) + " mm"; }
-  function deg(v) { return num(v, 0) + "°"; }
   function xy(p) { return f1(p[0]) + "," + f1(p[1]); }
 
   // ---------------------------------------------------------------- drawing parts (SVG strings)
@@ -188,7 +186,6 @@
   function SYM(n, p) { return FC(f1(p[0]), f1(p[1]), n ? 13 : 6, TX) + (n ? FT(f1(p[0]), f1(p[1] + 4.7), n, BOLD) : ""); } // rotary joint: circle
   function TUBE(a, b, w) { return FL(xy(a) + " " + xy(b), TX, (w || 8) + 4, "stroke-linecap:round;") + FL(xy(a) + " " + xy(b), "var(--soft)", w || 8, "stroke-linecap:round;"); }
   function TCPM(p, hollow) { return '<path d="M' + f1(p[0]) + " " + f1(p[1] - 6) + ' l6 6 l-6 6 l-6 -6 z" style="fill:' + (hollow ? "var(--surface)" : C4) + ";stroke:" + (hollow ? C4 : "var(--surface)") + ";stroke-width:" + (hollow ? 2 : 1) + '"/>'; }
-  function GROUND(x1, x2, y) { var s = FL(x1 + "," + y + " " + x2 + "," + y, TX, 2), x; for (x = x1 + 6; x <= x2; x += 12) s += FL(x + "," + y + " " + (x - 6) + "," + (y + 7), BR, 1.2); return s; }
 
   function svgBox(hh, label) { return sv("svg", { viewBox: "0 0 340 " + hh, role: "img", "aria-label": label }); }
   function picker(ctx, label, list, cls, on) { // [[key, text]]
@@ -222,34 +219,35 @@
   }
   function FOOT(x, y) { return '<path d="M' + (x - 24) + " " + y + " h48 l-11 -9 h-26 z\" style=\"fill:var(--muted)\"/>"; }
 
-  // ---------------------------------------------------------------- arm in side view (X right, Z up, base origin at the foot, mm)
-  var J0 = 320, J1 = 430, J2 = 400, JT = 190;                     // shoulder height, two links, wrist -> TCP
-  function fk(q) { // absolute angle of link 1, elbow angle; the tool always hangs straight down
-    var s = [0, J0], e = plus(s, [cs(q[0]), sn(q[0])], J1), w = plus(e, [cs(q[0] + q[1]), sn(q[0] + q[1])], J2);
-    return { s: s, e: e, w: w, t: plus(w, [0, -1], JT) };
+  // ---------------------------------------------------------------- arm seen from the front (viewer at +X of the Base frame, slightly above; Y right, Z up, mm)
+  // Simplified: no sideways offset of the links, all rotary joints of the arm lie in one vertical plane that turns with the base joint.
+  var J0 = 162, J1 = 425, J2 = 392, JT = 200;                     // shoulder height, two links, wrist -> TCP (example arm)
+  var VJ = 60, AJ = 80, VL = 250, AL = 1200;                      // settings of the exercise: deg/s, deg/s2, mm/s, mm/s2
+  function fk(q) { // base angle, absolute angle of link 1, elbow angle; the tool always hangs straight down
+    var s = [0, J0], e = plus(s, [cs(q[1]), sn(q[1])], J1), w = plus(e, [cs(q[1] + q[2]), sn(q[1] + q[2])], J2);
+    function out(p) { return [p[0] * cs(q[0]), p[0] * sn(q[0]), p[1]]; }
+    return { s: out(s), e: out(e), w: out(w), t: out([w[0], w[1] - JT]) };
   }
-  function ik(p) { // elbow up; null: out of reach
-    var x = p[0], y = p[1] + JT - J0, c = (x * x + y * y - J1 * J1 - J2 * J2) / (2 * J1 * J2);
-    if (c > 1 || c < -1) return null;
-    var b = -Math.acos(c) / D2R;
-    return [Math.atan2(y, x) / D2R - Math.atan2(J2 * sn(b), J1 + J2 * cs(b)) / D2R, b];
+  function ik(p) { // elbow up
+    var x = Math.hypot(p[0], p[1]), y = p[2] + JT - J0, b = -Math.acos((x * x + y * y - J1 * J1 - J2 * J2) / (2 * J1 * J2)) / D2R;
+    return [Math.atan2(p[1], p[0]) / D2R, Math.atan2(y, x) / D2R - Math.atan2(J2 * sn(b), J1 + J2 * cs(b)) / D2R, b];
   }
-  // R5 turns by minus the sum of the other two in the same rhythm, so the tool stays vertical in a joint move as well.
-  var JV = 180, JA = 720;                                         // example joint limits, deg/s and deg/s2
-  function moveJ(A, B, pct) { // at(f), f: share of the time
-    var a = ik(A), b = ik(B), d = [b[0] - a[0], b[1] - a[1]], m = Math.max(Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[0] + d[1]), 1e-6), P = prof(m, JV * pct / 100, JA);
-    return { T: P.T, at: function (f) { var g = P.at(P.T * f)[0] / m; return fk([a[0] + d[0] * g, a[1] + d[1] * g]).t; } };
+  function moveJ(A, B) { // at(f), f: share of the time; all joints start and arrive together
+    var a = ik(A), b = ik(B), d = b.map(function (v, i) { return v - a[i]; }), m = Math.max(Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2]), Math.abs(d[1] + d[2]), 1e-6), P = prof(m, VJ, AJ);
+    return { T: P.T, at: function (f) { var g = P.at(P.T * f)[0] / m; return fk(a.map(function (v, i) { return v + d[i] * g; })).t; } };
   }
-  function moveL(A, B, v) {
-    var L = Math.max(dist(A, B), 1e-6), P = prof(L, v, 1000);
-    return { T: P.T, at: function (f) { return plus(A, plus(B, A, -1), P.at(P.T * f)[0] / L); } };
+  function moveL(A, B) {
+    var L = Math.max(Math.hypot(A[0] - B[0], A[1] - B[1], (A[2] || 0) - (B[2] || 0)), 1e-6), P = prof(L, VL, AL);
+    return { T: P.T, at: function (f) { var g = P.at(P.T * f)[0] / L; return A.map(function (v, i) { return v + (B[i] - v) * g; }); } };
   }
   function pathOf(P, M) { var o = [], i; for (i = 0; i <= 40; i++) o.push(xy(P(M.at(i / 40)))); return o.join(" "); }
 
-  var TB = 100, OW = 60, OH = 70;                                 // table top, width and height of the object
-  var PF = [400, TB + OH / 2], PL = [740, TB + OH / 2], APP = 100, PM1 = [400, PF[1] + APP], PM2 = [740, PL[1] + APP], PA = [560, 470];
+  // The five points of the exercise in the Base frame
+  var HOME = [420, -190, 278], PAP = [420, -400, 178], PICK = [420, -400, 78], LAP = [420, 200, 178], PLACE = [420, 200, 78];
+  var TB = 43, OW = 60, OH = 70;                                  // table top, width and height of the object (example values)
+  var PF = [-400, 78], APP = 100;                                 // pick point in the front plane [y, z]
   var JC = C1, LC = C2, GC = C3;                                  // joint move, linear move, gripper
-  function OBJ(P, S, c, tilt) { // object, c: its centre in mm
+  function OBJ(P, S, c, tilt) { // object from the front, c: its centre in mm
     var p = P(c), w = OW * S, k = OH * S;
     return '<rect x="' + f1(p[0] - w / 2) + '" y="' + f1(p[1] - k / 2) + '" width="' + f1(w) + '" height="' + f1(k) + '"' + (tilt ? ' transform="rotate(' + tilt + ")\"" : "") + ' style="fill:var(--warn);stroke:var(--text);stroke-width:1.5"/>';
   }
@@ -259,40 +257,63 @@
     var w = 10 * S, x = half + 5, a = P(plus(t, [0, top])), b = P(plus(t, [0, GY])), l = P(plus(t, [-x, GY])), l2 = P(plus(t, [-x, -15])), r = P(plus(t, [x, GY])), r2 = P(plus(t, [x, -15])), g = P(plus(t, [-50, GY])), k = P(plus(t, [50, GY]));
     return FL(xy(a) + " " + xy(b), GC, Math.max(4, w)) + FL(xy(g) + " " + xy(k), GC, Math.max(4, w * 1.3)) + FL(xy(l) + " " + xy(l2), GC, w) + FL(xy(r) + " " + xy(r2), GC, w);
   }
-  function ARM(P, S, t, half, faded) {
-    var k = fk(ik(t)), f = P([0, 0]), s = P(k.s), e = P(k.e), w = P(k.w), fl = P(plus(k.w, [0, -1], 62));
-    return (faded ? '<g style="opacity:.45">' : "<g>") + FOOT(+f1(f[0]), +f1(f[1])) + TUBE([f[0], f[1] - 12], s) + TUBE(s, e) + TUBE(e, w) + TUBE(w, fl, 6) + FL(f1(fl[0] - 9) + "," + f1(fl[1] + 2) + " " + f1(fl[0] + 9) + "," + f1(fl[1] + 2), TX, 5) +
-      JAWS(P, S, t, half, 125) + SYM("R1", [f[0], f[1] - 42]) + SYM("R2", s) + SYM("R3", e) + SYM("R5", w) + "</g>";
+  var TILT = 20, CB = cs(TILT), SB = sn(TILT);
+  function view(S, x0, y0) { return function (p) { return [x0 + p[1] * S, y0 - (p[2] * CB - p[0] * SB) * S]; }; }
+  function quad(P, x1, x2, y1, y2, z, st) { return '<polygon points="' + [[x1, y1, z], [x1, y2, z], [x2, y2, z], [x2, y1, z]].map(function (q) { return xy(P(q)); }).join(" ") + '" style="' + st + '"/>'; }
+  function BOX(P, c, op) { // the object as a small block, c: its centre
+    var h2 = OH / 2, w = OW / 2, a = P([c[0] + w, c[1] - w, c[2] + h2]), b = P([c[0] + w, c[1] + w, c[2] - h2]), st = "stroke:var(--text);stroke-width:1.4;stroke-linejoin:round;";
+    return '<g style="opacity:' + (op || 1) + '"><rect x="' + f1(a[0]) + '" y="' + f1(a[1]) + '" width="' + f1(b[0] - a[0]) + '" height="' + f1(b[1] - a[1]) + '" style="fill:var(--warn);' + st + '"/>' + quad(P, c[0] - w, c[0] + w, c[1] - w, c[1] + w, c[2] + h2, "fill:var(--surface);" + st) + "</g>";
   }
-  function TABLES(P, S, xs, floor) {
-    return xs.map(function (x) { var a = P([x - 100, TB]), l = 200 * S; return FL(f1(a[0] + 8) + "," + f1(a[1] + 4) + " " + f1(a[0] + 8) + "," + floor, BR, 4) + FL(f1(a[0] + l - 8) + "," + f1(a[1] + 4) + " " + f1(a[0] + l - 8) + "," + floor, BR, 4) + FR(f1(a[0]), f1(a[1]), f1(l), 7, BR, "var(--soft)", 1); }).join("");
+  function SCENE(P, S) { // table plates under the two places
+    return [-400, 200].map(function (y) { var a = P([530, y - 105, TB]), b = P([530, y + 105, TB]); return FL(f1(a[0] + 5) + "," + f1(a[1]) + " " + f1(a[0] + 5) + "," + f1(a[1] + 17), BR, 4) + FL(f1(b[0] - 5) + "," + f1(b[1]) + " " + f1(b[0] - 5) + "," + f1(b[1] + 17), BR, 4) + quad(P, 310, 530, y - 105, y + 105, TB, "fill:var(--soft);stroke:var(--muted);stroke-width:2;stroke-linejoin:round"); }).join("");
+  }
+  function ARM(P, S, t, half, faded) {
+    var k = fk(ik(t)), f = P([0, 0, 0]), s = P(k.s), e = P(k.e), w = P(k.w), fl = P([k.w[0], k.w[1], k.w[2] - 80]), F = function (q) { return P([t[0], q[0], q[1]]); };
+    return (faded ? '<g style="opacity:.4">' : "<g>") + FOOT(+f1(f[0]), +f1(f[1])) + TUBE([f[0], f[1] - 12], s, 12) + TUBE(s, e, 10) + TUBE(e, w, 9) + TUBE(w, fl, 6) + FL(f1(fl[0] - 9) + "," + f1(fl[1] + 2) + " " + f1(fl[0] + 9) + "," + f1(fl[1] + 2), TX, 5) +
+      JAWS(F, S, [t[1], t[2]], half, 112) + SYM("", s) + SYM("", e) + SYM("", w) + "</g>";
   }
   function dotP(p, c, r) { return FC(f1(p[0]), f1(p[1]), r || 5, c || TX, c || TX); }
 
-  // The whole cycle. kind: j joint, l linear, g gripper, w wait. n: short name, e: explanation in plain words
-  var CYC = [
-    { k: "w", at: PA, d: 0.5, n: "alaphelyzet", e: "A robot biztonságos helyen áll, a megfogó nyitva. Ellenőrzi, hogy van-e tárgy, és szabad-e a lerakóhely.", v: "0", s: "áll" },
-    { k: "j", a: PA, b: PM1, p: 60, n: "a felvétel fölé", e: "Gyors átállás a tárgy fölé, a megközelítési pontba.", v: "60 %", s: "itt elég átsimítás is" },
-    { k: "l", a: PM1, b: PF, p: 80, n: "le a tárgyhoz", e: "Lassan, egyenesen lefelé. A nyitott pofák a tárgy két oldalára kerülnek.", v: "80 mm/s", s: "pontos megállás" },
-    { k: "g", at: PF, d: 0.4, n: "a megfogó zár", e: "A kar pontosan a felvételi pontban áll, a pofák összezárnak.", v: "0", s: "áll" },
-    { k: "w", at: PF, d: 0.3, n: "várakozás, ellenőrzés", e: "Megjön a jel, hogy a pofák tárgyat fogtak meg (tárgyra zártak). Utána a program átvált a nagyobb teherre.", v: "0", s: "áll" },
-    { k: "l", a: PF, b: PM1, p: 120, n: "fel a tárggyal", e: "Egyenesen felfelé, így a tárgy nem akad a szomszédjába.", v: "120 mm/s", s: "itt elég átsimítás is" },
-    { k: "j", a: PM1, b: PM2, p: 40, n: "a lerakás fölé", e: "Átvitel szabad térben a lerakóhely fölé.", v: "40 %", s: "itt elég átsimítás is" },
-    { k: "l", a: PM2, b: PL, p: 80, n: "le a lerakóhelyre", e: "Lassan, egyenesen lefelé, amíg a tárgy az asztalra ér.", v: "80 mm/s", s: "pontos megállás" },
-    { k: "g", at: PL, d: 0.4, n: "a megfogó nyit", e: "A kar pontosan a lerakási pontban áll, a pofák szétnyílnak.", v: "0", s: "áll" },
-    { k: "w", at: PL, d: 0.3, n: "várakozás, ellenőrzés", e: "Megszűnt a tárgyjel, és a pofák nyitva vannak. A program visszavált az üres megfogó adataira.", v: "0", s: "áll" },
-    { k: "l", a: PL, b: PM2, p: 120, n: "fel üresen", e: "Egyenesen felfelé, hogy a pofák ne lökjék meg a letett tárgyat.", v: "120 mm/s", s: "itt elég átsimítás is" },
-    { k: "j", a: PM2, b: PA, p: 60, n: "vissza az alaphelyzetbe", e: "Kezdődhet a következő tárgy.", v: "60 %", s: "pontos megállás" }
-  ];
-  CYC.forEach(function (c) { c.m = c.k === "j" ? moveJ(c.a, c.b, c.p) : c.k === "l" ? moveL(c.a, c.b, c.p) : { T: c.d, at: function () { return c.at; } }; });
-  var CT = CYC.reduce(function (s, c) { return s + c.m.T; }, 0);  // cycle time of the example, s
-  function cycAt(pos) { // pos: 0..12, a whole number means "this step has just ended"
-    var i = clip(Math.ceil(pos - 1e-9) - 1, 0, 11), f = clip(pos - i, 0, 1), t = CYC[i].m.at(f), half = 40;
-    if (i === 3) half = 40 - 10 * f; else if (i > 3 && i < 8) half = 30; else if (i === 8) half = 30 + 10 * f;
-    var held = i > 3 && i < 8;
-    return { i: i, f: f, t: t, half: half, out: i >= 3 && i < 8, sig: (i === 4 && f >= 0.3) || (i > 4 && i < 8), load: (i === 4 && f >= 0.9) || (i > 4 && i < 9) || (i === 9 && f < 0.9), held: held, obj: held ? t : i >= 8 ? PL : PF, time: CYC.slice(0, i).reduce(function (s, c) { return s + c.m.T; }, 0) + CYC[i].m.T * f };
+  // Steps. k: j joint, l linear, w standing. g: half opening of the jaws [start, end]; h: 0 object at pick, 1 held, 2 at place; load: 1 with object
+  var NEUT = 40, GRIP = 30, VJT = "60°/s, 80°/s²", VLT = "250 mm/s, 1200 mm/s²";
+  function mk(list) { list.forEach(function (c) { c.m = c.k === "j" ? moveJ(c.a, c.b) : c.k === "l" ? moveL(c.a, c.b) : { T: c.d, at: function () { return c.at; } }; }); return list; }
+  var OPEN = [NEUT, NEUT], SHUT = [GRIP, GRIP], CLOSING = [NEUT, GRIP], OPENING = [GRIP, NEUT];
+  var CYC16 = mk([
+    { k: "w", at: LAP, d: 0.6, g: OPEN, h: 0, n: "nyitva van-e a megfogó?", e: "Csak nyitott pofákkal szabad a tárgyra ereszkedni. Az ábrán a kar onnan indul, ahol az előző kör véget ért." },
+    { k: "w", at: LAP, d: 0.6, g: OPEN, h: 0, n: "terhelés beállítása: üres megfogó", e: "A vezérlő innentől 0,5 kg teherrel számol." },
+    { k: "j", a: LAP, b: HOME, g: OPEN, h: 0, n: "Home", e: "Csuklómozgással az alaphelyzetbe." },
+    { k: "j", a: HOME, b: PAP, g: OPEN, h: 0, bl: 1, n: "Pick Approach", e: "Csuklómozgással a felvételi hely fölé." },
+    { k: "l", a: PAP, b: PICK, g: OPEN, h: 0, n: "Pick", e: "Egyenesen lefelé 100 mm-t. A nyitott pofák a tárgy két oldalára kerülnek." },
+    { k: "w", at: PICK, d: 0.3, g: OPEN, h: 0, out: 1, n: "a megfogó zár", e: "A program kiadja a zárás parancsát. A pofák csak ezután kezdenek mozogni." },
+    { k: "w", at: PICK, d: 0.5, g: CLOSING, h: 0, out: 1, n: "várakozás, amíg bezár", e: "0,5 s várakozás. Ezalatt a pofák rázárnak a tárgyra." },
+    { k: "w", at: PICK, d: 0.6, g: SHUT, h: 1, out: 1, load: 1, n: "terhelés frissítése: tárggyal", e: "A teher mostantól 1,5 kg. Ennek az emelés előtt kell megtörténnie." },
+    { k: "l", a: PICK, b: PAP, g: SHUT, h: 1, out: 1, load: 1, bl: 1, n: "vissza a Pick Approach-ba", e: "Egyenesen felfelé, így a tárgy nem akad a szomszédjába." },
+    { k: "j", a: PAP, b: LAP, g: SHUT, h: 1, out: 1, load: 1, bl: 1, n: "Place Approach", e: "Csuklómozgással a lerakóhely fölé. A TCP útja íves." },
+    { k: "l", a: LAP, b: PLACE, g: SHUT, h: 1, out: 1, load: 1, n: "Place", e: "Egyenesen lefelé 100 mm-t, amíg a tárgy leér." },
+    { k: "w", at: PLACE, d: 0.3, g: SHUT, h: 1, load: 1, n: "a megfogó nyit", e: "A program kiadja a nyitás parancsát." },
+    { k: "w", at: PLACE, d: 0.5, g: OPENING, h: 2, load: 1, n: "várakozás, amíg kinyílik", e: "Megint 0,5 s. A pofák elengedik a tárgyat." },
+    { k: "w", at: PLACE, d: 0.6, g: OPEN, h: 2, n: "terhelés frissítése: üres megfogó", e: "A tárgy már az asztalon van, a teher újra 0,5 kg." },
+    { k: "l", a: PLACE, b: LAP, g: OPEN, h: 2, bl: 1, n: "vissza a Place Approach-ba", e: "Egyenesen felfelé, hogy a pofák ne lökjék meg a letett tárgyat." },
+    { k: "w", at: LAP, d: 0.6, g: OPEN, h: 2, n: "a ciklus ismétlése", e: "Jön a következő kör. A feladatban összesen öt van." }
+  ]);
+  var CYC12 = mk([
+    { k: "w", at: HOME, d: 0.5, g: OPEN, h: 0, n: "alaphelyzet", e: "A robot biztonságos helyen áll, a megfogó nyitva." },
+    { k: "j", a: HOME, b: PAP, g: OPEN, h: 0, n: "a felvétel fölé", e: "Gyors átállás a tárgy fölé, a megközelítési pontba." },
+    { k: "l", a: PAP, b: PICK, g: OPEN, h: 0, n: "le a tárgyhoz", e: "Egyenesen lefelé. A nyitott pofák a tárgy két oldalára kerülnek." },
+    { k: "w", at: PICK, d: 0.4, g: CLOSING, h: 0, n: "a megfogó zár", e: "A kar pontosan a felvételi pontban áll, a pofák összezárnak." },
+    { k: "w", at: PICK, d: 0.5, g: SHUT, h: 1, n: "várakozás", e: "A robot megvárja, hogy a pofák biztosan tartsák a tárgyat. Utána a program átvált a nagyobb teherre." },
+    { k: "l", a: PICK, b: PAP, g: SHUT, h: 1, n: "fel a tárggyal", e: "Egyenesen felfelé, így a tárgy nem akad a szomszédjába." },
+    { k: "j", a: PAP, b: LAP, g: SHUT, h: 1, n: "a lerakás fölé", e: "Átvitel szabad térben a lerakóhely fölé." },
+    { k: "l", a: LAP, b: PLACE, g: SHUT, h: 1, n: "le a lerakóhelyre", e: "Egyenesen lefelé, amíg a tárgy az asztalra ér." },
+    { k: "w", at: PLACE, d: 0.4, g: OPENING, h: 2, n: "a megfogó nyit", e: "A kar pontosan a lerakási pontban áll, a pofák szétnyílnak." },
+    { k: "w", at: PLACE, d: 0.5, g: OPEN, h: 2, n: "várakozás", e: "A robot megvárja, hogy a pofák biztosan elengedjék a tárgyat. Utána a program visszavált az üres megfogó terhére." },
+    { k: "l", a: PLACE, b: LAP, g: OPEN, h: 2, n: "fel üresen", e: "Egyenesen felfelé, hogy a pofák ne lökjék meg a letett tárgyat." },
+    { k: "j", a: LAP, b: HOME, g: OPEN, h: 2, n: "vissza az alaphelyzetbe", e: "Kezdődhet a következő tárgy." }
+  ]);
+  function cycAt(C, pos) { // a whole number means "this step has just ended"
+    var i = clip(Math.ceil(pos - 1e-9) - 1, 0, C.length - 1), f = clip(pos - i, 0, 1), c = C[i], t = c.m.at(f), g = clip(f * 1.5, 0, 1);
+    return { i: i, f: f, t: t, half: c.g[0] + (c.g[1] - c.g[0]) * g, obj: c.h === 1 ? t : c.h ? PLACE : PICK };
   }
-  function view(S, x0, y0) { return function (p) { return [x0 + p[0] * S, y0 - p[1] * S]; }; }
 
   // ---------------------------------------------------------------- static figures
   var FIG_PANELS = (function () {
@@ -307,24 +328,75 @@
   })();
 
   function pointsFig(cap) {
-    var S = 0.33, P = view(S, 44, 276), L = new Labels(340, 300), pts = [[PA, "A", TX], [PM1, "M1", TX], [PF, "F", TX], [PM2, "M2", TX], [PL, "L", TX]], s = "";
-    var k = fk(ik(PA)); [[0, 127], k.s, k.e, k.w].forEach(function (q) { var z = P(q); L.block(z[0], z[1], 15, 1); });
-    for (var i = 0; i <= 30; i++) [moveJ(PA, PM1, 60), moveJ(PM1, PM2, 40), moveJ(PM2, PA, 60)].forEach(function (M) { var z = P(M.at(i / 30)); L.block(z[0], z[1], 3, 0.8); });
-    s += GROUND(4, 336, 276) + TABLES(P, S, [400, 740], 275) + ARM(P, S, PA, 40, true) + OBJ(P, S, PF) + '<g style="opacity:.35">' + OBJ(P, S, PL) + "</g>";
-    [[PA, PM1], [PM1, PM2], [PM2, PA]].forEach(function (m) { s += FL(pathOf(P, moveJ(m[0], m[1], 60)), JC, 3); });
-    [[PM1, PF], [PM2, PL]].forEach(function (m) { s += FL(xy(P(m[0])) + " " + xy(P(m[1])), LC, 3.5, "stroke-dasharray:6 4;"); });
-    pts.forEach(function (p) { var z = P(p[0]); s += dotP(z, p[2], 5); L.block(z[0], z[1], p[1] === "F" || p[1] === "L" ? 11 : 6, 1); });
-    function tag(x, y, t, c) { s += FT(f1(x), f1(y + 4.5), t, fc(c) + HALO); L.block(x, y, 9, 1); }
-    [[PM1, PF, "2↓", "3↑"], [PM2, PL, "5↓", "6↑"]].forEach(function (v) { var a = P(v[0]), b = P(v[1]), y = (a[1] + b[1]) / 2; tag(a[0] - 14, y, v[2], LC); tag(a[0] + 14, y, v[3], LC); });
-    var heads = [[PA, PM1, "1"], [PM1, PM2, "4"], [PM2, PA, "7"]].map(function (m) { var M = moveJ(m[0], m[1], 60), a = P(M.at(0.47)), b = P(M.at(0.56)); s += FA(+f1(a[0]), +f1(a[1]), +f1(b[0]), +f1(b[1]), JC); L.block(b[0], b[1], 8, 1); return [b, m[2]]; });
-    pts.forEach(function (p) { var z = P(p[0]); L.put(z[0], z[1], p[1], BOLD + "font-size:15px;"); });
-    heads.forEach(function (q) { L.put(q[0][0], q[0][1], q[1], fc(JC), 9); });
-    s += FL("10,16 34,16", JC, 3) + FT(40, 20, "csuklómozgás", fc(JC), "start") + FL("150,16 174,16", LC, 3.5, "stroke-dasharray:6 4;") + FT(180, 20, "lineáris mozgás", fc(LC), "start");
-
-    return fig(300, "Robotkar oldalnézetben az A alaphelyzetben, az M1 és M2 megközelítési ponttal a két asztal fölött, alattuk az F felvételi és az L lerakási ponttal", s + L.svg(), cap);
+    var S = 0.4, P = view(S, 204, 246), s = "", legs = [[HOME, PAP, "1"], [PAP, LAP, "4"], [LAP, HOME, "7"]];
+    s += SCENE(P, S) + BOX(P, PICK) + BOX(P, PLACE, 0.35) + ARM(P, S, HOME, NEUT, true);
+    legs.forEach(function (m) { s += FL(pathOf(P, moveJ(m[0], m[1])), JC, 3); });
+    [[PAP, PICK], [LAP, PLACE]].forEach(function (m) { s += FL(xy(P(m[0])) + " " + xy(P(m[1])), LC, 3.5, "stroke-dasharray:6 4;"); });
+    [HOME, PAP, PICK, LAP, PLACE].forEach(function (p) { s += dotP(P(p), TX, 5); });
+    function tag(x, y, t, c) { s += FT(f1(x), f1(y + 4.5), t, fc(c) + HALO); }
+    [[PAP, PICK, "2↓", "3↑"], [LAP, PLACE, "5↓", "6↑"]].forEach(function (v) { var a = P(v[0]), b = P(v[1]), y = a[1] + (b[1] - a[1]) * 0.36; tag(a[0] - 15, y, v[2], LC); tag(a[0] + 15, y, v[3], LC); });
+    legs.forEach(function (m, i) { var M = moveJ(m[0], m[1]), f = i === 1 ? 0.62 : 0.5, a = P(M.at(f - 0.06)), b = P(M.at(f)); s += FA(+f1(a[0]), +f1(a[1]), +f1(b[0]), +f1(b[1]), JC); tag(b[0] + (i ? 0 : 7), b[1] + (i === 2 ? -14 : 14), m[2], JC); });
+    var a = P(PAP), b = P(LAP), hm = P(HOME), pk = P(PICK), pl = P(PLACE);
+    s += FT(f1(hm[0] + 25), f1(hm[1] - 3), "Home", BOLD + HALO, "start") + FT(4, f1(a[1] - 33), "Pick Approach", BOLD + HALO, "start") + FT(336, f1(b[1] - 12), "Place Approach", BOLD + HALO, "end") + FT(f1(pk[0]), f1(pk[1] + 46), "Pick", BOLD + HALO) + FT(f1(pl[0]), f1(pl[1] + 46), "Place", BOLD + HALO);
+    s += FL("10,336 34,336", JC, 3) + FT(40, 340, "csuklómozgás", fc(JC), "start") + FL("170,336 194,336", LC, 3.5, "stroke-dasharray:6 4;") + FT(200, 340, "lineáris mozgás", fc(LC), "start");
+    return fig(344, "Robotkar szemből: a Home alaphelyzet, a Pick Approach és a Place Approach megközelítési pont a két asztal fölött, alattuk a Pick felvételi és a Place lerakási pont", s, cap);
   }
-  var FIG_POINTS = pointsFig("A: alaphelyzet. M1: megközelítési pont a felvétel fölött. F: felvételi pont. M2: megközelítési pont a lerakás fölött. L: lerakási pont. Az 1–7 számok a haladás sorrendje. (R1, R2, R3, R5: a kar forgó csuklói; az R4 és R6 csuklót nem rajzoltuk.)");
-  var FIG_POINTS2 = pointsFig("Ezt rajzold le! A: alaphelyzet, M1 és M2: megközelítési pontok, F: felvétel, L: lerakás. A le és fel vezető szakasz lineáris, a többi csuklómozgás. Az 1–7 a sorrend: A, M1, F, M1, M2, L, M2, A.");
+  var FIG_POINTS = pointsFig("A kar szemből, kicsit felülről nézve. Pick: felvételi pont, Place: lerakási pont, fölöttük a két megközelítési pont. Az 1–7 a haladás sorrendje. A kart egyszerűsítve rajzoltuk.");
+  var FIG_POINTS2 = pointsFig("Ezt rajzold le! Elég a két asztal, az öt pont és a nyilak. A le és fel vezető szakasz lineáris, a többi csuklómozgás. Az 1–7 a haladás sorrendje.");
+
+  // Tool data: distances from the flange, mm
+  var FIG_TOOL = fig(262, "Két megfogó oldalnézetben a végperemtől mért távolságokkal: üresen a súlypont 50 mm-re, tárggyal 100 mm-re van, a TCP mindkettőnél 100 mm-re", (function () {
+    var s = "", y0 = 44, S = 1.15;
+    function Y(d) { return f1(y0 + d * S); }
+    function one(cx, full) {
+      var hf = full ? 25 : 34, o = FT(cx, 18, full ? "tárggyal: 1,5 kg" : "üresen: 0,5 kg", BOLD);
+      if (full) o += FR(cx - 25, Y(95), 50, 60 * S, TX, "var(--warn)", 1);
+      o += FL((cx - 34) + "," + y0 + " " + (cx + 34) + "," + y0, TX, 6) + FL(cx + "," + (y0 + 3) + " " + cx + "," + Y(36), GC, 8) + FL((cx - 42) + "," + Y(38) + " " + (cx + 42) + "," + Y(38), GC, 9);
+      [-1, 1].forEach(function (k) { o += FL((cx + k * (hf + 5)) + "," + Y(38) + " " + (cx + k * (hf + 5)) + "," + Y(115), GC, 9); });
+      return o;
+    }
+    function cog(x, y) { return FC(x, y, 7, TX, "var(--surface)") + '<path d="M' + x + " " + y + " v-7 a7 7 0 0 1 7 7 z M" + x + " " + y + " v7 a7 7 0 0 1 -7 -7 z\" style=\"fill:var(--text)\"/>"; }
+    s += one(92, false) + one(248, true);
+    [0, 50, 100].forEach(function (d) { s += FL("34," + Y(d) + " 306," + Y(d), BR, 1, "stroke-dasharray:3 4;") + FT(28, y0 + d * S + 4.5, String(d), "", "end"); });
+    s += cog(92, Y(50)) + TCPM([92, y0 + 100 * S]) + cog(248, Y(100)) + FT(336, y0 + 4.5, "mm", "", "end") + FT(170, y0 - 8, "végperem", "");
+    s += cog(16, 250) + FT(28, 254.5, "súlypont", "", "start") + TCPM([112, 250]) + FT(123, 254.5, "TCP (jobbra egybeesik vele)", "", "start");
+    return s;
+  })(), "Balra az üres megfogó, jobbra a tárggyal. A tömeg és a súlypont változik, a TCP helye nem.");
+
+  // Rotation vector: half turn round X
+  var FIG_ROT = fig(178, "Balra a bázis keretének tengelyei: a Z felfelé mutat. Jobbra a szerszámé az X tengely körüli fél fordulat után: a Z lefelé mutat, az Y iránya is megfordul", (function () {
+    var s = FT(78, 18, "Base keret", fc(C2)) + FT(262, 18, "szerszámkeret", fc(C4));
+    function tri(x, y, d, c) { return FL(x + "," + y + " " + (x + d * 52) + "," + y, c, 3) + FA(x, y, x + d * 52, y, c) + FL(x + "," + y + " " + x + "," + (y - d * 52), c, 3) + FA(x, y, x, y - d * 52, c) + DOT(x, y, c); }
+    s += tri(60, 102, 1, C2) + FT(122, 107, "Y", fc(C2)) + FT(60, 40, "Z", fc(C2)) + FT(44, 107, "X", fc(C2));
+    s += tri(280, 84, -1, C4) + FT(218, 89, "Y", fc(C4)) + FT(280, 152, "Z", fc(C4)) + FT(296, 89, "X", fc(C4));
+    s += '<path d="M146 76 Q170 46 194 76" style="fill:none;stroke:var(--text);stroke-width:2.5"/>' + FA(186, 66, 195, 77, TX) + FT(170, 98, "180°", BOLD) + FT(170, 114, "az X", "") + FT(170, 130, "körül", "");
+    return s + FT(170, 172, "pontozott kör: az X tengely feléd mutat", MUT);
+  })(), "A [3,142; 0; 0] irány képe: fél fordulat az X tengely körül. A szerszám Z tengelye ettől lefelé néz.");
+
+  // Blend at the approach point, exact stop at the pick point
+  var FIG_BLEND = fig(186, "A megfogó pályája a felvételnél: a megközelítési pontnál lekerekített sarok 10 mm sugarú körrel, a felvételi pontnál pontos megállás", (function () {
+    var x = 80, y = 62, s = FL("20,176 320,176", BR, 3) + '<rect x="58" y="132" width="44" height="42" style="fill:var(--warn);stroke:var(--text);stroke-width:1.5"/>';
+    s += '<circle cx="' + x + '" cy="' + y + '" r="32" style="fill:var(--soft);stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3"/>' + FL("300,34 " + x + "," + y + " " + x + ",150", BR, 1.5, "stroke-dasharray:3 4;");
+    s += '<path d="M300 34 L111.7 58 Q80 62 80 94" style="fill:none;stroke:' + JC + ';stroke-width:3.5"/>' + FL("80,94 80,150", LC, 3.5) + FA(210, 45.5, 194, 47.5, JC) + FA(80, 106, 80, 122, LC);
+    s += dotP([x, y], TX, 4) + dotP([x, 150], BA, 6);
+    s += FT(122, 84, "Approach: átsimítás, r = 10 mm,", BOLD, "start") + FT(122, 101, "a robot nem áll meg", "", "start") + FT(118, 155, "Pick: pontos megállás", fc(BA), "start");
+    return s;
+  })(), "A szaggatott kör a 10 mm-es környezet (nagyítva). Ezen belül a robot levágja a sarkot, magát a pontot nem érinti.");
+
+  // Exercise 3: only the base joint turns
+  var FIG_ARC = fig(300, "Felülnézet: a kar függőleges forgástengelye a középpont, a HomePose és a Pick Approach ugyanazon a 447 mm sugarú íven van, köztük a bázis csukló kb. 84 fokot fordul", (function () {
+    var S = 0.46, ox = 138, oy = 40, s = ""; function P(x, y) { return [ox + x * S, oy - y * S]; }
+    function pol(a, r) { return P(r * cs(a), r * sn(a)); }
+    var A = P(-200, -400), B = P(375, -243), O = P(0, 0), pts = [], in1 = [], i, h1 = pol(-37, 447), h2 = pol(-34, 447), m = pol(-74, 205);
+    for (i = 0; i <= 30; i++) { pts.push(xy(pol(-116.57 + 83.63 * i / 30, 447))); in1.push(xy(pol(-116.57 + 83.63 * i / 30, 130))); }
+    s += FL(xy(O) + " " + xy(A), TX, 9, "stroke-linecap:round;opacity:.25;") + FL(xy(O) + " " + xy(B), TX, 9, "stroke-linecap:round;");
+    s += FL(pts.join(" "), JC, 3.5) + FA(+f1(h1[0]), +f1(h1[1]), +f1(h2[0]), +f1(h2[1]), JC) + FL(in1.join(" "), BR, 1.8);
+    s += FC(O[0], O[1], 14, TX, "var(--soft)") + dotP(O, TX, 3) + dotP(A, TX, 6) + dotP(B, TX, 6);
+    s += FT(O[0] - 20, O[1] - 6, "bázis csukló", BOLD, "end") + FT(f1(m[0]), f1(m[1] + 12), "kb. 84°", BOLD) + FT(6, f1(A[1] + 22), "HomePose", BOLD, "start") + FT(6, f1(A[1] + 38), "(−200; −400)", "", "start") + FT(336, f1(B[1] - 62), "Pick Approach", BOLD, "end") + FT(336, f1(B[1] - 78), "(375; −243)", "", "end");
+    s += FT(170, 272, "sugár: kb. 447 mm", fc(JC), "start");
+    s += FA(270, 36, 304, 36, C2) + FA(270, 36, 270, 6, C2) + FT(310, 41, "X", fc(C2), "start") + FT(280, 14, "Y", fc(C2), "start");
+    return s;
+  })(), "Felülnézet. Mindkét pont 400 mm magasan van. A kar nem nyúlik és nem hajlik, csak a bázis csukló fordul.");
 
   var FIG_GRIPS = fig(268, "Négy megfogótípus: kétpofás mechanikus, vákuumos tapadókorong lapon, mágnes acéllemezen, lágy ujjak gyümölcs körül", (function () {
     function cell(i, a, b, inner) { var x = 2 + (i % 2) * 170, y = 2 + Math.floor(i / 2) * 134; return FR(x, y, 166, 128, "var(--border)", "var(--surface)", 6) + FT(x + 83, y + 104, a, BOLD) + FT(x + 83, y + 120, b, "") + '<g transform="translate(' + (x + 83) + " " + y + ')">' + inner + "</g>"; }
@@ -333,23 +405,6 @@
       cell(2, "mágneses", "ferromágneses tárgy", FL("0,6 0,34", GC, 6) + FR(-26, 34, 52, 26, GC, "var(--soft)", 3) + FT(0, 52, "É   D", BOLD) + FR(-56, 62, 112, 12, TX, "var(--muted)", 1)) +
       cell(3, "lágy", "kényes tárgy", FL("0,6 0,20", GC, 6) + FL("-24,22 24,22", GC, 7) + '<path d="M-22 22 Q-44 52 -20 78 M22 22 Q44 52 20 78" style="fill:none;stroke:' + GC + ';stroke-width:7;stroke-linecap:round"/>' + FC(0, 56, 26, TX, "var(--warn)"));
   })(), "A tárgy anyaga, felülete és érzékenysége dönt a típusról.");
-
-  // Free-body drawing. m kg, a m/s2, mu, F set force per jaw (N)
-  var G9 = 9.81;
-  function up1(v) { return Math.ceil(v * 10 - 1e-6) / 10; } // shown need, rounded up so that it agrees with the verdict
-  function need(m, a, mu, S) { return m * (G9 + a) * S / (2 * mu); }
-  function bodyFig(m, a, mu, F) {
-    var hold = F * mu * 2 >= m * (G9 + a) - 1e-9, fr = hold ? m * (G9 + a) / 2 : mu * F, W = m * G9, k = Math.min(112 / F, 84 / Math.max(fr, W)), L = new Labels(340, 262), s = "", cx = 170, cy = 122, hw = 34, hh = 36, fl = Math.max(fr * k, 15), wl = Math.max(W * k, 15), Fl = Math.max(F * k, 15), big = fr * k < 15 || W * k < 15 || F * k < 15;
-    function ar(x1, y1, x2, y2, c) { return Math.hypot(x2 - x1, y2 - y1) >= 9 ? FL(x1 + "," + y1 + " " + f1(x2) + "," + f1(y2), c, 3) + FA(x1, y1, +f1(x2), +f1(y2), c) : FL(x1 + "," + y1 + " " + f1(x2) + "," + f1(y2), c, 5); }
-    s += FR(cx - hw - 13, cy - 30, 11, 60, BR, "var(--soft)", 2) + FR(cx + hw + 2, cy - 30, 11, 60, BR, "var(--soft)", 2) + FR(cx - hw, cy - hh, 2 * hw, 2 * hh, TX, "var(--bg)", 2);
-    s += ar(cx - hw - Fl, cy + 12, cx - hw, cy + 12, C1) + ar(cx + hw + Fl, cy + 12, cx + hw, cy + 12, C1) + ar(cx - hw, cy, cx - hw, cy - fl, GO) + ar(cx + hw, cy, cx + hw, cy - fl, GO) + ar(cx, cy, cx, cy + wl, BA) + dotP([cx, cy], TX, 3.5);
-    s += FT(78, cy + 52, "F = " + num(F, 0) + " N", fc(C1)) + FT(262, cy + 52, "F = " + num(F, 0) + " N", fc(C1));
-    s += FT(cx - hw - 20, 62, "Fs = " + nf(fr), fc(GO), "end") + FT(cx + hw + 20, 62, "Fs = " + nf(fr), fc(GO), "start") + FT(cx, f1(Math.max(cy + hh + 18, cy + wl + 18)), "m·g = " + nf(W), fc(BA));
-    s += (a > 0 ? FL("322,150 322,104", C4, 2.5, "stroke-dasharray:4 3;") + FA(322, 112, 322, 104, C4) : "") + (hold ? "" : FT(336, 78, "a robot:", fc(C4), "end")) + FT(336, 94, "a = " + num(a, 1) + " m/s²", fc(C4), "end") + FT(12, 20, "a tárgyra ható erők", BOLD, "start") + (big ? FT(12, 37, "a kis erők nyila nagyítva", "", "start") : "");
-    return s;
-  }
-  function nf(v) { return v < 9.95 ? num(v, 1) + " N" : num(v, 0) + " N"; }
-  var FIG_BODY = fig(196, "A tárgyra ható erők: a két pofa vízszintesen befelé nyomja, a két oldalán felfelé mutató súrlódási erő ébred, a közepén a súly lefelé mutat", bodyFig(1, 5, 0.3, 50), "m = 1 kg, a = 5 m/s², μ = 0,3, beállított erő pofánként 50 N. Az erőnyilak hossza arányos az erővel. A zöld szaggatott nyíl gyorsulás, nem erő.");
 
   var FIG_FLOW = fig(610, "Hibakezelés folyamatábrája: négy ellenőrzés igen és nem ággal; a várakozás és az újrapróbálás ága visszatér az első ellenőrzéshez, a megállás külön végállapot", (function () {
     var s = "", y = 34, first = y;
@@ -410,29 +465,28 @@
   }
   function sayOnce(box, lines) { var key = JSON.stringify(lines); if (box.dataset.k !== key) { box.dataset.k = key; say(box, lines); } }
 
-  // --- 1. the whole cycle. full: motion type, speed, signals and load as well
+  // --- 1. the whole cycle. full: the 16 steps with position, output and load as well
+  function posText(t) { return "x " + num(t[0], 0) + ", y " + num(t[1], 0) + ", z " + num(t[2], 0); }
   function cycleWidget(full) {
     return function (el, ctx) {
-      var r = root(el), svg = svgBox(300, "Robotkar oldalnézetben: felveszi a tárgyat a bal oldali asztalról, és leteszi a jobb oldalira"), box = live(), S = 0.33, P = view(S, 44, 276), SLOW = 1.6;
-      var fx = facts(full ? [["m", "mozgástípus"], ["v", "sebesség"], ["s", "megállás"], ["o", "kimenet (parancs)"], ["j", "pofák"], ["g", "tárgyjel"], ["l", "beállított teher"], ["t", "eltelt idő"]] : [["m", "a kar"], ["j", "a megfogó"], ["g", "a tárgy"]]);
-      var p = player(ctx, cont({ end: function () { return 12; }, grid: 1, ms: function () { return CYC[clip(Math.floor(p.pos), 0, 11)].m.T * 1000 * SLOW; }, draw: function () { draw(); } }));
-      r.appendChild(svg); r.appendChild(p.el); r.appendChild(box); r.appendChild(fx.el);
-      r.appendChild(h("p", { class: "t20-note", text: full ? "Példaértékek: 1 kg-os tárgy, 2 kg-os megfogó, 100 mm-es megközelítés; a kimenetnél a parancsot írjuk ki. A tárgyjel azt jelzi, hogy a pofák tárgyat fogtak meg (tárgyra zártak). A lejátszás kissé lassított. Az ábrán a kar minden pontban megáll; ahol átsimítás is elég, ott a valódi program megállás nélkül fordulhat tovább." : "A lejátszás kissé lassított. A „Lépés” gomb mindig a következő lépés végére ugrik." }));
+      var C = full ? CYC16 : CYC12, N = C.length, r = root(el), svg = svgBox(330, "Robotkar szemből: felveszi a tárgyat a bal oldali asztalról, és leteszi a jobb oldalira"), box = live(), S = 0.4, P = view(S, 204, 246), SLOW = 1.4;
+      var fx = facts(full ? [["p", "TCP helye (mm)"], ["m", "mozgás"], ["v", "sebesség, gyorsulás"], ["o", "kimenet (parancs)"], ["j", "pofák"], ["l", "beállított teher"], ["c", "a teher súlypontja"]] : [["m", "a kar"], ["j", "a megfogó"], ["g", "a tárgy"]]);
+      var p = player(ctx, cont({ end: function () { return N; }, grid: 1, ms: function () { return C[clip(Math.floor(p.pos), 0, N - 1)].m.T * 1000 * SLOW; }, draw: function () { draw(); } }));
+      [svg, p.el, box, fx.el].forEach(function (e) { r.appendChild(e); });
+      r.appendChild(h("p", { class: "t20-note", text: full ? "A helyet a Base keretben írjuk ki. A lejátszás lassított, a pillanatszerű lépéseket (jelkiadás, terhelésváltás) is megállítjuk egy kicsit. Az ábrán a kar minden pontban megáll; a megközelítési pontoknál a valódi program átsimítással megy tovább. A kar és a tárgy mérete példa." : "A lejátszás lassított. A „Lépés” gomb mindig a következő lépés végére ugrik." }));
       function draw() {
-        var z = cycAt(p.pos), c = CYC[z.i], t = P(z.t), s, tr = [], i;
-        s = GROUND(4, 336, 276) + TABLES(P, S, [400, 740], 275);
-        CYC.forEach(function (d) { if (d.a) s += '<g style="opacity:.45">' + FL(pathOf(P, d.m), d.k === "j" ? JC : LC, 1.8, "stroke-dasharray:3 4;") + "</g>"; });
-        if (c.a) { for (i = 0; i <= 20; i++) tr.push(xy(P(c.m.at(z.f * i / 20)))); }
-        s += ARM(P, S, z.t, z.half) + OBJ(P, S, z.obj) + (c.a ? FL(tr.join(" "), c.k === "j" ? JC : LC, 3.5) : "") + TCPM(t);
-        s += FT(176, 297, "felvétel", BOLD) + FT(288, 297, "lerakás", BOLD);
+        var z = cycAt(C, p.pos), c = C[z.i], s = SCENE(P, S), tr = [], i;
+        C.forEach(function (d) { if (d.a) s += '<g style="opacity:.45">' + FL(pathOf(P, d.m), d.k === "j" ? JC : LC, 1.8, "stroke-dasharray:3 4;") + "</g>"; });
+        if (c.a) for (i = 0; i <= 20; i++) tr.push(xy(P(c.m.at(z.f * i / 20))));
+        s += (c.h === 1 ? "" : BOX(P, z.obj)) + ARM(P, S, z.t, z.half) + (c.h === 1 ? BOX(P, z.obj) : "") + (c.a ? FL(tr.join(" "), c.k === "j" ? JC : LC, 3.5) : "") + TCPM(P(z.t));
+        s += FT(f1(P(PICK)[0]), 324, full ? "Pick" : "felvétel", BOLD) + FT(f1(P(PLACE)[0]), 324, full ? "Place" : "lerakás", BOLD);
         svg.innerHTML = s;
-        var how = { w: "nem mozog", g: "nem mozog", j: "gyors átállás, íves úton", l: c.p < 100 ? "egyenesen, lassan" : "egyenesen, mérsékelt sebességgel" }[c.k];
         sayOnce(box, [[z.i + 1 + ". lépés: " + c.n, "t20-lab"], [c.e]]);
         if (full) {
-          fx.set("m", { w: "nincs mozgás", g: "nincs mozgás", j: "csuklómozgás", l: "lineáris mozgás" }[c.k]); fx.set("v", c.v); fx.set("s", c.s);
-          fx.set("o", z.out ? "zár" : "nyit"); fx.set("g", z.sig ? "van (tárgy)" : "nincs", z.sig ? "t20-ok" : ""); fx.set("l", z.load ? "3 kg (megfogó + tárgy)" : "2 kg (üres megfogó)"); fx.set("t", num(z.time, 1) + " s");
-        } else { fx.set("m", how); fx.set("g", z.held ? "a megfogóval együtt mozog" : z.i < 8 ? "a felvételi helyen" : "a lerakóhelyen"); if (z.i === 4 || (z.i === 3)) fx.set("g", "a pofák között"); }
-        fx.set("j", z.i === 3 && z.f < 1 ? "éppen zár" : z.i === 8 && z.f < 1 ? "éppen nyílik" : z.half < 40 ? "zárva, a tárgyon" : "nyitva");
+          fx.set("p", posText(z.t)); fx.set("m", { w: "áll", j: "MoveJ (csukló)", l: "MoveL (lineáris)" }[c.k]); fx.set("v", { w: "–", j: VJT, l: VLT }[c.k]);
+          fx.set("o", c.out ? "zár" : "nyit"); fx.set("l", c.load ? "1,5 kg (megfogó + tárgy)" : z.i === 0 ? "az előző körből" : "0,5 kg (üres megfogó)"); fx.set("c", c.load ? "a végperemtől 100 mm" : z.i === 0 ? "az előző körből" : "a végperemtől 50 mm");
+        } else { fx.set("m", { w: "nem mozog", j: "gyors átállás, íves úton", l: "egyenesen halad" }[c.k]); fx.set("g", c.h === 1 ? (c.k === "w" ? "a pofák között" : "a megfogóval együtt mozog") : c.h ? "a lerakóhelyen" : "a felvételi helyen"); }
+        fx.set("j", c.g[0] !== c.g[1] && z.f < 0.66 ? (c.g[0] > c.g[1] ? "éppen zár" : "éppen nyílik") : z.half < NEUT ? "zárva, a tárgyon" : "nyitva");
         p.ui();
       }
       draw();
@@ -442,40 +496,41 @@
 
   // --- 2. offset of the approach point in two frames
   function offsetWidget(el, ctx) {
-    var r = root(el), fr = "u", d = 100, S = 0.6, P = function (q) { return [q[0] * S - 70, 206 - (q[1] - TB) * S]; }, svg = svgBox(292, "Megfogó oldalnézetben a felvételi pont fölött, a felhasználói és a szerszámkeret Z tengelyével és az eltolással"), box = live();
-    var pk = picker(ctx, "Melyik keretben adjuk meg az eltolást?", [["u", "Felhasználói keret"], ["t", "Szerszám\u00adkeret"]], "t20-four2", function (k) { fr = k; draw(); });
+    var r = root(el), fr = "b", d = 100, S = 0.6, P = function (q) { return [q[0] * S + 410, 206 - (q[1] - TB) * S]; }, svg = svgBox(292, "Megfogó oldalnézetben a felvételi pont fölött, a Base és a szerszámkeret Z tengelyével és az eltolással"), box = live();
+    var pk = picker(ctx, "Melyik keretben adjuk meg az eltolást?", [["b", "Base keret"], ["t", "Szerszám\u00adkeret"]], "t20-four2", function (k) { fr = k; draw(); });
     var sl = slider(ctx, "eltolás a keret Z tengelye mentén", -150, 150, 10, d, function (v) { return (v > 0 ? "+" : "") + mm(v); }, function (v) { d = v; draw(); });
     r.appendChild(h("p", { class: "t20-lab", text: "Melyik keretben adjuk meg az eltolást?" })); r.appendChild(pk.el); r.appendChild(sl.el);
     r.appendChild(h("div", { class: "t20-three" }, [-100, 0, 100].map(function (v) { return btn((v > 0 ? "+" : "") + mm(v), function () { touch(ctx); d = v; sl.set(v); draw(); }); })));
     r.appendChild(svg); r.appendChild(box);
-    r.appendChild(h("p", { class: "t20-note", text: "Oldalnézet. Az asztal vízszintes, a felhasználói keret Z tengelye felfelé, a szerszámé lefelé mutat. Az X mindkét keretben jobbra mutat, ezért az Y az egyikben a lapba, a másikban a lapból kifelé néz. A megfogót megállítottuk ott, ahol a pofák az asztalhoz érnek." }));
+    r.appendChild(h("p", { class: "t20-note", text: "A felvételi hely szemből. A Base keretet az asztal sarkához rajzoltuk, valójában a robot talpánál van; az iránya számít. A Base Z tengelye felfelé, a szerszámé lefelé mutat. Az X mindkettőnél feléd mutat (pontozott kör), ezért az Y iránya ellentétes. A megfogót megállítottuk ott, ahol a pofák az asztalhoz érnek." }));
     function draw() {
-      var up = fr === "u" ? d : -d, aim = plus(PF, [0, up]), lim = TB + 15, t = [aim[0], Math.max(aim[1], lim)], L = new Labels(340, 292), s, a = P(PF), b = P(aim), hit = aim[1] < lim;
+      var up = fr === "b" ? d : -d, aim = plus(PF, [0, up]), lim = TB + 15, t = [aim[0], Math.max(aim[1], lim)], L = new Labels(340, 292), s, a = P(PF), b = P(aim), hit = aim[1] < lim;
       s = '<rect x="20" y="206" width="300" height="82" style="fill:var(--soft);stroke:var(--muted);stroke-width:2"/>' + FT(28, 280, "asztal", MUT, "start") + OBJ(P, S, PF);
       s += JAWS(P, S, t, 40, 110);
       var col = up < 0 ? BA : GO;
       if (d) s += FL(xy(a) + " " + xy(b), col, 3) + FA(+f1(a[0]), +f1(a[1]), +f1(b[0]), +f1(b[1]), col);
       s += dotP(a, TX, 4.5) + (d ? dotP(b, col, 5) : "");
       L.block(a[0], a[1], 9, 1); L.block(b[0], b[1], 9, 1); [-1, 1].forEach(function (k) { for (var i = 0; i < 6; i++) { var q = P(plus(t, [k * 45, -10 + i * 17])); L.block(q[0], q[1], 7, 1); } });
-      var on = fr === "u"; s += '<g style="opacity:' + (on ? 1 : 0.4) + '">' + AXES([44, 206], [1, 0], [0, -1], 46, C2, "cross", ["X", "Z", "Y"], L) + "</g>";
-      var tp = P(t); s += '<g style="opacity:' + (on ? 0.4 : 1) + '">' + AXES([270, 60], [1, 0], [0, 1], 46, C4, "dot", ["X", "Z", "Y"], L) + "</g>" + FL(f1(tp[0]) + "," + f1(tp[1]) + " 263,60", C4, 1.2, "stroke-dasharray:2 4;");
-      [0, 22, 44, 66].forEach(function (k) { L.block(a[0] + 42 + k, a[1], 11, 1); }); s += FT(16, 136, "felhasználói", fc(C2), "start") + FT(334, 20, "szerszám (a TCP-ben)", fc(C4), "end"); s += FT(f1(a[0] + 36), f1(a[1] + 4.5), "felvételi pont", BOLD, "start"); if (hit && up <= -40) s += FT(f1(b[0] + 10), f1(b[1] - 2), (d > 0 ? "+" : "") + mm(d), fc(BA), "start"); else if (d) L.put(b[0] + 30, b[1], (d > 0 ? "+" : "") + mm(d), fc(col), 14);
+      var on = fr === "b"; s += '<g style="opacity:' + (on ? 1 : 0.4) + '">' + AXES([44, 206], [1, 0], [0, -1], 46, C2, "dot", ["Y", "Z", "X"], L) + "</g>";
+      var tp = P(t); s += '<g style="opacity:' + (on ? 0.4 : 1) + '">' + AXES([300, 60], [-1, 0], [0, 1], 46, C4, "dot", ["Y", "Z", "X"], L) + "</g>" + FL(f1(tp[0]) + "," + f1(tp[1]) + " 246,60", C4, 1.2, "stroke-dasharray:2 4;");
+      [0, 22, 44, 66].forEach(function (k) { L.block(a[0] + 42 + k, a[1], 11, 1); }); s += FT(16, 136, "Base", fc(C2), "start") + FT(334, 20, "szerszám (a TCP-ben)", fc(C4), "end"); s += FT(f1(a[0] + 36), f1(a[1] + 4.5), "felvételi pont", BOLD, "start"); if (hit && up <= -40) s += FT(f1(b[0] + 10), f1(b[1] - 2), (d > 0 ? "+" : "") + mm(d), fc(BA), "start"); else if (d) L.put(b[0] + 30, b[1], (d > 0 ? "+" : "") + mm(d), fc(col), 14);
       svg.innerHTML = s + L.svg();
-      var other = (up === 0 ? "" : " A másik keretben ugyanez a pont: " + (fr === "u" ? "szerszám" : "felhasználói") + " Z " + (fr === "u" ? (-d > 0 ? "+" : "") + mm(-d) : (-d > 0 ? "+" : "") + mm(-d)) + ".");
-      say(box, up === 0 ? [["Nincs eltolás: a pont maga a felvételi pont."]] : hit ? [["Rossz előjel! A cél " + mm(-up) + "-rel a felvételi pont alatt van. A pofák előbb az asztalnak ütköznének.", "t20-no"], [(fr === "u" ? "A felhasználói keret Z tengelye itt felfelé mutat, ezért pozitív eltolás kell." : "A szerszám Z tengelye a tárgy felé mutat, ezért negatív eltolás kell.")]] :
+      var other = (up === 0 ? "" : " A másik keretben ugyanez a pont: " + (fr === "b" ? "szerszám" : "Base") + " Z " + (-d > 0 ? "+" : "") + mm(-d) + ".");
+      say(box, up === 0 ? [["Nincs eltolás: a pont maga a felvételi pont."]] : hit ? [["Rossz előjel! A cél " + mm(-up) + "-rel a felvételi pont alatt van. A pofák előbb az asztalnak ütköznének.", "t20-no"], [(fr === "b" ? "A Base keret Z tengelye felfelé mutat, ezért pozitív eltolás kell." : "A szerszám Z tengelye a tárgy felé mutat, ezért negatív eltolás kell.")]] :
         up < 0 ? [["Rossz előjel! A cél " + mm(-up) + "-rel lejjebb van. " + (aim[1] > lim ? "A pofák még nem érik el az asztalt" : "A pofák alja éppen az asztalhoz ér") + ", de ez nem megközelítési pont.", "t20-no"]] :
-        up <= 50 ? [["A pont a felvételi pont fölött van, de a pofák alja még nem emelkedik a tárgy teteje fölé." + other]] : [["Jó: a megközelítési pont " + mm(up) + "-rel a felvételi pont fölött van." + other, "t20-ok"]]);
+        up <= 50 ? [["A pont a felvételi pont fölött van, de a pofák alja még nem emelkedik a tárgy teteje fölé." + other]] : [["Jó: a megközelítési pont " + mm(up) + "-rel a felvételi pont fölött van" + (up === 100 ? " (Base z = 178 mm)." : ".") + other, "t20-ok"]]);
     }
     pk.set(fr); draw();
   }
 
   // --- 3. approach and departure among neighbours
-  var A0 = [680, 340], NBX = 110;                                 // start and end of the figure's path; pitch of the objects
+  var A0 = [-190, 278], NBX = 110;                                // Home in the front plane: start and end of the path; pitch of the objects
+  function moveF(A, B) { var M = moveJ([420, A[0], A[1]], [420, B[0], B[1]]); return { T: M.T, at: function (f) { return M.at(f).slice(1); } }; } // joint move seen from the front
   function overlap(a, b) { return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 0.5; } // [x1, x2, z1, z2]
   function approachPlan(way, ht, nh) { // way "v": to the approach point, then straight down; "j": joint move straight to the object
     var M = [PF[0], PF[1] + ht], segs = way === "v" && ht > 0 ? [["j", A0, M], ["l", M, PF], ["g", PF, PF], ["l", PF, M], ["j", M, A0]] : [["j", A0, PF], ["g", PF, PF], ["j", PF, A0]], t0 = 0, held = false, hit = null;
     segs = segs.map(function (g) {
-      var m = g[0] === "j" ? moveJ(g[1], g[2], held ? 40 : 60) : g[0] === "l" ? moveL(g[1], g[2], held ? 120 : 80) : { T: 0.7, at: function () { return PF; } }, o = { k: g[0], m: m, t0: t0, held: held };
+      var m = g[0] === "j" ? moveF(g[1], g[2]) : g[0] === "l" ? moveL(g[1], g[2]) : { T: 0.7, at: function () { return PF; } }, o = { k: g[0], m: m, t0: t0, held: held };
       t0 += m.T; if (g[0] === "g") held = true; return o;
     });
     var R = { segs: segs, T: t0, M: M };
@@ -497,12 +552,12 @@
     return R;
   }
   function approachWidget(el, ctx) {
-    var r = root(el), way = "v", ht = 100, nh = 70, M, S = 0.5, P = function (q) { return [q[0] * S - 100, 268 - (q[1] - 60) * S]; }, svg = svgBox(272, "A megfogó közelről: három tárgy az asztalon, a középsőt kell felvenni; látszik a megfogó útja"), box = live();
+    var r = root(el), way = "v", ht = 100, nh = 70, M, S = 0.5, P = function (q) { return [q[0] * S + 300, 268 - (q[1] - 3) * S]; }, svg = svgBox(272, "A megfogó közelről: három tárgy az asztalon, a középsőt kell felvenni; látszik a megfogó útja"), box = live();
     var pw = picker(ctx, "Hogyan menjen a tárgyhoz?", [["v", "Fölé, majd egyenesen le"], ["j", "Csukló\u00admozgással rögtön a tárgyhoz"]], "t20-four2", function (k) { way = k; plan(); }), pn = picker(ctx, "Milyen magas a két szomszéd?", [["70", "70 mm"], ["150", "150 mm"]], "t20-four2", function (k) { nh = Number(k); plan(); });
     var sl = slider(ctx, "a megközelítési pont magassága a felvételi pont fölött", 0, 200, 10, ht, mm, function (v) { ht = v; plan(); });
     var p = player(ctx, cont({ ms: function () { return M.end * 1300; }, draw: function () { draw(); } }));
     r.appendChild(h("p", { class: "t20-lab", text: "Hogyan menjen a tárgyhoz?" })); r.appendChild(pw.el); r.appendChild(sl.el); r.appendChild(h("p", { class: "t20-lab", text: "Milyen magas a két szomszéd?" })); r.appendChild(pn.el); r.appendChild(svg); r.appendChild(p.el); r.appendChild(box);
-    r.appendChild(h("p", { class: "t20-note", text: "Oldalnézet, a kart nem rajzoltuk. A csuklómozgás útját a teljes kar modelljéből számoltuk. A tárgyak 60 mm szélesek, 110 mm-enként állnak, a középső 70 mm magas. Az ábra ütközéskor megállítja a mozgást; egy valódi robot ezt nem feltétlenül veszi észre." }));
+    r.appendChild(h("p", { class: "t20-note", text: "Szemből nézve, a kart nem rajzoltuk. A csuklómozgás útját egy egyszerűsített kar modelljéből számoltuk. A felvétel után is a Home pont felé indulunk. A tárgyak 60 mm szélesek, 110 mm-enként állnak, a középső 70 mm magas. Az ábra ütközéskor megállítja a mozgást; egy valódi robot ezt nem feltétlenül veszi észre." }));
     function plan() { p.stop(); M = approachPlan(way, ht, nh); sl.el.querySelector("input").disabled = way === "j"; sl.el.style.opacity = way === "j" ? 0.45 : 1; p.pos = ctx && ctx.reducedMotion ? 1 : 0; draw(); }
     function draw() {
       var z = M.at(M.end * p.pos), H = M.hit, over = H && p.pos >= 1 - 1e-9, s = "", tilt = {}, L = new Labels(340, 272), grown = clip(p.pos * M.end, 0, M.end), done = !H && p.pos >= 1;
@@ -520,8 +575,8 @@
       var cq = P([PF[0] - OW / 2, TB]), tc = z.held ? z.t : PF;
       s += OBJ(P, S, tc, tilt.cel ? tilt.cel + " " + f1(cq[0]) + " " + f1(cq[1]) : 0) + JAWS(P, S, z.t, z.half, 105);
       if (way === "v" && ht > 0) { var m = P(M.M); s += dotP(m, TX, 4.5); L.block(m[0], m[1], 6, 1); }
-      var a = P(PF), e = P(A0), tp = P(z.t); s += dotP(e, TX, 4.5) + TCPM(tp); s += FT(334, f1(e[1] - 12), "kiindulás", BOLD + HALO, "end");
-      if (way === "v" && ht > 0) s += FL("16," + f1(a[1]) + " 16," + f1(P(M.M)[1]), LC, 2) + FL("11," + f1(a[1]) + " 21," + f1(a[1]), LC, 2) + FL("11," + f1(P(M.M)[1]) + " 21," + f1(P(M.M)[1]), LC, 2) + FT(26, f1(Math.min(P(M.M)[1] - 6, 268 - (TB + nh - 60) * S - 10)), mm(ht), fc(LC) + HALO, "start");
+      var a = P(PF), e = P(A0), tp = P(z.t); s += dotP(e, TX, 4.5) + TCPM(tp); s += FT(f1(e[0] + 34), f1(e[1] + 5), "Home", BOLD + HALO, "start");
+      if (way === "v" && ht > 0) s += FL("16," + f1(a[1]) + " 16," + f1(P(M.M)[1]), LC, 2) + FL("11," + f1(a[1]) + " 21," + f1(a[1]), LC, 2) + FL("11," + f1(P(M.M)[1]) + " 21," + f1(P(M.M)[1]), LC, 2) + FT(26, f1(Math.min(P(M.M)[1] - 6, 268 - (TB + nh - 3) * S - 10)), mm(ht), fc(LC) + HALO, "start");
       s += FT(100, 264, "tárgy", BOLD) + FT(45, 264, "szomszéd", "") + FT(155, 264, "szomszéd", "");
       svg.innerHTML = s;
       var l = [];
@@ -544,25 +599,27 @@
   // --- 4. put the steps in order. pre: steps that must come before, with the reason
   var ORD = {
     f: { t: "Felvétel", s: [
-      ["a", "Alaphelyzet, a megfogó nyitva", {}],
-      ["b", "Csuklómozgás a felvétel fölé, a megközelítési pontba", { a: "Előbb induljunk ismert, biztonságos helyről, nyitott megfogóval. Zárt pofákkal a megfogó nekimenne a tárgynak." }],
-      ["c", "Lineárisan, lassan le a felvételi pontra", { b: "Előbb a tárgy fölé kell menni. Máshonnan indulva a megfogó oldalról, ferdén érkezne, és elsodorhatna valamit." }],
-      ["d", "Pontos megállás, a megfogó zár", { c: "Itt még nincs mit megfogni: a megfogó nem ért le a tárgyhoz." }],
-      ["e", "Várakozás, amíg megjön a tárgyjel", { d: "A megfogó még nem is kezdett zárni, így hiába várnánk a jelre." }],
-      ["g", "Terhelési adat: megfogó + tárgy", { d: "Még nincs tárgy a megfogóban. Túl nagy beállított teherrel a vezérlő rosszul számolja a nyomatékot." }],
-      ["h", "Lineárisan fel a megközelítési pontba", { d: "A megfogó még nem zárt, a robot tárgy nélkül emelkedne fel.", e: "Várd meg a tárgyjelet! Különben a robot a tárgy nélkül indulhat el, vagy félig fogva elejti.", g: "Emelés előtt váltsd át a terhelési adatot! Különben a vezérlő még az üres megfogó tömegével számolja a nyomatékot." }]
-    ], done: "Kész a felvétel. A várakozás és a terhelésváltás sorrendje más is lehet, de indulás előtt mindkettő kell." },
+      ["a", "Nyitva van-e a megfogó?", {}],
+      ["b", "Terhelés beállítása: üres megfogó", { a: "Előbb nézd meg, nyitva van-e a megfogó. Ha tárgy maradt benne, az üres megfogó adata hibás volna." }],
+      ["c", "MoveJ: Home", { a: "Előbb nézd meg, nyitva van-e a megfogó. Zárt pofákkal nem ereszkedhet a tárgyra.", b: "Mozgás előtt állítsd be a terhelést! Az előző körből még a nagyobb teher maradhatott beállítva." }],
+      ["d", "MoveJ: Pick Approach", { c: "Előbb a Home pontba megyünk, hogy ismert, biztonságos helyről induljunk." }],
+      ["e", "MoveL: Pick", { d: "Előbb a tárgy fölé kell menni. Máshonnan indulva a megfogó ferdén érkezne, és elsodorhatna valamit." }],
+      ["f", "A megfogó zár", { e: "Itt még nincs mit megfogni: a megfogó nem ért le a tárgyhoz." }],
+      ["g", "Várakozás, amíg bezár", { f: "A megfogó még nem kapott parancsot a zárásra, így hiába várunk." }],
+      ["h", "Terhelés frissítése: tárggyal", { f: "Még nincs tárgy a megfogóban. Túl nagy beállított teherrel a vezérlő rosszul számolja a nyomatékot." }],
+      ["i", "MoveL: vissza a Pick Approach-ba", { f: "A megfogó még nem zárt, a robot tárgy nélkül emelkedne fel.", g: "Várd meg, amíg a pofák bezárnak! Különben a tárgy ott marad, vagy félig fogva kiesik.", h: "Emelés előtt frissítsd a terhelést! Különben a vezérlő még 0,5 kg-mal számol, pedig már 1,5 kg a teher." }]
+    ], done: "Ez az 1–9. lépés. A várakozás és a terhelésváltás sorrendje felcserélhető, de indulás előtt mindkettő kell." },
     l: { t: "Lerakás", s: [
-      ["a", "Csuklómozgás a lerakás fölé, a megközelítési pontba", {}],
-      ["b", "Lineárisan, lassan le a lerakási pontra", { a: "Előbb a lerakóhely fölé kell menni, csak onnan ereszkedhetünk egyenesen." }],
-      ["c", "Pontos megállás, a megfogó nyit", { b: "A tárgy még a levegőben van: ha most nyit a megfogó, leesik." }],
-      ["d", "Várakozás, amíg a tárgyjel megszűnik, és a pofák nyitva vannak", { c: "A megfogó még zárva tart, a tárgyjel magától nem szűnik meg." }],
-      ["e", "Terhelési adat: üres megfogó", { c: "A tárgy még a megfogóban van. Túl kicsi beállított teherrel a vezérlő rosszul számolja a nyomatékot." }],
-      ["g", "Lineárisan fel a megközelítési pontba", { c: "A megfogó még tartja a tárgyat, így magával vinné.", d: "Várd meg az elengedés ellenőrzését! Félig nyitott pofákkal a robot magával ránthatja vagy felboríthatja a tárgyat.", e: "Indulás előtt váltsd vissza a terhelési adatot! Különben a vezérlő olyan tömeggel számol, amely már nincs a megfogóban." }],
-      ["h", "Vissza az alaphelyzetbe vagy a következő tárgyhoz", { g: "Előbb egyenesen fel! Oldalra indulva a pofák fellökhetik a letett tárgyat." }]
-    ], done: "Kész a lerakás. Az ellenőrzés és a terhelésváltás sorrendje más is lehet, de indulás előtt mindkettő kell." }
+      ["a", "MoveJ: Place Approach", {}],
+      ["b", "MoveL: Place", { a: "Előbb a lerakóhely fölé kell menni, csak onnan ereszkedhetünk egyenesen." }],
+      ["c", "A megfogó nyit", { b: "A tárgy még a levegőben van: ha most nyit a megfogó, leesik." }],
+      ["d", "Várakozás, amíg kinyílik", { c: "A megfogó még nem kapott parancsot a nyitásra, így hiába várunk." }],
+      ["e", "Terhelés frissítése: üres megfogó", { c: "A tárgy még a megfogóban van. Túl kicsi beállított teherrel a vezérlő rosszul számolja a nyomatékot." }],
+      ["g", "MoveL: vissza a Place Approach-ba", { c: "A megfogó még tartja a tárgyat, így magával vinné.", d: "Várd meg, amíg a pofák kinyílnak! Félig nyitott pofákkal a robot magával ránthatja a tárgyat.", e: "Indulás előtt frissítsd a terhelést! Különben a vezérlő olyan tömeggel számol, amely már nincs a megfogóban." }],
+      ["h", "A ciklus ismétlése", { g: "Előbb egyenesen fel! Oldalra indulva a pofák fellökhetik a letett tárgyat." }]
+    ], done: "Ez a 10–16. lépés. A várakozás és a terhelésváltás sorrendje felcserélhető, de indulás előtt mindkettő kell." }
   };
-  var MIX = { f: [[4, 1, 6, 0, 3, 5, 2], [2, 6, 3, 5, 0, 4, 1], [5, 3, 1, 6, 4, 2, 0]], l: [[3, 0, 5, 2, 6, 4, 1], [6, 2, 4, 0, 5, 1, 3], [1, 5, 3, 6, 0, 2, 4]] };
+  var MIX = { f: [[4, 1, 8, 6, 0, 3, 7, 5, 2], [2, 6, 3, 8, 5, 0, 7, 4, 1], [5, 3, 1, 7, 6, 8, 4, 2, 0]], l: [[3, 0, 5, 2, 6, 4, 1], [6, 2, 4, 0, 5, 1, 3], [1, 5, 3, 6, 0, 2, 4]] };
   function orderCheck(set, done, id) { // null: fine, else the reason
     var st = set.s.filter(function (x) { return x[0] === id; })[0], bad = Object.keys(st[2]).filter(function (k) { return done.indexOf(k) < 0; });
     return bad.length ? st[2][bad[0]] : null;
@@ -579,7 +636,7 @@
         var st = set.s[i]; if (done.indexOf(st[0]) >= 0) return;
         pool.appendChild(h("button", { type: "button", style: "width:100%;text-align:left", onclick: function () {
           touch(ctx); var why = orderCheck(set, done, st[0]);
-          if (why) msg = [["Ez még korai: " + st[1].toLowerCase() + ".", "t20-no"], [why]]; else { done.push(st[0]); msg = null; }
+          if (why) msg = [["Ez még korai: " + st[1].replace(/\?$/, "") + ".", "t20-no"], [why]]; else { done.push(st[0]); msg = null; }
           draw();
         }, text: st[1] }));
       });
@@ -598,7 +655,7 @@
     return { contact: c, ready: rd, leave: lv, err: lv === null ? TM.on + TM.lim : null, ok: obj && lv !== null && lv >= rd, waste: obj && lv !== null && lv > rd ? lv - rd : 0 };
   }
   function timingWidget(el, ctx) {
-    var r = root(el), mode = "s", tc = 600, wait = 1000, obj = true, R, svg = svgBox(346, "Fent a megfogó képe, alatta a kimenet, a pofák, a tárgyjel és a robot mozgása az idő függvényében"), box = live();
+    var r = root(el), mode = "s", tc = 300, wait = 500, obj = true, R, svg = svgBox(346, "Fent a megfogó képe, alatta a kimenet, a pofák, a tárgyjel és a robot mozgása az idő függvényében"), box = live();
     var pk = picker(ctx, "Mire vár a robot?", [["n", "Nem vár"], ["f", "Fix idő"], ["s", "Jelre vár"]], "t20-three", function (k) { mode = k; reset(); });
     var p = player(ctx, cont({ ms: function () { return TM.end * 1.8; }, draw: function () { draw(); }, grid: 16 }));
     var s1 = slider(ctx, "zárási idő (amíg a pofák a tárgyhoz érnek)", 200, 2400, 100, tc, ts, function (v) { tc = v; reset(); }), s2 = slider(ctx, "fix várakozás", 200, 2400, 100, wait, ts, function (v) { wait = v; reset(); });
@@ -642,27 +699,124 @@
     return function () { p.stop(); };
   }
 
-  // --- 6. gripping force
-  function forceWidget(el, ctx) {
-    var r = root(el), v = {}, sl = {}, svg = svgBox(262, "A tárgyra ható erők léptékhelyes nyilakkal"), box = live(), eq = h("p", { style: "font-weight:600" });
-    var D = [["m", "tömeg (m)", 0.1, 5, 0.1, function (x) { return num(x, 1) + " kg"; }], ["a", "gyorsulás felfelé (a)", 0, 10, 0.5, function (x) { return num(x, 1) + " m/s²"; }], ["u", "súrlódási tényező (μ)", 0.1, 0.8, 0.05, function (x) { return num(x, 2); }], ["S", "biztonsági tényező (S)", 1, 4, 0.1, function (x) { return num(x, 1); }], ["F", "beállított megfogóerő pofánként (F)", 5, 300, 1, function (x) { return num(x, 0) + " N"; }]];
-    var pre = { p: ["Számpélda", 1, 5, 0.3, 2, 50], o: ["Olajos tárgy", 1, 5, 0.1, 2, 50], n: ["Nagy tömeg", 4, 5, 0.3, 2, 50] };
-    var pk = picker(ctx, "Kiinduló helyzet", Object.keys(pre).map(function (k) { return [k, pre[k][0]]; }), "t20-three", load);
-    r.appendChild(pk.el); r.appendChild(svg); r.appendChild(box);
-    D.forEach(function (d, i) { sl[d[0]] = slider(ctx, d[1], d[2], d[3], d[4], d[2], d[5], function (x) { v[d[0]] = x; pk.set(""); draw(); }); r.appendChild(sl[d[0]].el); });
-    r.appendChild(h("p", { class: "t20-note", text: "Feltételek: kétpofás megfogó, függőleges pofák, a tárgyat csak a súrlódás tartja, a robot felfelé gyorsít. A rajz nyilai egymáshoz képest arányosak az erővel, csak a nagyon kicsiket nagyítjuk fel; a lépték a legnagyobb erőhöz igazodik. A súrlódási tényezők példaértékek. g = 9,81 m/s²." }));
-    function load(k) { D.forEach(function (d, i) { v[d[0]] = pre[k][i + 1]; sl[d[0]].set(v[d[0]]); }); pk.set(k); draw(); }
-    function draw() {
-      var bare = need(v.m, v.a, v.u, 1), nd = bare * v.S; svg.innerHTML = bodyFig(v.m, v.a, v.u, v.F);
-      var slip = v.F < bare - 1e-9, res = v.F >= nd - 1e-9, max = 2 * v.u * v.F, hold = v.m * (G9 + v.a);
-      say(box, [["Szükséges erő pofánként: " + num(v.m, 1) + " · (9,81 + " + num(v.a, 1) + ") · " + num(v.S, 1) + " / (2 · " + num(v.u, 2) + ") = " + num(up1(nd), 1) + " N", "t20-lab"],
-        ["Felfelé " + num(up1(hold), 1) + " N kell. A két oldalon a súrlódás legfeljebb 2 · μ · F = " + num(max, 1) + " N."],
-        slip ? ["Megcsúszik: a beállított " + num(v.F, 0) + " N" + " a biztonsági tartalék nélkül is kevés. A tárgy kicsúszik a pofák közül.", "t20-no"] : res ? ["Megtartja, és megvan a kívánt biztonsági tartalék is.", "t20-ok"] : ["Számítás szerint megtartja, de nincs meg a kívánt tartalék. Egy olajfolt vagy egy rántás elég lehet a bajhoz.", null]]);
+  // --- 6. cycle time estimate (trapezoid profile, stops at the ends)
+  var SWING = Math.atan2(400, 420) / D2R + Math.atan2(200, 420) / D2R; // base joint between the two places, about 69 degrees
+  function cycleTime(bl, aj, al, w) {
+    var lin = 4 * prof(100, VL, al).T, jo = 2 * prof(SWING, VJ, aj).T, save = bl ? 4 * Math.sqrt(2 * 10 / al) : 0;
+    var r2 = function (x) { return Math.round(x * 100) / 100; }; // the total is the sum of the rounded parts shown in the bar
+    return { lin: lin, jo: jo, save: save, wait: 2 * w, sum: r2(r2(lin - save) + r2(jo) + r2(2 * w)) };
+  }
+  function timeWidget(el, ctx) {
+    var r = root(el), bl = "n", aj = AJ, al = AL, w = "0.5", LIM = 6.7, svg = svgBox(176, "Két vízszintes oszlop: az eredeti és a mostani beállítás becsült ciklusideje, függőleges vonallal 6,7 másodpercnél"), box = live();
+    var pb = picker(ctx, "Átsimítás a megközelítési pontoknál", [["n", "Megáll"], ["y", "Átsimít (10 mm)"]], "t20-four2", function (k) { bl = k; draw(); }), pw = picker(ctx, "Várakozás a megfogóra", [["0.5", "0,5 s fix"], ["0.3", "0,3 s, jelre"]], "t20-four2", function (k) { w = k; draw(); });
+    var s1 = slider(ctx, "csuklógyorsulás", 80, 160, 10, aj, function (v) { return num(v, 0) + "°/s²"; }, function (v) { aj = v; draw(); }), s2 = slider(ctx, "lineáris gyorsulás", 1200, 2400, 100, al, function (v) { return num(v, 0) + " mm/s²"; }, function (v) { al = v; draw(); });
+    var br = btn("↺ Javasolt beállítás", function () { touch(ctx); bl = "n"; w = "0.5"; aj = AJ; al = AL; pb.set(bl); pw.set(w); s1.set(aj); s2.set(al); draw(); });
+    [svg, box, h("p", { class: "t20-lab", text: "A megközelítési pontoknál" }), pb.el, s1.el, s2.el, h("p", { class: "t20-lab", text: "Várakozás megfogás és elengedés után" }), pw.el, h("div", { class: "t20-row" }, [br]),
+      h("p", { class: "t20-note", text: "Becslés, nem mérés. A csuklómozgásnál csak a bázis csukló kb. 69°-os fordulásával számolunk. A sebesség végig 60°/s és 250 mm/s, ehhez nem nyúlunk. A gyorsulás csak addig növelhető, amíg a megfogó és a tárgy bírja. A 0,3 s példaérték arra, ha érzékelő jelzi a megfogást." })].forEach(function (e) { r.appendChild(e); });
+    function bar(y, T, t) {
+      var X = 10, k = 40, s = FT(10, y - 7, t, BOLD, "start") + FT(330, y - 7, num(T.sum, 2) + " s", fc(T.sum < LIM ? GO : BA), "end"), x = X;
+      [[T.wait, BR], [T.lin - T.save, LC], [T.jo, JC]].forEach(function (q) { var wd = q[0] * k; s += '<rect x="' + f1(x) + '" y="' + y + '" width="' + f1(wd) + '" height="30" style="fill:var(--surface);stroke:' + q[1] + ';stroke-width:3"/>' + FT(f1(x + wd / 2), y + 20, num(q[0], wd < 34 ? 1 : 2), ""); x += wd; });
+      return s;
     }
-    load("p");
+    function draw() {
+      var A = cycleTime(false, AJ, AL, 0.5), B = cycleTime(bl === "y", aj, al, Number(w)), s = "", lx = 10 + LIM * 40;
+      s += FR(10, 8, 12, 12, BR, "var(--surface)", 1) + FT(27, 19, "várakozás", "", "start") + FR(114, 8, 12, 12, LC, "var(--surface)", 1) + FT(131, 19, "lineáris", "", "start") + FR(200, 8, 12, 12, JC, "var(--surface)", 1) + FT(217, 19, "csuklómozgás", "", "start");
+      s += bar(52, A, "javasolt beállítás, megállással") + bar(116, B, "a te beállításod");
+      s += FL(lx + ",49 " + lx + ",152", BA, 2.5, "stroke-dasharray:5 3;") + FT(lx, 168, "6,7 s", fc(BA));
+      svg.innerHTML = s;
+      var ok = B.sum < LIM, l = [[ok ? "Becslés: " + num(B.sum, 2) + " s, ez 6,7 s alatt van. Öt kör így kb. " + num(5 * B.sum, 0) + " s." : "Becslés: " + num(B.sum, 2) + " s, ez még nincs 6,7 s alatt.", ok ? "t20-ok" : "t20-no"]];
+      if (B.save) l.push(["Az átsimítás négy sarkon együtt kb. " + num(B.save, 2) + " s-ot hoz. Ezt a lineáris részből vontuk le."]);
+      if (!ok) l.push([B.save ? "Kevés hiányzik. Emeld egy kicsit a csuklógyorsulást!" : "Próbáld ki az átsimítást! A Pick és a Place pontban továbbra is megáll a robot."]);
+      sayOnce(box, l);
+    }
+    pb.set(bl); pw.set(w); draw();
   }
 
-  // --- 7. what if?
+  // --- 7. touch sensing: pick stack shrinks, place stack grows, the robot returns to the home pose before every cycle
+  // z: mm above the table; the table is 95 mm below the home pose (example)
+  var HZ = 95, PCS = { 20: 3, 25: 3, 30: 2 };
+  function touchPlan(H) {
+    var n = PCS[H], L = [], k;
+    function add(k, no, x, z, half, o, t, e) { L.push({ k: k, no: no, x: x, z: z, half: half, held: !!o.held, load: !!o.load, put: !!o.put, hit: !!o.hit, mv: o.mv || "", t: t, e: e }); }
+    for (k = 0; k <= n; k++) {
+      var top = (n - k) * H, g = top - 10, pl = k * H + H - 10, h1 = { held: 1 }, h2 = { held: 1, load: 1 };
+      add(k, 1, 0, HZ, 0, { mv: "Home" }, "MoveJ a HomePose-ba", k ? "Minden új kör előtt visszatér ide. A pofák újra zárnak a kitapintáshoz." : "Innen indul minden kör. A pofák zárva vannak.");
+      if (k === n) { add(k, 2, 0, 0, 0, { hit: 1, mv: "95 mm ↓" }, "lefelé, amíg el nem éri a 95 mm-t", "Már nincs darab: a TCP 95 mm-rel a HomePose alá ért. A feltétel teljesült, a ciklus leáll."); break; }
+      add(k, 2, 0, top, 0, { hit: 1, mv: "↓ érint" }, "lefelé érintkezésig", "A zárt pofák elérik a felső darab tetejét, " + num(HZ - top, 0) + " mm-rel a HomePose alatt. Ezt nem a program tudta előre, hanem az érintés adta meg.");
+      add(k, 3, 0, top + 5, 0, { mv: "5 mm ↑" }, "5 mm fel", "Hogy a pofák nyitáskor ne súrlódjanak a tárgyon.");
+      add(k, 4, 0, top + 5, 27, {}, "a megfogó nyit", "A pofák a tárgynál szélesebbre nyílnak.");
+      add(k, 5, 0, g, 27, { mv: "15 mm ↓" }, "15 mm le", "15 − 5 = 10: a pofák 10 mm-rel az érintkezési magasság alatt fognak.");
+      add(k, 6, 0, g, 18, h1, "a megfogó zár", "A pofák két oldalról rázárnak a felső darabra.");
+      add(k, 7, 0, g, 18, h2, "a terhelés módosítása", "Megfogó + tárgy.");
+      add(k, 8, 0, g, 18, h2, "0,5 s várakozás", "Legyen idő a biztos megfogásra.");
+      add(k, 9, 0, g + 60, 18, { held: 1, load: 1, mv: "60 mm ↑" }, "60 mm fel", "Relatív mozgás: onnan mérjük, ahol a kar éppen áll.");
+      add(k, 10, -200, g + 60, 18, { held: 1, load: 1, mv: "← 200 mm" }, "200 mm X− irányba", "A lerakás így mindig ugyanabban az x, y helyzetben történik.");
+      add(k, 11, -200, pl, 18, { held: 1, load: 1, hit: 1, mv: "↓ érint" }, "lefelé érintkezésig", k ? "Most a vitt tárgy alja ér hozzá az előző darabhoz." : "Most a vitt tárgy alja ér hozzá az asztalhoz.");
+      add(k, 12, -200, pl + 2, 18, { held: 1, load: 1, mv: "2 mm ↑" }, "2 mm fel", "Oldódik a nyomás. A tárgy majd legfeljebb ennyit esik.");
+      add(k, 13, -200, pl + 2, 27, { load: 1, put: 1 }, "a megfogó nyit", "A tárgy leül a helyére.");
+      add(k, 14, -200, pl + 2, 27, { put: 1 }, "a terhelés módosítása", "Újra az üres megfogó.");
+      add(k, 15, -200, pl + 2, 27, { put: 1 }, "0,5 s várakozás", "Legyen idő a teljes nyitásra.");
+      add(k, 16, -200, pl + 62, 27, { put: 1, mv: "60 mm ↑" }, "60 mm fel", "A pofák elhagyják a letett darabot.");
+    }
+    return { n: n, L: L };
+  }
+  function touchWidget(el, ctx) {
+    var r = root(el), H = 25, M = touchPlan(H), S = 1.2, X = function (x) { return 290 + x * S; }, Y = function (z) { return 268 - z * S; }, svg = svgBox(300, "Megfogó oldalnézetben: jobbra a fogyó felvételi rakat, balra a növekvő lerakási rakat, középen a HomePose magassága és a 95 mm-es határ"), box = live(), fx = facts([["d", "a TCP a HomePose-hoz képest"], ["o", "megfogó"], ["l", "beállított teher"], ["c", "érintés"]]);
+    var pk = picker(ctx, "Milyen magas egy darab?", [["20", "20 mm"], ["25", "25 mm"], ["30", "30 mm"]], "t20-three", function (k) { p.stop(); H = Number(k); M = touchPlan(H); p.pos = 0; draw(); });
+    var p = player(ctx, cont({ end: function () { return M.L.length - 1; }, grid: 1, ms: function () { return 1100; }, draw: function () { draw(); } }));
+    var bk = btn("Következő kör ⏭", function () { touch(ctx); p.stop(); var c = M.L[Math.ceil(p.pos)].k, i = 0; while (i < M.L.length - 1 && M.L[i].k <= c) i++; p.pos = i; draw(); });
+    [h("p", { class: "t20-lab", text: "Milyen magas egy darab?" }), pk.el, svg, p.el, h("div", { class: "t20-row" }, [bk]), box, fx.el, h("p", { class: "t20-note", text: "Oldalnézet, X jobbra, Z felfelé. Csak a megfogót rajzoltuk, a TCP itt a pofák hegye. A darabok mérete és száma példa, az asztal az ábrán éppen 95 mm-rel van a HomePose alatt." })].forEach(function (e) { r.appendChild(e); });
+    function block(x, z, op) { return '<rect x="' + f1(X(x) - 18 * S) + '" y="' + f1(Y(z + H)) + '" width="' + f1(36 * S) + '" height="' + f1(H * S) + '" style="fill:var(--warn);stroke:var(--text);stroke-width:1.5"/>'; }
+    function draw() {
+      var i = clip(Math.ceil(p.pos - 1e-9), 0, M.L.length - 1), b = M.L[i], a = M.L[Math.max(0, i - 1)], f = i ? clip(p.pos - i + 1, 0, 1) : 1, mix = function (q) { return a[q] + (b[q] - a[q]) * f; }, x = mix("x"), z = mix("z"), g = mix("half"), s = "", j;
+      var held = b.held && (b.no > 6 || f > 0.9), end = b.k === M.n && b.no === 2, right = b.x === 0;
+      s += '<rect x="4" y="268" width="332" height="9" style="fill:var(--soft);stroke:var(--muted);stroke-width:2"/>' + FT(X(0), 294, "felvétel", BOLD) + FT(X(-200), 294, "lerakás", BOLD) + FT(170, 18, end ? "vége" : b.k + 1 + ". kör", BOLD);
+      s += FL("108," + Y(HZ) + " 232," + Y(HZ), BR, 1.6, "stroke-dasharray:5 4;") + FT(170, Y(HZ) - 7, "HomePose", "") + FL("108,266 232,266", BA, 2, "stroke-dasharray:5 4;") + FA(170, Y(HZ) + 2, 170, 262, BA) + FT(right ? 164 : 176, 246, "95 mm", fc(BA), right ? "end" : "start");
+      for (j = 0; j < M.n - b.k - (held || b.no > 6 ? 1 : 0); j++) s += block(0, j * H);
+      for (j = 0; j < b.k + (b.put ? 1 : 0); j++) s += block(-200, j * H);
+      if (b.mv && b.no > 1 && !(b.no === 10 && f < 1)) s += right ? FT(178, 196, b.mv, fc(C4), "start") : FT(162, 196, b.mv, fc(C4), "end");
+      if (held) s += block(x, z + 10 - H);
+      var tx = X(x), pal = Y(z + 42), fg = function (k) { var q = tx + k * ((g + 4) * S - (g > 1 ? 1.5 : 0)); return FL(f1(q) + "," + f1(pal) + " " + f1(q) + "," + f1(Y(z)), GC, 8 * S - 4); };
+      s += FL(f1(tx) + "," + f1(pal - 22) + " " + f1(tx) + "," + f1(pal), GC, 9) + FL(f1(tx - 40) + "," + f1(pal) + " " + f1(tx + 40) + "," + f1(pal), GC, 10) + fg(-1) + fg(1);
+      if (b.hit && f > 0.9) { var hy = b.held ? Y(z + 10 - H) : Y(z); s += FL(f1(tx - 33) + "," + f1(hy) + " " + f1(tx + 33) + "," + f1(hy), BA, 4); }
+      svg.innerHTML = s;
+      sayOnce(box, [[end ? b.t : b.no + ". lépés: " + b.t, "t20-lab"], [b.e, end ? "t20-ok" : null]]);
+      fx.set("d", z > HZ + 0.5 ? num(z - HZ, 0) + " mm fölötte" : num(HZ - z, 0) + " mm alatta"); fx.set("o", g < 1 ? "zárva" : b.held && held ? "a tárgyon" : g > 20 ? "nyitva" : "mozog"); fx.set("l", b.load ? "megfogó + tárgy" : "üres megfogó"); fx.set("c", b.hit && f > 0.9 ? "van" : "nincs", b.hit && f > 0.9 ? "t20-ok" : "");
+      bk.disabled = b.k === M.n; p.ui();
+    }
+    pk.set("25"); if (ctx && ctx.reducedMotion) p.pos = 0; draw();
+    return function () { p.stop(); };
+  }
+
+  // --- 8. pallet pattern from four corners
+  var PH = ["megérkezik a hely fölé (Approach)", "egyenesen le a helyre", "a megfogó nyit", "egyenesen fel (Exit)"];
+  function palletWidget(el, ctx) {
+    var r = root(el), nx = 4, ny = 3, S = 0.5, X = function (x) { return 52 + (x + 200) * S; }, Y = function (y) { return 62 - (y + 400) * S; }, svg = svgBox(312, "A paletta felülnézetben a négy sarokkal és a kiszámolt helyekkel, jobbra a TCP magassága"), box = live(), fx = facts([["x", "osztásköz x mentén"], ["y", "osztásköz y mentén"], ["n", "helyek egy rétegben"], ["p", "TCP helye (mm)"]]);
+    var pk = picker(ctx, "Hány darab legyen?", [["4,3", "4 · 3"], ["3,4", "3 · 4"], ["5,3", "5 · 3"]], "t20-three", function (k) { p.stop(); nx = Number(k[0]); ny = Number(k[2]); p.pos = 0; draw(); });
+    var p = player(ctx, cont({ end: function () { return nx * ny; }, grid: 4, ms: function () { return 2200; }, draw: function () { draw(); } }));
+    var bk = btn("Következő hely ⏭", function () { touch(ctx); p.stop(); p.pos = Math.min(nx * ny, Math.floor(p.pos + 1e-6) + 1); draw(); });
+    [svg, p.el, h("div", { class: "t20-row" }, [bk]), box, fx.el, h("p", { class: "t20-lab", text: "Mi lenne, ha más volna a darabszám? (x · y)" }), pk.el, h("p", { class: "t20-note", text: "Felülnézet a Base keretben. A gyakorlati feladat a 4 · 3-as eset. Két hely között a robot mindig visszamegy a következő darabért, ezt nem rajzoltuk. A helyek sorszámozása az ábra választása." })].forEach(function (e) { r.appendChild(e); });
+    function draw() {
+      var n = nx * ny, dx = 300 / (nx - 1), dy = 400 / (ny - 1), q = Math.max(0, p.pos), i = clip(Math.ceil(q - 1e-9) - 1, 0, n - 1), f = q === 0 ? 0 : clip(q - i, 0, 1), ph = clip(Math.ceil(f * 4 - 1e-9) - 1, 0, 3), g = f * 4 - ph, z = ph === 1 ? 250 - 150 * g : ph === 2 ? 100 : ph === 3 ? 100 + 150 * g : 250, s = "", k, w = Math.min(36, dx * S - 6);
+      function at(k) { return [-200 + (k % nx) * dx, -400 - Math.floor(k / nx) * dy]; }
+      s += '<rect x="24" y="34" width="206" height="256" rx="6" style="fill:var(--soft);stroke:var(--muted);stroke-width:2"/>' + FL("52,62 202,62 202,262 52,262 52,62", BR, 1.5, "stroke-dasharray:4 4;");
+      for (k = 0; k < n; k++) {
+        var c = at(k), done = k < i || (k === i && (ph === 3 || (ph === 2 && g > 0.9))), now = k === i && q > 0 && q < n, corner = (k % nx === 0 || k % nx === nx - 1) && (k < nx || k >= n - nx);
+        s += '<rect x="' + f1(X(c[0]) - w / 2) + '" y="' + f1(Y(c[1]) - 18) + '" width="' + f1(w) + '" height="36" rx="2" style="fill:' + (done ? "var(--warn)" : "var(--surface)") + ";stroke:" + (now ? BA : corner ? TX : BR) + ";stroke-width:" + (now ? 4 : corner ? 3 : 1.5) + '"/>' + FT(f1(X(c[0])), f1(Y(c[1]) + 4.7), String(k + 1), (corner ? BOLD : "") + (done ? "fill:var(--surface);" : ""));
+      }
+      s += FT(24, 24, "(−200; −400)", "", "start") + FT(230, 24, "(100; −400)", "", "end") + FT(24, 306, "(−200; −800)", "", "start") + FT(230, 306, "(100; −800)", "", "end");
+      var G = function (v) { return 262 - v * 0.8; }, c0 = at(i);
+      s += FT(292, 24, "TCP z (mm)", BOLD) + FL("290," + G(0) + " 290," + G(275), TX, 2) + [[250, "250"], [100, "100"], [0, "0"]].map(function (v) { return FL("284," + G(v[0]) + " 296," + G(v[0]), TX, 2) + FT(280, G(v[0]) + 4.5, v[1], "", "end"); }).join("") + TCPM([290, G(z)]);
+      svg.innerHTML = s;
+      fx.set("x", "300 / (" + nx + " − 1) = " + num(dx, dx % 1 ? 1 : 0) + " mm"); fx.set("y", "400 / (" + ny + " − 1) = " + num(dy, dy % 1 ? 1 : 0) + " mm"); fx.set("n", nx + " · " + ny + " = " + n); fx.set("p", "x " + num(c0[0], 0) + ", y " + num(c0[1], 0) + ", z " + num(z, 0));
+      sayOnce(box, q === 0 ? [["A négy vastag keretű sarkot adtuk meg, a többi helyet a vezérlő számolja.", "t20-lab"], ["Játszd le, vagy lépj helyről helyre!"]] : q >= n ? [["Mind a " + n + " hely tele van.", "t20-ok"], ["Új rétegnél a z a tárgy magasságával, 100 mm-rel nő."]] : [[i + 1 + ". hely: " + PH[ph], "t20-lab"], [["A TCP 250 mm magasan van, 150 mm-rel a hely fölött.", "z = 250 mm-ről z = 100 mm-re, függőlegesen.", "A darab a helyén marad.", "Vissza z = 250 mm-re, és jöhet a következő darab."][ph]]]);
+      bk.disabled = q >= n; p.ui();
+    }
+    pk.set("4,3"); if (ctx && ctx.reducedMotion) p.pos = 0; draw();
+    return function () { p.stop(); };
+  }
+
+  // --- 9. what if?
   var IFS = [
     { t: "A megfogó zárt, de az időkorláton belül nem jött tárgyjel.", o: [["Menjen tovább a lerakáshoz, a következő körben majd lesz tárgy.", 0, "Üresen lerakni értelmetlen, és a hiba rejtve marad. A sor végén hiányzik egy darab, és senki sem tudja, miért."], ["Nyisson, menjen fel, és próbálja újra néhányszor; ha úgy sem sikerül, álljon meg hibajelzéssel.", 1, "Ez a jó reakció. A kísérletek száma véges, a végén a kezelő jelzést kap."], ["Várjon tovább, amíg meg nem jön a jel.", 0, "Ha nincs ott tárgy, a jel soha nem jön meg, és a robot örökre ott marad. Ezért kell időkorlát."]] },
     { t: "Átvitel közben megszűnik a tárgyjel.", o: [["Álljon meg, és jelezze, hogy a tárgy valószínűleg leesett.", 1, "Ez a jó reakció. A leesett tárgy útban lehet, ezért a kezelőnek meg kell néznie, hol van."], ["Fejezze be a ciklust, és utána jelezzen.", 0, "A leesett tárgy a robot útjában fekhet, így a folytatás újabb ütközést okozhat."], ["Zárja erősebben a megfogót, és menjen tovább.", 0, "A tárgy már valószínűleg nincs a pofák között. A nagyobb erő nem hozza vissza."]] },
@@ -692,32 +846,32 @@
     id: "20",
     sections: [
       {
-        id: "alap-mi-ez", level: "alap", title: "Mi az a pick-and-place?", src: "A1, A2; G8 R51, R54; G1 R7",
+        id: "alap-mi-ez", level: "alap", title: "Mi az a pick-and-place?", src: "A1, A2; G8 R51, R54; G1 R7; G9 U5",
         html: "<p>A robot <strong>felvesz</strong> egy tárgyat (pick), átviszi, és egy másik helyen <strong>leteszi</strong> (place). Ez a pick-and-place feladat, magyarul átrakás; az anyagmozgatás egyik alapfeladata.</p>" +
           "<p>Te is ezt csinálod, amikor kipakolod a mosogatógépet: a kezed a pohár fölé megy, leereszkedik, megfogja, felemeli, átviszi a polcra, leteszi és elengedi. A robotnak ugyanezeket a mozdulatokat egyenként le kell írni.</p>" +
           "<p>Ipari példák: alkatrész áttétele futószalagról dobozba, munkadarab berakása szerszámgépbe, alkatrészek ráültetése nyomtatott áramkörre, dobozok rakása raklapra.</p>" + FIG_PANELS +
-          "<h3>Néhány szó, mielőtt elindulunk</h3><ul><li><strong>Robotkar:</strong> forgó tengelyek, vagyis <strong>csuklók</strong> kötik össze a részeit.</li><li><strong>Megfogó:</strong> a robot „keze”, itt két mozgó pofával. A kar végéhez rögzített szerszám.</li><li><strong>TCP</strong> (Tool Center Point): a szerszám munkapontja, megfogónál a két pofa közti pont. A robot ezt viszi a megadott helyre.</li><li><strong>Vezérlő:</strong> a robot számítógépe, ez hajtja végre a <strong>programot</strong>.</li></ul>" +
+          "<h3>Néhány szó, mielőtt elindulunk</h3><ul><li><strong>Robotkar:</strong> forgó tengelyek, vagyis <strong>csuklók</strong> kötik össze a részeit. A példáinkban a gyakorlatokon használt <strong>Universal Robots</strong> kar dolgozik.</li><li><strong>Megfogó:</strong> a robot „keze”, itt két mozgó pofával. A kar végéhez rögzített szerszám.</li><li><strong>TCP</strong> (Tool Center Point): a szerszám munkapontja, megfogónál a két pofa közti pont. A robot ezt viszi a megadott helyre.</li><li><strong>Vezérlő:</strong> a robot számítógépe, ez hajtja végre a <strong>programot</strong>.</li></ul>" +
           "<p>Játszd le az egész munkamenetet, majd menj végig rajta lépésenként!</p>",
         widget: cycleWidget(false),
         keyPoints: ["Pick-and-place: a robot felvesz egy tárgyat, átviszi, és leteszi egy másik helyre.", "A menet: fölé, le, megfog, fel, át, le, elenged, fel.", "A robot a TCP-t (megfogónál a két pofa közti pontot) viszi a megadott helyre."]
       },
       {
-        id: "alap-pontok", level: "alap", title: "Mely pontok kellenek, és miért nem megyünk egyenesen a tárgyhoz?", src: "G6 R38, R39, R73; G8 R53, R55, R56",
+        id: "alap-pontok", level: "alap", title: "Mely pontok kellenek, és miért nem megyünk egyenesen a tárgyhoz?", src: "G6 R38, R39, R73; G8 R53, R55, R56; G9 U3, U4, U7",
         html: "<p>A program legfontosabb adatai a <strong>robotpozíciók</strong>: azok a helyek, ahová a megfogónak el kell jutnia. Öt pont elég:</p>" + FIG_POINTS +
-          "<ul><li><strong>Alaphelyzet</strong> (home): biztonságos hely, ahonnan a program indul, és ahová visszatér.</li><li><strong>Megközelítési pont:</strong> a tárgy fölött, például 100 mm-rel. Innen ereszkedik le a megfogó, és ide emelkedik vissza.</li><li><strong>Felvételi pont:</strong> itt fogja meg a tárgyat.</li><li><strong>Megközelítési pont a lerakás fölött.</strong></li><li><strong>Lerakási pont:</strong> itt engedi el.</li></ul>" +
+          "<ul><li><strong>Alaphelyzet</strong> (Home): biztonságos hely, ahonnan a program indul.</li><li><strong>Megközelítési pont a felvétel fölött</strong> (Pick Approach): a példánkban 100 mm-rel van a felvételi pont fölött. Innen ereszkedik le a megfogó, és ide emelkedik vissza.</li><li><strong>Felvételi pont</strong> (Pick): itt fogja meg a tárgyat.</li><li><strong>Megközelítési pont a lerakás fölött</strong> (Place Approach).</li><li><strong>Lerakási pont</strong> (Place): itt engedi el.</li></ul>" +
           "<p>A pontokat többnyire úgy adjuk meg, hogy odavisszük a robotot, és elmentjük a helyét (<strong>betanítás</strong>). Lehet számolni is őket, vagy egy kamera is megmondhatja, hol a tárgy.</p>" +
-          "<h3>Miért kell a megközelítési pont?</h3><p>Ha egy pohár két másik között áll, nem oldalról nyúlsz érte, mert felboríthatnád a szomszédját. A kezed előbb fölé megy, aztán egyenesen le. A robotnál ugyanez a szabály:</p><ul><li><strong>Megközelítés:</strong> a tárgy fölül egyenesen, lassan le.</li><li><strong>Eltávolodás:</strong> a megfogás vagy a lerakás után egyenesen fel. Csak utána indulhat oldalra.</li></ul>" +
+          "<h3>Miért kell a megközelítési pont?</h3><p>Ha egy pohár két másik között áll, nem oldalról nyúlsz érte, mert felboríthatnád a szomszédját. A kezed előbb fölé megy, aztán egyenesen le. A robotnál ugyanez a szabály:</p><ul><li><strong>Megközelítés:</strong> a tárgy fölül egyenesen le.</li><li><strong>Eltávolodás:</strong> a megfogás vagy a lerakás után egyenesen fel. Csak utána indulhat oldalra.</li></ul>" +
           "<h3>Kétféle mozgás</h3><ul><li><strong>Lineáris mozgás:</strong> a TCP egyenes vonalon halad. Ez kell a tárgy közelében.</li><li><strong>Csuklómozgás:</strong> minden csukló a saját célszögére fordul. Gyors, de a TCP útja általában nem egyenes. Ez való a két hely közé, ahol szabad a tér.</li></ul>",
-        keyPoints: ["Öt pont: alaphelyzet, két megközelítési pont, felvételi pont, lerakási pont.", "A tárgyhoz fölülről, egyenesen, lassan megyünk le, és egyenesen megyünk fel.", "A két hely között gyors csuklómozgás, a tárgynál lineáris mozgás."]
+        keyPoints: ["Öt pont: Home, Pick Approach, Pick, Place Approach, Place.", "A tárgyhoz fölülről, egyenesen megyünk le, és egyenesen megyünk fel.", "A két hely között gyors csuklómozgás, a tárgynál lineáris mozgás."]
       },
       {
-        id: "alap-megfogo", level: "alap", title: "Mit csinál a megfogó, és miért vár a robot?", src: "G6 R47; G8 R54, R59, R60, R61, R62",
+        id: "alap-megfogo", level: "alap", title: "Mit csinál a megfogó, és miért vár a robot?", src: "G6 R47; G8 R54, R60–R62, R75; G9 U8",
         html: "<p>A <strong>megfogó vezérlése</strong> egyszerűnek hangzik: nyit és zár. A vezérlő ehhez egy kétállapotú jelet ad ki: be vagy ki, mint egy villanykapcsolónál. Ez a <strong>kimenet</strong>.</p>" +
           "<p>A pofák viszont nem azonnal zárnak. Mielőtt a robot elindul, meg kell várnia, hogy a megfogó tényleg tartsa a tárgyat. Ha túl hamar indul, a tárgy ott marad, vagy félig fogva kiesik.</p>" +
-          "<h3>Honnan tudja a robot, hogy megvan a tárgy?</h3><ul><li><strong>Vár egy előre megadott ideig.</strong> Egyszerű, de vakon bízik abban, hogy ennyi idő elég, és van ott tárgy.</li><li><strong>Érzékelő szól neki.</strong> Az érzékelő jele a vezérlő <strong>bemenetére</strong> érkezik. Azt a jelet, amely szerint a pofák tárgyat fogtak meg (tárgyra zártak), <strong>tárgyjelnek</strong> fogjuk hívni.</li></ul>" +
+          "<h3>Honnan tudja a robot, hogy megvan a tárgy?</h3><ul><li><strong>Vár egy előre megadott ideig</strong>, a példánkban 0,5 s-ot. Egyszerű, de vakon bízik abban, hogy ennyi idő elég, és van ott tárgy.</li><li><strong>Érzékelő szól neki.</strong> Az érzékelő jele a vezérlő <strong>bemenetére</strong> érkezik. Azt a jelet, amely szerint a pofák tárgyat fogtak meg (tárgyra zártak), <strong>tárgyjelnek</strong> fogjuk hívni.</li></ul>" +
           "<p>Olyan ez, mint amikor kulcsért nyúlsz a zsebedbe: csak akkor húzod ki a kezed, amikor érzed, hogy megvan.</p>" +
           "<h3>Még három dolog</h3><ul><li>Megfogáskor és elengedéskor a kar <strong>pontosan a pontban áll</strong>.</li><li>A szorítás legyen elég erős, hogy a tárgy ne csússzon ki, de ne törje össze.</li><li>A tárggyal együtt nagyobb a kar terhe. Ezt a vezérlőnek meg kell mondani, különben pontatlanul mozog.</li></ul>" +
-          "<p>Próbáld ki: mi történik, ha a robot nem vár, ha mindig ugyanannyit vár, és ha a jelre vár!</p>",
+          "<p>Próbáld ki: mi történik, ha a robot nem vár, ha mindig 0,5 s-ot vár, és ha a jelre vár! Lassítsd közben a zárást!</p>",
         widget: timingWidget,
         keyPoints: ["A megfogót kimenet kapcsolja: nyit vagy zár.", "A zárás időt vesz igénybe, ezért a robotnak várnia kell az indulással.", "Biztosabb, ha érzékelő jelzi, hogy a pofák tárgyat fogtak meg (tárgyra zártak)."]
       },
@@ -732,193 +886,221 @@
       },
 
       {
-        id: "elokeszites", level: "halado", title: "Előkészítés: mielőtt az első utasítást megírnánk", src: "A2, A4; G1 R8; G4 R29, R30; G5 R31–R36; G8 R52, R59",
-        html: "<p>A <strong>pick-and-place feladat programozásának lépései</strong> nem a mozgásokkal kezdődnek, hanem az előkészítéssel.</p>" +
-          "<h3>1. A feladat elemzése</h3><p>Mekkora a tárgy tömege, milyen az alakja és a felülete? Honnan hová kerül? Mennyi lehet a <strong>ciklusidő</strong>, vagyis egy teljes munkamenet ideje? A robot <strong>teherbírásába</strong> a megfogó és a tárgy együtt számít bele.</p>" +
-          "<h3>2. A megfogó kiválasztása</h3><p>Ferromágneses anyag az, amelyet a mágnes vonz.</p>" + FIG_GRIPS +
-          table(["Típus", "Mihez jó?", "Mire figyelj?"], [["<strong>mecha~nikus</strong>, két vagy három pofa", "szilárd tárgy, megfog~ható oldallal", "a pofáknak hely kell a tárgy mellett"], ["<strong>vákuu~mos</strong>", "sima, zárt felületű tárgy: üveg, lemez, karton", "lyukas, durva felületen beszívja a levegőt"], ["<strong>mágne~ses</strong>", "ferro~mágneses anyag, például szénacél", "alumí~niumot, műanya~got nem tart"], ["<strong>lágy</strong>", "kényes tárgy, például gyümölcs", "a tárgyhoz simul, kímé~letes"]]) +
-          "<p>A mechanikus megfogót sűrített levegő (pneumatikus) vagy villanymotor (elektromos) mozgatja.</p>" +
-          "<h3>3. A TCP beállítása</h3><p>Megadjuk, hogy a szerszám munkapontja hol van, és merre néz a <strong>végperemhez</strong> képest. A végperem a kar végén lévő felület, erre szereljük a megfogót. Adatai: X, Y, Z és három szög. Rossz TCP-vel a számmal megadott pontnál a megfogó mellémegy.</p>" +
-          "<h3>4. A terhelési adatok beállítása</h3><p>A teher tömege, súlypontjának helye és tehetetlenségi nyomatéka. A súlypontban képzelhetjük összesűrítve a teher súlyát, a tehetetlenségi nyomaték pedig azt írja le, mennyire nehéz a terhet forgásba hozni vagy a forgását megállítani. (A sima <strong>nyomaték</strong> mást jelent: forgató hatás, ennyivel kell a motornak a csuklót forgatnia.) Két készletet adunk meg: <strong>üres megfogó</strong>, illetve <strong>megfogó + tárgy</strong>.</p>" +
-          "<h3>5. Felhasználói keret a két helyhez</h3><p>A <strong>felhasználói keret</strong> (felhasználói koordináta-rendszer) az asztalhoz, készülékhez rögzített X, Y, Z tengelyek együttese; ebben adjuk meg a pontokat. Külön keretet kap a felvételi és a lerakási hely. Ha az egyik asztal elmozdul, elég az ő keretét újramérni, a pontokat nem kell újratanítani.</p>",
-        keyPoints: ["Sorrend: feladat elemzése, megfogó, TCP, terhelési adatok, felhasználói keretek.", "Megfogó: mechanikus, vákuumos (sima, zárt felület), mágneses (ferromágneses tárgy), lágy (kényes tárgy).", "Két terhelési adat kell: üres megfogó, illetve megfogó + tárgy.", "Külön felhasználói keret a felvételi és a lerakási helyhez."]
+        id: "elokeszites", level: "halado", title: "Előkészítés: mielőtt az első mozgást megírnánk", src: "A2, A4; G5 R31, R32, R35, R36; G8 R52, R59; G9 U1, U2, U5, U6",
+        html: "<p>A <strong>pick-and-place feladat programozásának lépései</strong> nem a mozgásokkal kezdődnek, hanem az előkészítéssel. Végig ugyanazon a <strong>gyakorlati feladaton</strong> haladunk:</p>" +
+          "<p><strong>A feladat:</strong> a robot egy tárgyat felvesz egy megadott helyről, és leteszi a célhelyre. Ezt <strong>ötször</strong> ismétli. Minden kör idejét, vagyis a <strong>ciklusidőt</strong> mérni kell, és 6,7 s alá kell vinni.</p>" +
+          "<h3>1. A feladat elemzése és a megfogó</h3><p>Mekkora a tárgy tömege, milyen az alakja és a felülete? Ebből következik a megfogó típusa.</p>" + FIG_GRIPS +
+          "<p>A mechanikus megfogót sűrített levegő (pneumatikus) vagy villanymotor (elektromos) mozgatja. A ferromágneses anyagot vonzza a mágnes, ilyen a szénacél; az alumínium nem ilyen.</p>" +
+          "<h3>2. TCP: [0; 0; 100; 0; 0; 0]</h3><p>Megadjuk, hol van a szerszám munkapontja a <strong>végperemhez</strong> képest. A végperem a kar végén lévő felület, erre szereljük a megfogót. A hat számból az első három a hely (x, y, z, mm-ben), a másik három az irány. Itt a TCP a végperemtől <strong>100 mm-re</strong> van a szerszám Z tengelye mentén, és nincs elfordítva.</p><p>Rossz TCP-vel a számmal megadott pontnál a megfogó mellémegy.</p>" +
+          "<h3>3. Terhelési adatok (Payload)</h3><p>A vezérlőnek tudnia kell, mekkora terhet mozgat a kar, és hol van a teher <strong>súlypontja</strong> (CoG). A súlypontban képzelhetjük összesűrítve a teher súlyát. Két adatsor kell:</p>" + FIG_TOOL +
+          table(["Mikor?", "Tömeg", "Súlypont a peremtől"], [["üres megfogó", "0,5 kg", "[0; 0; 50] mm"], ["megfogó + tárgy", "1,5 kg", "[0; 0; 100] mm"]]) +
+          "<p>A tárgy tehát 1,5 − 0,5 = <strong>1,0 kg</strong>. A robot <strong>teherbírásába</strong> a megfogó és a tárgy együtt számít bele.</p>" +
+          "<h3>4. Melyik keretben adjuk meg a pontokat?</h3><p>A <strong>keret</strong> (koordináta-rendszer) X, Y, Z tengelyek együttese, ebben mérjük a helyeket. A feladatban az aktív keret (Active Feature) a <strong>Base</strong>, vagyis a robot talpához rögzített bázis-koordinátarendszer. Asztalra állított karnál a Z tengelye felfelé mutat.</p>" +
+          "<p>Ha az asztal elmozdulhat, jobb az asztalhoz rögzített <strong>felhasználói keret</strong>: ilyenkor elég azt újramérni, a pontokat nem kell újratanítani.</p>",
+        keyPoints: ["Sorrend: feladat elemzése, megfogó, TCP, terhelési adatok, keret.", "TCP: 100 mm-re a végperemtől a szerszám Z tengelye mentén.", "Két terhelési adat: üresen 0,5 kg (súlypont 50 mm), tárggyal 1,5 kg (súlypont 100 mm).", "A pontokat a Base keretben adjuk meg."]
       },
       {
-        id: "robotpoziciok", level: "halado", title: "A robotpozíciók meghatározása és az eltolás", src: "D; G1 R9; G3 R18, R19, R22; G4 R28, R29; G5 R72; G7 R49; G8 R53",
-        html: "<p>Egy robotpozíció nem csak hely. A TCP X, Y, Z koordinátáin kívül hozzátartozik a szerszám iránya (<strong>orientáció</strong>, három szög) és a <strong>karállás</strong>, például „könyök fent”. Ha ez kimarad, a robot váratlanul átfordulhat.</p>" +
-          "<h3>Három mód a megadásra</h3><p><strong>Eltolás</strong> (offset): egy ismert pont koordinátájához hozzáadunk egy távolságot, például Z irányban 100 mm-t.</p>" +
-          table(["Mód", "Hogyan?", "Mikor jó?"], [["<strong>Betanítás</strong>", "a kezelő kézi üzemben (kézi egységről, lassan mozgatva) odaviszi a robotot, és elmenti a pontot", "a tárgy mindig ugyanott van"], ["<strong>Számítás</strong>", "ismert pontból eltolással, rajzból vagy 3D modellből", "sok, szabályosan elhelyezett tárgy, például raklap"], ["<strong>Kamera</strong>", "a kamera megméri a tárgy helyét és elfordulását", "a tárgy mindig máshol fekszik"]]) +
-          "<p>Betanított pontnál az <strong>ismétlési pontosság</strong> számít: mennyire ugyanoda tér vissza a robot. Számolt pontnál az <strong>abszolút pontosság</strong> is: mennyire oda megy, ahová koordinátával küldjük. Az első jellemzően jobb. A kamera a saját képén mér, ezért az eredményt át kell számolni abba a keretbe, amelyben a robot mozog.</p>" +
-          "<h3>A megközelítési pont eltolással</h3><p>A megközelítési pontot nem kell külön betanítani: a felvételi pontból <strong>eltolással</strong> kiszámolható. Ha a felvételi pontot módosítjuk, a megközelítési pont vele együtt változik. Ugyanazt a pontot két keretben is megadhatjuk:</p>" +
-          "<ul><li><strong>Felhasználói keretben</strong>, ha a Z tengely felfelé mutat: Z irányban <strong>+100 mm</strong>.</li><li><strong>Szerszámkeretben</strong> (szerszám-koordináta-rendszerben) ugyanez <strong>−100 mm</strong>. Ennek origója a TCP, a megfogóval együtt mozog, és a Z tengelye szokásosan a munkairányba, vagyis a tárgy felé mutat. A hátrálás tehát mínusz irányú.</li></ul>" +
+        id: "robotpoziciok", level: "halado", title: "A robotpozíciók meghatározása: a póz és az eltolás", src: "D; G1 R9; G3 R18, R19, R22; G4 R27, R28; G7 R49; G8 R53; G9 U1, U2, U7",
+        html: "<h3>A póz hat szám</h3><p>Egy robotpozíció nem csak hely, hanem irány is. A kettő együtt a <strong>póz</strong> (Pose): <strong>[x; y; z; rx; ry; rz]</strong>. Az első három a TCP helye mm-ben, a másik három a szerszám iránya radiánban (3,142 rad = 180°).</p>" +
+          "<p>Az rx, ry, rz Universal Robots karnál <strong>forgásvektor</strong>. Képzelj el egy nyilat: az iránya megmutatja, <em>melyik tengely körül</em> fordul el a szerszám, a hossza pedig azt, <em>mekkora szöggel</em>.</p><p>[3,142; 0; 0] tehát egyetlen 180°-os fordulat az X tengely körül. Ettől a szerszám lefelé néz:</p>" + FIG_ROT +
+          "<p>A [0; 3,142; 0] az Y tengely körüli fél fordulat. A szerszám Z tengelye ilyenkor is lefelé néz.</p><p>Gyakori tévedés, hogy az rx, ry, rz három egymás utáni forgatás. Valójában együtt egyetlen forgatást írnak le.</p>" +
+          "<h3>Az öt pont a feladatban</h3>" +
+          table(["Pont", "x", "y", "z"], [["<strong>Home</strong>", "420", "−190", "278"], ["<strong>Pick Approach</strong>", "420", "−400", "178"], ["<strong>Pick</strong>", "420", "−400", "78"], ["<strong>Place Approach</strong>", "420", "200", "178"], ["<strong>Place</strong>", "420", "200", "78"]], true) +
+          "<p>Base keret, mm. Az irány mindenhol [3,142; 0; 0], vagyis a megfogó végig lefelé néz. Olvasd ki belőle: a megközelítési pont mindkét helyen <strong>100 mm-rel</strong> a felvételi, illetve a lerakási pont fölött van, a két hely pedig <strong>600 mm-re</strong> van egymástól az y tengely mentén.</p>" +
+          "<h3>Három mód a megadásra</h3>" +
+          table(["Mód", "Hogyan?", "Mikor jó?"], [["<strong>Betanítás</strong>", "a kezelő lassan odaviszi a robotot, és elmenti a pontot", "a tárgy mindig ugyanott van"], ["<strong>Számítás</strong>", "ismert pontból, rajzból vagy 3D modellből", "sok, szabályosan elhelyezett tárgy, például paletta"], ["<strong>Kamera</strong>", "a kamera megméri a tárgy helyét és elfordulását", "a tárgy mindig máshol fekszik"]]) +
+          "<h3>Eltolás: Base-ben +100, szerszámkeretben −100</h3><p>A megközelítési pont <strong>eltolással</strong> (offset) kiszámolható a felvételi pontból:</p>" +
+          "<ul><li><strong>Base keretben</strong> a Z felfelé mutat: Z irányban <strong>+100 mm</strong>.</li><li><strong>Szerszámkeretben</strong> ugyanez <strong>−100 mm</strong>. Ennek origója a TCP, a megfogóval együtt mozog, és a Z tengelye a tárgy felé mutat. A hátrálás tehát mínusz irányú.</li></ul>" +
           WARN + "<strong>Vigyázz, csapda!</strong> Ha eltéveszted a keretet vagy az előjelet, a robot nem a tárgy fölé indul, hanem az asztalba. Próbáld ki az ábrán!</p>",
         widget: offsetWidget,
-        keyPoints: ["Robotpozíció: hely (X, Y, Z), orientáció és karállás.", "Megadás: betanítással, számítással vagy kamerával.", "Megközelítési pont eltolással: felfelé mutató Z-jű felhasználói keretben +100 mm, szerszámkeretben −100 mm.", "A keret vagy az előjel eltévesztése ütközést okoz."]
+        keyPoints: ["Póz: hely (x, y, z) és irány (rx, ry, rz), együtt hat szám.", "Forgásvektor: iránya a forgástengely, hossza a szög radiánban.", "Megközelítési pont: Base keretben Z +100 mm, szerszámkeretben Z −100 mm.", "Megadás: betanítással, számítással vagy kamerával.", "A keret vagy az előjel eltévesztése ütközést okoz."]
       },
       {
-        id: "megkozelites", level: "halado", title: "Megközelítési és eltávolodási mozgások", src: "G6 R38, R39, R73; G7 R48; G8 R53, R55–R57",
+        id: "megkozelites", level: "halado", title: "Megközelítési és eltávolodási mozgások", src: "G6 R38, R39, R73; G7 R48; G8 R53, R55–R57; G9 U3, U7",
         html: "<h3>Miért lineáris a le és a fel?</h3><p>Mert a pálya <strong>kiszámítható</strong>. A TCP végig a függőleges egyenesen marad, ezért:</p><ul><li>a megfogó nem sodorja el a tárgyat;</li><li>nem ütközik az asztalba vagy a szomszédos darabba;</li><li>a tárgy egyenesen emelhető ki a <strong>fészekből</strong> (a mélyedésből, amelyben ül).</li></ul>" +
           "<p>Az <strong>eltávolodási mozgás</strong> a megközelítés fordítottja: ugyanoda, a megközelítési pontba megy vissza. Lerakás után is kell, különben a pofák fellökhetik a letett tárgyat.</p>" +
           "<h3>Miért csuklómozgás a két hely között?</h3><p>Szabad térben a pálya alakja mellékes. Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett a csuklómozgás a leggyorsabb. Feltétele: a TCP <strong>tényleges útja</strong> legyen szabad, és a kar se ütközzön semmibe. Ha ez nem teljesül, köztes pontot veszünk fel.</p>" +
-          "<h3>Milyen magas legyen a megközelítési pont?</h3><ul><li><strong>Túl alacsony:</strong> a megfogó vagy a felemelt tárgy alja nekimegy a szomszédoknak.</li><li><strong>Túl magas:</strong> biztonságos, de hosszabb az egyenes, lassabb szakasz, így nő a ciklusidő.</li><li><strong>Jó:</strong> a felemelt tárgy <em>alja</em> is a legmagasabb akadály fölött van, tartalékkal. A 100 mm csak példa.</li></ul>" +
+          "<h3>Milyen magas legyen a megközelítési pont?</h3><ul><li><strong>Túl alacsony:</strong> a megfogó vagy a felemelt tárgy alja nekimegy a szomszédoknak.</li><li><strong>Túl magas:</strong> biztonságos, de hosszabb az egyenes szakasz, így nő a ciklusidő.</li><li><strong>Jó:</strong> a felemelt tárgy <em>alja</em> is a legmagasabb akadály fölött van, tartalékkal. A feladatban ez 100 mm; máshol a szomszédok magassága dönt.</li></ul>" +
           "<p>Az ábrán a középső tárgyat kell kiemelni. Keresd meg, milyen magasság kell 70, illetve 150 mm magas szomszédoknál!</p>",
         widget: approachWidget,
         keyPoints: ["Megközelítés és eltávolodás: lineáris, mert az út kiszámítható, és nem sodor el semmit.", "Átvitel: csuklómozgás, ha a TCP tényleges útja és a kar környezete szabad.", "A megközelítési pont olyan magas, hogy a felemelt tárgy alja is átjusson az akadályok fölött.", "Túl magas pont: biztonságos, de hosszabb a ciklus."]
       },
       {
-        id: "program-lepesei", level: "halado", title: "A program menete 12 lépésben", src: "G6 R47, R48; G8 R54, R56, R57, R60, R62",
-        html: "<ol><li><strong>Alaphelyzet</strong>, megfogó nyitva. Ellenőrzés: van tárgy, és szabad a lerakóhely.</li><li>Csuklómozgás a felvétel fölé, a megközelítési pontba.</li><li>Lineárisan, lassan le a felvételi pontra.</li><li>Pontos megállás, <strong>a megfogó zár</strong>.</li><li>Várakozás, a megfogás ellenőrzése, terhelési adat: <strong>megfogó + tárgy</strong>.</li><li>Lineárisan fel.</li><li>Csuklómozgás a lerakás fölé.</li><li>Lineárisan, lassan le a lerakási pontra.</li><li>Pontos megállás, <strong>a megfogó nyit</strong>.</li><li>Várakozás, az elengedés ellenőrzése, terhelési adat: <strong>üres megfogó</strong>.</li><li>Lineárisan fel.</li><li>Vissza az alaphelyzetbe, vagy ismétlés a következő tárggyal.</li></ol>" +
-          "<p>Vedd észre a szimmetriát: a 2–6. és a 7–11. lépés ugyanaz a minta, csak egyszer zár, egyszer nyit a megfogó. Megjegyezni is így könnyű: <em>fölé, le, kapcsol, ellenőriz, fel</em>.</p>" +
-          "<p>Az ábrán a kar mellett a mozgástípust, a sebességet, a kimenetet, a tárgyjelet és a beállított terhet is látod. Figyeld meg, mikor vált át a teher!</p><p><strong>Pontos megállás:</strong> a robot eléri a pontot, és megáll. <strong>Átsimítás:</strong> a pont közelében megállás nélkül továbbfordul.</p>",
+        id: "program-lepesei", level: "halado", title: "A program menete 16 lépésben", src: "G9 U3, U5, U10",
+        html: "<p>Két mozgásutasítás kell hozzá. <strong>MoveJ:</strong> csuklómozgás, ahol nincs ütközésveszély. <strong>MoveL:</strong> lineáris mozgás a megközelítési pont és a felvételi vagy lerakási pont között.</p>" +
+          "<h3>Felkészülés</h3><ol><li>Nyitva van-e a megfogó?</li><li>Terhelés beállítása: <strong>üres megfogó</strong>.</li><li>MoveJ: Home.</li></ol>" +
+          "<h3>Felvétel</h3><ol start=\"4\"><li>MoveJ: Pick Approach.</li><li>MoveL: Pick.</li><li><strong>A megfogó zár.</strong></li><li>Várakozás, amíg bezár.</li><li>Terhelés frissítése: <strong>tárggyal</strong>.</li><li>MoveL: vissza a Pick Approach-ba.</li></ol>" +
+          "<h3>Lerakás</h3><ol start=\"10\"><li>MoveJ: Place Approach.</li><li>MoveL: Place.</li><li><strong>A megfogó nyit.</strong></li><li>Várakozás, amíg kinyílik.</li><li>Terhelés frissítése: <strong>üres megfogó</strong>.</li><li>MoveL: vissza a Place Approach-ba.</li><li>A ciklus ismétlése, összesen ötször.</li></ol>" +
+          "<p>Vedd észre a szimmetriát: a 4–9. és a 10–15. lépés ugyanaz a hatos minta. Megjegyezni is így könnyű: <em>fölé, le, kapcsol, vár, terhet vált, fel</em>.</p>" +
+          "<p>Az ábrán a kar mellett a TCP helyét, a kimenetet és a beállított terhet is látod. Figyeld meg, hogy a teher mindig a várakozás után és az emelkedés előtt vált!</p>",
         widget: cycleWidget(true),
-        keyPoints: ["Minta kétszer: fölé, le, kapcsol, ellenőriz, fel.", "Megfogás után a teher: megfogó + tárgy. Elengedés után: üres megfogó.", "A robot csak az ellenőrzés után indul tovább.", "A tárgy a 4. és a 9. lépés között mozog együtt a megfogóval."]
+        keyPoints: ["Három felkészülő lépés, utána kétszer hat lépés, végül az ismétlés.", "A minta: fölé (MoveJ), le (MoveL), kapcsol, vár, terhet vált, fel (MoveL).", "Megfogás után 1,5 kg, elengedés után 0,5 kg a beállított teher.", "A robot csak a várakozás és a terhelésváltás után indul tovább."]
       },
       {
-        id: "beallitasok", level: "halado", title: "Mozgástípus, sebesség, megállás: mit állítsunk be az egyes lépésekhez?", src: "G7 R45, R47, R48; G8 R54–R57",
-        html: "<p>Két fogalom kell hozzá. <strong>Pontos megállás:</strong> a robot pontosan eléri a pontot, és megáll. <strong>Átsimítás:</strong> a pont közelébe érve megállás nélkül továbbfordul, a pontot nem érinti pontosan.</p>" +
-          table(["Szakasz", "Mozgás", "Sebesség", "A végén"], [["alaphelyzet → felvétel fölé", "csukló", "gyors", "átsimítás is elég"], ["le a tárgyhoz", "lineáris", "lassú", "<strong>pontos megállás</strong>"], ["fel a tárggyal", "lineáris", "mérsékelt", "átsimítás is elég"], ["át a lerakás fölé", "csukló", "gyors, de a tárgyhoz igazítva", "átsimítás is elég"], ["le a lerakó~helyre", "lineáris", "lassú", "<strong>pontos megállás</strong>"], ["fel üresen", "lineáris", "mérsékelt", "átsimítás is elég"], ["vissza az alap~helyzetbe", "csukló", "gyors", "pontos megállás"]], true) +
-          "<ul><li>A csuklómozgás sebessége jellemzően a legnagyobb csuklósebesség <strong>százaléka</strong> (gyártófüggő), a lineárisé a TCP sebessége, például <strong>mm/s</strong>.</li><li>Szabad térben lehet gyors. A tárgy közelében lassabb: lefelé lassú, felfelé mérsékelt.</li><li>Megközelítési pontnál az átsimítás csak kicsi lehet: a robot a kanyart levágja, és a levágott úton sem lehet akadály.</li></ul>" +
-          "<h3>Rakd össze a programot!</h3><p>Koppints a lépésekre a helyes sorrendben. Ha valami még korai, az ábra megmondja, mi lenne belőle a baj.</p>",
+        id: "beallitasok", level: "halado", title: "Sebesség, gyorsulás, átsimítás: mit állítsunk be az egyes lépésekhez?", src: "G7 R45–R48; G8 R56, R57; G9 U3, U9, U10",
+        html: "<p>A gyakorlati feladat javasolt beállításai:</p>" +
+          table(["Mozgás", "Sebesség", "Gyorsulás", "Hol?"], [["<strong>MoveJ</strong>", "60°/s", "80°/s²", "Home, a két hely között"], ["<strong>MoveL</strong>", "250 mm/s", "1200 mm/s²", "le a tárgyhoz és fel"]], true) +
+          "<ul><li>A csuklómozgásnál a <strong>csukló</strong> fordulási sebességét adjuk meg, a lineárisnál a <strong>TCP</strong> sebességét.</li><li>A <strong>gyorsulás</strong> azt mondja meg, milyen hamar éri el a robot ezt a sebességet, és milyen hamar fékez le.</li></ul>" +
+          "<h3>Megálljon a pontban, vagy ne?</h3><ul><li><strong>Pontos megállás:</strong> a robot eléri a pontot, és megáll.</li><li><strong>Átsimítás</strong> (blending): a pont közelébe érve megállás nélkül továbbfordul, a pontot nem érinti pontosan. A sugár megadja, milyen közel érve kezdheti el.</li></ul>" + FIG_BLEND +
+          table(["Hol?", "Megállás"], [["Pick Approach, Place Approach", "átsimítás, r = <strong>10 mm</strong>"], ["Pick, Place", "<strong>pontos megállás</strong>: itt kapcsol a megfogó"]]) +
+          "<p>Az átsimítás csak a megközelítési pontoknál szerepel. A levágott sarok útjában sem lehet akadály.</p>" +
+          "<h3>Rakd össze a programot!</h3><p>Koppints a lépésekre a helyes sorrendben. A 16 lépést két részre bontottuk. Ha valami még korai, az ábra megmondja, mi lenne belőle a baj.</p>",
         widget: orderWidget,
-        keyPoints: ["Felvételi és lerakási ponton pontos megállás, köztes ponton átsimítás.", "Szabad térben gyors csuklómozgás, a tárgynál lineáris: lefelé lassú, felfelé mérsékelt.", "Emelés előtt két dolog kell: tárgyjel és átváltott terhelési adat."]
+        keyPoints: ["MoveJ: 60°/s és 80°/s². MoveL: 250 mm/s és 1200 mm/s².", "Átsimítás 10 mm-rel, csak a megközelítési pontoknál.", "A Pick és a Place pontban pontos megállás.", "Emelés előtt két dolog kell: bezárt megfogó és frissített terhelés."]
       },
       {
-        id: "megfogo-vezerlese", level: "halado", title: "A megfogó vezérlése: kimenet, várakozás, visszajelzés", src: "G5 R35, R36; G8 R60, R62, R63",
-        html: "<p>A <strong>megfogó vezérlése</strong> négy lépés: kapcsolás, várakozás, visszajelzés, terhelésváltás.</p>" +
-          "<h3>1. Kapcsolás digitális kimenettel</h3><p>A <strong>digitális kimenet</strong> kétállapotú jel (0 vagy 1), amelyet a vezérlő ad ki. Pneumatikus megfogónál szelepet kapcsol, elektromosnál motort indít. Hogy a kimenet melyik értéke zár, az a bekötéstől függ. Rugóval záró megfogónál a biztonságos bekötés: a kimenet 1 értéke nyit; 0-nál, és akkor is, ha a jel kiesik, a rugó szorít. Az ábrákon ezért nem számot, hanem a parancsot írjuk: zár vagy nyit.</p>" +
-          "<h3>2. Várakozás</h3><ul><li><strong>Fix idő:</strong> egyszerű, de ha a zárás lelassul, kevés lesz; ha bőven mérjük, minden ciklusban időt pazarol. Azt sem veszi észre, ha nincs tárgy.</li><li><strong>Várakozás jelre:</strong> a robot akkor indul, amikor az érzékelő jelez. Kell mellé <strong>időkorlát</strong>, különben hiányzó tárgynál örökké várna.</li></ul>" +
-          "<h3>3. Visszajelzés digitális bemeneten</h3><p>Fontos tudni, melyik érzékelő mit mond meg, és mit nem:</p>" +
-          table(["Érzékelő", "Mit jelez?", "Mit nem?"], [["<strong>véghelyzet</strong>", "a pofák elérték a nyitott vagy a zárt véget", "magában nem bizonyítja, hogy van tárgy a pofák között"], ["<strong>megfogott tárgy</strong>", "a pofák tárgyat fogtak meg (tárgyra zártak)", "azt nem, hogy elég erős-e a szorítás"], ["<strong>vákuumszint</strong>", "a korong alatt elég alacsony a nyomás", "ez csak közvetve utal a tárgyra"]]) +
-          "<p>A véghelyzet-érzékelő is segíthet. <strong>Zárt véghelyzet:</strong> a pofák egészen összecsukódtak, tehát nincs köztük a tárgy.</p>" +
-          "<h3>4. Terhelésváltás</h3><p>A vezérlő a terhelési adatból számolja, mekkora nyomaték kell a csuklókon. Megfogás után a <strong>megfogó + tárgy</strong>, elengedés után az <strong>üres megfogó</strong> adatait kell kiválasztani. Ha ez elmarad: pontatlan pálya, lengés, túlterhelés, hibás vagy elmaradó ütközésérzékelés lehet belőle.</p>" + FIG_SIGNALS,
-        keyPoints: ["Digitális kimenet kapcsol (szelep vagy motor), digitális bemenet jelez vissza.", "Fix idő helyett jobb jelre várni, időkorláttal.", "A véghelyzet-érzékelő magában nem bizonyítja, hogy megvan a tárgy.", "Megfogás után: megfogó + tárgy, elengedés után: üres megfogó a terhelési adat."]
+        id: "megfogo-vezerlese", level: "halado", title: "A megfogó vezérlése: kimenet, várakozás, terhelésváltás", src: "G5 R35, R36; G8 R60–R63, R75, R76; G9 U6, U8, U10, U24",
+        html: "<p>A <strong>megfogó vezérlése</strong> három lépés: kapcsolás, várakozás, terhelésváltás. Csak ezután indulhat a kar.</p>" +
+          "<h3>1. Kapcsolás digitális kimenettel</h3><p>A <strong>digitális kimenet</strong> (DO) kétállapotú jel: alacsony (0) vagy magas (1). Pneumatikus megfogónál szelepet kapcsol, elektromosnál motort indít.</p>" +
+          "<p>Példa egy bekötésre két kimenettel: ha a <strong>DO0 alacsony</strong>, a megfogó zárt; ha a <strong>DO1 magas</strong>, nyitott. Ez nem általános szabály: hogy melyik érték zár, az a bekötéstől függ. Az ábrákon ezért a parancsot írjuk: zár vagy nyit.</p>" +
+          "<h3>2. Várakozás</h3><ul><li><strong>Fix idő:</strong> a feladatban <strong>0,5 s</strong> megfogás és elengedés után is. Egyszerű, de ha a zárás lelassul, kevés lesz, és azt sem veszi észre, ha nincs tárgy.</li><li><strong>Várakozás jelre:</strong> ez a jobb megoldás. A robot akkor indul, amikor az érzékelő jelez a <strong>digitális bemeneten</strong>. Kell mellé <strong>időkorlát</strong>, különben hiányzó tárgynál örökké várna.</li></ul>" +
+          table(["Érzékelő", "Mit jelez?", "Mit nem?"], [["<strong>véghelyzet</strong>", "a pofák elérték a nyitott vagy a zárt véget", "magában nem bizonyítja, hogy van tárgy a pofák között"], ["<strong>megfogott tárgy</strong>", "a pofák tárgyra zártak", "azt nem, hogy elég erős-e a szorítás"], ["<strong>vákuumszint</strong>", "a korong alatt elég alacsony a nyomás", "ez csak közvetve utal a tárgyra"]]) +
+          "<h3>3. Terhelésváltás</h3><p>A vezérlő a terhelési adatból számolja, mekkora <strong>nyomaték</strong> (forgató hatás) kell a csuklókon. Ezért <strong>emelés előtt</strong> 1,5 kg-ra, elengedés után 0,5 kg-ra váltunk, a hozzá tartozó súlyponttal együtt.</p>" +
+          "<p>Ha ez elmarad, a mozgás pontatlan és nyugtalan lesz. Universal Robots karnál <strong>védelmi leállás</strong> (protective stop) is jöhet: a robot magától megáll.</p>" + FIG_SIGNALS +
+          "<h3>Mekkora erővel szorítson?</h3><p>Az erő legyen elég a tárgy súlya és a gyorsítás ellen, de ne sértse meg a tárgyat. Csúszós felületnél nagyobb erő kell.</p>",
+        keyPoints: ["Sorrend: kapcsol, vár, terhelést vált, és csak utána indul.", "Digitális kimenet kapcsol; hogy melyik értéke zár, a bekötéstől függ.", "0,5 s fix várakozás; jobb az érzékelő jele, időkorláttal.", "Emelés előtt 1,5 kg, elengedés után 0,5 kg a beállított teher.", "Hibás terhelésnél pontatlan mozgás és védelmi leállás várható."]
       },
 
       {
-        id: "megfogoero", level: "intenziv", title: "Mekkora erővel szorítson a megfogó?", src: "F; G8 R61",
-        html: "<p>A megfogóerő legyen elég nagy a tárgy súlya és a gyorsítás ellen, de ne sértse meg a tárgyat. A következő számítás akkor érvényes, ha:</p><ul><li>a megfogó <strong>kétpofás</strong>, a pofák <strong>függőlegesek</strong>;</li><li>a tárgyat <strong>csak a súrlódás</strong> tartja (nincs perem vagy horony, amelyen megül);</li><li>a robot a gyorsulással <strong>felfelé</strong> indul.</li></ul>" + FIG_BODY +
-          "<h3>Levezetés</h3><ol><li><strong>Vízszintesen:</strong> a két pofa azonos F erővel nyomja a tárgyat két oldalról, ezek kiegyenlítik egymást.</li><li><strong>Függőlegesen:</strong> lefelé a súly húz, m · g. Felfelé mindkét pofánál egy-egy súrlódási erő tart, jelük F<sub>s</sub>.</li><li><strong>Newton törvénye</strong> a felfelé gyorsuló tárgyra: 2 · F<sub>s</sub> − m · g = m · a. Ebből F<sub>s</sub> = m · (g + a) / 2.</li><li><strong>A súrlódás határa:</strong> F<sub>s</sub> legfeljebb μ · F lehet, ahol μ a súrlódási tényező: megmondja, hogy a súrlódási erő legfeljebb hányszorosa lehet a nyomóerőnek (csúszós felületnél kicsi). Ezért kell: μ · F ≥ m · (g + a) / 2.</li><li><strong>Tartalékkal:</strong> F-re rendezve, és az S biztonsági tényezővel szorozva (ennyiszer nagyobb erőt állítunk be a számítottnál, S = 2 esetén kétszereset) megkapjuk a képletet:</li></ol>" +
-          '<p style="text-align:center;font-size:1.1rem"><strong>F ≥ m · (g + a) · S / (2 · μ)</strong> pofánként</p>' +
-          "<p>A nevezőben a 2 azért áll, mert <strong>két felületen</strong> ébred súrlódás.</p>" +
-          "<h3>Számpélda</h3><p>m = 1 kg, a = 5 m/s², μ = 0,3, S = 2.</p><ol><li>m · (g + a) = 1 · (9,81 + 5) = 14,81 N</li><li>szorozva S-sel: 14,81 · 2 = 29,62 N</li><li>osztva 2 · 0,3 = 0,6-del: <strong>kb. 49 N pofánként</strong></li></ol>" +
-          "<h3>Mit olvasunk ki a képletből?</h3><ul><li>Kisebb súrlódás (olajos felület) nagyobb erőt kíván: feleakkora μ mellett kétszer akkora F kell.</li><li>Kisebb gyorsulás kisebb erőt kíván. Kényes tárgynál ezért kisebb gyorsulással indulunk.</li><li>Felfelé mutató gyorsulás akkor is van, amikor a robot lefelé haladva fékez.</li></ul>",
-        widget: forceWidget,
-        keyPoints: ["F ≥ m · (g + a) · S / (2 · μ), pofánként.", "Feltételek: két függőleges pofa, csak súrlódás tart, felfelé gyorsítunk.", "Példa: 1 kg, 5 m/s², μ = 0,3, S = 2: kb. 49 N pofánként.", "A 2 a két súrlódó felületből jön, S a biztonsági tartalék."]
+        id: "ciklusido", level: "intenziv", title: "Ciklusidő: hogyan lesz 6,7 s alatt?", src: "G7 R46–R48; G8 R60; G9 U5, U8, U9, U11, U12",
+        html: "<p>A gyakorlati feladatban a kör <strong>ötször</strong> fut le. Minden kör idejét megmérjük: az elején órát indítunk, a végén leolvassuk. A cél <strong>6,7 s alatt</strong> maradni úgy, hogy a javasolt sebességeket <strong>nem lépjük túl</strong>.</p>" +
+          "<h3>Becslés: mi mennyi ideig tart?</h3><p>Tegyük fel, hogy a robot minden pontban megáll. Ha a mozgás eléri a beállított sebességet, az ideje: <strong>út / sebesség + sebesség / gyorsulás</strong>. A második tag a gyorsítás és a fékezés miatt kell.</p>" +
+          table(["Mi?", "Számítás", "Idő"], [["egy 100 mm-es egyenes", "100 / 250 + 250 / 1200", "0,61 s"], ["négy ilyen szakasz", "4 · 0,61", "kb. 2,4 s"], ["egy átvitel (a bázis csukló kb. 69°-ot fordul)", "69 / 60 + 60 / 80", "kb. 1,9 s"], ["oda és vissza", "2 · 1,9", "kb. 3,8 s"], ["két várakozás", "2 · 0,5", "1,0 s"], ["<strong>összesen</strong>", "", "<strong>kb. 7,2 s</strong>"]]) +
+          "<p>Ez 6,7 s fölött van, tehát hangolni kell. A legnagyobb tétel a csuklómozgás. (A becslésben a kar a lerakás után egyből a felvétel fölé megy vissza, vagyis a 4. lépéssel folytatja. Ha minden körben megáll a Home pontban is, a kör kb. 7,9 s.)</p>" +
+          "<h3>Mihez szabad nyúlni?</h3>" +
+          table(["Rövidíthető", "Nem hagyható el"], [["átsimítás a megközelítési pontokon: ott nem kell megállni", "a pontos megállás a Pick és a Place pontban"], ["nagyobb gyorsulás, ha a megfogó és a tárgy bírja", "a várakozás és a terhelésváltás megfogás és elengedés után"]]) +
+          "<p>Gyakori tévedés, hogy a rövidebb ciklushoz a sebességet kell emelni. Valójában a megállások elhagyása és a nagyobb gyorsulás is időt hoz, a sebességhatár átlépése nélkül.</p><p>Állítgasd az ábrát, amíg a becslés a piros vonal alá nem kerül! A végső szót mindig a valódi roboton mért idő mondja ki.</p>",
+        widget: timeWidget,
+        keyPoints: ["Cél: öt kör, mindegyik 6,7 s alatt, a sebességhatárok túllépése nélkül.", "Becslés megállásokkal: 2,4 + 3,8 + 1,0 = kb. 7,2 s.", "Rövidíteni átsimítással és nagyobb gyorsulással lehet.", "A várakozás és a terhelésváltás nem hagyható el."]
       },
       {
-        id: "biztonsag", level: "intenziv", title: "A biztonságos végrehajtás szempontjai: cella, program, megfogó", src: "A4 (H17); G3 R24; G8 R64–R66",
+        id: "erinteses-felvetel", level: "intenziv", title: "Felvétel érintéssel, relatív mozgásokkal", src: "G9 U13–U18",
+        html: "<p>Az első feladatban pontosan tudtuk, milyen magasan van a tárgy. Mi van, ha <strong>egy rakatból</strong> veszünk el darabokat, és a rakat teteje körről körre lejjebb kerül? A második gyakorlati feladatban a robot <strong>érintéssel</strong> keresi meg a magasságot.</p>" +
+          "<h3>Két új fogalom</h3><ul><li><strong>Érintésérzékelés:</strong> a robot lassan ereszkedik, és figyeli a rá ható erőt. Amikor az megváltozik, hozzáért valamihez.</li><li><strong>Relatív mozgás:</strong> onnan mérjük, ahol a kar éppen áll („innen 60 mm-t fel”). Az <strong>abszolút pont</strong> ezzel szemben mindig ugyanaz a hely a keretben.</li></ul>" +
+          "<p>A kiinduló pont (HomePose) a Base keretben: x = 210, y = −600, z = −300 mm, az irány [0; 3,142; 0]. A negatív z azt jelenti, hogy a pont lejjebb van, mint a bázis origója.</p>" +
+          "<h3>Egy kör lépései</h3><ol><li>MoveJ a HomePose-ba.</li><li>Lineárisan lefelé (Base Z−) <strong>érintkezésig</strong>.</li><li><strong>5 mm</strong> fel.</li><li>A megfogó nyit.</li><li><strong>15 mm</strong> le.</li><li>A megfogó zár.</li><li>A terhelés módosítása.</li><li>0,5 s várakozás.</li><li><strong>60 mm</strong> fel.</li><li><strong>200 mm</strong> X− irányba.</li><li>Lineárisan lefelé <strong>érintkezésig</strong>.</li><li><strong>2 mm</strong> fel.</li><li>A megfogó nyit.</li><li>A terhelés módosítása.</li><li>0,5 s várakozás.</li><li><strong>60 mm</strong> fel.</li><li>Ismétlés az 1. lépéstől, amíg a TCP 95 mm-re nem kerül a HomePose alá.</li></ol>" +
+          "<h3>Miért pont így?</h3><ul><li><strong>5 fel, 15 le:</strong> zárt pofákkal tapintjuk ki a tárgy tetejét. Emelünk, hogy nyitáskor a pofák ne súrlódjanak rajta. Végül a pofák 15 − 5 = <strong>10 mm-rel</strong> az érintkezési magasság alatt fognak. (Az előző kör végén a megfogó nyitva maradt, ezért az új tapintás előtt be kell zárni.)</li><li><strong>2 mm fel:</strong> lerakáskor a vitt tárgy ér hozzá az asztalhoz vagy az előző darabhoz. A kis emelés oldja a nyomást, elengedéskor a tárgy legfeljebb ennyit esik.</li><li><strong>Terhelés, majd várakozás:</strong> itt a sorrend az első feladathoz képest fordított. Mindkét sorrend jó. A lényeg, hogy a terhelés beállítása és a várakozás is megtörténjen a továbbindulás előtt.</li></ul>" +
+          "<h3>Mikor áll meg a ciklus?</h3><p>A robot minden új kör előtt <strong>visszatér a HomePose-ba</strong>. Így a felvétel mindig ugyanabban az x, y helyzetben történik, a lerakás pedig ettől 200 mm-re, X− irányban. Csak az érintkezés magassága változik: a felvételi rakat fogy, a lerakási nő.</p>" +
+          "<p>A ciklus addig ismétlődik, amíg a TCP Base Z− irányban <strong>95 mm-re</strong> nem kerül a HomePose alá. A feltétel tehát <strong>helyzethez</strong> kötött, nem darabszámhoz. A gyakorlatban ez azt jelenti, hogy a rakat elfogyott.</p>" +
+          "<h3>Mire figyelj?</h3><ul><li>Lassú közelítés és <strong>helyes terhelési adat</strong> kell. A robot az erőhatás változásából következtet az érintésre, ezért rossz teherrel hamis vagy késői lehet a jel.</li><li>Kell egy <strong>legnagyobb út</strong> is arra az esetre, ha a robot nem ér hozzá semmihez.</li></ul>",
+        widget: touchWidget,
+        keyPoints: ["Érintéssel nem kell előre pontosan tudni a rakat magasságát.", "5 mm fel, nyit, 15 mm le: a pofák 10 mm-rel az érintkezési magasság alatt fognak.", "Minden kör a HomePose-ból indul; csak az érintkezés magassága változik.", "Vége: a TCP 95 mm-rel a HomePose alatt van, vagyis a feltétel helyzethez kötött.", "Lassú közelítés, helyes terhelési adat és legnagyobb út kell hozzá."]
+      },
+      {
+        id: "palettazas", level: "intenziv", title: "Palettázás: négy sarokból tizenkét hely", src: "G9 U19–U23",
+        html: "<p><strong>Palettázás:</strong> sok darabot rakunk le szabályos rendben. A harmadik gyakorlati feladatban 4 · 3 = <strong>12 hely</strong> van egy rétegben. Nem kell mindet betanítani: elég a <strong>négy sarok</strong>, a többit a vezérlő kiszámolja.</p><p>A megfogó a HomePose-ban és minden helyen függőlegesen lefelé néz, az irány [0; 3,142; 0].</p>" +
+          "<h3>1. A darab felvétele: csak a bázis csukló fordul</h3><p>A HomePose (−200; −400; 400), a Pick Approach (375; −243; 400). A két pont között <strong>csak a Base csukló</strong>, vagyis a kar legalsó, függőleges tengelyű csuklója fordul el, −10°-os állásba. A többi csukló nem mozdul, ezért két dolog nem változik: a <strong>magasság</strong> (400 mm) és a <strong>távolság a kar függőleges forgástengelyétől</strong>. A megfogó is ugyanannyit fordul, de végig lefelé néz.</p><p>A −10° a csukló szöge, nem az az irány, amerre felülnézetben a TCP áll (az kb. −33°). A kettő azért más, mert a kar oldalirányban eltolva ül a forgástengely mellett.</p>" + FIG_ARC +
+          "<p>A Pick pont ugyanitt van, csak z = 200 mm-en. A robot lemegy érte, visszatér a Pick Approach-ba, és indul a palettázás.</p>" +
+          "<h3>2. A rács (Grid Pattern)</h3><p>A Universal Robots palettázó programrészében ezeket kell megadni:</p>" +
+          table(["Név", "Jelentése", "Érték"], [["Object Height", "a tárgy magassága", "100 mm"], ["Rows, Columns", "sorok és oszlopok száma", "4 és 3"], ["CornerItem_1", "1. sarok (x; y)", "−200; −400"], ["CornerItem_2", "2. sarok", "−200; −800"], ["CornerItem_3", "3. sarok", "100; −800"], ["CornerItem_4", "4. sarok", "100; −400"], ["At Each Item", "a minden darabnál ismétlődő mozgások", "Approach, lerakás, Exit"]]) +
+          "<p>A sarkokon körbe haladunk, mindegyik z = 100 mm-en van.</p><ul><li>A négy sarok 300 mm-es (x) és 400 mm-es (y) oldalú téglalapot ad.</li><li>A 300 mm-es oldalon <strong>4</strong>, a 400 mm-esen <strong>3</strong> darab van.</li><li><strong>Osztásköz = oldalhossz / (darabszám − 1).</strong> Azért kell a −1, mert 4 darab között csak 3 köz van.</li><li>x mentén 300 / 3 = <strong>100 mm</strong>, y mentén 400 / 2 = <strong>200 mm</strong>.</li></ul>" +
+          "<p>Gyakori tévedés, hogy az oldalt a darabszámmal kell osztani. Valójában a közök számával osztunk, az pedig eggyel kevesebb.</p>" +
+          "<h3>3. Minden darabnál ugyanaz</h3><p>A megközelítés (Approach) és az eltávolodás (Exit) z = <strong>250 mm</strong>, a lerakás z = <strong>100 mm</strong>. A megközelítési pont tehát 150 mm-rel van a hely fölött. Ezt elég <strong>egy</strong> darabnál megadni, a vezérlő helyről helyre eltolja.</p>" +
+          "<p><strong>Új réteg:</strong> a tárgy magassága 100 mm, ezért rétegenként ennyivel nő a z.</p>",
+        widget: palletWidget,
+        keyPoints: ["Négy sarok megadása elég, a többi helyet a vezérlő számolja.", "Osztásköz = oldalhossz / (darabszám − 1): itt 100 mm és 200 mm.", "4 · 3 = 12 hely; megközelítés és eltávolodás z = 250 mm, lerakás z = 100 mm.", "Ha csak a bázis csukló fordul, a magasság és a sugár nem változik.", "Új rétegnél a z a tárgy magasságával nő."]
+      },
+      {
+        id: "biztonsag", level: "intenziv", title: "A biztonságos végrehajtás szempontjai: cella, program, megfogó", src: "A4 (H17); G3 R24; G8 R64–R66, R77; G9 U6, U24",
         html: "<h3>1. A cella biztonsága</h3><ul><li><strong>Kerítés és ajtókapcsoló:</strong> ha nyílik az ajtó, a robot megáll.</li><li><strong>Fényfüggöny:</strong> fénysugarak sora; ha valami megszakítja, a robot megáll. <strong>Lézerszkenner:</strong> lézerfénnyel figyeli a robot körüli területet.</li><li><strong>Vészleállító:</strong> jól elérhető helyen. Ez a többi védelem mellé kell, nem helyettük.</li></ul>" +
           "<p><strong>Kollaboratív robot</strong> (emberrel közös térben dolgozó robot): erő- és sebességkorlát, valamint ütközésérzékelés védi az embert. A megengedett sebességet a <strong>kockázatértékelés</strong>, vagyis a veszélyek előzetes felmérése adja. Itt a megfogónak és a tárgynak is veszélytelennek kell lennie: egy éles lemezt vivő robot kis erővel is sérülést okozhat.</p>" +
           "<h3>2. A program biztonsága</h3><ul><li><strong>Ütközésmentes köztes pontok</strong> az akadályok körül.</li><li><strong>Munkatér-korlátozás:</strong> a robot csak a kijelölt területen mozoghat.</li><li><strong>Biztonságos alaphelyzet</strong>, ahonnan szabad az út.</li><li><strong>Hibakezelés</strong> és időkorlátok.</li></ul>" +
           "<h3>3. A megfogó biztonsága</h3><p>Energiakimaradáskor se ejtse el a tárgyat:</p>" +
-          table(["Megoldás", "Hogyan segít?"], [["<strong>önzáró</strong> megfogó", "energia nélkül a pofák nem tudják visszanyomni a hajtást"], ["<strong>rugóval záró</strong> megfogó", "a rugó szorít, a nyitáshoz kell energia"], ["<strong>visszacsapó szelep</strong>", "nem engedi vissza a levegőt a vezetékbe"], ["<strong>vákuumtartály</strong>", "tartalék vákuum, amely egy ideig még tart"]]) +
+          table(["Megoldás", "Hogyan segít?"], [["<strong>önzáró</strong> megfogó", "energia nélkül a pofák nem tudják visszanyomni a hajtást"], ["<strong>rugóval záró</strong> megfogó", "a rugó szorít, a nyitáshoz kell energia"], ["<strong>visszacsapó szelep</strong>", "nem engedi vissza a sűrített levegőt a vezetékbe, így a nyomás egy ideig megmarad"], ["<strong>vákuumtartály</strong>", "tartalék vákuum, amely egy ideig még tart"]]) +
           "<p>A szivárgás miatt a két utolsó csak korlátozott ideig tart meg. A felemelt tárgy alatt egyik megoldásnál sem tartózkodhat senki.</p>" +
-          "<h3>A program kipróbálása lépésről lépésre</h3><ol><li><strong>Kézi üzemben, csökkentett sebességgel</strong> (a TCP legfeljebb 250 mm/s), az engedélyező gombot nyomva tartva. Ha elengedjük, a robot megáll.</li><li><strong>Léptetve:</strong> egyszerre egy utasítás. Minden pontnál megnézzük, jó helyen és jó irányban áll-e a megfogó.</li><li><strong>Először tárgy nélkül.</strong> Ilyenkor nincs tárgyjel, így az is kiderül, jól működik-e az időkorlát és a hibajelzés. A program így már az induló „van tárgy?” ellenőrzésnél, később pedig a megfogás ellenőrzésénél is megállna. A többi lépés kipróbálásához ezért ezt a két jelet kézi üzemben kézzel adjuk meg (szimuláljuk). A szimulációt a tárggyal végzett próba előtt ki kell kapcsolni.</li><li><strong>Utána tárggyal</strong>, még mindig lassan: megfogás, terhelésváltás, lerakás.</li><li><strong>Végül automata üzemben</strong> (a program magától fut), zárt védőtérrel (kollaboratív alkalmazásnál a kockázatértékelés szerinti védelemmel).</li></ol>",
+          "<h3>A program kipróbálása lépésről lépésre</h3><ol><li><strong>Kézi üzemben, csökkentett sebességgel</strong> (a TCP legfeljebb 250 mm/s), az engedélyező gombot nyomva tartva. Ha elengedjük, a robot megáll.</li><li><strong>Léptetve:</strong> egyszerre egy utasítás. Minden pontnál megnézzük, jó helyen és jó irányban áll-e a megfogó.</li><li><strong>Először tárgy nélkül.</strong> Ilyenkor a beállított teher végig az üres megfogóé (0,5 kg) maradjon, mert a kar valóban csak ennyit visz. Ha a program tárgyjelet is figyel, tárgy nélkül megállna. Ezt a jelet ezért kézi üzemben kézzel adjuk meg (szimuláljuk).</li><li><strong>A tárgyas próba előtt</strong> kapcsoljuk ki a szimulációt, és állítsuk vissza a terhelésváltást.</li><li><strong>Utána tárggyal</strong>, még mindig lassan: megfogás, terhelésváltás, lerakás.</li><li><strong>Végül automata üzemben</strong> (a program magától fut), zárt védőtérrel (kollaboratív alkalmazásnál a kockázatértékelés szerinti védelemmel).</li></ol>",
         keyPoints: ["Cella: kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító; kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés.", "Program: próba kézi üzemben, csökkentett sebességgel, léptetve, először tárgy nélkül.", "Megfogó: önzáró vagy rugóval záró, visszacsapó szelep, vákuumtartály.", "Kézi, csökkentett sebességű üzem: a TCP legfeljebb 250 mm/s, engedélyező gombbal."]
       },
       {
-        id: "hibakezeles", level: "intenziv", title: "Hibakezelés: a program számoljon azzal, ami nem sikerül", src: "G8 R54, R60, R63, R66",
-        html: "<p>A 12 lépés a szerencsés eset. A jó program minden bizonytalan ponton ellenőriz, és hibánál <strong>nem megy tovább</strong>. Négy tipikus baj van:</p><ul><li><strong>Nincs tárgy</strong> a felvételi helyen.</li><li><strong>Foglalt</strong> a lerakóhely.</li><li><strong>Leesett</strong> a tárgy útközben.</li><li><strong>Nem jön meg a várt jel</strong> (időtúllépés).</li></ul>" + FIG_FLOW +
-          "<h3>Négy szabály</h3><ol><li><strong>Indulás előtt</strong> bemenet jelezze, hogy van tárgy, és szabad a lerakóhely.</li><li><strong>Minden várakozásnak legyen időkorlátja.</strong></li><li><strong>Az újrapróbálás véges számú legyen</strong>, utána álljon meg a robot, és jelezzen hibát.</li><li><strong>Hiba után ne induljon vakon.</strong> A kezelő nézze meg, hol a tárgy és hol a kar, és csak azután indítsa újra a programot.</li></ol>" +
+        id: "hibakezeles", level: "intenziv", title: "Hibakezelés: a program számoljon azzal, ami nem sikerül", src: "G8 R54, R60, R63, R66; G9 U8, U10",
+        html: "<p>A 16 lépés a szerencsés eset: a fix 0,5 s várakozás nem veszi észre, ha valami hiányzik. A jó program minden bizonytalan ponton ellenőriz, és hibánál <strong>nem megy tovább</strong>. Ehhez érzékelők kellenek. Négy tipikus baj van:</p><ul><li><strong>Nincs tárgy</strong> a felvételi helyen.</li><li><strong>Foglalt</strong> a lerakóhely.</li><li><strong>Leesett</strong> a tárgy útközben.</li><li><strong>Nem jön meg a várt jel</strong> (időtúllépés).</li></ul>" + FIG_FLOW +
+          "<h3>Négy szabály</h3><ol><li><strong>Indulás előtt</strong> egy-egy bemenet jelezze, hogy van tárgy, és hogy szabad a lerakóhely.</li><li><strong>Minden várakozásnak legyen időkorlátja.</strong></li><li><strong>Az újrapróbálás véges számú legyen</strong>, utána álljon meg a robot, és jelezzen hibát.</li><li><strong>Hiba után ne induljon vakon.</strong> A kezelő nézze meg, hol a tárgy és hol a kar, és csak azután indítsa újra a programot.</li></ol>" +
           "<h3>Te mit tennél?</h3><p>Hat helyzet, mindegyikben három lehetőség.</p>",
         widget: whatIfWidget,
         keyPoints: ["Ha nincs tárgyjel, a robot ne menjen tovább: ismételjen, vagy álljon meg hibajelzéssel.", "Minden várakozásnak legyen időkorlátja.", "Indulás előtt: van tárgy, és szabad a lerakóhely.", "Átvitel közben is figyeljük a tárgyjelet."]
       },
       {
-        id: "kidolgozott-pelda", level: "intenziv", title: "Kidolgozott példa: a feladattól a kész lépéstáblázatig", src: "G4 R29; G5 R31, R35; G7 R46–R48; G8 R52–R63",
-        html: "<p><strong>Feladat:</strong> egy robot kb. 1 kg-os acéldarabokat rak át egyenként egy asztalról egy másikra. A darab 60 mm széles és 70 mm magas. Minden számérték példa.</p>" +
-          "<h3>1. Előkészítés</h3><ul><li><strong>Megfogó:</strong> kétpofás, pneumatikus, rugóval záró, tárgyérzékelővel és nyitott véghelyzet-érzékelővel. Tömege 2 kg.</li><li><strong>Erő:</strong> a = 5 m/s², μ = 0,3, S = 2 mellett legalább kb. 49 N pofánként. Legyen 55 N, amit a rugó egyedül is kifejt; az acéldarab ezt elbírja.</li><li><strong>TCP:</strong> a pofák között, a végperemtől 128 mm-re a szerszám tengelye mentén.</li><li><strong>Terhelési adat:</strong> „üres” 2 kg, „tárggyal” 3 kg, mindkettő a saját súlypontjával és tehetetlenségi nyomatékával.</li><li><strong>Felhasználói keretek:</strong> „felvétel” és „lerakás”, az asztalok sarkán, Z felfelé.</li></ul>" +
-          "<h3>2. Pontok</h3>" +
-          table(["Pont", "Keret", "Honnan van?"], [["A alap~helyzet", "bázis (a robot talpa)", "betanítva"], ["F felvétel", "„felvétel”", "betanítva; a TCP 35 mm-rel az asztal fölött, a darab közepén"], ["M1", "„felvétel”", "F-ből számolva: Z +100 mm"], ["L lerakás", "„lerakás”", "betanítva; a TCP 35 mm-rel az asztal fölött"], ["M2", "„lerakás”", "L-ből számolva: Z +100 mm"]]) +
-          "<p>Ellenőrzés: M1-ben a felemelt darab alja 100 mm-rel van az asztal fölött, a 70 mm magas szomszédok fölött tehát 30 mm-rel átjut.</p>" +
-          "<h3>3. A kész lépéstáblázat</h3>" +
-          table(["Lépés", "Mozgás", "Sebesség", "Megállás, jel, adat"], [["1. A", "–", "–", "megfogó nyitva; van darab? szabad a hely?"], ["2. M1", "csukló", "60 %", "kis átsimítás"], ["3. F", "lineáris", "80 mm/s", "pontos megállás"], ["4. zár", "áll", "–", "kimenet: zár"], ["5. vár", "áll", "–", "tárgyjel: van (max. 2 s); teher: 3 kg"], ["6. M1", "lineáris", "120 mm/s", "kis átsimítás"], ["7. M2", "csukló", "40 %", "kis átsimítás; tárgyjel figyelése"], ["8. L", "lineáris", "80 mm/s", "pontos megállás"], ["9. nyit", "áll", "–", "kimenet: nyit"], ["10. vár", "áll", "–", "tárgyjel: nincs; nyitott véghelyzet; teher: 2 kg"], ["11. M2", "lineáris", "120 mm/s", "kis átsimítás"], ["12. A", "csukló", "60 %", "pontos megállás"]], true) +
-          "<h3>4. Ciklusidő</h3><p>Ha a kar minden pontban megáll, a táblázat sebességeivel, példa-gyorsulásokkal és összesen kb. 1,9 s állással számolva egy kör kb. <strong>" + num(CT, 1) + " s</strong>. Ebből a négy lineáris szakasz " + num(CYC.filter(function (c) { return c.k === "l"; }).reduce(function (s, c) { return s + c.m.T; }, 0), 1) + " s, tehát itt a legtöbb idő a tárgyak közelében telik el.</p>" +
-          table(["Szabad rövidíteni", "Nem szabad kihagyni"], [["átsimítás a köztes pontokon", "pontos megállás felvételnél és lerakásnál"], ["alacsonyabb megközelítési pont, amíg átjut az akadályok fölött", "a megközelítési pont maga"], ["jelre várás bőven mért fix idő helyett", "a tárgyjel ellenőrzése"], ["gyorsabb csuklómozgás szabad térben", "lassú leereszkedés, mérsékelt emelés"], ["nagyobb gyorsulás, ha a megfogóerő ezt is bírja", "védőberendezések, időkorlátok"]]),
-        keyPoints: ["Menet: megfogó és erő, TCP, terhelés, keretek, pontok, lépéstáblázat, próba.", "Az M1 és M2 pont F-ből és L-ből számolható: a saját keretben Z +100 mm.", "Minden lépéshez: mozgástípus, sebesség, megállás, jel, terhelés.", "Ciklusidőt átsimítással és jelre várással nyerünk, nem az ellenőrzések kihagyásával."]
-      },
-      {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3 R24; G4 R28, R29; G5 R31–R36; G6 R73; G8 R51–R66",
-        html: "<p>Mondd végig hangosan, és rajzold le közben a három ábrát. A rajzolással együtt körülbelül 7–9 perc.</p>" +
-          "<h3>1. Az ipari robottal megvalósított pick-and-place feladat programozásának lépései</h3><p><strong>Feladat:</strong> a robot felvesz egy tárgyat, átviszi, és leteszi egy másik helyre.</p>" +
-          "<p><strong>Előkészítés:</strong> a feladat elemzése (tömeg, alak, ciklusidő); a megfogó kiválasztása; a TCP és a terhelési adatok beállítása; felhasználói koordináta-rendszer (keret) a felvételi és a lerakási helyhez.</p>" +
-          "<p><strong>A program menete:</strong></p><ol><li>alaphelyzet, megfogó nyitva; van tárgy, szabad a hely;</li><li>csuklómozgás a felvétel fölé;</li><li>lineárisan, lassan le;</li><li>pontos megállás, a megfogó zár;</li><li>várakozás, a megfogás ellenőrzése, terhelés: megfogó + tárgy;</li><li>lineárisan fel;</li><li>csuklómozgás a lerakás fölé;</li><li>lineárisan, lassan le;</li><li>pontos megállás, a megfogó nyit;</li><li>várakozás, az elengedés ellenőrzése, terhelés: üres megfogó;</li><li>lineárisan fel;</li><li>vissza az alaphelyzetbe, vagy ismétlés.</li></ol>" +
-          "<h3>2. A robotpozíciók meghatározása</h3><p><strong>Első rajz:</strong> oldalnézet az öt ponttal és a mozgástípusokkal.</p>" + FIG_POINTS2 +
-          "<ul><li><strong>Pontok:</strong> alaphelyzet, megközelítési pont a felvétel fölött, felvételi pont, megközelítési pont a lerakás fölött, lerakási pont. Mindegyikhez hely, orientáció és karállás tartozik.</li><li><strong>Megadás:</strong> betanítással, számítással vagy kamerával.</li><li><strong>Eltolás:</strong> a megközelítési pont a felvételi pontból számolható. Felfelé mutató Z-jű felhasználói keretben például +100 mm, a szerszám-koordináta-rendszerben (szerszámkeretben) ugyanez −100 mm, mert ott a Z a tárgy felé mutat. A keret eltévesztése ütközést okoz.</li></ul>" +
-          "<h3>3. Megközelítési és eltávolodási mozgások</h3><ul><li><strong>Lineáris</strong> (lefelé lassú, felfelé mérsékelt), mert a pálya kiszámítható: a megfogó nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédos darabba, és a tárgy egyenesen emelhető ki a fészekből.</li><li><strong>A két hely között csuklómozgás:</strong> szabad térben a pálya alakja mellékes, és két pont között, adott csuklósebesség- és gyorsuláshatárok mellett ez a leggyorsabb. A TCP tényleges útja legyen szabad, és a kar se ütközzön.</li><li>A megközelítési pont olyan magas, hogy a felemelt tárgy alja is tartalékkal átjusson a szomszédok fölött.</li><li>Köztes ponton átsimítás, felvételnél és lerakásnál pontos megállás.</li></ul>" +
-          "<h3>4. A megfogó vezérlése</h3><ul><li><strong>Típusok:</strong> mechanikus (két- vagy hárompofás, pneumatikus vagy elektromos), vákuumos (sima, zárt felület), mágneses (ferromágneses tárgy), lágy (kényes tárgy).</li><li><strong>Vezérlés:</strong> digitális kimenet kapcsolja; hogy melyik értéke zár, a bekötéstől függ (rugóval záró megfogónál a biztonságos: 1 nyit, 0-nál és jelkieséskor a rugó szorít). A zárás idő, ezért várni kell: fix ideig, vagy jobb, ha érzékelő jelez vissza digitális bemeneten (véghelyzet, vákuumszint, megfogott tárgy), időkorláttal. A véghelyzet magában nem bizonyítja, hogy megvan a tárgy.</li><li><strong>Terhelésváltás:</strong> megfogás után megfogó + tárgy, elengedés után üres megfogó.</li></ul>" +
-          "<p><strong>Második rajz:</strong> a megfogó jelsorozata.</p>" + FIG_SIGNALS +
-          "<p><strong>Megfogóerő, harmadik rajz:</strong> a tárgyra ható erők. Két függőleges pofa, csak súrlódás tart, felfelé gyorsítunk: pofánként <strong>F ≥ m · (g + a) · S / (2 · μ)</strong>. Példa: 1 kg, 5 m/s², μ = 0,3, S = 2: kb. 49 N.</p>" + FIG_BODY +
-          "<h3>5. A biztonságos végrehajtás szempontjai</h3><ul><li><strong>Cella:</strong> kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító. Kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés, veszélytelen megfogó és tárgy.</li><li><strong>Program:</strong> próba kézi üzemben, csökkentett sebességgel (a TCP legfeljebb 250 mm/s), léptetve, először tárgy nélkül. Ütközésmentes köztes pontok, munkatér-korlátozás, biztonságos alaphelyzet.</li><li><strong>Megfogó:</strong> energiakimaradáskor se ejtse el a tárgyat: önzáró vagy rugóval záró megfogó, visszacsapó szelep, vákuumtartály.</li><li><strong>Hibakezelés:</strong> ha nincs tárgyjel, ne menjen tovább: ismételjen, vagy álljon meg hibajelzéssel. Időkorlát minden várakozásra. Indulás előtt: van tárgy, és szabad a lerakóhely.</li></ul>" +
-          "<h3>Zárómondat</h3><p>A jó átrakó program lényege: fölülről, egyenesen és lassan a tárgyhoz, indulás csak ellenőrzött megfogás után, és minden hibára előre kitalált válasz.</p>",
-        keyPoints: ["Öt rész a tétel sorrendjében: lépések, pozíciók, megközelítés és eltávolodás, megfogó, biztonság.", "Három rajz: oldalnézet öt ponttal, a megfogó jelsorozata, a tárgyra ható erők.", "Fejből: +100 mm felhasználói, −100 mm szerszámkeretben; F ≥ m · (g + a) · S / (2 · μ), kb. 49 N."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3 R24; G6 R73; G8 R51–R66, R77; G9 U1–U24",
+        html: "<p>Mondd végig hangosan, és rajzold le közben a két ábrát. A rajzolással együtt körülbelül 8–10 perc. A példa végig a gyakorlati feladat.</p>" +
+          "<h3>1. Az ipari robottal megvalósított pick-and-place feladat programozásának lépései</h3><p><strong>Feladat:</strong> a robot felvesz egy tárgyat, átviszi, és leteszi egy másik helyre. A példában ezt ötször ismétli, és egy kör 6,7 s alatt legyen.</p>" +
+          "<p><strong>Előkészítés:</strong> a feladat elemzése, a megfogó kiválasztása (mechanikus, vákuumos, mágneses, lágy), a TCP (100 mm-re a végperemtől), a két terhelési adat (üresen 0,5 kg, tárggyal 1,5 kg, súlyponttal), a keret (Base).</p>" +
+          "<p><strong>A program 16 lépése:</strong></p><ul><li><strong>1–3. Felkészülés:</strong> nyitva van-e a megfogó; terhelés: üres; Home.</li><li><strong>4–9. Felvétel:</strong> csuklómozgás a Pick Approach-ba; lineárisan le a Pick pontba; zár; vár; terhelés: tárggyal; lineárisan fel.</li><li><strong>10–15. Lerakás:</strong> csuklómozgás a Place Approach-ba; lineárisan le a Place pontba; nyit; vár; terhelés: üres; lineárisan fel.</li><li><strong>16. Ismétlés.</strong></li></ul>" +
+          "<h3>2. A robotpozíciók meghatározása</h3><p><strong>Első rajz:</strong> az öt pont és a mozgástípusok.</p>" + FIG_POINTS2 +
+          "<ul><li><strong>Póz:</strong> hat szám, x, y, z és rx, ry, rz. Az utóbbi három forgásvektor: iránya a tengely, hossza a szög. A [3,142; 0; 0] fél fordulat az X körül, a szerszám lefelé néz.</li><li><strong>Megadás:</strong> betanítással, számítással vagy kamerával.</li><li><strong>Eltolás:</strong> a megközelítési pont Base keretben Z +100 mm, szerszámkeretben −100 mm, mert ott a Z a tárgy felé mutat. A keret eltévesztése ütközést okoz.</li><li><strong>Sok hely:</strong> palettánál négy sarokból számol a vezérlő, osztásköz = oldalhossz / (darabszám − 1).</li></ul>" +
+          "<h3>3. Megközelítési és eltávolodási mozgások</h3><ul><li><strong>Lineáris (MoveL),</strong> mert a pálya kiszámítható: a megfogó nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédba, és a tárgy egyenesen emelhető ki. 250 mm/s, 1200 mm/s².</li><li><strong>A két hely között csuklómozgás (MoveJ),</strong> mert szabad térben ez a leggyorsabb. 60°/s, 80°/s².</li><li><strong>Átsimítás</strong> 10 mm-rel, csak a megközelítési pontoknál; a Pick és a Place pontban pontos megállás.</li><li><strong>Ciklusidő:</strong> megállásokkal kb. 7,2 s a becslés. Átsimítással és nagyobb gyorsulással megy 6,7 s alá.</li><li><strong>Ismeretlen magasság:</strong> lefelé érintkezésig, 5 mm fel, nyit, 15 mm le, zár.</li></ul>" +
+          "<h3>4. A megfogó vezérlése</h3><p><strong>Második rajz:</strong> a megfogó jelsorozata.</p>" + FIG_SIGNALS +
+          "<ul><li><strong>Kapcsolás:</strong> digitális kimenettel; hogy melyik értéke zár, a bekötéstől függ.</li><li><strong>Várakozás:</strong> 0,5 s, vagy jobb, ha érzékelő jelez digitális bemeneten, időkorláttal.</li><li><strong>Terhelésváltás:</strong> emelés előtt 1,5 kg, elengedés után 0,5 kg. Ha elmarad: pontatlan mozgás, Universal Robots karnál védelmi leállás.</li><li><strong>Erő:</strong> elég a súly és a gyorsítás ellen, de ne sértse a tárgyat.</li></ul>" +
+          "<h3>5. A biztonságos végrehajtás szempontjai</h3><ul><li><strong>Cella:</strong> kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító. Kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés.</li><li><strong>Program:</strong> próba kézi üzemben, csökkentett sebességgel (a TCP legfeljebb 250 mm/s), léptetve, először tárgy nélkül.</li><li><strong>Megfogó:</strong> energiakimaradáskor se ejtse el a tárgyat: önzáró vagy rugóval záró megfogó, visszacsapó szelep, vákuumtartály.</li><li><strong>Hibakezelés:</strong> ha nincs tárgy, ne menjen tovább: ismételjen, vagy álljon meg hibajelzéssel.</li></ul>" +
+          "<h3>Zárómondat</h3><p>A jó átrakó program lényege: fölülről, egyenesen a tárgyhoz, indulás csak biztos megfogás és terhelésváltás után, és minden hibára előre kitalált válasz.</p>",
+        keyPoints: ["Öt rész a tétel sorrendjében: lépések, pozíciók, megközelítés és eltávolodás, megfogó, biztonság.", "Két rajz: az öt pont a mozgásokkal, és a megfogó jelsorozata.", "Fejből: +100 mm Base-ben, −100 mm szerszámkeretben; 0,5 és 1,5 kg; 10 mm; 0,5 s; 6,7 s."]
       }
     ],
 
     cards: [
       { level: "alap", q: "Mit jelent a pick-and-place feladat?", a: "A robot felvesz egy tárgyat, átviszi, és leteszi egy másik helyre." },
-      { level: "alap", q: "Mondd el egy átrakás menetét nyolc szóban!", a: "Fölé, le, megfog, fel, át, le, elenged, fel." },
-      { level: "alap", q: "Melyik öt pont kell egy átrakáshoz?", a: "Alaphelyzet, megközelítési pont a felvétel fölött, felvételi pont, megközelítési pont a lerakás fölött, lerakási pont." },
-      { level: "alap", q: "Mi a megközelítési pont szerepe?", a: "A tárgy fölötti pont, ahonnan a megfogó egyenesen, lassan leereszkedik, és ahová egyenesen visszaemelkedik. Így nem sodor el semmit." },
-      { level: "alap", q: "Mi az alaphelyzet (home)?", a: "Biztonságos hely, ahonnan a program indul, és ahová visszatér." },
+      { level: "alap", q: "Mondd el egy átrakás menetét nyolc mozdulatban!", a: "Fölé, le, megfog, fel, át, le, elenged, fel." },
+      { level: "alap", q: "Melyik öt pont kell egy átrakáshoz?", a: "Home (alaphelyzet), Pick Approach (a felvétel fölött), Pick (felvétel), Place Approach (a lerakás fölött), Place (lerakás)." },
+      { level: "alap", q: "Mi a megközelítési pont szerepe?", a: "A tárgy fölötti pont, ahonnan a megfogó egyenesen leereszkedik, és ahová egyenesen visszaemelkedik. Így nem sodor el semmit." },
       { level: "alap", q: "Miért vár a robot a megfogó zárása után?", a: "Mert a pofáknak idő kell, amíg rázárnak a tárgyra. Ha túl hamar indul, a tárgy ott marad vagy kiesik." },
       { level: "alap", q: "Mit jelent a TCP egy megfogónál?", a: "A szerszám munkapontja, itt a két pofa közti pont. A robot ezt viszi a megadott helyre." },
       { level: "alap", q: "Mi védi az embert a robot mellett?", a: "Például kerítés, amelynek ajtaját kinyitva a robot megáll, és vészleállító gomb." },
       { level: "alap", q: "Hogyan próbálunk ki egy új programot?", a: "Lassan, lépésenként, először tárgy nélkül." },
 
-      { level: "halado", q: "Mi az előkészítés öt lépése?", a: "A feladat elemzése, a megfogó kiválasztása, a TCP beállítása, a terhelési adatok beállítása, felhasználói keret a felvételi és a lerakási helyhez." },
+      { level: "halado", q: "Mi az előkészítés öt lépése?", a: "A feladat elemzése, a megfogó kiválasztása, a TCP beállítása, a terhelési adatok beállítása, a keret kiválasztása." },
+      { level: "halado", q: "Mit jelent a [0; 0; 100; 0; 0; 0] TCP-beállítás?", a: "A TCP a végperemtől 100 mm-re van a szerszám Z tengelye mentén, és nincs elfordítva." },
+      { level: "halado", q: "Milyen két terhelési adat kell a gyakorlati feladatban?", a: "Üres megfogó: 0,5 kg, súlypont 50 mm-re a peremtől. Megfogó + tárgy: 1,5 kg, súlypont 100 mm-re." },
+      { level: "halado", q: "Mi a póz (Pose)?", a: "A TCP helye és iránya hat számmal: x, y, z (mm) és rx, ry, rz (radián)." },
+      { level: "halado", q: "Mit mond meg a forgásvektor iránya és hossza?", a: "Az iránya a forgástengely, a hossza a szög radiánban. Példa: [3,142; 0; 0] = 180° az X tengely körül." },
+      { level: "halado", q: "Hogyan adod meg a 100 mm-rel magasabb megközelítési pontot a két keretben?", a: "Base keretben Z +100 mm, szerszámkeretben Z −100 mm, mert ott a Z a tárgy felé mutat." },
       { level: "halado", q: "Milyen három módon adhatók meg a robotpozíciók?", a: "Betanítással, számítással (például eltolással) vagy kamerával." },
-      { level: "halado", q: "Mi tartozik egy robotpozícióhoz a helyen (X, Y, Z) kívül?", a: "Az orientáció (a szerszám iránya, három szög) és a karállás, például könyök fent." },
-      { level: "halado", q: "Hogyan adod meg a 100 mm-rel magasabb megközelítési pontot a két keretben?", a: "Felfelé mutató Z-jű felhasználói keretben +100 mm, szerszámkeretben −100 mm, mert ott a Z a tárgy felé mutat." },
-      { level: "halado", q: "Miért lineáris a megközelítés és az eltávolodás?", a: "Mert a pálya kiszámítható: a megfogó nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédba, és a tárgy egyenesen emelhető ki a fészekből." },
+      { level: "halado", q: "Miért lineáris a megközelítés és az eltávolodás?", a: "Mert a pálya kiszámítható: a megfogó nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédba, és a tárgy egyenesen emelhető ki." },
       { level: "halado", q: "Miért csuklómozgás a két hely között, és mi a feltétele?", a: "Szabad térben a pálya alakja mellékes, és adott csuklósebesség- és gyorsuláshatárok mellett két pont között ez a leggyorsabb. Feltétel: a TCP tényleges útja szabad, és a kar sem ütközik." },
-      { level: "halado", q: "Hol kell pontos megállás, és hol elég az átsimítás?", a: "Pontos megállás a felvételi és a lerakási ponton. Átsimítás a köztes pontokon, például a megközelítési pontnál." },
-      { level: "halado", q: "Milyen magas legyen a megközelítési pont?", a: "Akkora, hogy a felemelt tárgy alja is tartalékkal átjusson a legmagasabb akadály fölött. Ennél sokkal magasabb pont csak a ciklusidőt növeli." },
-      { level: "halado", q: "Melyik megfogó illik sima üveglaphoz, szénacél lemezhez és gyümölcshöz?", a: "Üveglap: vákuumos. Szénacél lemez: mágneses (vagy sima felületnél vákuumos). Gyümölcs: lágy." },
-      { level: "halado", q: "Hogyan vezérli a program a megfogót?", a: "Digitális kimenettel kapcsol egy szelepet vagy motort, vár, majd digitális bemeneten figyeli az érzékelő visszajelzését." },
-      { level: "halado", q: "Miért jobb jelre várni, mint fix ideig?", a: "A fix idő kevés lehet, ha lassul a zárás, különben időt pazarol, és nem veszi észre a hiányzó tárgyat. A jelre váráshoz időkorlát is kell." },
-      { level: "halado", q: "Mit nem bizonyít magában a zárt véghelyzet jele?", a: "Azt, hogy tárgy van a pofák között. A pofák helyzetéről szól: ha egészen összezártak, éppen hogy nincs köztük tárgy." },
-      { level: "halado", q: "Mikor és mire váltjuk a terhelési adatot?", a: "Megfogás után megfogó + tárgy, elengedés után üres megfogó." },
-      { level: "halado", q: "Mi legyen készen, mielőtt a robot felemeli a tárgyat?", a: "Megjött a tárgyjel, és a terhelési adat átváltott megfogó + tárgy értékre." },
+      { level: "halado", q: "Mi a felvétel hat lépése a Home után?", a: "MoveJ: Pick Approach; MoveL: Pick; zár; vár; terhelés: tárggyal; MoveL: vissza a Pick Approach-ba." },
+      { level: "halado", q: "Milyen javasolt sebesség és gyorsulás tartozik a két mozgáshoz?", a: "MoveJ: 60°/s és 80°/s². MoveL: 250 mm/s és 1200 mm/s²." },
+      { level: "halado", q: "Hol van átsimítás, és hol kell pontos megállás?", a: "Átsimítás 10 mm-rel csak a két megközelítési pontnál. Pontos megállás a Pick és a Place pontban." },
+      { level: "halado", q: "Milyen három lépésből áll a megfogó vezérlése?", a: "Kapcsolás digitális kimenettel, várakozás (0,5 s vagy érzékelő jele), terhelésváltás." },
+      { level: "halado", q: "Miért jobb jelre várni, mint fix ideig?", a: "A fix idő kevés lehet, ha lassul a zárás, és nem veszi észre a hiányzó tárgyat. A jelre váráshoz időkorlát is kell." },
+      { level: "halado", q: "Mi történik hibás terhelési adatnál?", a: "Pontatlan, nyugtalan mozgás. Universal Robots karnál védelmi leállás (protective stop) is jöhet." },
 
-      { level: "intenziv", q: "Írd fel a megfogóerő képletét!", a: "Pofánként F ≥ m · (g + a) · S / (2 · μ)." },
-      { level: "intenziv", q: "Milyen feltételek mellett érvényes a megfogóerő képlete?", a: "Kétpofás megfogó, függőleges pofák, a tárgyat csak a súrlódás tartja, és a robot a gyorsulással felfelé indul." },
-      { level: "intenziv", q: "Mekkora erő kell pofánként, ha m = 1 kg, a = 5 m/s², μ = 0,3, S = 2?", a: "1 · (9,81 + 5) · 2 / (2 · 0,3) = kb. 49 N." },
-      { level: "intenziv", q: "Miért van 2 a megfogóerő képletének nevezőjében?", a: "Mert két felületen, mindkét pofánál ébred súrlódás, és ezek együtt tartják a tárgyat." },
+      { level: "intenziv", q: "Mi a ciklusidő-cél a gyakorlati feladatban?", a: "Öt kör, mindegyik 6,7 s alatt, a javasolt sebességhatárok túllépése nélkül." },
+      { level: "intenziv", q: "Hogyan becsülöd meg a ciklusidőt, ha minden pontban megáll a robot?", a: "Négy egyenes szakasz kb. 2,4 s, két átvitel kb. 3,8 s, két várakozás 1,0 s: összesen kb. 7,2 s." },
+      { level: "intenziv", q: "Mivel rövidíthető a ciklus a sebesség emelése nélkül?", a: "Átsimítással a megközelítési pontokon, és nagyobb gyorsulással, ha a megfogó és a tárgy bírja." },
+      { level: "intenziv", q: "Miért jó az érintéses felvétel?", a: "Nem kell előre pontosan tudni a tárgy vagy a rakat magasságát: a robot érintkezésig ereszkedik." },
+      { level: "intenziv", q: "Miért van az érintés után 5 mm fel és 15 mm le?", a: "Fel azért, hogy a pofák nyitáskor ne súrlódjanak a tárgyon. Utána 15 − 5 = 10 mm-rel az érintkezési magasság alatt fognak." },
+      { level: "intenziv", q: "Mikor áll le az érintéses ciklus?", a: "Amikor a TCP Base Z− irányban 95 mm-re van a HomePose alatt. A feltétel helyzethez kötött: azt jelenti, hogy a rakat elfogyott." },
+      { level: "intenziv", q: "Mi a különbség a relatív mozgás és az abszolút pont között?", a: "A relatív mozgás az aktuális helytől mér, ezért a kiindulással együtt eltolódik. Az abszolút pont mindig ugyanaz a hely a keretben." },
+      { level: "intenziv", q: "Hogyan számolod az osztásközt a palettán?", a: "Oldalhossz / (darabszám − 1). Itt 300 / 3 = 100 mm és 400 / 2 = 200 mm." },
+      { level: "intenziv", q: "Mi nem változik, ha csak a bázis csukló fordul?", a: "A TCP magassága és a kar függőleges forgástengelyétől mért távolsága. A szerszám iránya viszont együtt fordul a karral." },
       { level: "intenziv", q: "Mit tesz a jó program, ha nem jön tárgyjel?", a: "Az időkorlát után nem megy tovább: véges számban újrapróbálja, majd megáll hibajelzéssel." },
-      { level: "intenziv", q: "Mit ellenőrizzen a program egy új ciklus előtt?", a: "Van-e tárgy a felvételi helyen, és szabad-e a lerakóhely." },
-      { level: "intenziv", q: "Mi tartozik a cella biztonságához?", a: "Kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító. Kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés, veszélytelen megfogó és tárgy." },
-      { level: "intenziv", q: "Hogyan érhető el, hogy energiakimaradáskor ne essen le a tárgy?", a: "Önzáró vagy rugóval záró megfogóval, visszacsapó szeleppel, vákuumtartállyal. Az utóbbi kettő csak korlátozott ideig tart." },
       { level: "intenziv", q: "Milyen sorrendben próbálod ki a programot?", a: "Kézi üzemben, csökkentett sebességgel (a TCP legfeljebb 250 mm/s), léptetve, először tárgy nélkül, utána tárggyal, végül automata üzemben zárt védőtérrel." },
-      { level: "intenziv", q: "Hogyan rövidíthető a ciklusidő a biztonság rontása nélkül?", a: "Átsimítással a köztes pontokon, jelre várással a bőven mért fix idő helyett, a fölöslegesen magas megközelítési pont lejjebb vitelével." },
-      { level: "intenziv", q: "Milyen három rajz kell a felelethez?", a: "Oldalnézet az öt ponttal és a mozgástípusokkal, a megfogó jelsorozata, valamint a tárgyra ható erők." }
+      { level: "intenziv", q: "Hogyan érhető el, hogy energiakimaradáskor ne essen le a tárgy?", a: "Önzáró vagy rugóval záró megfogóval, visszacsapó szeleppel, vákuumtartállyal. Az utóbbi kettő csak korlátozott ideig tart." }
     ],
 
     quiz: [
-      { level: "alap", q: "Mit csinál a robot közvetlenül azután, hogy a pofák biztosan tartják a tárgyat?", options: ["oldalra indul a lerakóhely felé", "egyenesen felemeli a tárgyat", "visszatér az alaphelyzetbe", "még lejjebb ereszkedik vele"], answer: 1, explain: "Megfogás után egyenesen fel kell emelkedni. Ha rögtön oldalra indulna, a tárgy fellökhetné a szomszédait." },
-      { level: "alap", q: "Hová viszi a robot a megfogót, mielőtt leereszkedik a tárgyra?", options: ["a tárgy mellé, az asztal szintjére", "a lerakási hely fölötti pontba", "az alaphelyzet alá, a robot talpához", "a tárgy fölé, a megközelítési pontba"], answer: 3, explain: "A megközelítési pont a tárgy fölött van. Innen a megfogó egyenesen, lassan ereszkedhet le." },
-      { level: "alap", q: "A robot a zárás indításakor azonnal emelni kezd. Mi várható?", options: ["a tárgy ott marad vagy kicsúszik", "a pofák gyorsabban zárnak össze", "a megfogó erősebben szorítja a tárgyat", "a kar visszatér a megközelítési pont alá"], answer: 0, explain: "A pofáknak idő kell a záráshoz. Ha a robot nem vár, a tárgyat még nem fogják, amikor elindul." },
+      { level: "alap", q: "Mit csinál a robot közvetlenül azután, hogy a pofák biztosan tartják a tárgyat, és a terhelés is frissült?", options: ["oldalra indul a lerakóhely felé", "egyenesen felemeli a tárgyat", "visszatér az alaphelyzetbe", "még lejjebb ereszkedik vele"], answer: 1, explain: "Megfogás után egyenesen fel kell emelkedni. Ha rögtön oldalra indulna, a tárgy fellökhetné a szomszédait." },
+      { level: "alap", q: "Az alaphelyzetből indulva hová viszi a robot először a megfogót?", options: ["a tárgy mellé, az asztal szintjére", "a lerakási hely fölötti pontba", "az alaphelyzet alá, a robot talpához", "a tárgy fölé, a megközelítési pontba"], answer: 3, explain: "A megközelítési pont a tárgy fölött van. Innen a megfogó egyenesen ereszkedhet le." },
+      { level: "alap", q: "A robot a zárás indításakor azonnal emelni kezd. Mi várható?", options: ["a tárgy ott marad vagy kicsúszik", "a pofák gyorsabban zárnak össze", "a megfogó erősebben szorítja a tárgyat", "a kar visszatér a felvételi pontra"], answer: 0, explain: "A pofáknak idő kell a záráshoz. Ha a robot nem vár, a tárgyat még nem fogják, amikor elindul." },
       { level: "alap", q: "Hogyan célszerű egy frissen megírt programot először lefuttatni?", options: ["teljes sebességgel, tárggyal", "lassan, egyben, tárggyal", "lassan, lépésenként, tárgy nélkül", "teljes sebességgel, tárgy nélkül"], answer: 2, explain: "Lassan és lépésenként van idő megállni, ha egy pont rossz helyen van, és tárgy nélkül kisebb a kár." },
-      { level: "alap", q: "Milyen mozgás való a két asztal közé, ha szabad a tér?", options: ["lassú lineáris mozgás", "gyors csuklómozgás", "lassú csuklómozgás, leeresztve", "lineáris mozgás, az asztal szintjén"], answer: 1, explain: "Szabad térben az út alakja mellékes, itt a gyorsaság számít. A lassú, egyenes mozgás a tárgy közelébe való." },
-      { level: "alap", q: "A megfogó zár, de az érzékelő szerint nincs tárgy. Mi a jó viselkedés?", options: ["továbbmegy a lerakóhelyre, és ott jelez", "üresen folytatja, amíg le nem állítják", "vár, amíg valaki tárgyat tesz a pofák közé", "újrapróbálja, vagy megáll, és jelez"], answer: 3, explain: "Hiányzó tárggyal nincs értelme továbbmenni. Próbálja újra, vagy álljon meg, és szóljon a kezelőnek." },
+      { level: "alap", q: "Milyen mozgás való a két asztal közé, ha szabad a tér?", options: ["lassú lineáris mozgás", "gyors csuklómozgás", "lassú csuklómozgás, leeresztve", "lineáris mozgás, az asztal szintjén"], answer: 1, explain: "Szabad térben az út alakja mellékes, itt a gyorsaság számít. Az egyenes mozgás a tárgy közelébe való." },
 
-      { level: "halado", q: "A felhasználói keret Z tengelye felfelé, a szerszámkereté a tárgy felé mutat. Melyik eltolás adja a tárgy fölötti pontot?", options: ["szerszámkeretben Z −80 mm", "szerszámkeretben Z +80 mm", "felhasználói keretben Z −80 mm", "felhasználói keretben X +80 mm"], answer: 0, explain: "A szerszámkeret Z tengelye a tárgy felé mutat, ezért a hátrálás mínusz irány. Felhasználói keretben ugyanez Z +80 mm volna." },
-      { level: "halado", q: "Futószalagon minden alkatrész más helyen és más irányban érkezik. Hogyan kapja meg a robot a felvételi pontot?", options: ["egyszer betanítjuk, és ezt ismétli", "az alaphelyzetből számolja, fix eltolással", "kamera méri meg, és átszámoljuk a robot keretébe", "a lerakási pontból számolja, tükrözéssel"], answer: 2, explain: "Változó helyzetű tárgynál mérni kell. A kamera a saját képén mér, ezért az eredményt át kell számolni abba a keretbe, amelyben a robot mozog." },
-      { level: "halado", q: "Melyik megfogó való egy alumíniumból készült, sima, zárt felületű nagy lemezhez?", options: ["mágneses, kis tartóerővel", "vákuumos, több tapadókoronggal", "mágneses, nagy tartóerővel", "lágy, gyümölcshöz való ujjakkal"], answer: 1, explain: "A sima, zárt felületre a tapadókorong jól zár. Az alumínium nem ferromágneses, ezért a mágnes nem tartja. A lágy ujjak kényes tárgyhoz valók, nem nagy lemezhez." },
-      { level: "halado", q: "Melyik ponton kell pontos megállás átsimítás helyett?", options: ["a felvétel fölötti megközelítési ponton", "a két asztal közötti köztes ponton", "a lerakás fölötti megközelítési ponton", "a lerakási ponton"], answer: 3, explain: "Megfogáskor és elengedéskor a robotnak pontosan a pontban, állva kell lennie. A többi felsorolt helyen csak áthalad." },
-      { level: "halado", q: "Mit tudunk biztosan, ha csak a megfogó zárt véghelyzet-érzékelője jelez?", options: ["a pofák egészen összecsukódtak", "a pofák között ott van a tárgy", "a megfogóerő elég az emeléshez", "a tárgy a két pofa közepén áll"], answer: 0, explain: "A véghelyzet-érzékelő csak a pofák helyzetéről szól. Tárgyat és megfogóerőt nem igazol; ha a pofák egészen összezártak, éppen hogy nincs köztük tárgy." },
-      { level: "halado", q: "A program elengedés után nem vált vissza az üres megfogó adataira. Mi a baj?", options: ["a TCP helye megváltozik a pofák között", "a megfogó a következő körben nem nyit ki", "a vezérlő a valóságosnál nagyobb teherrel számol", "a felhasználói keret elmozdul az asztalhoz képest"], answer: 2, explain: "A tárgy már az asztalon van, de a vezérlő még hozzászámolja a tömegét. Emiatt rossz nyomatékkal számol, és a mozgás pontatlan lehet." },
-      { level: "halado", q: "A megfogó 0,9 s alatt zár, a program fixen 0,5 s-ot vár. Melyik javítás működik akkor is, ha a zárás később tovább lassul?", options: ["a fix várakozás 0,9 s-ra növelése", "várakozás a tárgyjelre, időkorláttal", "a megközelítési pont magasabbra tétele", "az emelés sebességének csökkentése"], answer: 1, explain: "A jelre váró robot magától tovább vár, ha lassabb a zárás. A 0,9 s-os fix idő az első lassulásnál már kevés lenne." },
-      { level: "halado", q: "Miért emelkedik egyenesen a megfogó a lerakás után is, mielőtt oldalra indul?", options: ["hogy rövidebb út maradjon a következőig", "hogy a tárgyjel újra megjelenjen", "hogy a vezérlő újramérje a TCP helyét", "hogy a pofák ne lökjék fel a letett tárgyat"], answer: 3, explain: "A nyitott pofák még a tárgy két oldalán vannak. Oldalra indulva fellöknék azt, amit éppen letettek." },
+      { level: "halado", q: "Az üres megfogó 0,5 kg, a megfogó a tárggyal együtt 1,5 kg. Mekkora terhet kell beállítani közvetlenül az emelés előtt?", options: ["0,5 kg-ot", "1,0 kg-ot", "2,0 kg-ot", "1,5 kg-ot"], answer: 3, explain: "A kar a megfogót és a tárgyat együtt emeli, ez 1,5 kg. Az 1,0 kg csak a tárgy tömege." },
+      { level: "halado", q: "A Pick pont z = 78 mm a Base keretben, a szerszám Z tengelye a tárgy felé mutat. Melyik adja a 100 mm-rel magasabb megközelítési pontot?", options: ["szerszámkeretben Z −100 mm", "szerszámkeretben Z +100 mm", "Base keretben Z −100 mm", "Base keretben z = 100 mm"], answer: 0, explain: "A szerszám Z tengelye a tárgy felé mutat, ezért a hátrálás mínusz irány. Base keretben ugyanez a pont z = 78 + 100 = 178 mm." },
+      { level: "halado", q: "Universal Robots karnál a szerszám iránya [3,142; 0; 0]. Mit jelent ez?", options: ["180°-os fordulatot a Z tengely körül", "3,142°-os fordulatot az X tengely körül", "180°-os fordulatot az X tengely körül", "3,142 mm-es eltolást az X tengely mentén"], answer: 2, explain: "A forgásvektor az X tengely irányába mutat, a hossza 3,142 radián, ez 180°. A szerszám ettől lefelé néz." },
+      { level: "halado", q: "Melyik lépés következik közvetlenül azután, hogy a megfogó megkapta a zárás parancsát?", options: ["felemelkedés a megközelítési pontba", "várakozás a megadott ideig", "csuklómozgás a lerakóhely fölé", "visszatérés a Home pontba"], answer: 1, explain: "A pofák nem azonnal zárnak. Várakozás és terhelésváltás után jöhet az emelés." },
+      { level: "halado", q: "Hol használunk 10 mm-es átsimítást a gyakorlati feladatban?", options: ["a felvételi és a lerakási pontban", "a program minden pontjában", "csak a lerakási pontban", "a megközelítési pontoknál"], answer: 3, explain: "A megközelítési pontokon a robot csak áthalad. A felvételi és a lerakási pontban pontosan meg kell állnia, mert ott kapcsol a megfogó." },
+      { level: "halado", q: "A program elengedés után nem vált vissza az üres megfogó adataira. Mi a baj?", options: ["a TCP helye megváltozik a pofák között", "a megfogó a következő körben nem nyit ki", "a vezérlő a valóságosnál nagyobb teherrel számol", "a Base keret elmozdul az asztalhoz képest"], answer: 2, explain: "A tárgy már az asztalon van, de a vezérlő még hozzászámolja a tömegét. Emiatt pontatlan lehet a mozgás, vagy védelmi leállás jöhet." },
+      { level: "halado", q: "A megfogó zárása 0,4 s-ról 0,9 s-ra lassult, a program fixen 0,5 s-ot vár. Melyik javítás működik akkor is, ha a zárás tovább lassul?", options: ["várakozás a tárgyjelre, időkorláttal", "a fix várakozás növelése 0,9 s-ra", "a megközelítési pont magasabbra tétele", "az emelés gyorsulásának csökkentése"], answer: 0, explain: "A jelre váró robot magától tovább vár, ha lassabb a zárás. A 0,9 s-os fix idő az első további lassulásnál már kevés lenne." },
+      { level: "halado", q: "Mit tudunk biztosan, ha csak a megfogó zárt véghelyzet-érzékelője jelez?", options: ["a megfogóerő elég az emeléshez", "a pofák között ott van a tárgy", "a pofák egészen összecsukódtak", "a tárgy a két pofa közepén áll"], answer: 2, explain: "A véghelyzet-érzékelő csak a pofák helyzetéről szól. Ha egészen összezártak, éppen hogy nincs köztük tárgy." },
+      { level: "halado", q: "Miért emelkedik egyenesen a megfogó a lerakás után is, mielőtt oldalra indul?", options: ["hogy a vezérlő újramérje a TCP helyét", "hogy a pofák ne lökjék fel a letett tárgyat", "hogy a tárgyjel újra megjelenjen", "hogy rövidebb út maradjon a következőig"], answer: 1, explain: "A nyitott pofák még a tárgy két oldalán vannak. Oldalra indulva fellöknék azt, amit éppen letettek." },
 
-      { level: "intenziv", q: "Mekkora erő kell pofánként, ha m = 2 kg, a = 2 m/s², μ = 0,4, S = 2? (g = 9,81 m/s², függőleges pofák, a gyorsulás felfelé mutat)", options: ["kb. 59 N", "kb. 118 N", "kb. 30 N", "kb. 49 N"], answer: 0, explain: "2 · (9,81 + 2) · 2 / (2 · 0,4) = 47,24 / 0,8 = kb. 59 N. A 118 N-nál kimaradt a két felület, a 30 N-nál a biztonsági tényező, a 49 N-nál a gyorsulás." },
-      { level: "intenziv", q: "A tárgyak felülete olajos lett, a súrlódási tényező a felére csökkent. Hogyan változik a szükséges megfogóerő azonos gyorsulásnál?", options: ["a felére csökken", "négyszeresére nő", "kétszeresére nő", "nem változik"], answer: 2, explain: "A súrlódási tényező a képlet nevezőjében áll, ezért fele akkora érték kétszer akkora erőt kíván." },
-      { level: "intenziv", q: "Átvitel közben megszűnik a tárgyjel. Mi a helyes programozott válasz?", options: ["a megfogó nyit, a robot folytatja a ciklust", "a robot megáll, és hibát jelez a kezelőnek", "a robot a felvételi pontra megy a következőért", "a robot lassabban befejezi a lerakást"], answer: 1, explain: "A tárgy valószínűleg leesett, és útban lehet. Meg kell állni, és meg kell nézni, hol van, mielőtt a robot továbbmegy." },
-      { level: "intenziv", q: "Vákuumos megfogónál mit ad a vákuumtartály áramszünet esetén?", options: ["korlátlan ideig tartó vákuumot a tapadókorongnak", "áramot a szivattyú folyamatos működéséhez", "levegőt, amely azonnal elengedi a tárgyat", "tartalékot, amely egy ideig még tartja a tárgyat"], answer: 3, explain: "A tartályban lévő vákuum a szivárgás miatt lassan elfogy, ezért a tárgyat csak egy ideig tartja. A tárgy alatt ilyenkor sem tartózkodhat senki." },
-      { level: "intenziv", q: "Rövidíteni kell a ciklusidőt. Melyik változtatás nem rontja a biztonságot?", options: ["átsimítás szabad téri köztes ponton", "a tárgyjel ellenőrzésének elhagyása megfogáskor", "átsimítás a felvételi ponton is", "az eltávolodás kihagyása lerakás után"], answer: 0, explain: "Szabad térben a köztes ponton nem kell megállni, ezzel idő nyerhető. A többi változtatás elejtett, elsodort vagy rosszul megfogott tárgyhoz vezethet." },
-      { level: "intenziv", q: "A robot 150 mm magas szomszédok közül emel ki egy tárgyat, amelynek alja a pofák alá lóg. Minek a magasságát vessük össze a szomszédokéval, mielőtt oldalra indul?", options: ["a két pofa közti TCP magasságát", "a tárgy tetejének magasságát", "a tárgy aljának magasságát", "a végperem alsó síkjának magasságát"], answer: 2, explain: "Itt a tárgy alja a legalsó mozgó rész, mert a pofák nem nyúlnak alá. Ha ez átjut a szomszédok fölött, a tárgy többi része is. A TCP és a tárgy teteje feljebb van, ezért hamis biztonságot adna." }
+      { level: "intenziv", q: "A ciklusidő becslése 7,2 s, a cél 6,7 s alatt van. Melyik változtatás segít szabályosan?", options: ["átsimítás a megközelítési pontoknál", "a várakozások elhagyása a megfogónál", "átsimítás a felvételi ponton", "MoveL sebesség 400 mm/s-ra emelve"], answer: 0, explain: "A megközelítési ponton nem kell megállni, ezzel idő nyerhető. A 400 mm/s átlépné a 250 mm/s-os határt, a többi pedig rosszul megfogott tárgyhoz vezethet." },
+      { level: "intenziv", q: "Az érintkezési ponttól a robot 5 mm-t fel, majd 15 mm-t le megy, és zár. Hol fognak a pofák?", options: ["20 mm-rel az érintkezési magasság alatt", "15 mm-rel az érintkezési magasság alatt", "5 mm-rel az érintkezési magasság fölött", "10 mm-rel az érintkezési magasság alatt"], answer: 3, explain: "Mindkét mozgás relatív: 15 − 5 = 10 mm-rel kerülnek a pofák az érintkezés magassága alá." },
+      { level: "intenziv", q: "Az érintéses feladatban minden kör a HomePose-ból indul. Mi változik körről körre?", options: ["a felvétel x, y helyzete", "az érintkezés magassága", "az oldalirányú út hossza", "a megfogás utáni emelés"], answer: 1, explain: "A felvételi rakat fogy, a lerakási nő, ezért máshol van érintkezés. A 200 mm-es oldalirányú út és a 60 mm-es emelés minden körben ugyanakkora." },
+      { level: "intenziv", q: "Egy 300 mm-es palettaoldalon 4 darab van, az elsőt és az utolsót a két sarok adja. Mekkora az osztásköz?", options: ["75 mm", "60 mm", "100 mm", "150 mm"], answer: 2, explain: "Négy darab között három köz van: 300 / (4 − 1) = 100 mm. A 75 mm akkor jönne ki, ha a darabszámmal osztanánk." },
+      { level: "intenziv", q: "Két pont között csak a bázis csukló fordul el. Mi marad ugyanakkora a TCP-nél?", options: ["az x koordináta és a magasság", "a magasság és az y koordináta", "az x és az y koordináta", "a magasság és a kartengelytől mért sugár"], answer: 3, explain: "A TCP a kar függőleges forgástengelye körül, egy vízszintes körön mozog. Az x és az y ezért változik, a magasság és a sugár nem." },
+      { level: "intenziv", q: "Átvitel közben megszűnik a tárgyjel. Mi a helyes programozott válasz?", options: ["a robot megáll, és hibát jelez a kezelőnek", "a megfogó nyit, a robot folytatja a ciklust", "a robot a felvételi pontra megy a következőért", "a robot lassabban befejezi a lerakást"], answer: 0, explain: "A tárgy valószínűleg leesett, és útban lehet. Meg kell állni, és meg kell nézni, hol van, mielőtt a robot továbbmegy." }
     ],
-    sources: ["docs/forras/NBXRT1HBNF.md: A1, A2, A4, D, F", "docs/forras/NBXRT1HBNF.md: G1 (R7–R9), G3 (R18–R24), G4 (R28–R30), G5 (R31–R36, R72), G6 (R38, R39, R73), G7 (R44–R49), G8 (R51–R66, R58 nélkül) – jóváhagyott tankönyvi pótlás"]
+    sources: ["docs/forras/NBXRT1HBNF.md: G9 (U1–U24), elsődleges", "docs/forras/NBXRT1HBNF.md: A1, A2, A4, D; G1 (R7–R9), G3 (R18–R24), G4 (R27–R29), G5 (R31, R32, R35, R36), G6 (R38, R39, R73), G7 (R45–R49), G8 (R51–R57, R59–R66, R75–R77)"]
   };
   window.STUDY_TOPICS["20"].sections.forEach(function (s) { s.html = nbf(s.html); s.keyPoints = s.keyPoints.map(nbf); });
   window.STUDY_TOPICS["20"].cards.forEach(function (c) { c.q = nbf(c.q); c.a = nbf(c.a); });

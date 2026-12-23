@@ -33,8 +33,8 @@ Ez a fájl a tárgy (`NBXRT1HBNF`) 52 oldalas, 2020/2021-es **hallgatói jegyzet
 | **19** csukló-, lineáris, körinterpoláció különbségei | o. 4–5 (említés) | **nincs** → R37–R43 |
 | **19** mozgásutasítások paraméterei | – | **nincs** → R44–R49 |
 | **19** alkalmazási lehetőségek | – | **nincs** → R50 |
-| **20** pick-and-place lépései, pozíciók, megközelítés | – | **nincs** → R51–R58 |
-| **20** megfogó vezérlése, biztonság | o. 10 (kollaboratív robot, említés) | **nincs** → R59–R66 |
+| **20** pick-and-place lépései, pozíciók, megközelítés | gyakorlati feladatlapok | teljes → **U1–U24**, kiegészítve R51–R58 |
+| **20** megfogó vezérlése, biztonság | gyakorlati feladatlapok (megfogó) | megfogó: U8, U10; biztonság **nincs** → R59–R66 |
 
 ---
 
@@ -383,6 +383,52 @@ A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak 
 - **R75.** **Mit bizonyít az érzékelő (R60)?** Véghelyzet: csak a pofák helyzetét; ha egészen összezártak, nincs köztük tárgy. Tárgyjel: a pofák tárgyra zártak, de a szorítás elégségét nem jelzi. Vákuumszint: közvetve utal a tárgyra.
 - **R76.** **Bekötés (R60, R66):** hogy a kimenet melyik értéke zár, a bekötéstől függ. Biztonságos, rugóval záró megfogónál a kimenet 1 értéke nyit; 0-nál, a jel kiesésekor is, a rugó szorít. A visszacsapó szelep és a vákuumtartály csak korlátozott ideig tart. Felemelt tárgy alatt egyik megoldásnál sem tartózkodhat senki.
 - **R77.** **Tárgy nélküli próba (R65):** az induló „van tárgy?” és a megfogás utáni tárgyjel hiányzik, ezért ezeket kézi üzemben szimulálni kell; a szimulációt a tárggyal végzett próba előtt ki kell kapcsolni.
+
+## G9. Gyakorlati feladatok Universal Robots karral (20. tétel, elsődleges forrás)
+
+A tárgy három hivatalos gyakorlati feladatlapjának (négy lap) kivonata. **A 20. tételnél ez az elsődleges**; a G8 csak kiegészíti. `➕` = számítás vagy következtetés, nem a lapról.
+
+### Közös fogalmak
+- **U1.** **Póz (Pose):** a TCP helye és iránya hat számmal: [x, y, z, rx, ry, rz], mm és rad. ➕ Az rx, ry, rz **forgásvektor**: iránya a forgástengely, hossza a szög radiánban; nem három egymás utáni forgatás. [3,142; 0; 0] = 180° az X tengely körül, [0; 3,142; 0] = 180° az Y körül: mindkettőnél a szerszám Z tengelye lefelé néz.
+- **U2.** **Active Feature: Base** = a pontok a bázis keretében értendők. A Base Z+ felfelé mutat (➕ asztalra állított karnál), a szerszám Z tengelye ilyenkor lefelé: a „fel 100 mm” Base-ben Z+100, a szerszám keretében Z−100.
+- **U3.** **MoveJ** = csuklóinterpoláció, ahol nincs ütközésveszély. **MoveL** = lineáris interpoláció, a megközelítési pont és a megfogás/elengedés pontja között.
+- **U4.** **Waypoint** = útvonalpont. **Blend r** = átsimítási sugár. **Set Payload** = terhelésváltás. **CoG** = súlypont (a perem közepétől). **Gripper** = megfogó. **Home Pose** = alaphelyzet, **Approach** = megközelítési pont, **Exit** = eltávolodási pont.
+
+### 1. feladat: Pick & Place
+- **U5.** **Cél:** egy tárgy felvétele meghatározott helyről, lerakása a célhelyre, adott interpolációval, terhelésfrissítéssel és megfogóvezérléssel; a ciklus **ötször** ismétlődik; minden ciklus idejét mérni kell, és a javasolt sebességhatárok túllépése nélkül **6,7 s alá** kell vinni.
+- **U6.** **Adatok:** TCP [0, 0, 100, 0, 0, 0]. Üres megfogó: 0,5 kg, CoG [0, 0, 50] mm. Megfogó tárggyal: 1,5 kg, CoG [0, 0, 100] mm. ➕ A tárgy tehát 1,0 kg, és a súlypontja 125 mm-re van a peremtől: (0,5 · 50 + 1,0 · 125) / 1,5 = 100.
+- **U7.** **Pontok (Base, mm, rad; mindegyik iránya [3,142; 0; 0]):**
+
+| Pont | x | y | z |
+|---|---|---|---|
+| Home | 420 | −190 | 278 |
+| Appr Pick | 420 | −400 | 178 |
+| Pick | 420 | −400 | 78 |
+| Appr Place | 420 | 200 | 178 |
+| Place | 420 | 200 | 78 |
+
+  ➕ Mindkét megközelítési pont pontosan 100 mm-rel a megfogási pont fölött van, x, y és az irány közös. A két hely 600 mm-re van egymástól az y tengely mentén.
+- **U8.** **Megfogó I/O (példa a lapon):** DO0 = alacsony: zárt, DO1 = magas: nyitott. A bekötéstől függ, nem általános szabály. **Várakozás:** 0,5 s megfogás és elengedés után.
+- **U9.** **Javasolt beállítások:** vJ = 60°/s, aJ = 80°/s²; vL = 250 mm/s, aL = 1200 mm/s²; átsimítás r = 10 mm, **csak a megközelítési pontoknál**.
+- **U10.** **Szekvencia:** 1. a megfogó nyitva van-e; 2. terhelés beállítása (üres); 3. Home, csukló; 4. Pick Approach, csukló; 5. Pick, lineáris; 6. megfogó zár; 7. várakozás, amíg bezár; 8. terhelés frissítése (tárggyal); 9. vissza a Pick Approach-ba, lineáris; 10. Place Approach, csukló; 11. Place, lineáris; 12. megfogó nyit; 13. várakozás, amíg kinyílik; 14. terhelés frissítése (üres); 15. vissza a Place Approach-ba, lineáris; 16. a ciklus ismétlése.
+- **U11.** ➕ **Ciklusidő becslése** (trapéz sebességprofil, megállással minden pontban): egy 100 mm-es lineáris szakasz 100/250 + 250/1200 ≈ 0,61 s, négy szakasz ≈ 2,4 s. A két várakozás 1,0 s. A két hely közti csuklómozgásnál, ha a bázis csukló fordul a legtöbbet, kb. 69°-ot (a kar oldalirányú eltolása nélkül számolva): 69/60 + 60/80 ≈ 1,9 s, oda-vissza ≈ 3,8 s. Összesen ≈ 7,2 s (a Home pont érintése nélkül; megállással a Home-ban ≈ 7,9 s; a kar oldalirányú eltolása a karállástól függően kb. ±0,15 s eltérést ad), tehát 6,7 s fölött: hangolni kell. A csuklómozgás a legnagyobb tétel.
+- **U12.** ➕ **Mivel rövidíthető a sebességhatár átlépése nélkül?** Átsimítás a megközelítési pontokon (nem kell megállni), nagyobb gyorsulás (ha a megfogó és a tárgy bírja). A várakozás és a terhelésváltás nem hagyható el; a Pick és Place pontnál nincs átsimítás.
+
+### 2. feladat: érintésérzékelés és relatív koordináták
+- **U13.** **Cél:** egy alkatrész felvétele és ismételt lerakása érintkezésérzékeléssel. HomePose (Base): x = 210, y = −600, z = −300 mm; [0; 3,142; 0] rad. ➕ A negatív z azt jelenti, hogy a pont a bázis origója alatt van.
+- **U14.** **Szekvencia:** 1. MoveJ a HomePose-ba; 2. lineárisan Base Z− irányba **érintkezésig**; 3. **5 mm** az érintkezési ponttól Z+; 4. megfogó nyit; 5. **15 mm** relatív Z−; 6. megfogó zár; 7. payload módosítása; 8. 0,5 s várakozás; 9. **60 mm** relatív Z+; 10. **200 mm** relatív X−; 11. lineárisan Z− érintkezésig; 12. **2 mm** az érintkezési ponttól Z+; 13. megfogó nyit; 14. payload módosítása; 15. 0,5 s várakozás; 16. **60 mm** relatív Z+; 17. a ciklus ismétlése mindaddig, amíg az aktuális pozíció HomePose-tól mért távolsága el nem éri a **95 mm-t Base Z− irányban**.
+- **U15.** ➕ **Miért így?** A tárgy teteje zárt pofákkal tapintható ki (a lap nem ír külön zárást az új kör elejére, pedig a 13. lépés után a megfogó nyitva marad); 5 mm-t fel, hogy a pofák nyitáskor ne súrlódjanak a tárgyon; 15 mm-t le, így a pofák az érintkezési magasság alatt **10 mm-rel** fognak. Lerakáskor a **vitt tárgy** ér hozzá az asztalhoz vagy az előző darabhoz; 2 mm-rel visszaemelve oldódik a nyomás, elengedéskor a tárgy legfeljebb ennyit esik.
+- **U16.** ➕ **Miért jó az érintés?** Nem kell előre pontosan tudni a tárgy vagy a rakat magasságát. **Relatív mozgás:** az aktuális helyhez képest mér, nem rögzített pontba visz; ha a kiindulás eltolódik, minden utána következő relatív lépés vele tolódik. **Abszolút pont:** mindig ugyanaz a hely a keretben.
+- **U17.** ➕ **Az érintés feltétele:** lassú közelítés és helyes terhelési adat, mert a robot az erőhatás változásából következtet az érintkezésre; rossz payloadnál hamis vagy késői érzékelés lehet. Kell egy legnagyobb út is, ha nem ér hozzá semmihez.
+- **U18.** A lap nem írja, de a laborgyakorlat szerint **minden új ciklus előtt a robot visszatér a HomePose-ba**. ➕ Így a felvétel mindig ugyanott, a lerakás mindig ugyanabban az x, y helyzetben (HomePose-tól X− 200 mm) történik, csak az érintkezés magassága változik: a felvételi rakat fogy, a lerakási nő. A kilépési feltétel **helyzethez** kötött, nem darabszámhoz: amikor a TCP Z− irányban 95 mm-re van a HomePose alatt, a rakat elfogyott.
+
+### 3. feladat: palettázás
+- **U19.** **HomePose (Base):** [−200, −400, 400; 0; 3,142; 0]. **Pick Approach:** [375, −243, 400; 2,084; −2,329; −0,030], „csak a Base csukló változik, −10°-ra”. **Pick:** ugyanez z = 200-zal. Utána vissza a Pick Approach-ba, és indul a palettázás.
+- **U20.** ➕ Ellenőrzés: csak a bázis csukló fordul, ezért a magasság (400 mm) és a tengelytől mért sugár (≈ 447 mm) változatlan; a két pont között a bázis kb. 84°-ot fordul, és a szerszám iránya is ennyit fordul a függőleges körül, továbbra is lefelé nézve. A −10° a csukló szöge, a TCP iránya felülnézetben ≈ −33°; a különbség a kar oldalirányú eltolásából adódik (UR10e: 174 mm → arcsin(174/447) ≈ 23°, pontosan ennyi).
+- **U21.** **Minta:** Object Height = 100 mm; Grid Pattern: Rows = 4, Columns = 3. **Sarkok (z = 100, irány [0; 3,142; 0]):** 1: (−200, −400); 2: (−200, −800); 3: (100, −800); 4: (100, −400). **Minden darabnál (At Each Item):** Approach és Exit z = 250 mm, x, y = −200, −400 (az 1. sarok fölött megadva).
+- **U22.** ➕ 4 · 3 = **12 hely** egy rétegben. A téglalap oldalai 300 mm (x) és 400 mm (y). **Osztásköz = oldalhossz / (darabszám − 1).** A laborgyakorlat szerint a **300 mm-es (x) oldalon 4**, a 400 mm-es (y) oldalon 3 darab van: az osztásköz 100, illetve 200 mm. Az Approach/Exit 150 mm-rel a hely fölött van.
+- **U23.** ➕ Elég a négy sarkot és egy darabnál a megközelítést megadni: a többi helyet a vezérlő számolja, a megközelítést és az eltávolodást helyről helyre eltolja. Új rétegnél a z a tárgy magasságával (100 mm) nő.
+- **U24.** ➕ **Hibás payload következménye Universal Robots karnál:** pontatlan, nyugtalan mozgás és **védelmi leállás** (protective stop). Tömeget és súlypontot minden felvételkor és lerakáskor frissíteni kell. (A gyártó dokumentációja megerősíti.)
 
 ---
 
