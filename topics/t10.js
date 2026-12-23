@@ -1,1496 +1,858 @@
-/* Topic 10 – CAN busz. Module contract: docs/topic-module-spec.md.
-   Sources: Bosch CAN Specification 2.0 (1991), ISO 11898-1, ISO 11898-2, TI SLOA101, CiA. */
+/* Topic 10 – CAN bus. Module contract: docs/topic-module-spec.md.
+   Content source: docs/forras/NKXBP1HBNF.md only (E, G5 P42–P52, G6), corrected by H14, H25–H42, H50, H51.
+   Every drawing is a pure function of its state (SVG string), so label, control and picture cannot drift apart. */
 (function () {
   "use strict";
 
   // ---------------------------------------------------------------- helpers
-  var SVGNS = "http://www.w3.org/2000/svg";
-  var uid = 0;
-
   function setAttrs(e, a) {
     if (!a) return;
     Object.keys(a).forEach(function (k) {
       var v = a[k];
       if (v === null || v === undefined || v === false) return;
       if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v; // only strings built in this file
       else if (k.slice(0, 2) === "on" && typeof v === "function") e.addEventListener(k.slice(2), v);
       else e.setAttribute(k, v === true ? "" : String(v));
     });
   }
-  function addKids(e, kids) {
-    if (kids === null || kids === undefined) return;
-    if (!Array.isArray(kids)) kids = [kids];
-    kids.forEach(function (c) {
-      if (c === null || c === undefined || c === false) return;
-      e.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
-    });
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    setAttrs(e, attrs);
+    (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
   }
-  function h(tag, attrs, kids) { var e = document.createElement(tag); setAttrs(e, attrs); addKids(e, kids); return e; }
-  function sv(tag, attrs, kids) { var e = document.createElementNS(SVGNS, tag); setAttrs(e, attrs); addKids(e, kids); return e; }
-  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
   function touch(ctx) { if (ctx && typeof ctx.onInteract === "function") ctx.onInteract(); }
-  function num(v, d) { return v.toFixed(d === undefined ? 2 : d).replace(".", ","); }
-  function toBits(v, n) { var out = []; for (var i = n - 1; i >= 0; i--) out.push(Math.floor(v / Math.pow(2, i)) % 2); return out; }
-  function hex(v, w) { var s = v.toString(16).toUpperCase(); while (s.length < w) s = "0" + s; return "0x" + s; }
+  function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
+  function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  var RJ = /([A-Z0-9%])-([HL]|[a-záéíóöőúüű]{1,4})(?![A-Za-záéíóöőúüű])/g; // applied twice, so that "CAN-H-ra" gets both joiners
+  function glue(s) { // keeps "CAN-H-ra" and "5 V" on one line; works on text only, never inside a tag
+    return s.split(/(<[^>]*>)/).map(function (p, i) {
+      return i % 2 ? p : p.replace(RJ, "$1-\u2060$2").replace(RJ, "$1-\u2060$2").replace(/([A-Z]{3}|s) = (\d)/g, "$1\u00a0=\u00a0$2").replace(/(\d{3}) (?=\d{3})/g, "$1\u00a0").replace(/s \+ n/g, "s\u00a0+\u00a0n").replace(/(\d) (V|Ω|m|µs|bit|bájt|kbit\/s|Mbit\/s)(?![A-Za-záéíóöőúüű])/g, "$1\u00a0$2");
+    }).join("");
+  }
+  function num(x, d) { return x.toFixed(d).replace(".", ","); }
 
+  // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
   var CSS =
     ".t10w{color:var(--text);font-size:15px;line-height:1.45;min-width:0}" +
     ".t10w *{box-sizing:border-box}" +
-    ".t10w .t10-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}" +
-    ".t10w button{min-height:44px;min-width:44px;padding:6px 12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}" +
-    ".t10w button.t10-pri{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
+    ".t10w .t10g{display:grid;gap:8px;margin:8px 0}" +
+    ".t10w .t10g2{grid-template-columns:1fr 1fr}" +
+    ".t10w .t10g3{grid-template-columns:repeat(3,1fr)}" +
+    ".t10w .t10g4{grid-template-columns:repeat(4,1fr)}" +
+    ".t10w button{min-height:44px;min-width:44px;padding:6px 4px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
     ".t10w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
-    ".t10w button:disabled{opacity:.45;cursor:not-allowed}" +
-    ".t10w input[type=text],.t10w select{min-height:44px;padding:6px 8px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;font:inherit;max-width:100%}" +
-    ".t10w label{display:inline-flex;align-items:center;gap:6px;min-height:44px;flex-wrap:wrap}" +
-    ".t10w input[type=range]{width:100%;min-height:44px;accent-color:var(--accent)}" +
-    ".t10w input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}" +
-    ".t10w svg{display:block;width:100%;max-width:640px;height:auto}" +
-    ".t10w .t10-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}" +
-    ".t10w .t10-note{font-size:13px;color:var(--muted);margin:6px 0}" +
-    ".t10w .t10-box{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface);margin:8px 0;min-width:0}" +
-    ".t10w .t10-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}" +
-    ".t10w .t10-chip{border:1px solid var(--border);border-left-width:6px;border-radius:8px;padding:4px 8px;background:var(--surface);max-width:100%;min-width:0}" +
-    ".t10w .t10-chip.t10-cur{outline:2px solid var(--accent)}" +
-    ".t10w .t10-chip b{font-size:13px}" +
-    ".t10w .t10-chip .t10-bits{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;word-break:break-all;overflow-wrap:anywhere}" +
-    ".t10w .t10-sb{background:var(--warn);color:var(--surface);border-radius:3px;padding:0 1px}" +
-    ".t10w .t10-cells{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 10px}" +
-    ".t10w .t10-cell{width:26px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:5px;background:var(--surface);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}" +
-    ".t10w .t10-cell.t10-dim{opacity:.35}" +
-    ".t10w .t10-cell.t10-stuff{background:var(--warn);color:var(--surface);border-color:var(--warn)}" +
-    ".t10w .t10-cell.t10-rm{text-decoration:line-through;opacity:.55;border-style:dashed}" +
-    ".t10w .t10-cell.t10-err{background:var(--bad);color:var(--surface);border-color:var(--bad)}" +
-    ".t10w .t10-cell.t10-now{outline:2px solid var(--accent)}" +
-    ".t10w .t10-good{color:var(--good);font-weight:700}" +
-    ".t10w .t10-bad{color:var(--bad);font-weight:700}" +
-    ".t10w .t10-warn{color:var(--warn);font-weight:700}" +
-    ".t10w .t10-big{font-size:20px;font-weight:700}" +
-    ".t10w .t10-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}";
+    ".t10w button:disabled{opacity:.45;cursor:default}" +
+    ".t10w svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}" +
+    ".t10w .t10box{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 10px;margin:8px 0}" +
+    ".t10w .t10box p{margin:0 0 4px}" +
+    ".t10w .t10note{font-size:13px;color:var(--muted);margin:6px 0}" +
+    ".t10w .t10ok{color:var(--good);font-weight:700}" +
+    ".t10w .t10no{color:var(--bad);font-weight:700}" +
+    ".t10w label{display:block;font-weight:600;font-size:14px}" +
+    ".t10w input{display:block;width:100%;min-height:44px;margin:0;accent-color:var(--accent)}" +
+    ".t10w input[type=text]{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:1px;padding:4px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text)}" +
+    ".t10w [hidden]{display:none}";
 
-  function root(el, ctx) {
-    clear(el);
+  function root(el) {
+    el.textContent = "";
     el.appendChild(h("style", { text: CSS }));
     var r = h("div", { class: "t10w" });
     el.appendChild(r);
     return r;
   }
-  function btn(label, onclick, cls) {
-    return h("button", { type: "button", class: cls || null, onclick: onclick, text: label });
-  }
-  function row(kids) { return h("div", { class: "t10-row" }, kids); }
 
-  // Generic Play/Pause/Step/Reset controller driven by requestAnimationFrame.
-  // opts: step() -> false when nothing more to do; reset(); done() -> bool; interval (ms); ctx
-  function Player(opts) {
-    var playing = false, raf = 0, last = 0, acc = 0;
-    var bPlay = btn("Lejátszás", function () { touch(opts.ctx); if (playing) pause(); else play(); }, "t10-pri");
-    var bStep = btn("Lépés", function () { touch(opts.ctx); pause(); opts.step(); upd(); });
-    var bReset = btn("Újra", function () { touch(opts.ctx); pause(); opts.reset(); upd(); });
-    function frame(t) {
-      if (!playing) return;
-      if (!last) last = t;
-      acc += t - last; last = t;
-      if (acc >= opts.interval) {
-        acc = 0;
-        if (opts.step() === false || (opts.done && opts.done())) { pause(); return; }
-        upd();
+  // ---------------------------------------------------------------- SVG string helpers
+  var B = "font-weight:700;", MUT = "fill:var(--muted);";
+  function T(x, y, s, st, anchor) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" style="font-size:13px;fill:var(--text);pointer-events:none;' + (st || "") + '">' + s + "</text>"; }
+  function L(pts, col, w, extra) { return '<polyline points="' + pts + '" style="fill:none;stroke:' + (col || "var(--text)") + ";stroke-width:" + (w || 2) + ";stroke-linejoin:round;" + (extra || "") + '"/>'; }
+  function R(x, y, w, hh, col, fill, rx, sw) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (rx === undefined ? 8 : rx) + '" style="fill:' + (fill || "var(--surface)") + ";stroke:" + (col || "var(--muted)") + ";stroke-width:" + (sw || 2) + '"/>'; }
+  function DOT(x, y, col) { return '<circle cx="' + x + '" cy="' + y + '" r="4" style="fill:' + (col || "var(--text)") + '"/>'; }
+  function HEAD(x, y, d, col) { // arrowhead with its tip at x, y; d: r l u d
+    var p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d];
+    return '<polygon points="' + x + "," + y + " " + (x + p[0]) + "," + (y + p[1]) + " " + (x + p[2]) + "," + (y + p[3]) + '" style="fill:' + (col || "var(--text)") + '"/>';
+  }
+  function svg(hh, label, inner) { return '<svg viewBox="0 0 340 ' + hh + '" role="img" aria-label="' + label + '" style="display:block;width:100%;max-width:460px;margin:0 auto">' + inner + "</svg>"; }
+  function fig(s, cap) { return '<div style="margin:14px 0">' + s + '<p style="font-size:.85rem;color:var(--muted);text-align:center;margin:4px 0 0">' + cap + "</p></div>"; }
+  function table(head, rows) {
+    var c = ' style="padding:6px 5px;font-size:.84rem"';
+    return ("<table><thead><tr>" + head.map(function (x) { return "<th" + c + ">" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td" + c + ">" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>").replace(/~/g, "\u00ad");
+  }
+
+  var HC = "var(--sig1)", LC = "var(--sig2)", DC = "var(--sig4)", DOM = "var(--accent)", OFF = "var(--muted)", ON = "var(--text)", BAD = "var(--bad)", GOOD = "var(--good)";
+  function RES(x, y, col) { return R(x - 6, y, 12, 28, col || ON, "var(--bg)", 0); } // resistor, 28 high
+  function GND(x, y) { return L((x - 10) + "," + y + " " + (x + 10) + "," + y) + L((x - 6) + "," + (y + 4) + " " + (x + 6) + "," + (y + 4)) + L((x - 2) + "," + (y + 8) + " " + (x + 2) + "," + (y + 8)); }
+  function TINT(x, y, w, hh, col, op) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" style="fill:' + col + ";opacity:" + op + '"/>'; }
+  function steps(bits, x0, w, yR, yD) { // points of a two-level signal: 1 (recessive) at yR, 0 (dominant) at yD
+    return bits.map(function (b, i) { var y = b ? yR : yD; return (x0 + i * w) + "," + y + " " + (x0 + (i + 1) * w) + "," + y; }).join(" ");
+  }
+  function HBUS(y, col) { return L("8," + y + " 332," + y, col, 4); }
+
+  // ---------------------------------------------------------------- figure: many cables or one bus
+  function drawBundle() {
+    var s = "", P = [[38, 52], [128, 52], [38, 152], [128, 152]], N = ["motor", "ABS", "ajtó", "lámpa"];
+    s += T(83, 14, "külön vezetékek", B) + T(256, 14, "közös busz", B);
+    for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) [-3, 3].forEach(function (d) { var k = P[i][0] === P[j][0] ? [d, 0] : P[i][1] === P[j][1] ? [0, d] : [d, d * (P[i][0] < P[j][0] ? -1 : 1)]; s += L((P[i][0] + k[0]) + "," + (P[i][1] + k[1]) + " " + (P[j][0] + k[0]) + "," + (P[j][1] + k[1]), OFF, 1.5); });
+    s += L("186,98 328,98", HC, 4) + L("186,108 328,108", LC, 4);
+    [[222, 52], [292, 52], [222, 152], [292, 152]].forEach(function (q, i) { var y = q[1] < 100 ? 68 : 136; s += L((q[0] - 6) + "," + y + " " + (q[0] - 6) + ",98", HC) + L((q[0] + 6) + "," + y + " " + (q[0] + 6) + ",108", LC) + DOT(q[0] - 6, 98, HC) + DOT(q[0] + 6, 108, LC) + R(q[0] - 30, q[1] - 16, 60, 32) + T(q[0], q[1] + 5, N[i], B); });
+    P.forEach(function (q, i) { s += R(q[0] - 30, q[1] - 16, 60, 32) + T(q[0], q[1] + 5, N[i], B); });
+    return svg(176, "Balra négy egység minden párja külön kábellel van összekötve, jobbra ugyanaz a négy egység egyetlen közös vezetékpáron", s);
+  }
+
+  // ---------------------------------------------------------------- figure: block diagram of a node
+  function drawNode(full) {
+    var s = "", n = full ? ["TXD", "RXD"] : ["küldés", "olvasás"];
+    s += R(48, 4, 168, 112) + T(132, 22, "mikrovezérlő", B) + T(132, 42, "a program", MUT) + R(60, 58, 144, 44, "var(--accent)") + T(132, 85, "CAN controller", B);
+    s += L("104,102 104,158", ON) + HEAD(104, 160, "d") + L("160,160 160,106", ON) + HEAD(160, 104, "u") + T(98, 137, n[0], B, "end") + T(166, 137, n[1], B, "start");
+    s += R(48, 160, 168, 44, "var(--accent)") + T(132, 187, "CAN transceiver", B);
+    s += L("104,204 104,240", HC, 3) + L("160,204 160,262", LC, 3) + HBUS(240, HC) + HBUS(262, LC) + DOT(104, 240, HC) + DOT(160, 262, LC) + T(8, 232, "CAN-H", B, "start") + T(8, 280, "CAN-L", B, "start") + T(332, 232, "a busz", "", "end");
+    (full ? [["keret, CRC,", 74], ["arbitráció,", 91], ["nyugta, hibák", 108], ["TXD: adás", 132], ["RXD: vétel", 149]] : [["a szabályok:", 76], ["ki, mikor, mit", 93]]).concat(full ? [["logikai jel ↔", 178], ["két feszültség", 195]] : [["a feszültségek", 178], ["a vezetéken", 195]]).forEach(function (q) { s += T(224, q[1], q[0], "", "start"); });
+    return svg(286, "Egy CAN csomópont blokkvázlata: a mikrovezérlőben a CAN controller, alatta a CAN transceiver, köztük két vonal (" + n.join(" lefelé, ") + " felfelé), alul a CAN-H és a CAN-L buszvezeték", s);
+  }
+
+  // ---------------------------------------------------------------- figure: dominant wins
+  function drawDom(b) {
+    var s = "", low = b.indexOf(0) > -1, c = low ? DOM : OFF;
+    b.forEach(function (v, i) {
+      var x = 58 + i * 106;
+      s += R(x - 48, 6, 96, 50, v ? OFF : DOM, "", 8, v ? 2 : 3) + T(x, 26, "ABC"[i] + " csomópont", B) + T(x, 45, "küld: " + v);
+      s += v ? L(x + ",56 " + x + ",100", OFF, 2, "stroke-dasharray:4 4;") + T(x + 8, 82, "elengedi", MUT, "start") : L(x + ",56 " + x + ",92", DOM, 4) + HEAD(x, 100, "d", DOM) + T(x + 8, 82, "hajtja", B, "start");
+    });
+    s += '<rect x="10" y="100" width="320" height="38" rx="6" style="fill:' + (low ? DOM : "var(--surface)") + ";stroke:" + c + ';stroke-width:2"/>' + T(170, 124, low ? "a busz: 0, domináns" : "a busz: 1, recesszív", B + (low ? "fill:var(--surface);" : ""));
+    return svg(144, "Három csomópont küldött bitje: A " + b[0] + ", B " + b[1] + ", C " + b[2] + ". A busz állapota: " + (low ? "0, domináns" : "1, recesszív"), s);
+  }
+
+  // ---------------------------------------------------------------- figure: wired AND model with three transistors
+  function NFET(x, y, c) { // drain at y-30, source at y+30, gate at x-38
+    return L((x - 22) + "," + (y - 16) + " " + (x - 22) + "," + (y + 16), c, 3) + [-13, 0, 13].map(function (d) { return L((x - 16) + "," + (y + d - 5) + " " + (x - 16) + "," + (y + d + 5), c, 3); }).join("") + L(x + "," + (y - 30) + " " + x + "," + (y - 13) + " " + (x - 16) + "," + (y - 13), c) + L((x - 16) + "," + (y + 13) + " " + x + "," + (y + 13) + " " + x + "," + (y + 30), c) + L((x - 38) + "," + y + " " + (x - 22) + "," + y, c) + L((x - 10) + "," + y + " " + x + "," + y + " " + x + "," + (y + 13), c, 1.5) + HEAD(x - 14, y, "l", c);
+  }
+  function drawAnd(b) {
+    var low = b.indexOf(0) > -1, c = low ? DOM : OFF, s = T(14, 14, "táp", "", "start") + L("14,22 54,22", ON, 3) + L("34,22 34,34") + RES(34, 34) + L("34,62 34,76") + T(46, 53, "felhúzó", "", "start") + L("34,76 332,76", c, 4) + DOT(34, 76, c) + T(332, 66, "közös vonal: " + (low ? "0, domináns" : "1, recesszív"), B, "end");
+    b.forEach(function (v, i) {
+      var x = 122 + i * 92, k = v ? OFF : DOM;
+      s += L(x + ",76 " + x + ",90", k) + DOT(x, 76, k) + NFET(x, 120, k) + L(x + ",150 " + x + ",156", k) + GND(x, 156) + T(x - 42, 108, "ABC"[i], B) + T(x - 14, 186, "küld: " + v, B) + T(x - 14, 203, v ? "nem vezet" : "vezet", v ? MUT : "");
+    });
+    return svg(208, "Szemléltető modell: közös vonal felhúzó ellenállással és három tranzisztorral. A küldött bitek: " + b.join(", ") + ". A vonal: " + (low ? "0, domináns" : "1, recesszív"), s);
+  }
+
+  // ---------------------------------------------------------------- figure: waveforms on one time axis
+  function wob(t) { return 0.6 * Math.sin(t * 5.1) + 0.4 * Math.sin(t * 11.7 + 1); } // between -1 and 1
+  function sample(bits, amp, both, t) { // t in bit times: voltages and difference at one moment
+    var s = bits[Math.min(bits.length - 1, Math.floor(t))] ? 0 : 1, n = amp * wob(t);
+    return { h: 2.5 + s + n, l: 2.5 - s + (both ? n : 0) };
+  }
+  function drawWave(bits, amp, both) {
+    var x0 = 54, w = 280 / bits.length, s = "", a = amp > 0, ph = "", pl = "", pd = "";
+    var yc = a ? 176 : 150, yd = yc + (a ? 118 : 102), hh = yd + (a ? 30 : 12); // yc: 0.5 V (1.5 V without noise) of the middle panel, yd: 0 V of the difference
+    function Y(v) { return a ? yc - (v - 0.5) * 24 : yc - (v - 1.5) * 28; }
+    function D(v) { return yd - v * (a ? 22 : 26); }
+    bits.forEach(function (b, i) { var x = x0 + i * w; if (!b) s += TINT(x, 4, w, hh - 8, DOM, 0.13); s += L(x + ",4 " + x + "," + (hh - 4), "var(--border)", 1) + T(x + w / 2, 16, b, B); });
+    s += T(50, 16, "bit", B, "end") + T(50, 32, "5 V", MUT, "end") + T(50, 56, "0 V", MUT, "end") + L(steps(bits, x0, w, 27, 52), ON, 2.5);
+    s += T(50, Y(3.5) - 3, "CAN-H", B + "fill:" + HC + ";", "end") + T(50, Y(3.5) + 11, "3,5 V", MUT, "end") + T(50, Y(2.5) + 6, "2,5 V", MUT, "end") + T(50, Y(1.5) + 3, "1,5 V", MUT, "end") + T(50, Y(1.5) + 17, "CAN-L", B + "fill:" + LC + ";", "end");
+    [3.5, 2.5, 1.5].forEach(function (v) { s += L(x0 + "," + Y(v) + " 334," + Y(v), "var(--border)", 1, "stroke-dasharray:3 3;"); });
+    bits.forEach(function (b, i) {
+      for (var k = 0; k <= 12; k++) { // the last sample of a bit still belongs to it, so the edges are vertical and aligned
+        var t = i + Math.min(k / 12, 0.9999), q = sample(bits, amp, both, t), x = (x0 + (i + k / 12) * w).toFixed(1);
+        ph += x + "," + Y(q.h).toFixed(1) + " "; pl += x + "," + Y(q.l).toFixed(1) + " "; pd += x + "," + D(q.h - q.l).toFixed(1) + " ";
       }
-      raf = requestAnimationFrame(frame);
-    }
-    function play() {
-      if (opts.done && opts.done()) opts.reset();
-      playing = true; last = 0; acc = opts.interval;
-      raf = requestAnimationFrame(frame);
-      upd();
-    }
-    function pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; upd(); }
-    function upd() {
-      bPlay.textContent = playing ? "Szünet" : "Lejátszás";
-      bPlay.setAttribute("aria-pressed", playing ? "true" : "false");
-      bStep.disabled = !!(opts.done && opts.done());
-    }
-    upd();
-    return { el: row([bPlay, bStep, bReset]), stop: pause, update: upd, play: play, isPlaying: function () { return playing; } };
+    });
+    s += L(pl.trim(), LC, 2.5) + L(ph.trim(), HC, 2.5, bits.indexOf(1) > -1 && !a ? "stroke-dasharray:7 4;" : "");
+    s += L(x0 + "," + D(0) + " 334," + D(0), "var(--border)", 1, "stroke-dasharray:3 3;") + L(x0 + "," + D(2) + " 334," + D(2), "var(--border)", 1, "stroke-dasharray:3 3;");
+    s += T(50, D(2) - 16, "különb-", B + "fill:" + DC + ";", "end") + T(50, D(2) - 3, "ség", B + "fill:" + DC + ";", "end") + T(50, D(2) + 11, "2 V", MUT, "end") + T(50, D(0) + 5, "0 V", MUT, "end") + L(pd.trim(), DC, 3);
+    return svg(hh, "Jelalakok közös időtengelyen a " + bits.join("") + " bitsorozatra: logikai jel, CAN-H és CAN-L, alul a két vezeték különbsége. Domináns bitnél CAN-H 3,5 V, CAN-L 1,5 V, a különbség 2 V; recesszívnél mindkettő 2,5 V, a különbség 0 V", s);
   }
 
-  // ---------------------------------------------------------------- CAN math
-  // CRC-15 exactly as in Bosch CAN 2.0 (generator 0x4599), over destuffed bits SOF..data.
-  function crc15(bits) {
-    var crc = 0;
-    for (var i = 0; i < bits.length; i++) {
-      var nxt = (bits[i] ? 1 : 0) ^ ((crc >> 14) & 1);
-      crc = (crc << 1) & 0x7fff;
-      if (nxt) crc ^= 0x4599;
+  // ---------------------------------------------------------------- figure: bus line with terminations
+  function drawBus(o) {
+    var s = HBUS(84, HC) + HBUS(112, LC);
+    [["motor", 64], ["váltó", 130], ["ABS", 210], ["lámpa", 276]].forEach(function (q) { s += L((q[1] - 8) + ",38 " + (q[1] - 8) + ",84", HC) + L((q[1] + 8) + ",38 " + (q[1] + 8) + ",112", LC) + DOT(q[1] - 8, 84, HC) + DOT(q[1] + 8, 112, LC) + R(q[1] - 30, 6, 60, 32) + T(q[1], 27, q[0], B); });
+    s += T(170, 78, "CAN-H", B + "fill:" + HC + ";") + T(170, 128, "CAN-L", B + "fill:" + LC + ";") + T(170, 58, "leágazás", MUT);
+    [[14, o.l, "start", 4], [326, o.r, "end", 336]].forEach(function (q) { s += q[1] ? RES(q[0], 84) + T(q[3], 138, "120 Ω", B, q[2]) : '<ellipse cx="' + q[0] + '" cy="98" rx="12" ry="22" style="fill:none;stroke:var(--bad);stroke-width:2;stroke-dasharray:4 3"/>' + T(q[3], 138, "nyitott vég", "", q[2]); });
+    s += L("14,152 326,152", ON, 1.5) + HEAD(8, 152, "l") + HEAD(332, 152, "r") + T(170, 169, o.len || "a busz hossza", B);
+    if (o.wave) { // schematic received signal: the more open ends, the more ringing
+      var n = (o.l ? 0 : 1) + (o.r ? 0 : 1), p = "", bits = [1, 0, 1, 0, 0, 1];
+      s += T(8, 196, n ? "vett jel (vázlat): torz" : "vett jel (vázlat): tiszta", B, "start");
+      bits.forEach(function (b, i) { for (var k = 0; k <= 24; k++) { var ch = i && bits[i - 1] !== b ? (b ? 1 : -1) * n * 8 * Math.exp(-k / 7) * Math.cos(k * 0.9) : 0; p += (8 + (i + k / 24) * 54).toFixed(1) + "," + ((b ? 226 : 252) - ch).toFixed(1) + " "; } });
+      s += L(p.trim(), n ? BAD : GOOD, 2.5);
     }
-    return crc;
+    return svg(o.wave ? 274 : 174, "Vonalas busz négy csomóponttal, rövid leágazásokkal. Bal vég: " + (o.l ? "120 ohmos ellenállás" : "nyitott") + ", jobb vég: " + (o.r ? "120 ohmos ellenállás" : "nyitott") + (o.len ? ". " + o.len : ""), s);
   }
-  // Bit stuffing: after 5 equal bits insert the complement; the stuff bit starts a new run.
-  function stuffBits(bits) {
-    var out = [], run = 0, prev = -1;
-    for (var i = 0; i < bits.length; i++) {
+
+  // ---------------------------------------------------------------- figure: the message as a labelled envelope
+  function drawEnvelope() {
+    var s = L("10,34 170,6 330,34", OFF) + R(10, 34, 320, 104, OFF, "", 6);
+    [["azonosító:", "motorhőmérséklet", 54], ["adat:", "90 °C", 76], ["ellenőrző szám:", "0110 1011 …", 98], ["nyugta:", "volt, aki hibátlanul vette", 120]].forEach(function (q) { s += T(120, q[2] + 4, q[0], B, "end") + T(128, q[2] + 4, q[1], "", "start"); });
+    [["kezdés", 2, 48], ["azonosító", 52, 66], ["adat", 120, 50], ["ellenőrzés", 172, 70], ["nyugta", 244, 48], ["vége", 294, 44]].forEach(function (q, i) { s += R(q[1], 154, q[2], 30, i === 1 ? HC : OFF, "", 4) + T(q[1] + q[2] / 2, 174, q[0], i > 0 && i < 5 ? "" : MUT); });
+    return svg(190, "Egy CAN üzenet mint felcímkézett boríték: azonosító, adat, ellenőrző szám és nyugta. Alatta a részek sorrendje: kezdés, azonosító, adat, ellenőrzés, nyugta, vége", s);
+  }
+
+  // ---------------------------------------------------------------- figures: the frame and its identifier fields
+  // name, long name, bits, level pattern: d dominant, r recessive, v varies
+  var FIELDS = [["SOF", 30, "1"], ["ARB.", 58, ""], ["VEZ.", 44, "6"], ["ADAT", 54, "0–64"], ["CRC", 44, "15+1"], ["ACK", 40, "1+1"], ["EOF", 34, "7"], ["IFS", 32, "3"]];
+  function cells(ext, rtr) { // the arbitration and the control field bit by bit: name, width, bits, value, is control
+    return ext ? [["ID", 56, 11, "0/1"], ["SRR", 40, 1, "1"], ["IDE", 38, 1, "1"], ["ID", 62, 18, "0/1"], ["RTR", 40, 1, rtr ? "1" : "0"], ["r1", 26, 1, "0", 1], ["r0", 26, 1, "0", 1], ["DLC", 48, 4, "0–8", 1]]
+      : [["ID", 112, 11, "0/1"], ["RTR", 50, 1, rtr ? "1" : "0"], ["IDE", 50, 1, "0", 1], ["r0", 44, 1, "0", 1], ["DLC", 80, 4, "0–8", 1]];
+  }
+  function drawCells(y, ext, rtr, sel) { // 88 high
+    var x = 2, c = cells(ext, rtr), arb = 0, s = "";
+    c.forEach(function (q) {
+      var col = q[4] ? LC : HC, hot = sel === undefined || (sel === 2) === !!q[4];
+      if (!q[4]) arb += q[1];
+      s += '<g style="opacity:' + (hot ? 1 : 0.45) + '">' + R(x, y + 20, q[1], 46, col, "", 0) + T(x + q[1] / 2, y + 37, q[0], B) + T(x + q[1] / 2, y + 56, q[2]) + T(x + q[1] / 2, y + 82, q[3], MUT) + "</g>"; x += q[1];
+    });
+    return T(2, y + 13, "arbitrációs mező: " + (ext ? 32 : 12), B + "fill:" + HC + ";", "start") + T(338, y + 13, "vezérlőmező: 6", B + "fill:" + LC + ";", "end") + s;
+  }
+  function drawFrame(ext, rtr, sel, det) {
+    var x = 2, s = "", hi = "", px = [];
+    FIELDS.forEach(function (f, i) {
+      var n = i === 1 ? (ext ? "32" : "12") : i === 3 && rtr ? "0" : f[2], w = f[1], on = sel === i, c = i === 1 ? HC : i === 2 ? LC : OFF, op = i === 3 && rtr ? 0.4 : 1;
+      px.push(x);
+      s += '<g style="opacity:' + op + '">' + R(x, 4, w, 46, on ? "var(--accent)" : c, on ? "var(--bg)" : "", 0, on ? 4 : 2) + T(x + w / 2, 22, f[0], B) + T(x + w / 2, 41, n) + "</g>";
+      function lev(a, b, k) { return k === "v" ? TINT(a, 62, b - a, 22, OFF, 0.25) + L(a + ",62 " + b + ",62", OFF, 1.5) + L(a + ",84 " + b + ",84", OFF, 1.5) : L(a + "," + (k === "r" ? 62 : 84) + " " + b + "," + (k === "r" ? 62 : 84), ON, 3); }
+      if (i === 0) s += lev(x, x + w, "d");
+      else if (i < 4) s += i === 3 && rtr ? "" : lev(x, x + w, "v");
+      else if (i === 4) s += lev(x, x + w - 12, "v") + lev(x + w - 12, x + w, "r");
+      else if (i === 5) s += L(x + ",62 " + x + ",84", ON, 3) + lev(x, x + w / 2, "d") + L((x + w / 2) + ",62 " + (x + w / 2) + ",84", ON, 3) + lev(x + w / 2, x + w, "r");
+      else s += lev(x, x + w, "r");
+      x += w;
+    });
+    if (sel > -1) hi = HEAD(px[sel] + FIELDS[sel][1] / 2, 52, "u", "var(--accent)");
+    if (det) s += L(px[1] + ",90 2,103", HC, 1, "stroke-dasharray:3 3;") + L(px[3] + ",90 338,103", LC, 1, "stroke-dasharray:3 3;") + drawCells(104, ext, rtr, sel === 1 || sel === 2 ? sel : undefined);
+    return svg(det ? 192 : 92, (ext ? "Kiterjesztett" : "Szabványos") + (rtr ? " adatkérő keret" : " adatkeret") + " mezői és bitszámai: SOF 1, arbitrációs mező " + (ext ? 32 : 12) + ", vezérlőmező 6, adatmező " + (rtr ? "nincs" : "0–64") + ", CRC 15+1, ACK 1+1, EOF 7, utána IFS 3", s + hi);
+  }
+  function drawIds() { return svg(222, "Szabványos keret: 11 bites azonosító, RTR, majd IDE = 0, r0, DLC. Kiterjesztett keret: 11 bit, SRR = 1, IDE = 1, 18 bit, RTR, majd r1, r0, DLC", T(2, 14, "szabványos (11 bit)", B, "start") + drawCells(16, false, false) + T(2, 128, "kiterjesztett (11 + 18 = 29 bit)", B, "start") + drawCells(130, true, false)); }
+
+  // ---------------------------------------------------------------- figure: arbitration
+  function arbSim(ids, k) { // first k bits: SOF, then the identifier from bit 10 down to bit 0
+    var bits = ids.map(function (q) { return [0].concat(q.split("").map(Number)); }), lost = ids.map(function () { return -1; }), bus = [];
+    for (var p = 0; p < k; p++) {
+      var b = 1;
+      bits.forEach(function (q, i) { if (lost[i] < 0 && !q[p]) b = 0; });
+      bus.push(b);
+      bits.forEach(function (q, i) { if (lost[i] < 0 && q[p] && !b) lost[i] = p; });
+    }
+    return { bits: bits, lost: lost, bus: bus };
+  }
+  function drawArb(ids, k, still) { // still: finished picture, no current bit marked
+    var q = arbSim(ids, k), x0 = 38, w = 25, s = "", ys = [24, 68, 112, 160];
+    for (var i = 0; i < 12; i++) s += T(x0 + (i + 0.5) * w, 14, i ? 11 - i : "S", MUT);
+    if (k && !still) s += TINT(x0 + (k - 1) * w, 2, w, 204, "var(--accent)", 0.16);
+    ids.forEach(function (id, r) {
+      var y = ys[r], l = q.lost[r], n = l < 0 ? k : l + 1;
+      s += T(6, y + 24, "ABC"[r], B + "font-size:15px;", "start") + L("4," + (y + 41) + " 338," + (y + 41), "var(--border)", 1);
+      for (var p = 0; p < n; p++) s += T(x0 + (p + 0.5) * w, y + 13, q.bits[r][p], B + (p === l ? "fill:var(--bad);" : ""));
+      if (n) s += L(steps(q.bits[r].slice(0, n), x0, w, y + 19, y + 35), HC, 2.5);
+      if (l > -1) s += TINT(x0 + l * w, y, w, 39, BAD, 0.18) + (l + 1 < k ? L((x0 + (l + 1) * w) + "," + (y + 19) + " " + (x0 + k * w) + "," + (y + 19), OFF, 2, "stroke-dasharray:4 4;") : "") + (k - l > 2 ? T(x0 + (l + 1) * w + 4, y + 13, "vevő", MUT, "start") : "");
+    });
+    s += T(4, ys[3] + 24, "busz", B, "start");
+    for (var j = 0; j < k; j++) s += T(x0 + (j + 0.5) * w, ys[3] + 13, q.bus[j], B);
+    if (k) s += L(steps(q.bus, x0, w, ys[3] + 19, ys[3] + 35), DC, 3);
+    return svg(204, "Arbitráció: az A, a B és a C csomópont bitjei és a busz, " + k + " bit után. S a keretkezdő bit, 10 a legnagyobb helyi értékű azonosítóbit", s);
+  }
+
+  // ---------------------------------------------------------------- figure: ACK slot
+  function drawAck() {
+    var s = "", x0 = 54, w = 42, N = [["CRC", "vége"], ["elvá-", "lasztó"], ["ACK-", "rés"], ["elvá-", "lasztó"], ["EOF", "eleje"], ["", ""]];
+    s += TINT(x0 + 2 * w, 0, w, 166, "var(--accent)", 0.16);
+    N.forEach(function (q, i) { s += T(x0 + (i + 0.5) * w, 14, q[0], i === 2 ? B : MUT) + T(x0 + (i + 0.5) * w, 30, q[1], i === 2 ? B : MUT); });
+    [["adó", [1, 1, 1, 1, 1], HC], ["vevő", [1, 1, 0, 1, 1], LC], ["busz", [1, 1, 0, 1, 1], DC]].forEach(function (q, r) {
+      var y = 44 + r * 42;
+      s += T(50, y + 20, q[0], B, "end") + (r !== 1 ? TINT(x0, y + 4, w, 26, OFF, 0.25) + L(x0 + "," + (y + 4) + " " + (x0 + w) + "," + (y + 4), OFF, 1.5) + L(x0 + "," + (y + 30) + " " + (x0 + w) + "," + (y + 30), OFF, 1.5) + L(steps(q[1].slice(1), x0 + w, w, y + 4, y + 30), q[2], 3) : L(steps(q[1], x0, w, y + 4, y + 30), q[2], 3));
+      q[1].forEach(function (b, i) { if (i) s += T(x0 + (i + 0.5) * w, b ? y + 20 : y + 24, b, b ? MUT : B); });
+      s += T(x0 + 5 * w + 6, y + 20, ["elenged", "0-ra húz", "domináns"][r], "", "start");
+    });
+    return svg(168, "A nyugtázás: az ACK-résben az adó recesszívet küld, a hibátlanul vevő csomópont dominánst, ezért a busz domináns. Előtte és utána recesszív elválasztó van", s);
+  }
+
+  // ---------------------------------------------------------------- figure: bit stuffing
+  function stuff(bits) { // sender: [bit, is it stuffed]
+    var o = [], run = 0, last = -1;
+    bits.forEach(function (b) { run = b === last ? run + 1 : 1; last = b; o.push([b, 0]); if (run === 5) { last = 1 - b; run = 1; o.push([last, 1]); } });
+    return o;
+  }
+  function unstuff(bits) { // receiver: kind 0 data, 1 stuffed, 2 error; stops at the sixth equal bit
+    var o = [], run = 0, last = -1, i;
+    for (i = 0; i < bits.length; i++) {
       var b = bits[i];
-      out.push({ b: b, stuff: false, src: i });
-      if (b === prev) run++; else { run = 1; prev = b; }
-      if (run === 5) {
-        var s = 1 - b;
-        out.push({ b: s, stuff: true, src: i });
-        prev = s; run = 1;
-      }
+      if (run === 5) { if (b === last) { o.push([b, 2]); break; } o.push([b, 1]); last = b; run = 1; continue; }
+      run = b === last ? run + 1 : 1; last = b; o.push([b, 0]);
     }
-    return out;
+    return o;
   }
-
-  // ---------------------------------------------------------------- widget: differential scope
-  function scopeWidget(el, ctx) {
-    var R = root(el, ctx);
-    var bits = "0110100111".split("").map(Number);
-    var amp = 0, mode = "cm";
-    var cursor = ctx.reducedMotion ? bits.length - 1 : -1;
-
-    var inp = h("input", { type: "text", value: bits.join(""), "aria-label": "Bitminta (0 = domináns, 1 = recesszív)", class: "t10-mono", size: "14", maxlength: "16", inputmode: "numeric" });
-    inp.addEventListener("input", function () {
-      var v = inp.value.replace(/[^01]/g, "").slice(0, 16);
-      if (v.length >= 2) { bits = v.split("").map(Number); cursor = Math.min(cursor, bits.length - 1); draw(); touch(ctx); }
+  function plain(o) { return o.filter(function (q) { return !q[1]; }); }
+  function drawStuff(rows) { // rows: [caption, cells]; stuffed bits are filled, the error bit is red
+    var n = Math.max.apply(null, rows.map(function (r) { return r[1].length; })), w = Math.min(20, 334 / Math.max(1, n)), s = "";
+    rows.forEach(function (r, i) {
+      var y = i * 52;
+      s += T(3, y + 14, r[0], B, "start");
+      r[1].forEach(function (q, k) { var x = 3 + k * w, c = q[1] === 2 ? BAD : DOM; s += '<rect x="' + x.toFixed(1) + '" y="' + (y + 20) + '" width="' + w.toFixed(1) + '" height="24" style="fill:' + (q[1] ? c : "var(--surface)") + ';stroke:var(--muted);stroke-width:1"/>' + T((x + w / 2).toFixed(1), y + 37, q[0], q[1] ? B + "fill:var(--surface);" : ""); });
+      if (!r[1].length) s += T(3, y + 37, "üres", MUT, "start");
     });
-    var ampIn = h("input", { type: "range", min: "0", max: "30", value: "0", "aria-label": "Zaj amplitúdója" });
-    var ampLbl = h("span", { class: "t10-mono", text: "0,0 V" });
-    ampIn.addEventListener("input", function () { amp = Number(ampIn.value) / 10; ampLbl.textContent = num(amp, 1) + " V"; draw(); touch(ctx); });
-    var bCm = btn("Közös módusú zaj (mindkét éren)", function () { mode = "cm"; draw(); touch(ctx); });
-    var bDm = btn("Zaj csak a CAN_H éren", function () { mode = "dm"; draw(); touch(ctx); });
+    return svg(rows.length * 52 - 4, rows.map(function (r) { return r[0] + ": " + r[1].map(function (q) { return q[0]; }).join(""); }).join(". "), s);
+  }
 
-    var svg = sv("svg", { viewBox: "0 0 360 300", role: "img", "aria-label": "CAN_H, CAN_L és differenciális feszültség jelalakja" });
-    var readout = h("div", { class: "t10-box", "aria-live": "polite" });
-    var player = Player({
-      ctx: ctx, interval: 650,
-      step: function () { if (cursor >= bits.length - 1) return false; cursor++; draw(); return true; },
-      reset: function () { cursor = -1; draw(); },
-      done: function () { return cursor >= bits.length - 1; }
+  // ---------------------------------------------------------------- figures: error frame and overload frame
+  function drawEF(over) { // the frame as seen on the bus
+    var S = over ? [["EOF", "vége", 44, "r"], ["jelző", "6", 66, "d"], ["válasz", "0–6", 58, "m"], ["elválasztó", "8", 78, "r"], ["IFS", "3", 38, "r"], ["új keret", "", 52, "n"]] : [["keret", "hibáig", 44, "v"], ["hibajelző", "6", 66, "d"], ["válasz", "0–6", 58, "m"], ["elválasztó", "8", 78, "r"], ["IFS", "3", 38, "r"], ["újra", "", 52, "n"]];
+    var x = 2, s = "", prev = 0, R1 = 58, D1 = 84;
+    S.forEach(function (q, i) {
+      var w = q[2], hot = i > 0 && i < 4, e = x + w;
+      s += T(x + w / 2, 14, q[0], hot ? B : MUT) + T(x + w / 2, 32, q[1] + (/^[0-9]/.test(q[1]) ? " bit" : ""), hot ? "" : MUT);
+      if (hot) s += TINT(x, 40, w, 58, over ? LC : BAD, 0.13);
+      if (q[3] === "v") s += TINT(x, R1, w, D1 - R1, OFF, 0.25) + L(x + "," + R1 + " " + e + "," + R1, OFF, 1.5) + L(x + "," + D1 + " " + e + "," + D1, OFF, 1.5);
+      if (q[3] === "r") s += L((prev ? x + "," + D1 + " " : "") + x + "," + R1 + " " + e + "," + R1, ON, 3);
+      if (q[3] === "d") s += L(x + "," + R1 + " " + x + "," + D1 + " " + e + "," + D1, ON, 3);
+      if (q[3] === "m") s += L(x + "," + D1 + " " + e + "," + D1, ON, 3, "stroke-dasharray:6 4;");
+      if (q[3] === "n") s += L(x + "," + R1 + " " + x + "," + D1 + " " + (x + 12) + "," + D1, ON, 3) + T(x + 16, D1, "SOF", MUT, "start");
+      prev = q[3] === "m";
+      x = e;
     });
-
-    R.appendChild(row([h("label", null, ["Bitminta (0/1):", inp])]));
-    R.appendChild(h("label", { style: "display:flex;width:100%" }, ["Zaj amplitúdója:", ampLbl]));
-    R.appendChild(ampIn);
-    R.appendChild(row([bCm, bDm]));
-    R.appendChild(svg);
-    R.appendChild(player.el);
-    R.appendChild(readout);
-    R.appendChild(h("p", { class: "t10-note", text: "Névleges értékek (nagysebességű CAN, 5 V-os transceiver, 60 Ω terhelés). Vevőküszöb: U_diff ≥ 0,9 V → domináns, U_diff ≤ 0,5 V → recesszív; a kettő között a vevő kimenete nincs specifikálva. A zaj szinuszok összege, csak szemléltetés." }));
-
-    function noise(t) {
-      return amp * (0.55 * Math.sin(2 * Math.PI * 0.83 * t + 0.7) + 0.30 * Math.sin(2 * Math.PI * 2.9 * t + 2.1) + 0.15 * Math.sin(2 * Math.PI * 7.3 * t + 0.4));
-    }
-    function levels(t) {
-      // t in bit units; short linear edge (8 % of a bit) for realism
-      var i = Math.min(bits.length - 1, Math.floor(t));
-      var frac = t - i;
-      var cur = bits[i] === 0 ? 1 : 0; // 1 = dominant
-      var prev = i > 0 ? (bits[i - 1] === 0 ? 1 : 0) : 0;
-      var d = frac < 0.08 ? prev + (cur - prev) * (frac / 0.08) : cur;
-      var hV = 2.5 + d, lV = 2.5 - d, n = noise(t);
-      if (mode === "cm") { hV += n; lV += n; } else { hV += n; }
-      return { h: hV, l: lV, d: hV - lV };
-    }
-    function decode(i) {
-      var v = levels(i + 0.75).d;
-      return v >= 0.9 ? 0 : (v <= 0.5 ? 1 : -1);
-    }
-    var X0 = 50, X1 = 354;
-    function yv(v) { return 150 - (v + 1) / 7 * 126; }
-    function yd(v) { return 262 - (v + 1) / 4 * 80; }
-
-    function draw() {
-      bCm.setAttribute("aria-pressed", mode === "cm" ? "true" : "false");
-      bDm.setAttribute("aria-pressed", mode === "dm" ? "true" : "false");
-      clear(svg);
-      var n = bits.length, bw = (X1 - X0) / n;
-      // grids
-      [[3.5, "3,5 V"], [2.5, "2,5 V"], [1.5, "1,5 V"]].forEach(function (g) {
-        svg.appendChild(sv("line", { x1: X0, x2: X1, y1: yv(g[0]), y2: yv(g[0]), style: "stroke:var(--border);stroke-dasharray:3 3" }));
-        svg.appendChild(sv("text", { x: X0 - 4, y: yv(g[0]) + 4, "text-anchor": "end", style: "fill:var(--muted);font-size:12px", text: g[1] }));
-      });
-      [[0.9, "0,9 V"], [0.5, "0,5 V"], [2, "2 V"], [0, "0 V"]].forEach(function (g) {
-        svg.appendChild(sv("line", { x1: X0, x2: X1, y1: yd(g[0]), y2: yd(g[0]), style: "stroke:var(--border);stroke-dasharray:" + (g[0] === 0.9 || g[0] === 0.5 ? "6 2" : "3 3") }));
-        if (g[0] === 0.5) svg.appendChild(sv("text", { x: X1 - 2, y: yd(g[0]) - 3, "text-anchor": "end", style: "fill:var(--muted);font-size:11px", text: g[1] }));
-        else svg.appendChild(sv("text", { x: X0 - 4, y: yd(g[0]) + 4, "text-anchor": "end", style: "fill:var(--muted);font-size:11px", text: g[1] }));
-      });
-      svg.appendChild(sv("text", { x: 0, y: 34, style: "fill:var(--sig1);font-size:12px;font-weight:700", text: "CAN_H" }));
-      svg.appendChild(sv("text", { x: 0, y: 48, style: "fill:var(--sig2);font-size:12px;font-weight:700", text: "CAN_L" }));
-      svg.appendChild(sv("text", { x: 0, y: 184, style: "fill:var(--sig3);font-size:12px;font-weight:700", text: "U_diff" }));
-      // bit cells / labels
-      for (var i = 0; i < n; i++) {
-        var x = X0 + i * bw;
-        if (i === cursor) svg.appendChild(sv("rect", { x: x, y: 18, width: bw, height: 250, style: "fill:var(--accent);fill-opacity:.12" }));
-        svg.appendChild(sv("line", { x1: x, x2: x, y1: 18, y2: 268, style: "stroke:var(--border);stroke-width:.6" }));
-        svg.appendChild(sv("text", { x: x + bw / 2, y: 13, "text-anchor": "middle", style: "fill:var(--text);font-size:12px;font-weight:700", text: bits[i] === 0 ? "D" : "R" }));
-        svg.appendChild(sv("text", { x: x + bw / 2, y: 282, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: String(bits[i]) }));
-        var r = decode(i);
-        var ok = r === bits[i];
-        svg.appendChild(sv("text", { x: x + bw / 2, y: 297, "text-anchor": "middle", style: "font-size:12px;font-weight:700;fill:" + (ok ? "var(--good)" : "var(--bad)"), text: r === -1 ? "?" : String(r) }));
-        var sp = levels(i + 0.75).d;
-        svg.appendChild(sv("circle", { cx: x + 0.75 * bw, cy: yd(Math.max(-1, Math.min(3, sp))), r: 2.6, style: "fill:" + (ok ? "var(--good)" : "var(--bad)") }));
-      }
-      svg.appendChild(sv("text", { x: X0 - 4, y: 282, "text-anchor": "end", style: "fill:var(--muted);font-size:11px", text: "adott" }));
-      svg.appendChild(sv("text", { x: X0 - 4, y: 297, "text-anchor": "end", style: "fill:var(--muted);font-size:11px", text: "vett" }));
-      // traces
-      var steps = n * 30, ph = "", pl = "", pd = "";
-      for (var k = 0; k <= steps; k++) {
-        var t = Math.min(n - 1e-6, k / 30), L = levels(t), xx = (X0 + t * bw).toFixed(1);
-        ph += (k ? "L" : "M") + xx + "," + yv(L.h).toFixed(1);
-        pl += (k ? "L" : "M") + xx + "," + yv(L.l).toFixed(1);
-        pd += (k ? "L" : "M") + xx + "," + yd(Math.max(-1, Math.min(3, L.d))).toFixed(1);
-      }
-      svg.appendChild(sv("path", { d: ph, style: "fill:none;stroke:var(--sig1);stroke-width:2" }));
-      svg.appendChild(sv("path", { d: pl, style: "fill:none;stroke:var(--sig2);stroke-width:2" }));
-      svg.appendChild(sv("path", { d: pd, style: "fill:none;stroke:var(--sig3);stroke-width:2" }));
-
-      // readout
-      clear(readout);
-      var errs = 0;
-      for (var j = 0; j < n; j++) if (decode(j) !== bits[j]) errs++;
-      if (cursor >= 0) {
-        var Lc = levels(cursor + 0.75), dom = bits[cursor] === 0;
-        readout.appendChild(h("div", null, [h("strong", { text: (cursor + 1) + ". bit: " + (dom ? "domináns (logikai 0)" : "recesszív (logikai 1)") })]));
-        readout.appendChild(h("div", { class: "t10-mono", text: "mintavételkor: CAN_H = " + num(Lc.h) + " V, CAN_L = " + num(Lc.l) + " V, U_diff = " + num(Lc.d) + " V" }));
-        readout.appendChild(h("div", { class: "t10-note", text: dom ? "Névlegesen 3,5 V / 1,5 V, U_diff ≈ 2 V: az adó aktívan meghajtja a vonalakat." : "Névlegesen mindkét vonal ≈ 2,5 V, U_diff ≈ 0 V: senki sem hajt, a lezárás és az előfeszítés tartja a szintet." }));
-      } else {
-        readout.appendChild(h("div", { text: "Nyomd meg a Lépés vagy Lejátszás gombot a bitenkénti leolvasáshoz." }));
-      }
-      readout.appendChild(h("div", { class: errs ? "t10-bad" : "t10-good", text: errs ? ("Hibásan vett bitek: " + errs + " – a zaj csak az egyik éren jelent meg, ezért a különbséget is elrontja.") : (amp > 0 && mode === "cm" ? "Minden bit helyes: a közös módusú zaj mindkét vonalon azonos, a különbségből kiesik." : "Minden bit helyes.") }));
-      player.update();
-    }
-    draw();
-    return function () { player.stop(); };
+    s += L("46,104 46,110 170,110 170,104", ON, 1.5) + T(108, 125, "6–12 domináns", B) + T(209, 125, "8 recesszív", B, "middle");
+    return svg(130, (over ? "Túlterhelési keret az EOF után, az IFS alatt" : "Hibakeret: a megszakadt keret után") + ": 6 domináns jelző, 0–6 domináns válasz, 8 recesszív elválasztó, 3 bit IFS, utána " + (over ? "az új keret" : "a keret újraküldése"), s);
   }
-
-  // ---------------------------------------------------------------- widget: topology + termination
-  function topologyWidget(el, ctx) {
-    var R = root(el, ctx);
-    var st = { L: true, Rt: true, M: false };
-    var svg = sv("svg", { viewBox: "0 0 340 215", role: "img", "aria-label": "Lineáris CAN busz lezáró-ellenállásokkal és ellenállásméréssel" });
-    var wave = sv("svg", { viewBox: "0 0 340 120", role: "img", "aria-label": "Egy domináns impulzus differenciális feszültsége a lezárás függvényében (kvalitatív)" });
-    var bL = btn("", function () { st.L = !st.L; draw(); touch(ctx); });
-    var bR = btn("", function () { st.Rt = !st.Rt; draw(); touch(ctx); });
-    var bM = btn("", function () { st.M = !st.M; draw(); touch(ctx); });
-    var msg = h("div", { class: "t10-box", "aria-live": "polite" });
-    R.appendChild(svg);
-    R.appendChild(row([bL, bR, bM]));
-    R.appendChild(msg);
-    R.appendChild(wave);
-    R.appendChild(h("p", { class: "t10-note", text: "Az alsó jelalak kvalitatív szemléltetés (nem mért adat): lezáratlan vezetéken a jel visszaverődik (túllövés, lengés), és a domináns→recesszív átmenet is lassú, mert nincs, ami kisütné a buszt." }));
-
-    function eq() {
-      var n = (st.L ? 1 : 0) + (st.Rt ? 1 : 0) + (st.M ? 1 : 0);
-      return n ? 120 / n : Infinity;
-    }
-    function term(x, on, label) {
-      var g = sv("g", { style: "opacity:" + (on ? 1 : 0.25) });
-      var anchor = x < 40 ? "start" : (x > 300 ? "end" : "middle"), tx = x < 40 ? 4 : (x > 300 ? 336 : x);
-      g.appendChild(sv("line", { x1: x, x2: x, y1: 70, y2: 95, style: "stroke:var(--text);stroke-width:1.5" }));
-      g.appendChild(sv("rect", { x: x - 7, y: 72, width: 14, height: 21, rx: 2, style: "fill:var(--surface);stroke:var(--text);stroke-width:1.5" }));
-      g.appendChild(sv("text", { x: tx, y: 113, "text-anchor": anchor, style: "fill:var(--text);font-size:12px;font-weight:700", text: label }));
-      if (!on) g.appendChild(sv("text", { x: tx, y: 127, "text-anchor": anchor, style: "fill:var(--bad);font-size:11px", text: "nincs" }));
-      return g;
-    }
-    function draw() {
-      bL.textContent = "Bal 120 Ω: " + (st.L ? "BE" : "KI");
-      bR.textContent = "Jobb 120 Ω: " + (st.Rt ? "BE" : "KI");
-      bM.textContent = "Hibás 3. lezárás középen: " + (st.M ? "BE" : "KI");
-      bL.setAttribute("aria-pressed", st.L ? "true" : "false");
-      bR.setAttribute("aria-pressed", st.Rt ? "true" : "false");
-      bM.setAttribute("aria-pressed", st.M ? "true" : "false");
-      clear(svg);
-      svg.appendChild(sv("line", { x1: 14, x2: 326, y1: 70, y2: 70, style: "stroke:var(--sig1);stroke-width:3" }));
-      svg.appendChild(sv("line", { x1: 14, x2: 326, y1: 95, y2: 95, style: "stroke:var(--sig2);stroke-width:3" }));
-      svg.appendChild(sv("text", { x: 26, y: 63, style: "fill:var(--sig1);font-size:12px;font-weight:700", text: "CAN_H" }));
-      svg.appendChild(sv("text", { x: 72, y: 113, style: "fill:var(--sig2);font-size:12px;font-weight:700", text: "CAN_L" }));
-      [70, 130, 210, 270].forEach(function (x, i) {
-        svg.appendChild(sv("line", { x1: x - 4, x2: x - 4, y1: 70, y2: 150, style: "stroke:var(--sig1);stroke-width:2" }));
-        svg.appendChild(sv("line", { x1: x + 4, x2: x + 4, y1: 95, y2: 150, style: "stroke:var(--sig2);stroke-width:2" }));
-        svg.appendChild(sv("rect", { x: x - 25, y: 150, width: 50, height: 30, rx: 6, style: "fill:var(--surface);stroke:var(--border);stroke-width:1.5" }));
-        svg.appendChild(sv("text", { x: x, y: 170, "text-anchor": "middle", style: "fill:var(--text);font-size:12px", text: "ECU " + (i + 1) }));
-      });
-      svg.appendChild(sv("text", { x: 4, y: 142, style: "fill:var(--muted);font-size:11px", text: "leágazás" }));
-      svg.appendChild(term(14, st.L, "120 Ω"));
-      svg.appendChild(term(326, st.Rt, "120 Ω"));
-      if (st.M) svg.appendChild(term(170, true, "120 Ω!"));
-      var r = eq(), ok = st.L && st.Rt && !st.M;
-      svg.appendChild(sv("line", { x1: 212, x2: 212, y1: 40, y2: 70, style: "stroke:var(--text);stroke-dasharray:3 2" }));
-      svg.appendChild(sv("line", { x1: 290, x2: 290, y1: 40, y2: 95, style: "stroke:var(--text);stroke-dasharray:3 2" }));
-      svg.appendChild(sv("circle", { cx: 212, cy: 70, r: 3, style: "fill:var(--text)" }));
-      svg.appendChild(sv("circle", { cx: 290, cy: 95, r: 3, style: "fill:var(--text)" }));
-      svg.appendChild(sv("rect", { x: 196, y: 4, width: 110, height: 36, rx: 6, style: "fill:var(--surface);stroke:" + (ok ? "var(--good)" : "var(--bad)") + ";stroke-width:2" }));
-      svg.appendChild(sv("text", { x: 251, y: 28, "text-anchor": "middle", style: "font-size:17px;font-weight:700;fill:" + (ok ? "var(--good)" : "var(--bad)"), text: r === Infinity ? "nagyon nagy" : (Math.round(r) + " Ω") }));
-      svg.appendChild(sv("text", { x: 190, y: 26, "text-anchor": "end", style: "fill:var(--muted);font-size:11px", text: "ohmmérő" }));
-      svg.appendChild(sv("text", { x: 170, y: 204, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "lineáris busz, csavart érpár, Z₀ ≈ 120 Ω" }));
-
-      clear(msg);
-      var txt;
-      if (ok) txt = "60 Ω: helyes – a busz mindkét végén egy-egy 120 Ω-os lezárás, köztes lezárás nincs (120·120/(120+120) = 60 Ω).";
-      else if (r === 60) txt = "60 Ω, mégis HIBÁS: egy véglezárás és egy busz közepi lezárás is 60 Ω-ot ad, de a busz lezáratlan végén a jel visszaverődik (reflexió), és a középső ellenállás impedancia-ugrást okoz. Helyes csak az, ha mindkét VÉGEN van 120 Ω, és középen nincs.";
-      else if (r === 120) txt = "120 Ω: csak egy lezárás van – hiányzik az egyik, vagy a busz megszakadt valahol.";
-      else if (r === 40) txt = "40 Ω: eggyel több lezárás (pl. egy köztes csomópontban is be van kapcsolva) – a meghajtók túl nagy terhelést látnak, a domináns U_diff csökken, és a busz közepén is impedancia-ugrás keletkezik.";
-      else if (r === Infinity) txt = "Nincs lezárás: csak a transceiverek nagy (kΩ nagyságrendű) bemeneti ellenállása mérhető – erős reflexiók, bizonytalan recesszív szint.";
-      else txt = Math.round(r) + " Ω: nem névleges lezárás.";
-      msg.appendChild(h("div", { class: ok ? "t10-good" : "t10-bad", text: txt }));
-      msg.appendChild(h("div", { class: "t10-note", text: "Mérés: ohmmérővel CAN_H és CAN_L között, kikapcsolt (feszültségmentes) buszon." }));
-
-      // qualitative edge waveform
-      clear(wave);
-      var ring = (st.L && st.Rt) ? (st.M ? 0.18 : 0) : ((st.L || st.Rt) ? 0.35 : 0.6);
-      var amp = r === Infinity ? 2.6 : 3 * r / (r + 30);
-      var tauFall = r === Infinity ? 0.5 : 0.012 * r / 60;
-      var y0 = 100, sc = 26, p = "";
-      for (var k = 0; k <= 400; k++) {
-        var t = k / 400, v;
-        if (t < 0.15) v = 0;
-        else if (t < 0.55) { var a = t - 0.15; v = amp * (1 - Math.exp(-a / 0.008)) + ring * amp * Math.exp(-a / 0.08) * Math.sin(2 * Math.PI * a / 0.05); }
-        else { var b = t - 0.55; v = amp * Math.exp(-b / tauFall) - ring * amp * Math.exp(-b / 0.08) * Math.sin(2 * Math.PI * b / 0.05); }
-        p += (k ? "L" : "M") + (10 + t * 320).toFixed(1) + "," + (y0 - v * sc).toFixed(1);
-      }
-      wave.appendChild(sv("line", { x1: 10, x2: 330, y1: y0, y2: y0, style: "stroke:var(--border)" }));
-      wave.appendChild(sv("path", { d: p, style: "fill:none;stroke:var(--sig3);stroke-width:2" }));
-      wave.appendChild(sv("text", { x: 10, y: 13, style: "fill:var(--muted);font-size:12px", text: "U_diff egy domináns bit körül (kvalitatív)" }));
-      wave.appendChild(sv("text", { x: 34, y: 115, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "recesszív" }));
-      wave.appendChild(sv("text", { x: 120, y: 115, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "domináns" }));
-      wave.appendChild(sv("text", { x: 290, y: 115, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "recesszív" }));
-    }
-    draw();
-    return function () {};
-  }
-
-  // ---------------------------------------------------------------- widget: bit rate vs length
-  function speedWidget(el, ctx) {
-    var R = root(el, ctx);
-    var RATES = [1000, 800, 500, 250, 125, 50, 20, 10];
-    var RULE = { 1000: 40, 800: 50, 500: 100, 250: 250, 125: 500, 50: 1000, 20: 2500, 10: 5000 };
-    var rate = 1000, L = 20;
-    var NODE = 150, NSPM = 5, NTQ = 16, SEGS = [["Sync", 1, "--muted"], ["Prop_Seg", 9, "--sig1"], ["Phase_Seg1", 3, "--sig4"], ["Phase_Seg2", 3, "--sig2"]];
-    var sel = h("select", { "aria-label": "Bitsebesség" }, RATES.map(function (r) { return h("option", { value: String(r), text: (r >= 1000 ? (r / 1000) + " Mbit/s" : r + " kbit/s") }); }));
-    sel.addEventListener("change", function () { rate = Number(sel.value); draw(); touch(ctx); });
-    var MAXL = 10000;
-    function toSlider(len) { return Math.round(1000 * Math.log10(len) / Math.log10(MAXL)); }
-    function fromSlider(v) { return Math.max(1, Math.round(Math.pow(10, v / 1000 * Math.log10(MAXL)))); }
-    var len = h("input", { type: "range", min: "0", max: "1000", value: String(toSlider(L)), "aria-label": "Buszhossz (logaritmikus skála)" });
-    var lenLbl = h("span", { class: "t10-mono" });
-    len.addEventListener("input", function () { L = fromSlider(Number(len.value)); draw(); touch(ctx); });
-    var svg = sv("svg", { viewBox: "0 0 360 156", role: "img", "aria-label": "Bitidő és oda-vissza terjedési idő összehasonlítása" });
-    var out = h("div", { class: "t10-box", "aria-live": "polite" });
-    R.appendChild(row([h("label", null, ["Bitsebesség:", sel])]));
-    R.appendChild(h("label", { style: "display:flex;width:100%" }, ["Buszhossz:", lenLbl]));
-    R.appendChild(len);
-    R.appendChild(svg);
-    R.appendChild(out);
-    R.appendChild(h("p", { class: "t10-note", text: "Egyszerűsített modell. Feltevések: terjedés a kábelben ≈ 5 ns/m; egy csomópont egyirányú késleltetése (transceiver + controller) példaként 150 ns, így a hurokban 2 × 150 ns = 300 ns (a valós érték típusfüggő). Példa bitidőzítés: 16 tq = Sync 1 + Prop 9 + Phase1 3 + Phase2 3, mintavétel a bitidő 13/16 ≈ 81%-ánál. Feltétel: t_kör = 2·(5 ns/m · L + 150 ns) ≤ t_Prop_Seg = 9/16 · t_bit. A valós határt a bitidőzítés beállítása, a transceiver típusa, a kábel és a leágazások is befolyásolják." }));
-
-    function draw() {
-      lenLbl.textContent = L + " m";
-      var tbit = 1e6 / rate; // ns
-      var tq = tbit / NTQ, tp = L * NSPM, rt = 2 * (tp + NODE), tProp = 9 * tq, samp = 13 * tq;
-      var maxL = Math.floor((tProp / 2 - NODE) / NSPM);
-      var ok = rt <= tProp;
-      clear(svg);
-      var X0 = 8, W = 344;
-      var scale = W / Math.max(tbit, tq + rt);
-      function bx(t) { return X0 + t * scale; }
-      svg.appendChild(sv("text", { x: X0, y: 14, style: "fill:var(--text);font-size:13px;font-weight:700", text: "Egy bit: " + (tbit >= 1000 ? num(tbit / 1000, tbit % 1000 ? 2 : 0) + " µs" : Math.round(tbit) + " ns") }));
-      // example bit timing 16 tq: sync 1, prop 9, ph1 3, ph2 3 (sample point 13/16 = 81.25 %)
-      var acc = 0;
-      SEGS.forEach(function (s) {
-        var x = bx(acc * tq), w = s[1] * tq * scale;
-        svg.appendChild(sv("rect", { x: x, y: 22, width: w, height: 26, style: "fill:var(" + s[2] + ");fill-opacity:.25;stroke:var(" + s[2] + ")" }));
-        if (w > 44) svg.appendChild(sv("text", { x: x + w / 2, y: 39, "text-anchor": "middle", style: "fill:var(--text);font-size:11px", text: s[0] }));
-        acc += s[1];
-      });
-      var sx = bx(samp), px = bx(tq + tProp);
-      svg.appendChild(sv("line", { x1: sx, x2: sx, y1: 18, y2: 52, style: "stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 2" }));
-      svg.appendChild(sv("line", { x1: px, x2: px, y1: 18, y2: 50, style: "stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3" }));
-      svg.appendChild(sv("line", { x1: px, x2: px, y1: 66, y2: 112, style: "stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3" }));
-      svg.appendChild(sv("text", { x: Math.max(80, Math.min(px, 280)), y: 124, "text-anchor": "middle", style: "fill:var(--accent);font-size:12px;font-weight:700", text: "Prop_Seg vége (a mintavétel később: 81%)" }));
-      // round trip stacked bar
-      var parts = [["csom.", NODE, "--sig2"], ["kábel →", tp, "--sig1"], ["kábel ←", tp, "--sig1"], ["csom.", NODE, "--sig2"]], t0 = tq;
-      parts.forEach(function (p) {
-        var x = bx(t0), w = p[1] * scale;
-        svg.appendChild(sv("rect", { x: x, y: 66, width: Math.max(0.5, w), height: 26, style: "fill:var(" + p[2] + ");fill-opacity:.55;stroke:var(--surface)" }));
-        if (w > 40) svg.appendChild(sv("text", { x: x + w / 2, y: 83, "text-anchor": "middle", style: "fill:var(--text);font-size:11px", text: p[0] }));
-        t0 += p[1];
-      });
-      svg.appendChild(sv("text", { x: X0, y: 62, style: "fill:var(--text);font-size:12px", text: "oda-vissza késleltetés (csom. = csomópont): " + Math.round(rt) + " ns" }));
-      svg.appendChild(sv("rect", { x: bx(tq), y: 96, width: bx(tq + rt) - bx(tq), height: 6, style: "fill:" + (ok ? "var(--good)" : "var(--bad)") }));
-      svg.appendChild(sv("text", { x: X0, y: 150, style: "fill:var(--muted);font-size:11px", text: "Példa: 16 tq = Sync 1 + Prop 9 + Phase1 3 + Phase2 3" }));
-
-      clear(out);
-      out.appendChild(h("div", { class: ok ? "t10-good" : "t10-bad", text: ok ? "Belefér: a hurokkésleltetés ≤ t_Prop_Seg – a legtávolabbi csomópont domináns bitje a Prop_Seg végéig visszaér, az arbitráció és az ACK működik." : "Nem fér bele: a hurokkésleltetés hosszabb a Prop_Seg-nél – a visszaérkező bit túl későn érkezne, az arbitráció/ACK hibás lenne." }));
-      out.appendChild(h("div", { text: "Ebben a modellben a max. hossz " + (rate >= 1000 ? "1 Mbit/s" : rate + " kbit/s") + "-nál: ≈ " + maxL + " m (t_Prop_Seg = " + Math.round(tProp) + " ns). Gyakorlati ökölszabály (tájékoztató, nem a modell eredménye): ≈ " + RULE[rate] + " m." }));
-      if (rate >= 500) out.appendChild(h("div", { class: "t10-note", text: "Nagy sebességnél ez a modell óvatos: kisebb csomópont-késleltetéssel vagy a bitidő nagyobb részét kitevő Prop_Seg-gel az ökölszabály szerinti hossz is elérhető." }));
-      if (rate <= 50) out.appendChild(h("div", { class: "t10-note", text: "Kis sebességnél a gyakorlati határt már a kábel ellenállása és csillapítása is szűkíti, ezért az ökölszabály kisebb a modellnél." }));
-    }
-    draw();
-    return function () {};
-  }
-
-  // ---------------------------------------------------------------- widget: frame builder
-  var GROUPCOL = { sof: "--muted", arb: "--sig1", ctl: "--sig2", data: "--sig3", crc: "--sig4", ack: "--good", eof: "--muted", ifs: "--muted" };
-  var GROUPNAME = { sof: "keretkezdet", arb: "arbitrációs mező", ctl: "vezérlőmező", data: "adatmező", crc: "CRC mező", ack: "ACK mező", eof: "keretvég", ifs: "keretköz" };
-  var FDESC = {
-    sof: "SOF (Start of Frame): 1 domináns bit. A recesszív→domináns él szinkronizálja (hard sync) az összes csomópontot.",
-    id: "Azonosító (identifier), 11 bit, MSB elöl: az üzenet tartalmát és prioritását jelöli (nem a címzettet). Az arbitráció része.",
-    ida: "Alap azonosító (base ID, ID-28…ID-18): a 29 bites azonosító felső 11 bitje.",
-    srr: "SRR (Substitute Remote Request): mindig recesszív; a standard keret RTR bitjének helyén áll.",
-    idee: "IDE (Identifier Extension): recesszív = kiterjesztett formátum. Kiterjesztett keretben az arbitrációs mező része.",
-    idb: "Azonosító-kiterjesztés (ID-17…ID-0): a 29 bites azonosító alsó 18 bitje.",
-    rtr: "RTR (Remote Transmission Request): domináns = adatkeret, recesszív = távoli keret (remote frame).",
-    ides: "IDE: domináns = standard (11 bites) formátum. Standard keretben a vezérlőmező része.",
-    r0: "r0: fenntartott (reserved) bit, dominánsként küldik; a vevők mindkét értéket elfogadják.",
-    r1: "r1: fenntartott bit, dominánsként küldik; a vevők mindkét értéket elfogadják.",
-    dlc: "DLC (Data Length Code), 4 bit: az adatbájtok száma 0–8. (Klasszikus CAN-ben a 9–15 érték is 8 bájtot jelent.) Távoli keretben a kért adathosszt jelzi.",
-    data: "Adatmező: 0–8 bájt, minden bájt MSB elöl. Távoli keretben nincs adatmező.",
-    crc: "CRC-szekvencia, 15 bit: a SOF-tól az adatmező végéig, stuff bitek nélkül számolt CRC-15 (generátor x¹⁵+x¹⁴+x¹⁰+x⁸+x⁷+x⁴+x³+1). Ez valódi számítás eredménye.",
-    crcd: "CRC határoló (CRC delimiter): 1 recesszív bit (rögzített formájú).",
-    ack: "ACK rés (ACK slot): az adó recesszívet küld; minden vevő, amely a keretet helyesen vette (a CRC is egyezik), dominánssal felülírja. Itt a buszon látható domináns szint szerepel.",
-    ackd: "ACK határoló (ACK delimiter): 1 recesszív bit.",
-    eof: "EOF (End of Frame): 7 recesszív bit; itt már nincs bitstuffing.",
-    ifs: "Keretköz (interframe space) – intermission: 3 recesszív bit. Utána a busz szabad (bus idle); error-passive adónál még 8 bit felfüggesztés (suspend transmission) következik."
+  // rows: name, sent bits before the flag, own flag delay (-1: none); bus bits before the flag; mark: column where the error shows
+  var ERR = {
+    bit: { n: "bithiba", pre: [1, 0, 1, 1], mark: 3, rows: [["adó (0-t küld, 1-et lát)", [1, 0, 1, 0], 0], ["vevők", [1, 1, 1, 1], 6]] },
+    stuff: { n: "bitbeszúrási hiba", pre: [0, 0, 0, 0, 0, 0], mark: 5, rows: [["adó (a 6. bit nála 1 volt)", [0, 0, 0, 0, 0, 1], 0], ["vevők", [1, 1, 1, 1, 1, 1], 0]] },
+    crc: { n: "CRC-hiba", pre: [1, 0, 1], mark: 0, rows: [["adó", [1, 1, 1], 1], ["A vevő (más CRC-t számolt)", [1, 1, 1], 0], ["B vevő (jól vette)", [1, 0, 1], 1]] },
+    ack: { n: "ACK-hiba", pre: [1, 1], mark: 1, rows: [["adó (nem lát nyugtát)", [1, 1], 0]] },
+    form: { n: "formai hiba", pre: [0], mark: 0, rows: [["adó (1-et küldött)", [1], 0], ["vevők", [1], 0]] }
   };
-
-  function buildFrame(cfg) {
-    var f = [];
-    function F(key, name, group, bits) { f.push({ key: key, name: name, group: group, bits: bits, stuffed: [] }); }
-    F("sof", "SOF", "sof", [0]);
-    if (!cfg.ext) {
-      F("id", "Azonosító (11 bit)", "arb", toBits(cfg.id, 11));
-      F("rtr", "RTR", "arb", [cfg.rtr ? 1 : 0]);
-      F("ides", "IDE", "ctl", [0]);
-      F("r0", "r0", "ctl", [0]);
-    } else {
-      F("ida", "Alap ID (11 bit)", "arb", toBits(Math.floor(cfg.id / 262144), 11));
-      F("srr", "SRR", "arb", [1]);
-      F("idee", "IDE", "arb", [1]);
-      F("idb", "ID-kiterjesztés (18 bit)", "arb", toBits(cfg.id % 262144, 18));
-      F("rtr", "RTR", "arb", [cfg.rtr ? 1 : 0]);
-      F("r1", "r1", "ctl", [0]);
-      F("r0", "r0", "ctl", [0]);
-    }
-    F("dlc", "DLC (4 bit)", "ctl", toBits(cfg.dlc, 4));
-    if (!cfg.rtr && cfg.dlc > 0) {
-      var db = [];
-      for (var i = 0; i < cfg.dlc; i++) db = db.concat(toBits(cfg.data[i] || 0, 8));
-      F("data", "Adatmező (" + cfg.dlc + " bájt)", "data", db);
-    }
-    var pre = [];
-    f.forEach(function (x) { pre = pre.concat(x.bits); });
-    var crc = crc15(pre);
-    F("crc", "CRC (15 bit)", "crc", toBits(crc, 15));
-    var nStuffable = f.length;
-    F("crcd", "CRC határoló", "crc", [1]);
-    F("ack", "ACK rés", "ack", [0]);
-    F("ackd", "ACK határoló", "ack", [1]);
-    F("eof", "EOF (7 bit)", "eof", [1, 1, 1, 1, 1, 1, 1]);
-    F("ifs", "IFS (3 bit)", "ifs", [1, 1, 1]);
-    // stuffing over SOF..CRC sequence; attribute each stuff bit to the field of the bit that completed the run
-    var flat = [], owner = [];
-    for (var k = 0; k < nStuffable; k++) f[k].bits.forEach(function (b, j) { flat.push(b); owner.push([k, j]); });
-    var st = stuffBits(flat), nst = 0;
-    f.forEach(function (x) { x.out = []; });
-    st.forEach(function (s) {
-      var o = owner[s.src];
-      f[o[0]].out.push({ b: s.b, stuff: s.stuff });
-      if (s.stuff) nst++;
+  function errBits(k) { // full bit rows until the end of the IFS
+    var e = ERR[k], p = e.pre.length, d = Math.max.apply(null, e.rows.map(function (r) { return r[2]; })) + 6, n = p + d + 11, i;
+    var rows = e.rows.map(function (r) { var o = r[1].slice(); for (i = 0; i < d + 11; i++) o.push(i >= r[2] && i < r[2] + 6 ? 0 : 1); return o; });
+    var bus = e.pre.slice();
+    for (i = p; i < n; i++) bus.push(rows.some(function (o) { return !o[i]; }) ? 0 : 1);
+    return { p: p, d: d, n: n, rows: rows, bus: bus };
+  }
+  function drawErr(k) {
+    var e = ERR[k], q = errBits(k), x0 = 4, w = 332 / q.n, s = "", y = 20, end = 20 + e.rows.length * 46 + 46;
+    s += TINT(x0 + e.mark * w, 18, w, end - 18, BAD, 0.3) + T(x0, 13, "piros: itt derül ki a hiba (" + { bit: "adatbit", stuff: "6. azonos bit", crc: "CRC-elválasztó", ack: "ACK-rés", form: "CRC-elválasztó" }[k] + ")", "fill:var(--bad);", "start");
+    e.rows.concat([["busz"]]).forEach(function (r, i) {
+      var b = i < e.rows.length ? q.rows[i] : q.bus, last = i === e.rows.length, c = last ? DC : HC;
+      s += T(x0 + 2, y + 13, r[0], B, "start") + L(steps(b, x0, w, y + 20, y + 38), c, last ? 3 : 2.5);
+      if (!last) s += TINT((x0 + (q.p + r[2]) * w).toFixed(1), y + 18, (6 * w).toFixed(1), 22, DOM, 0.3);
+      y += 46;
     });
-    for (var m = nStuffable; m < f.length; m++) f[m].out = f[m].bits.map(function (b) { return { b: b, stuff: false }; });
-    var raw = 0;
-    f.forEach(function (x) { if (x.key !== "ifs") raw += x.bits.length; });
-    return { fields: f, crc: crc, stuffCount: nst, raw: raw };
+    [[q.p, q.d, q.d + " D"], [q.p + q.d, 8, "8 R"], [q.p + q.d + 8, 3, "IFS"]].forEach(function (g) { var a = x0 + g[0] * w + 1, z = a + g[1] * w - 2; s += L(a.toFixed(1) + "," + (y + 2) + " " + a.toFixed(1) + "," + (y + 7) + " " + z.toFixed(1) + "," + (y + 7) + " " + z.toFixed(1) + "," + (y + 2), ON, 1.5) + T(((a + z) / 2).toFixed(1), y + 22, g[2], B); });
+    return svg(y + 28, e.n + ": a buszon " + q.d + " domináns bit, majd 8 recesszív elválasztó és 3 bit IFS", s);
+  }
+  function drawFlags() {
+    var s = "", w = 20;
+    [["aktív hibajelző: 6 domináns bit", 0, 0], ["passzív hibajelző: 6 recesszív bit", 1, 56]].forEach(function (q) { s += T(4, q[2] + 14, q[1] ? q[0] : q[0], B, "start") + TINT(4 + 3 * w, q[2] + 20, 6 * w, 26, q[1] ? OFF : BAD, 0.2) + L(steps([1, 1, 1, q[1], q[1], q[1], q[1], q[1], q[1], 1, 1, 1, 1, 1, 1, 1, 1], 0 + 4, w * 0.98, q[2] + 24, q[2] + 42), ON, 3); });
+    return svg(106, "Az aktív hibajelző 6 domináns bit, a passzív hibajelző 6 recesszív bit, ez a recesszív buszon nem látszik", s);
   }
 
+  // ---------------------------------------------------------------- figure: error states
+  function stOf(t, r) { return t > 255 ? 2 : t > 127 || r > 127 ? 1 : 0; }
+  var STN = ["hibaaktív", "hibapasszív", "bus-off"];
+  function drawStates(st) {
+    var c = [GOOD, "var(--warn)", BAD], s = "";
+    [[4, 40, "hibaaktív", "teljes jogú"], [222, 40, "hibapasszív", "korlátozott"], [113, 146, "bus-off", "leválasztott"]].forEach(function (q, i) { s += '<rect x="' + q[0] + '" y="' + q[1] + '" width="114" height="50" rx="10" style="fill:' + c[i] + ";fill-opacity:" + (st === i ? 0.35 : 0.07) + ";stroke:" + c[i] + ";stroke-width:" + (st === i ? 4 : 1.5) + '"/>' + T(q[0] + 57, q[1] + 22, q[2], B + "font-size:15px;") + T(q[0] + 57, q[1] + 40, q[3]); });
+    s += L("118,54 214,54") + HEAD(222, 54, "r") + L("222,76 126,76") + HEAD(118, 76, "l") + L("279,90 279,171 235,171") + HEAD(227, 171, "l") + L("113,171 61,171 61,98") + HEAD(61, 90, "u");
+    s += T(170, 14, "TEC &gt; 127 vagy REC &gt; 127", B) + L("170,20 170,48", OFF, 1, "stroke-dasharray:3 3;") + T(170, 98, "TEC ≤ 127", B) + T(170, 114, "és REC ≤ 127", B) + T(286, 128, "TEC", B, "start") + T(286, 144, "&gt; 255", B, "start") + T(4, 214, "újrainicializálás, majd 128 × 11 recesszív bit", "", "start") + L("61,172 61,201", OFF, 1, "stroke-dasharray:3 3;");
+    return svg(220, "Hibaállapotok: hibaaktív, hibapasszív, bus-off" + (st === undefined ? "" : ". Most: " + STN[st]), s);
+  }
+  function drawBars(t, r) {
+    var s = "", k = 280 / 256;
+    [["TEC", t, 6], ["REC", r, 40]].forEach(function (q) { s += T(4, q[2] + 18, q[0], B, "start") + '<rect x="40" y="' + q[2] + '" width="280" height="24" style="fill:var(--surface);stroke:var(--muted)"/>' + TINT(40, q[2], (Math.min(256, q[1]) * k).toFixed(1), 24, q[1] > 255 ? BAD : q[1] > 127 ? "var(--warn)" : GOOD, 0.6) + T(180 + (q[1] > 127 ? -40 : 40), q[2] + 17, q[1], B); });
+    return svg(88, "TEC: " + t + ", REC: " + r, s + L((40 + 128 * k) + ",2 " + (40 + 128 * k) + ",68", ON, 1.5, "stroke-dasharray:4 3;") + T(40 + 128 * k, 83, "128", MUT) + T(320, 83, "256", MUT) + T(40, 83, "0", MUT));
+  }
+
+  // ---------------------------------------------------------------- figure: why the length limits the speed
+  function drawTrip() {
+    var s = R(4, 22, 62, 40) + T(35, 47, "A", B) + R(274, 22, 62, 40) + T(305, 47, "B", B) + L("66,34 264,34", HC, 3) + HEAD(272, 34, "r", HC) + L("274,54 76,54", LC, 3) + HEAD(68, 54, "l", LC) + T(170, 26, "A bitje elindul és odaér", B) + T(170, 72, "B bitje (0) visszaér", B);
+    s += T(4, 96, "egy bit ideje A-nál", B, "start") + R(4, 104, 332, 30, ON, "", 0) + TINT(5, 105, 118, 28, HC, 0.35) + TINT(123, 105, 118, 28, LC, 0.35) + T(64, 124, "oda", B) + T(182, 124, "vissza", B) + T(288, 124, "leolvasás", B);
+    return svg(138, "Az A csomópont bitje eljut a legtávolabbi B csomópontig, és B bitje vissza is ér, még mielőtt A a bitet leolvassa", s);
+  }
+
+  // ---------------------------------------------------------------- interactive figures
+  function frame(el, ctx, o) { // picture on top, controls, status box, note; o.draw() returns [svg, html]
+    var r = root(el), pic = h("div"), box = h("div", { class: "t10box", "aria-live": "polite" });
+    r.appendChild(pic);
+    o.controls.forEach(function (c) { r.appendChild(c); });
+    r.appendChild(box);
+    (o.after || []).forEach(function (c) { r.appendChild(c); });
+    if (o.note) r.appendChild(h("p", { class: "t10note", text: o.note }));
+    return function () { var q = o.draw(); pic.innerHTML = q[0]; box.innerHTML = glue(q[1]); };
+  }
+  function grid(cols, kids) { return h("div", { class: "t10g" + (cols > 1 ? " t10g" + cols : "") }, kids); }
+  function slider(ctx, min, max, step, val, name, cb) { // the label text is set by the caller
+    var t = h("span"), i = h("input", { type: "range", min: min, max: max, step: step, value: val, "aria-label": name, oninput: function () { touch(ctx); cb(); } });
+    return { el: h("label", {}, [t, i]), t: t, i: i, v: function () { return +i.value; } };
+  }
+  var OK = '<span class="t10ok">', NO = '<span class="t10no">', E = "</span>";
+  function az(n) { return (n === "A" ? "az " : "a ") + n; }
+  function andList(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " és " + a[a.length - 1]; }
+
+  // 1. two wires, noise and the difference
+  function diffWidget(el, ctx) {
+    var bits = [1, 0, 1, 1, 0, 0, 1, 0], both = true, n = slider(ctx, 0, 1, 0.1, 0.5, "A zaj nagysága voltban", paint);
+    var bb = bits.map(function (x, i) { return btn("", function () { touch(ctx); bits[i] ^= 1; paint(); }); });
+    var b1 = btn("Mindkét érre egyformán hat", function () { touch(ctx); both = true; paint(); }), b2 = btn("Csak a CAN-\u2060H érre hat", function () { touch(ctx); both = false; paint(); });
+    var show = frame(el, ctx, {
+      controls: [grid(4, bb), n.el, grid(2, [b1, b2])],
+      note: "Színes oszlop: domináns bit. „Különbség” = CAN-\u2060H mínusz CAN-\u2060L. Az élek itt függőlegesek; a valóságban a váltáshoz idő kell.",
+      draw: function () {
+        var a = n.v(), s;
+        if (a === 0) s = "<p>Nincs zaj. Domináns bitnél a két vezeték szétválik (3,5 V és 1,5 V), a különbség 2 V. Recesszívnél mindkettő 2,5 V, a különbség 0 V.</p>";
+        else if (both) s = "<p>" + OK + "A zaj eltűnt a különbségből." + E + " A CAN-H és a CAN-L ugyanúgy hullámzik, ezért a kivonás kiejti: (s + n) − (−s + n) = 2s. Az alsó jel ugyanolyan, mint zaj nélkül.</p>";
+        else s = "<p>" + NO + "A zaj megmaradt a különbségben." + E + " Csak az egyik eret érte, ezért a kivonás nem ejti ki. A valóságban a két eret összesodorják, hogy a zaj közel egyformán érje őket.</p>";
+        return [drawWave(bits, a, both), s];
+      }
+    });
+    function paint() { bb.forEach(function (b, i) { b.textContent = (i + 1) + ". bit: " + bits[i]; press(b, !bits[i]); }); n.t.textContent = "Zaj: legfeljebb ±" + num(n.v(), 1) + " V"; press(b1, both); press(b2, !both); show(); }
+    paint();
+    return function () {};
+  }
+
+  // 2. dominant wins
+  function domWidget(el, ctx) {
+    var b = [1, 0, 1], bb = b.map(function (x, i) { return btn("", function () { touch(ctx); b[i] ^= 1; paint(); }); });
+    var show = frame(el, ctx, {
+      controls: [grid(3, bb)],
+      note: "Nyolc eset van. Keresd meg azt az egyet, amikor a busz recesszív.",
+      draw: function () {
+        var d = "ABC".split("").filter(function (x, i) { return !b[i]; }), s;
+        if (!d.length) s = "<p><strong>Recesszív, 1.</strong> Senki sem hajtja a buszt, mindhárom elengedi. A nyolc eset közül csak ez ilyen.</p>";
+        else if (d.length === 3) s = "<p><strong>Domináns, 0.</strong> Mindhárom csomópont dominánst küld. Ebből nincs baj: ugyanazt a szintet hajtják.</p>";
+        else { var o = "ABC".split("").filter(function (x, i) { return b[i]; }); s = "<p><strong>Domináns, 0.</strong> Dominánst küld: " + andList(d) + ". Ez elég. " + andList(o) + " recesszívet (1) " + (o.length > 1 ? "küldenek, de a buszon 0-t látnak." : "küld, de a buszon 0-t lát.") + "</p>"; }
+        return [drawDom(b), s];
+      }
+    });
+    function paint() { bb.forEach(function (x, i) { x.textContent = "ABC"[i] + " küld: " + b[i]; press(x, !b[i]); }); show(); }
+    paint();
+    return function () {};
+  }
+
+  // 3. terminations and length
+  var LENS = [10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000], RATE = [[40, "1 Mbit/s", "1 µs"], [100, "500 kbit/s", "2 µs"], [250, "250 kbit/s", "4 µs"], [500, "125 kbit/s", "8 µs"], [1000, "50 kbit/s", "20 µs"]];
+  function rateOf(m) { return RATE.filter(function (r) { return m <= r[0]; })[0]; }
+  function busWidget(el, ctx) {
+    var l = true, r = true, len = slider(ctx, 0, LENS.length - 1, 1, 6, "A busz hossza", paint);
+    var bl = btn("", function () { touch(ctx); l = !l; paint(); }), br = btn("", function () { touch(ctx); r = !r; paint(); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, [bl, br]), len.el],
+      note: "A vett jel vázlat: csak azt mutatja, hogy a visszaverődés torzít. Az ellenállást kikapcsolt buszon, a CAN-\u2060H és a CAN-\u2060L között mérjük. A sebességek ökölszabályok.",
+      draw: function () {
+        var m = LENS[len.v()], q = rateOf(m), n = (l ? 1 : 0) + (r ? 1 : 0), s;
+        if (n === 2) s = "<p>" + OK + "Mérhető: 60 Ω." + E + " A két 120 Ω párhuzamosan ennyi. A jel mindkét végen elnyelődik.</p>";
+        else if (n === 1) s = "<p>" + NO + "Mérhető: 120 Ω." + E + " Csak az egyik ellenállás van meg. A " + (l ? "jobb" : "bal") + " végről a jel visszaverődik, és torzítja a biteket.</p>";
+        else s = "<p>" + NO + "Mérhető: nagyon nagy ellenállás, nem 60 Ω." + E + " Nincs lezárás, a jel mindkét végről visszaverődik, és torzítja a biteket.</p>";
+        s += "<p><strong>" + m + " m</strong> hosszú buszon a szokásos legnagyobb sebesség <strong>" + q[1] + "</strong>, egy bit ideje ekkor " + q[2] + (n < 2 ? ". Ez hibátlan lezárással igaz." : ".") + "</p>";
+        return [drawBus({ l: l, r: r, len: "hossz: " + m + " m", wave: true }), s];
+      }
+    });
+    function paint() { bl.textContent = l ? "Bal ellenállás: bent" : "Bal ellenállás: kivéve"; br.textContent = r ? "Jobb ellenállás: bent" : "Jobb ellenállás: kivéve"; press(bl, l); press(br, r); len.t.textContent = "A busz hossza: " + LENS[len.v()] + " m"; show(); }
+    paint();
+    return function () {};
+  }
+
+  // 4. frame explorer
+  function fieldText(i, ext, rtr) {
+    return [
+      "<strong>SOF</strong> (start of frame, keretkezdet): 1 bit, mindig domináns. Jelzi, hogy keret indul, és mindenki az élére szinkronizál.",
+      "<strong>Arbitrációs mező:</strong> " + (ext ? "32 bit. 11 azonosítóbit, SRR (1), IDE (1), további 18 azonosítóbit és az RTR." : "12 bit. 11 azonosítóbit és az RTR.") + " Az azonosító mondja meg, miről szól az üzenet, és mekkora a prioritása. RTR = " + (rtr ? "1: ez adatkérő keret." : "0: ez adatkeret."),
+      "<strong>Vezérlőmező:</strong> 6 bit. " + (ext ? "Két fenntartott bit (r1, r0)" : "IDE (0: szabványos keret), egy fenntartott bit (r0)") + " és a 4 bites DLC. " + (rtr ? "A DLC itt a <em>kért</em> adat bájtjainak száma." : "A DLC az adatbájtok száma, 0–8."),
+      rtr ? "<strong>Adatmező:</strong> az adatkérő keretben nincs. A kért adatot egy másik csomópont küldi el, külön adatkeretben." : "<strong>Adatmező:</strong> 0–8 bájt, vagyis 0–64 bit. Ez a hasznos tartalom.",
+      "<strong>CRC mező:</strong> 15 bites ellenőrző kód és 1 recesszív elválasztó. A vevő ebből látja, hogy sérült-e a keret.",
+      "<strong>ACK mező:</strong> 2 bit. Az első az ACK-rés: az adó recesszívet küld, a hibátlanul vevők 0-ra húzzák (a rajz ezt mutatja). A második a recesszív elválasztó.",
+      "<strong>EOF</strong> (end of frame, keretvég): 7 recesszív bit.",
+      "<strong>IFS</strong> (interframe space, keretköz): legalább 3 recesszív bit. Már nem a keret része. A vevők ekkor dolgozzák fel az adatot, új keret még nem indulhat."
+    ][i];
+  }
   function frameWidget(el, ctx) {
-    var R = root(el, ctx);
-    var cfg = { ext: false, id: 0x123, rtr: false, dlc: 2, data: [0xA5, 0x00], showStuff: true };
-    var shown = 0, frame;
-    var fmt = h("select", { "aria-label": "Keretformátum" }, [h("option", { value: "0", text: "Standard (11 bites ID)" }), h("option", { value: "1", text: "Kiterjesztett (29 bites ID)" })]);
-    var idIn = h("input", { type: "text", value: "123", size: "9", class: "t10-mono", "aria-label": "Azonosító hexadecimálisan" });
-    var typ = h("select", { "aria-label": "Kerettípus" }, [h("option", { value: "0", text: "Adatkeret (RTR = 0)" }), h("option", { value: "1", text: "Távoli keret (RTR = 1)" })]);
-    var dlc = h("select", { "aria-label": "DLC" }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return h("option", { value: String(n), text: "DLC = " + n }); }));
-    dlc.value = "2";
-    var dataIn = h("input", { type: "text", value: "A5 00", size: "18", class: "t10-mono", "aria-label": "Adatbájtok hexadecimálisan, szóközzel elválasztva" });
-    var stuffCb = h("input", { type: "checkbox", checked: true });
-    var err = h("div", { class: "t10-bad", "aria-live": "polite" });
-    var info = h("div", { class: "t10-box", "aria-live": "polite" });
-    var chips = h("div", { class: "t10-chips" });
-    var wave = sv("svg", { viewBox: "0 0 400 40", role: "img", "aria-label": "A keret bitjeinek jelalakja" });
-    var sum = h("div", { class: "t10-box" });
-    var player = Player({
-      ctx: ctx, interval: 800,
-      step: function () { if (shown >= frame.fields.length) return false; shown++; render(); return true; },
-      reset: function () { shown = 0; render(); },
-      done: function () { return !frame || shown >= frame.fields.length; }
+    var N = ["SOF", "Arbitrációs", "Vezérlő", "Adat", "CRC", "ACK", "EOF", "IFS"], sel = 1, ext = false, rtr = false;
+    var bf = N.map(function (n, i) { return btn(n, function () { touch(ctx); sel = i; paint(); }); });
+    var e0 = btn("Szabványos", function () { touch(ctx); ext = false; paint(); }), e1 = btn("Kiterjesztett", function () { touch(ctx); ext = true; paint(); }), r0 = btn("Adatkeret", function () { touch(ctx); rtr = false; paint(); }), r1 = btn("Adatkérő keret", function () { touch(ctx); rtr = true; paint(); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, [e0, e1, r0, r1]), grid(3, bf)],
+      note: "Az ábra felső sorában a szám a bitek száma. A jelvonal felül recesszív (1), alul domináns (0); a sáv a tartalomtól függő bitek helye. A mezők szélessége nem arányos. A második sor az arbitrációs mezőt és a vezérlőmezőt bontja bitekre.",
+      draw: function () { return [drawFrame(ext, rtr, sel, true), "<p>" + fieldText(sel, ext, rtr) + "</p>"]; }
     });
-    var bAll = btn("Teljes keret", function () { touch(ctx); player.stop(); shown = frame.fields.length; render(); });
-
-    R.appendChild(row([fmt, h("label", null, ["ID (hex):", idIn])]));
-    R.appendChild(row([typ, dlc]));
-    R.appendChild(row([h("label", null, ["Adat (hex):", dataIn])]));
-    R.appendChild(row([h("label", null, [stuffCb, "Stuff bitek mutatása"])]));
-    R.appendChild(err);
-    R.appendChild(h("div", { class: "t10-row" }, [player.el, bAll]));
-    R.appendChild(info);
-    R.appendChild(chips);
-    R.appendChild(wave);
-    R.appendChild(sum);
-    R.appendChild(h("p", { class: "t10-note", text: "Jelalak: magas = recesszív (1), alacsony = domináns (0), ahogy a controller TXD/RXD lábán látszik. Narancs: stuff bit. Az ACK résnél a nyugtázó vevő domináns bitje látszik." }));
-
-    function readCfg() {
-      var e = [];
-      cfg.ext = fmt.value === "1";
-      cfg.rtr = typ.value === "1";
-      cfg.dlc = Number(dlc.value);
-      cfg.showStuff = stuffCb.checked;
-      var maxId = cfg.ext ? 0x1fffffff : 0x7ff;
-      var s = idIn.value.trim().replace(/^0x/i, "");
-      var v = /^[0-9a-fA-F]{1,8}$/.test(s) ? parseInt(s, 16) : NaN;
-      if (isNaN(v) || v > maxId) { e.push("Az azonosító 0 és " + hex(maxId, cfg.ext ? 8 : 3) + " közötti hexa szám legyen."); v = isNaN(v) ? 0 : Math.min(v, maxId); }
-      cfg.id = v;
-      var bytes = dataIn.value.trim().split(/[\s,]+/).filter(Boolean).map(function (x) { return /^[0-9a-fA-F]{1,2}$/.test(x) ? parseInt(x, 16) : NaN; });
-      if (bytes.some(isNaN)) { e.push("Adatbájt: 00–FF hexa értékek szóközzel elválasztva."); bytes = bytes.map(function (x) { return isNaN(x) ? 0 : x; }); }
-      cfg.data = bytes;
-      err.textContent = e.join(" ");
-    }
-    function rebuild() {
-      readCfg();
-      frame = buildFrame(cfg);
-      shown = ctx.reducedMotion ? frame.fields.length : 0;
-      player.stop();
-      render();
-    }
-    [fmt, typ, dlc, stuffCb].forEach(function (x) { x.addEventListener("change", function () { touch(ctx); rebuild(); }); });
-    [idIn, dataIn].forEach(function (x) { x.addEventListener("input", function () { touch(ctx); rebuild(); }); });
-
-    function render() {
-      var f = frame.fields;
-      clear(chips);
-      for (var i = 0; i < shown; i++) {
-        var x = f[i], bitsEl = h("span", { class: "t10-bits" }), ns = 0;
-        (cfg.showStuff ? x.out : x.out.filter(function (o) { return !o.stuff; })).forEach(function (o) {
-          if (o.stuff) { ns++; bitsEl.appendChild(h("span", { class: "t10-sb", title: "stuff bit", text: String(o.b) })); }
-          else bitsEl.appendChild(document.createTextNode(String(o.b)));
-        });
-        var label = x.bits.length + " bit" + (ns ? " + " + ns + " stuff" : "");
-        var extra = "";
-        if (x.key === "id") extra = " = " + hex(cfg.id, 3);
-        if (x.key === "crc") extra = " = " + hex(frame.crc, 4);
-        if (x.key === "dlc") extra = " = " + cfg.dlc;
-        chips.appendChild(h("div", { class: "t10-chip" + (i === shown - 1 ? " t10-cur" : ""), style: "border-left-color:var(" + GROUPCOL[x.group] + ")" }, [
-          h("div", null, [h("b", { text: x.name + extra }), h("span", { class: "t10-note", text: " · " + GROUPNAME[x.group] + " · " + label })]),
-          bitsEl
-        ]));
-      }
-      clear(info);
-      if (shown === 0) info.appendChild(h("div", { text: "Nyomd meg a Lépés gombot: a keret mezőnként épül fel." }));
-      else info.appendChild(h("div", null, [h("strong", { text: f[shown - 1].name + ": " }), FDESC[f[shown - 1].key]]));
-
-      // waveform of revealed bits
-      var seq = [];
-      for (var j = 0; j < shown; j++) f[j].out.forEach(function (o) { if (cfg.showStuff || !o.stuff) seq.push({ b: o.b, stuff: o.stuff, g: f[j].group }); });
-      var per = 32, bw = 12, rows = Math.max(1, Math.ceil(seq.length / per)), rh = 34;
-      wave.setAttribute("viewBox", "0 0 400 " + (rows * rh + 6));
-      clear(wave);
-      var path = "";
-      for (var r = 0; r < rows; r++) {
-        var top = r * rh + 4, prevY = null;
-        for (var c = 0; c < per; c++) {
-          var idx = r * per + c;
-          if (idx >= seq.length) break;
-          var s = seq[idx], x0 = 8 + c * bw, y = s.b ? top + 4 : top + 24;
-          wave.appendChild(sv("rect", { x: x0, y: top, width: bw, height: 28, style: "fill:var(" + (s.stuff ? "--warn" : GROUPCOL[s.g]) + ");fill-opacity:" + (s.stuff ? 0.55 : 0.2) }));
-          path += (prevY === null ? "M" + x0 + "," + y : "L" + x0 + "," + prevY + "L" + x0 + "," + y) + "L" + (x0 + bw) + "," + y;
-          prevY = y;
-        }
-      }
-      if (path) wave.appendChild(sv("path", { d: path, style: "fill:none;stroke:var(--text);stroke-width:1.6" }));
-
-      clear(sum);
-      var raw = frame.raw, n = cfg.rtr ? 0 : cfg.dlc;
-      var base = cfg.ext ? 64 : 44;
-      sum.appendChild(h("div", null, [h("strong", { text: "Bitszám (SOF…EOF, stuff nélkül): " }), raw + " = " + base + " + 8·" + n]));
-      sum.appendChild(h("div", null, [h("strong", { text: "Stuff bitek: " }), String(frame.stuffCount) + " (a SOF-tól a CRC-szekvencia végéig)"]));
-      sum.appendChild(h("div", null, [h("strong", { text: "A buszon összesen: " }), (raw + frame.stuffCount) + " bit + 3 bit IFS"]));
-      player.update();
-    }
-    rebuild();
-    return function () { player.stop(); };
+    function paint() { bf.forEach(function (b, i) { press(b, i === sel); }); press(e0, !ext); press(e1, ext); press(r0, !rtr); press(r1, rtr); show(); }
+    paint();
+    return function () {};
   }
 
-  // ---------------------------------------------------------------- widget: arbitration race
-  function arbitrationWidget(el, ctx) {
-    var R = root(el, ctx);
-    var names = ["A", "B", "C"];
-    var nodes = [{ id: "2B4", rtr: false, on: true }, { id: "2B1", rtr: false, on: true }, { id: "2C0", rtr: false, on: true }];
-    var POS = 13, pos = 0;
-    var inputs = nodes.map(function (n, i) {
-      var t = h("input", { type: "text", value: n.id, size: "5", class: "t10-mono", "aria-label": names[i] + " csomópont azonosítója (hex, 0–7FF)" });
-      var s = h("select", { "aria-label": names[i] + " kerettípusa" }, [h("option", { value: "0", text: "adat" }), h("option", { value: "1", text: "távoli" })]);
-      t.addEventListener("input", function () { n.id = t.value; reset(); touch(ctx); });
-      s.addEventListener("change", function () { n.rtr = s.value === "1"; reset(); touch(ctx); });
-      var kids = [h("strong", { text: names[i] + ":" }), t, s];
-      if (i === 2) {
-        var cb = h("input", { type: "checkbox", checked: true, "aria-label": "C csomópont részt vesz" });
-        cb.addEventListener("change", function () { n.on = cb.checked; reset(); touch(ctx); });
-        kids.push(h("label", null, [cb, "részt vesz"]));
-      }
-      return row(kids);
-    });
-    var err = h("div", { class: "t10-bad", "aria-live": "polite" });
-    var svg = sv("svg", { viewBox: "0 0 386 232", role: "img", "aria-label": "Bitenkénti arbitráció: csomópontok bitjei és a busz szintje" });
-    var log = h("div", { class: "t10-box", "aria-live": "polite" });
-    var player = Player({
-      ctx: ctx, interval: 700,
-      step: function () { if (pos >= POS) return false; pos++; draw(); return true; },
-      reset: function () { pos = 0; draw(); },
-      done: function () { return pos >= POS; }
-    });
-    inputs.forEach(function (x) { R.appendChild(x); });
-    R.appendChild(err);
-    R.appendChild(svg);
-    R.appendChild(player.el);
-    R.appendChild(log);
-    R.appendChild(h("p", { class: "t10-note", text: "Egyszerűsítés: a stuff biteket nem rajzoljuk. A versenyben maradt csomópontok addig azonos biteket küldtek, így stuff bitjeik is azonosak – az eredményt nem befolyásolják." }));
-
-    function parse() {
-      var e = [];
-      var res = nodes.map(function (n, i) {
-        var s = String(n.id).trim().replace(/^0x/i, "");
-        var v = /^[0-9a-fA-F]{1,3}$/.test(s) ? parseInt(s, 16) : NaN;
-        if (isNaN(v) || v > 0x7ff) { e.push(names[i] + ": 000–7FF hexa érték kell."); v = 0x7ff; }
-        return { name: names[i], id: v, rtr: n.rtr, on: n.on, bits: [0].concat(toBits(v, 11)).concat([n.rtr ? 1 : 0]) };
-      }).filter(function (n) { return n.on; });
-      err.textContent = e.join(" ");
-      return res;
-    }
-    function simulate(list, upto) {
-      var alive = list.map(function () { return true; }), lostAt = list.map(function () { return -1; }), bus = [];
-      for (var p = 0; p < upto; p++) {
-        var b = 1;
-        list.forEach(function (n, i) { if (alive[i]) b = Math.min(b, n.bits[p]); });
-        bus.push(b);
-        list.forEach(function (n, i) { if (alive[i] && n.bits[p] === 1 && b === 0) { alive[i] = false; lostAt[i] = p; } });
-      }
-      return { alive: alive, lostAt: lostAt, bus: bus };
-    }
-    function reset() { pos = ctx.reducedMotion ? POS : 0; player.stop(); draw(); }
-    var LW = 46, CW = 26;
-    var colName = ["SOF", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0", "RTR"];
-    function draw() {
-      var list = parse(), sim = simulate(list, pos);
-      clear(svg);
-      // header
-      svg.appendChild(sv("text", { x: LW + CW * 6.5, y: 12, "text-anchor": "middle", style: "fill:var(--muted);font-size:11px", text: "azonosító bitjei (ID10 … ID0), MSB elöl" }));
-      svg.appendChild(sv("path", { d: "M" + (LW + CW + 2) + ",18 v-3 h" + (CW * 11 - 4) + " v3", style: "fill:none;stroke:var(--muted)" }));
-      colName.forEach(function (c, i) {
-        svg.appendChild(sv("text", { x: LW + i * CW + CW / 2, y: 32, "text-anchor": "middle", style: "fill:" + (i === pos - 1 ? "var(--accent)" : "var(--muted)") + ";font-size:" + (c.length > 2 ? 9 : 11) + "px;font-weight:700", text: c }));
-      });
-      if (pos > 0) svg.appendChild(sv("rect", { x: LW + (pos - 1) * CW, y: 36, width: CW, height: 140, style: "fill:var(--accent);fill-opacity:.12" }));
-      var rowsY = [40, 74, 108];
-      list.forEach(function (n, r) {
-        var y = rowsY[r];
-        svg.appendChild(sv("text", { x: 2, y: y + 19, style: "fill:var(--text);font-size:16px;font-weight:700", text: n.name }));
-        for (var p = 0; p < POS; p++) {
-          var x = LW + p * CW, lost = sim.lostAt[r], st;
-          if (p >= pos) st = "future";
-          else if (lost >= 0 && p > lost) st = "rx";
-          else if (p === lost) st = "lost";
-          else st = n.bits[p] ? "rec" : "dom";
-          var fill = st === "dom" ? "fill:var(--sig1);fill-opacity:.85" : "fill:var(--surface)";
-          var stroke = st === "lost" ? "stroke:var(--bad);stroke-width:3" : (st === "future" ? "stroke:var(--border);stroke-dasharray:2 2" : "stroke:var(--border)");
-          svg.appendChild(sv("rect", { x: x + 1.5, y: y, width: CW - 3, height: 28, rx: 4, style: fill + ";" + stroke }));
-          var t = st === "future" ? "" : (st === "rx" ? "·" : String(n.bits[p]));
-          svg.appendChild(sv("text", { x: x + CW / 2, y: y + 19, "text-anchor": "middle", style: "font-size:13px;font-weight:700;fill:" + (st === "dom" ? "var(--surface)" : (st === "lost" ? "var(--bad)" : (st === "rx" ? "var(--muted)" : "var(--text)"))), text: t }));
-        }
-      });
-      // bus row
-      var by = 142;
-      svg.appendChild(sv("text", { x: 2, y: by + 19, style: "fill:var(--text);font-size:14px;font-weight:700", text: "Busz" }));
-      for (var p2 = 0; p2 < POS; p2++) {
-        var x2 = LW + p2 * CW, has = p2 < pos, b = sim.bus[p2];
-        svg.appendChild(sv("rect", { x: x2 + 1.5, y: by, width: CW - 3, height: 28, rx: 4, style: (has && b === 0 ? "fill:var(--sig1);fill-opacity:.85;" : "fill:var(--surface);") + (has ? "stroke:var(--text)" : "stroke:var(--border);stroke-dasharray:2 2") }));
-        if (has) svg.appendChild(sv("text", { x: x2 + CW / 2, y: by + 19, "text-anchor": "middle", style: "font-size:13px;font-weight:700;fill:" + (b === 0 ? "var(--surface)" : "var(--text)"), text: String(b) }));
-      }
-      // bus waveform
-      var wy = 186, p = "";
-      for (var q = 0; q < pos; q++) {
-        var yy = sim.bus[q] ? wy + 4 : wy + 30, xx = LW + q * CW;
-        p += (q === 0 ? "M" + xx + "," + yy : "L" + xx + "," + yy) + "L" + (xx + CW) + "," + yy;
-      }
-      svg.appendChild(sv("text", { x: 2, y: wy + 12, style: "fill:var(--muted);font-size:12px", text: "R" }));
-      svg.appendChild(sv("text", { x: 2, y: wy + 34, style: "fill:var(--muted);font-size:12px", text: "D" }));
-      if (p) svg.appendChild(sv("path", { d: p, style: "fill:none;stroke:var(--sig3);stroke-width:2.5" }));
-
-      clear(log);
-      if (list.length < 2) { log.appendChild(h("div", { text: "Legalább két csomópont kell a versenyhez." })); player.update(); return; }
-      if (pos === 0) log.appendChild(h("div", { text: "A busz szabad: minden csomópont egyszerre kezd (SOF). Lépj bitenként!" }));
-      else {
-        var q2 = pos - 1, b2 = sim.bus[q2];
-        var sent = list.map(function (n, i) { return sim.lostAt[i] >= 0 && sim.lostAt[i] < q2 ? null : n.name + "=" + n.bits[q2]; }).filter(Boolean).join(", ");
-        log.appendChild(h("div", null, [h("strong", { text: (q2 >= 1 && q2 <= 11 ? "ID" + colName[q2] : colName[q2]) + ": " }), "küldött: " + sent + " → busz: " + (b2 ? "1 (recesszív)" : "0 (domináns)")]));
-        list.forEach(function (n, i) {
-          if (sim.lostAt[i] === q2) log.appendChild(h("div", { class: "t10-bad", text: n.name + " recesszívet küldött, de dominánst olvasott vissza → elvesztette az arbitrációt, vevővé válik, és a busz felszabadulása után újra próbálkozik." }));
-        });
-      }
-      if (pos >= POS) {
-        var winners = list.filter(function (n, i) { return sim.alive[i]; });
-        if (winners.length === 1) log.appendChild(h("div", { class: "t10-good", text: "Nyertes: " + winners[0].name + " (" + hex(winners[0].id, 3) + (winners[0].rtr ? ", távoli keret" : ", adatkeret") + ") – a legkisebb azonosító. Kerete sértetlenül, időveszteség nélkül megy tovább (nem roncsoló arbitráció)." }));
-        else log.appendChild(h("div", { class: "t10-warn", text: "Több csomópont azonos azonosítóval és típussal küld: az arbitráció nem dönt. Ez tervezési hiba – ugyanazt az azonosítót csak egy csomópont küldheti (adatkeretként); a különböző adatbitek miatt később bithiba lép fel." }));
-      }
-      player.update();
-    }
-    reset();
-    return function () { player.stop(); };
+  // 5. arbitration, bit by bit
+  function arbText(ids, k) {
+    if (!k) return "<p>A busz szabad, mindhárom csomópont egyszerre kezd. Lépj bitenként.</p>";
+    var q = arbSim(ids, k), p = k - 1, N = "ABC".split(""), s, now = N.filter(function (x, i) { return q.lost[i] === p; }), left = N.filter(function (x, i) { return q.lost[i] < 0; });
+    if (!p) return "<p><strong>SOF:</strong> mindenki dominánst küld. Ez a keret kezdete, itt még senki sem veszíthet.</p>";
+    s = "<p><strong>" + (11 - p) + ". bit:</strong> a busz " + (q.bus[p] ? "recesszív (1), mert " + (left.length > 1 ? "minden versenyző" : left[0]) + " 1-et küld." : "domináns (0).") + "</p>";
+    if (now.length) s += "<p>" + NO + andList(now) + " kiesik:" + E + " 1-et küld" + (now.length > 1 ? "tek" : "ött") + ", de 0-t lát" + (now.length > 1 ? "nak" : "") + ". Innentől vevő" + (now.length > 1 ? "k" : "") + ", és ha a busz felszabadul, újra próbálkoz" + (now.length > 1 ? "nak" : "ik") + ".</p>";
+    else s += "<p>" + (left.length > 1 ? "Senki sem esik ki: akik versenyben vannak, azonos bitet küldenek." : "Már csak " + az(left[0]) + " ad.") + "</p>";
+    if (left.length === 1) s += "<p>" + OK + "Nyertes: " + left[0] + "." + E + " Övé a legkisebb azonosító. Az üzenete sértetlen, nem kell elölről kezdenie.</p>";
+    else if (k === 12) s += "<p>" + NO + "Az azonosító nem döntött:" + E + " " + andList(left.map(az)) + " azonosítója egyforma. Adatkeretben ilyen nem lehet: ugyanazt az azonosítót csak egy csomópont használhatja. Ha az egyik adatkeret, a másik adatkérő keret, a következő bit, az RTR dönt: az adatkeret nyer.</p>";
+    return s;
   }
-
-  // ---------------------------------------------------------------- widget: bit stuffing
-  function stuffingWidget(el, ctx) {
-    var R = root(el, ctx);
-    var mode = "tx";
-    var presets = { tx: "0000011111000001101", rx: "0000010000111111" };
-    var inp = h("input", { type: "text", value: presets.tx, size: "22", class: "t10-mono", "aria-label": "Bitsorozat" });
-    var bTx = btn("Adó: beszúrás", function () { mode = "tx"; inp.value = presets.tx; reset(); touch(ctx); });
-    var bRx = btn("Vevő: eltávolítás és ellenőrzés", function () { mode = "rx"; inp.value = presets.rx; reset(); touch(ctx); });
-    var view = h("div");
-    var info = h("div", { class: "t10-box", "aria-live": "polite" });
-    var idx = 0, items = [];
-    var player = Player({
-      ctx: ctx, interval: 450,
-      step: function () { if (idx >= items.length) return false; idx++; draw(); return true; },
-      reset: function () { idx = 0; draw(); },
-      done: function () { return idx >= items.length; }
+  function arbWidget(el, ctx) {
+    var DEF = ["11001011111", "11001111111", "11001010001"], ids = DEF.slice(), k = 0, msg = "";
+    var inp = ids.map(function (v, i) {
+      var t = h("input", { type: "text", value: v, inputmode: "numeric", maxlength: "11", autocomplete: "off", "aria-label": "ABC"[i] + " azonosítója, 11 bit" });
+      t.addEventListener("input", function () { touch(ctx); var c = t.value.replace(/[^01]/g, "").slice(0, 11); if (c !== t.value) t.value = c; if (c.length === 11) { ids[i] = c; k = 0; } paint(); });
+      return t;
     });
-    inp.addEventListener("input", function () { reset(); touch(ctx); });
-    R.appendChild(row([bTx, bRx]));
-    R.appendChild(row([h("label", null, ["Bitek:", inp])]));
-    R.appendChild(player.el);
-    R.appendChild(view);
-    R.appendChild(info);
-
-    function compute() {
-      var bits = inp.value.replace(/[^01]/g, "").slice(0, 40).split("").map(Number);
-      if (mode === "tx") return stuffBits(bits).map(function (s) { return { b: s.b, kind: s.stuff ? "stuff" : "data" }; });
-      var out = [], run = 0, prev = -1, expectStuff = false;
-      for (var i = 0; i < bits.length; i++) {
-        var b = bits[i];
-        if (expectStuff) {
-          if (b === prev) { out.push({ b: b, kind: "error" }); break; }
-          out.push({ b: b, kind: "stuff" }); prev = b; run = 1; expectStuff = false; continue;
-        }
-        out.push({ b: b, kind: "data" });
-        if (b === prev) run++; else { run = 1; prev = b; }
-        if (run === 5) expectStuff = true;
-      }
-      return out;
-    }
-    function reset() { items = compute(); idx = ctx.reducedMotion ? items.length : 0; player.stop(); draw(); }
-    function cells(list, cls) {
-      return h("div", { class: "t10-cells" }, list.map(function (x, i) { return h("span", { class: "t10-cell " + (cls(x, i) || ""), text: String(x.b) }); }));
-    }
-    function draw() {
-      bTx.setAttribute("aria-pressed", mode === "tx" ? "true" : "false");
-      bRx.setAttribute("aria-pressed", mode === "rx" ? "true" : "false");
-      clear(view);
-      var shown = items.slice(0, idx);
-      if (mode === "tx") {
-        var data = items.filter(function (x) { return x.kind === "data"; });
-        var doneData = shown.filter(function (x) { return x.kind === "data"; }).length;
-        view.appendChild(h("div", { class: "t10-note", text: "Eredeti bitek (a controller ezt akarja küldeni):" }));
-        view.appendChild(cells(data, function (x, i) { return (i >= doneData ? "t10-dim" : "") + (i === doneData - 1 ? " t10-now" : ""); }));
-        view.appendChild(h("div", { class: "t10-note", text: "A buszra kerülő bitfolyam (narancs = stuff bit):" }));
-        view.appendChild(cells(shown, function (x, i) { return (x.kind === "stuff" ? "t10-stuff" : "") + (i === idx - 1 ? " t10-now" : ""); }));
-      } else {
-        view.appendChild(h("div", { class: "t10-note", text: "Vett bitfolyam (áthúzott = eltávolított stuff bit, piros = stuff hiba):" }));
-        view.appendChild(cells(shown, function (x, i) { return (x.kind === "stuff" ? "t10-rm" : (x.kind === "error" ? "t10-err" : "")) + (i === idx - 1 ? " t10-now" : ""); }));
-        view.appendChild(h("div", { class: "t10-note", text: "A destuffolás utáni adat:" }));
-        view.appendChild(cells(shown.filter(function (x) { return x.kind === "data"; }), function () { return ""; }));
-      }
-      clear(info);
-      var last = shown[shown.length - 1];
-      var run = 0;
-      for (var i = shown.length - 1; i >= 0 && last; i--) { if (shown[i].b === last.b) run++; else break; }
-      if (!last) info.appendChild(h("div", { text: mode === "tx" ? "Az adó számolja az azonos egymás utáni biteket; 5 után ellentétes stuff bitet szúr be." : "A vevő 5 azonos bit után a következőt stuff bitnek tekinti és eldobja; ha az is azonos (6. azonos bit), az stuff hiba." }));
-      else if (last.kind === "stuff") info.appendChild(h("div", { class: "t10-warn", text: mode === "tx" ? "5 azonos bit volt egymás után → beszúrt stuff bit: " + last.b + ". Ez a bit egy új sorozat első tagjának számít." : "5 azonos bit után ellentétes bit jött → ez stuff bit, a vevő eltávolítja." }));
-      else if (last.kind === "error") info.appendChild(h("div", { class: "t10-bad", text: "Stuff hiba: 6 azonos bit egymás után a stuffolt tartományban. A vevő a következő bitben hibakeretet (aktív hibajelzőt) kezd küldeni." }));
-      else info.appendChild(h("div", { text: "Azonos egymás utáni bitek száma most: " + Math.min(run, 5) }));
-      if (idx >= items.length && items.length) {
-        var ns = items.filter(function (x) { return x.kind === "stuff"; }).length;
-        info.appendChild(h("div", { class: "t10-note", text: mode === "tx" ? "Kész: " + ns + " stuff bit került be." : (items.some(function (x) { return x.kind === "error"; }) ? "A feldolgozás a hibánál megállt." : "Kész: " + ns + " stuff bit eltávolítva, hiba nélkül.") }));
-      }
-      player.update();
-    }
-    reset();
-    return function () { player.stop(); };
-  }
-
-  // ---------------------------------------------------------------- widget: error / overload frame timelines
-  // rows: arrays of [startBit, endBit, level 'd'|'r', type]; types: frame, idle, flag, pflag, dlm, ifs, ovl, ack
-  var TLCOL = { frame: "--muted", idle: "--border", flag: "--bad", pflag: "--warn", dlm: "--sig4", ifs: "--sig2", ovl: "--sig3", ack: "--good" };
-  var TLNAME = { frame: "keret bitjei", idle: "nem hajt (recesszív)", flag: "aktív hibajelző (6 D)", pflag: "passzív hibajelző (6 R)", dlm: "határoló (8 R)", ifs: "keretköz / szabad busz", ovl: "túlterhelésjelző (6 D)", ack: "ACK (D)" };
-  var SCEN = {
-    local: {
-      label: "Lokális hiba (aktív)", len: 26,
-      rows: [
-        { name: "A (adó)", seg: [[0, 0, "r", "frame"], [1, 1, "d", "frame"], [2, 2, "r", "frame"], [3, 8, "d", "flag"], [9, 14, "r", "idle"], [15, 22, "r", "dlm"], [23, 25, "r", "ifs"]] },
-        { name: "B (vevő)", seg: [[0, 8, "r", "idle"], [9, 14, "d", "flag"], [15, 22, "r", "dlm"], [23, 25, "r", "ifs"]] }
-      ],
-      marks: [[2, "A hibát észlel"], [8, "B: 6. azonos bit → stuff hiba"]],
-      bus: [[0, 2, "keret"], [3, 14, "hibajelzők szuperpozíciója: 12 D"], [15, 22, "hiba-határoló: 8 R"], [23, 25, "IFS"]],
-      text: "A (az adó) bithibát észlel, és a következő bittől 6 domináns bitet küld (aktív hibajelző). Ez megsérti a bitstuffing szabályát, ezért B a 6. azonos bitnél stuff hibát észlel, és ő is elküldi a saját hibajelzőjét. A két jelző egymás után kerül a buszra: legrosszabb esetben 12 domináns bit. Ezután mindenki recesszívet küld, és amint recesszívet lát a buszon, még 7-et: a buszon 8 recesszív bitnyi hiba-határoló (error delimiter) látszik. A keret mindenkinél érvénytelen, az adó automatikusan újraküldi."
-    },
-    global: {
-      label: "Globális hiba (aktív)", len: 20,
-      rows: [
-        { name: "A (adó)", seg: [[0, 0, "r", "frame"], [1, 1, "d", "frame"], [2, 2, "r", "frame"], [3, 8, "d", "flag"], [9, 16, "r", "dlm"], [17, 19, "r", "ifs"]] },
-        { name: "B (vevő)", seg: [[0, 2, "r", "idle"], [3, 8, "d", "flag"], [9, 16, "r", "dlm"], [17, 19, "r", "ifs"]] }
-      ],
-      marks: [[2, "mindenki egyszerre észleli"]],
-      bus: [[0, 2, "keret"], [3, 8, "hibajelzők: 6 D"], [9, 16, "hiba-határoló: 8 R"], [17, 19, "IFS"]],
-      text: "Ha a hibát minden csomópont ugyanabban a bitben észleli (pl. formahiba), a hibajelzők pontosan egymásra esnek: a buszon csak 6 domináns bit látszik, majd a 8 recesszív bites határoló. A hibakeret tehát a buszon 6–12 bit hibajelzőből és 8 bit határolóból áll."
-    },
-    passive: {
-      label: "Passzív hibajelző", len: 17,
-      rows: [
-        { name: "T (adó)", seg: [[0, 0, "r", "frame"], [1, 1, "r", "frame"], [2, 2, "r", "frame"], [3, 9, "r", "frame"], [10, 12, "r", "ifs"], [13, 16, "r", "ifs"]] },
-        { name: "A (error-passive vevő, CRC hiba)", seg: [[0, 2, "r", "idle"], [3, 8, "r", "pflag"], [9, 16, "r", "dlm"]] },
-        { name: "B (vevő, helyes)", seg: [[0, 0, "r", "idle"], [1, 1, "d", "ack"], [2, 16, "r", "idle"]] }
-      ],
-      marks: [[2, "A: CRC hiba → jelző az ACK határoló után"]],
-      bus: [[0, 0, "CRC hat."], [1, 1, "ACK"], [2, 2, "ACK hat."], [3, 9, "EOF: 7 R"], [10, 16, "IFS, majd szabad busz"]],
-      text: "A error-passive vevő CRC hibát észlel; a hibajelzőt CRC hiba esetén az ACK határoló utáni bitben kezdi. Passzív hibajelzője 6 recesszív bit, ami a buszon semmit sem változtat: B nyugtázott, a T adó és B számára a keret érvényes. A passzív csomópont így nem tudja mások kereteit elrontani – éppen ez a hibakorlátozás célja. (Egyszerűsítés: a passzív jelző akkor teljes, amikor a csomópont 6 egymást követő azonos polaritású bitet lát; itt az EOF recesszív bitjei miatt ez azonnal teljesül.)"
-    },
-    overload: {
-      label: "Túlterhelési keret", len: 20,
-      rows: [
-        { name: "A", seg: [[0, 1, "r", "frame"], [2, 2, "r", "ifs"], [3, 8, "d", "ovl"], [9, 16, "r", "dlm"], [17, 19, "r", "ifs"]] },
-        { name: "B (még nem kész)", seg: [[0, 1, "r", "frame"], [2, 7, "d", "ovl"], [8, 8, "r", "idle"], [9, 16, "r", "dlm"], [17, 19, "r", "ifs"]] }
-      ],
-      marks: [[2, "intermission 1. bitje: B késleltetést kér"]],
-      bus: [[0, 1, "EOF vége"], [2, 8, "túlterhelésjelzők: 7 D"], [9, 16, "túlterhelés-határoló: 8 R"], [17, 19, "IFS"]],
-      text: "B-nek belső okból több idő kell a következő keret előtt, ezért az intermission első bitjében túlterhelésjelzőt (overload flag, 6 domináns bit) kezd. A az intermission alatt domináns bitet lát, ezért egy bittel később ő is túlterhelésjelzőt küld. Ezt a 8 recesszív bites túlterhelés-határoló (overload delimiter) zárja, majd újra keretköz következik. Nincs újraküldés, és a túlterhelési keret önmagában nem növeli a hibaszámlálót: csak késleltet."
-    }
-  };
-  function timelineWidget(keys) {
-    return function (el, ctx) {
-      var R = root(el, ctx);
-      var cur = keys[0];
-      var bs = keys.map(function (k) { return btn(SCEN[k].label, function () { cur = k; draw(); touch(ctx); }); });
-      var svg = sv("svg", { viewBox: "0 0 340 200", role: "img", "aria-label": "Hibakeret / túlterhelési keret idővonala" });
-      var legend = h("div", { class: "t10-chips" });
-      var txt = h("div", { class: "t10-box", "aria-live": "polite" });
-      if (keys.length > 1) R.appendChild(row(bs));
-      R.appendChild(svg);
-      R.appendChild(legend);
-      R.appendChild(txt);
-      function draw() {
-        bs.forEach(function (b, i) { b.setAttribute("aria-pressed", keys[i] === cur ? "true" : "false"); });
-        var S = SCEN[cur], X0 = 6, W = 328, cw = W / S.len;
-        var nrows = S.rows.length, RH = 42, top = 10 + S.marks.length * 15;
-        var by = top + nrows * RH;
-        var height = by + RH + 6 + S.bus.length * 19;
-        svg.setAttribute("viewBox", "0 0 340 " + height);
-        clear(svg);
-        for (var b = 0; b <= S.len; b++) svg.appendChild(sv("line", { x1: X0 + b * cw, x2: X0 + b * cw, y1: top, y2: by + RH, style: "stroke:var(--border);stroke-width:.5" }));
-        S.marks.forEach(function (m, i) {
-          var x = X0 + (m[0] + 0.5) * cw, y = 12 + i * 15;
-          svg.appendChild(sv("line", { x1: x, x2: x, y1: y + 2, y2: top + 2, style: "stroke:var(--accent);stroke-width:1.2" }));
-          svg.appendChild(sv("text", { x: x + 4, y: y, "text-anchor": "start", style: "fill:var(--accent);font-size:12px", text: m[1] }));
-        });
-        var levelAt = [];
-        for (var q = 0; q < S.len; q++) levelAt.push(1);
-        S.rows.forEach(function (rw, r) {
-          var y = top + r * RH;
-          svg.appendChild(sv("text", { x: X0, y: y + 12, style: "fill:var(--text);font-size:12px;font-weight:700", text: rw.name }));
-          var p = "";
-          rw.seg.forEach(function (sg) {
-            var x0 = X0 + sg[0] * cw, x1 = X0 + (sg[1] + 1) * cw, yy = sg[2] === "d" ? y + 38 : y + 18;
-            svg.appendChild(sv("rect", { x: x0, y: y + 16, width: x1 - x0, height: 24, style: "fill:var(" + TLCOL[sg[3]] + ");fill-opacity:" + (sg[3] === "idle" ? 0.15 : 0.35) }));
-            p += (p ? "L" + x0 + "," + yy : "M" + x0 + "," + yy) + "L" + x1 + "," + yy;
-            for (var k = sg[0]; k <= sg[1]; k++) if (sg[2] === "d") levelAt[k] = 0;
-          });
-          svg.appendChild(sv("path", { d: p, style: "fill:none;stroke:var(--text);stroke-width:1.6" }));
-        });
-        var pb = "";
-        svg.appendChild(sv("text", { x: X0, y: by + 12, style: "fill:var(--text);font-size:12px;font-weight:700", text: "Busz" }));
-        for (var t = 0; t < S.len; t++) {
-          var yy2 = levelAt[t] ? by + 18 : by + 38, xa = X0 + t * cw;
-          pb += (t ? "L" + xa + "," + yy2 : "M" + xa + "," + yy2) + "L" + (xa + cw) + "," + yy2;
-        }
-        svg.appendChild(sv("path", { d: pb, style: "fill:none;stroke:var(--sig1);stroke-width:2.5" }));
-        S.bus.forEach(function (bb, i) {
-          var x0 = X0 + bb[0] * cw, x1 = X0 + (bb[1] + 1) * cw, yb = by + RH + 8 + i * 19;
-          svg.appendChild(sv("path", { d: "M" + (x0 + 1) + "," + (yb - 6) + " v6 h" + (x1 - x0 - 2) + " v-6", style: "fill:none;stroke:var(--muted)" }));
-          var right = x0 > 170;
-          svg.appendChild(sv("text", { x: right ? x1 - 2 : x0 + 2, y: yb + 11, "text-anchor": right ? "end" : "start", style: "fill:var(--text);font-size:12px", text: bb[2] }));
-        });
-        clear(legend);
-        var used = {};
-        S.rows.forEach(function (rw) { rw.seg.forEach(function (sg) { used[sg[3]] = 1; }); });
-        Object.keys(used).forEach(function (k) {
-          legend.appendChild(h("span", { class: "t10-chip", style: "border-left-color:var(" + TLCOL[k] + ");font-size:13px", text: TLNAME[k] }));
-        });
-        legend.appendChild(h("span", { class: "t10-chip", style: "border-left-color:var(--text);font-size:13px", text: "magas = recesszív, alacsony = domináns; 1 oszlop = 1 bit" }));
-        clear(txt);
-        txt.appendChild(h("div", { text: S.text }));
-      }
-      draw();
-      return function () {};
-    };
-  }
-
-  // ---------------------------------------------------------------- widget: fault confinement state machine
-  function errorStateWidget(el, ctx) {
-    var R = root(el, ctx);
-    var tec = 0, rec = 0, dTec = 0, dRec = 0, seq = 0, raf = 0;
-    var mid = "t10arr" + (++uid);
-    function state(t, r) { if (t >= 256) return "off"; if (t >= 128 || r >= 128) return "passive"; return "active"; }
-    var SN = { active: "error-active", passive: "error-passive", off: "bus-off" };
-    var svg = sv("svg", { viewBox: "0 0 340 256", role: "img", "aria-label": "Hibaállapot-gép: error-active, error-passive, bus-off" });
-    var bars = sv("svg", { viewBox: "0 0 340 92", role: "img", "aria-label": "TEC és REC számlálók" });
-    var log = h("div", { class: "t10-box", "aria-live": "polite" });
-    var bTx = btn("Adási hiba (TEC +8)", function () { ev("tx"); });
-    var bTx4 = btn("4 adási hiba (TEC +32)", function () { ev("tx4"); });
-    var bAck = btn("ACK hiba – egyedül a buszon", function () { ev("ack"); });
-    var bRx = btn("Vételi hiba (REC +1)", function () { ev("rx"); });
-    var bRx8 = btn("Vételi hiba, súlyos (REC +8)", function () { ev("rx8"); });
-    var bTok = btn("Sikeres adás (TEC −1)", function () { ev("tok"); });
-    var bRok = btn("Sikeres vétel (REC −1)", function () { ev("rok"); });
-    var recWrap = h("div", { class: "t10-box" });
-    var recLbl = h("div", { "aria-live": "polite" });
-    var recPlayer = Player({
-      ctx: ctx, interval: 160,
-      step: function () { if (seq >= 128) return false; seq = Math.min(128, seq + 16); if (seq >= 128) { tec = 0; rec = 0; say("Helyreállás: 128-szor 11 egymást követő recesszív bit megfigyelése után (nem 1408 egymást követő bit; a sorozatok között lehet forgalom) a csomópont újra error-active, TEC = REC = 0.", "good"); } draw(); return true; },
-      reset: function () { seq = 0; draw(); },
-      done: function () { return seq >= 128 || state(tec, rec) !== "off"; }
+    function set(a) { touch(ctx); ids = a.slice(); inp.forEach(function (t, i) { t.value = ids[i]; }); k = 0; paint(); }
+    function go(n) { return function () { touch(ctx); k = Math.max(0, Math.min(12, n(k))); paint(); }; }
+    var bP = btn("◀ Vissza", go(function (x) { return x - 1; })), bN = btn("Következő bit ▶", go(function (x) { return x + 1; })), b0 = btn("Elölről", go(function () { return 0; })), bE = btn("Végig", go(function () { return 12; }));
+    var show = frame(el, ctx, {
+      controls: [grid(2, [bP, bN, b0, bE])],
+      after: [grid(1, inp.map(function (t, i) { return h("label", {}, ["ABC"[i] + " azonosítója (11 bit)", t]); })), grid(2, [btn("Alappélda", function () { set(DEF); }), btn("Két azonos azonosító", function () { set(["00110100101", "00110100101", "00110110000"]); })])],
+      note: "S: a keretkezdő bit (SOF). A bitek számozása: 10 a legnagyobb helyi értékű (MSB), ezt küldik először; 0 a legkisebb. A szinkronizáláshoz beszúrt biteket nem rajzoltuk, a döntést nem befolyásolják.",
+      draw: function () { return [drawArb(ids, k), (msg ? "<p>" + NO + msg + E + "</p>" : "") + arbText(ids, k)]; }
     });
-    recWrap.appendChild(recLbl);
-    recWrap.appendChild(recPlayer.el);
-    var bReset = btn("Minden nullázása", function () { touch(ctx); recPlayer.stop(); tec = rec = 0; seq = 0; say("Bekapcsolás utáni állapot: error-active, TEC = REC = 0.", ""); draw(); });
-
-    R.appendChild(svg);
-    R.appendChild(bars);
-    R.appendChild(h("div", { class: "t10-grid2" }, [bTx, bTx4, bAck, bRx, bRx8, bTok, bRok, bReset]));
-    R.appendChild(recWrap);
-    R.appendChild(log);
-    R.appendChild(h("p", { class: "t10-note", text: "Szabályok: hibakorlátozás (fault confinement). „Súlyos” vételi hiba: pl. a saját hibajelző utáni első bit domináns, vagy bithiba a saját aktív hibajelző küldése közben (+8). Sikeres vételnél, ha REC > 127 volt, a REC 119…127 közé kerül – a szimulátor 119-et használ." }));
-
-    function say(t, cls) { clear(log); log.appendChild(h("div", { class: cls ? "t10-" + cls : "", text: t })); }
-    function ev(kind) {
-      touch(ctx);
-      var before = state(tec, rec);
-      if (before === "off") return;
-      var m = "";
-      if (kind === "tx") { tec += 8; m = "Az adó hibát észlelt és hibajelzőt küldött: TEC +8."; }
-      if (kind === "tx4") { tec += 32; m = "Négy egymást követő sikertelen adás: TEC +32."; }
-      if (kind === "ack") {
-        if (before === "passive") m = "ACK hiba error-passive adóként, és a passzív hibajelző alatt nem volt domináns bit → kivétel: TEC nem nő. Ezért egy egyedül maradt csomópont nem jut bus-off állapotba.";
-        else { tec += 8; m = "Senki sem nyugtázott (ACK hiba) → TEC +8, az adó újraküldi a keretet."; }
-      }
-      if (kind === "rx") { rec += 1; m = "A vevő hibát észlelt: REC +1."; }
-      if (kind === "rx8") { rec += 8; m = "Súlyos vételi hiba: REC +8."; }
-      if (kind === "tok") { if (tec > 0) tec -= 1; m = "Sikeres adás (ACK megjött, EOF-ig nincs hiba): TEC −1 (0 alá nem megy)."; }
-      if (kind === "rok") {
-        if (rec > 127) { rec = 119; m = "Sikeres vétel, REC > 127 volt → REC 119-re áll (előírt: 119…127)."; }
-        else { if (rec > 0) rec -= 1; m = "Sikeres vétel: REC −1 (0 alá nem megy)."; }
-      }
-      var after = state(tec, rec);
-      if (after !== before) m += " Állapotváltás: " + SN[before] + " → " + SN[after] + ".";
-      if (after === "off") { seq = 0; m += " Bus-off: a csomópont nem ad és nem nyugtáz; helyreálláshoz 128-szor 11 egymást követő recesszív bitet kell megfigyelnie."; }
-      say(m, after === "off" ? "bad" : (after === "passive" ? "warn" : ""));
-      draw();
-    }
-    function animate() {
-      if (raf) cancelAnimationFrame(raf);
-      if (ctx.reducedMotion) { dTec = tec; dRec = rec; paint(); return; }
-      var t0 = 0, fT = dTec, fR = dRec;
-      function fr(t) {
-        if (!t0) t0 = t;
-        var k = Math.min(1, (t - t0) / 350);
-        dTec = fT + (tec - fT) * k; dRec = fR + (rec - fR) * k;
-        paint();
-        if (k < 1) raf = requestAnimationFrame(fr); else raf = 0;
-      }
-      raf = requestAnimationFrame(fr);
-    }
-    function draw() {
-      var s = state(tec, rec), off = s === "off";
-      [bTx, bTx4, bAck, bRx, bRx8, bTok, bRok].forEach(function (b) { b.disabled = off; });
-      recWrap.style.display = off ? "" : "none";
-      recLbl.textContent = "Bus-off helyreállás: megfigyelt 11 egymást követő recesszív bitből álló sorozatok: " + seq + " / 128";
-      recPlayer.update();
-      animate();
-      paintState(s);
-    }
-    function paintState(s) {
-      clear(svg);
-      var defs = sv("defs");
-      var mk = sv("marker", { id: mid, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
-      mk.appendChild(sv("path", { d: "M0,0 L10,5 L0,10 z", style: "fill:var(--muted)" }));
-      defs.appendChild(mk);
-      svg.appendChild(defs);
-      var boxes = { active: [6, 34, 140, 56, "--good"], passive: [194, 34, 140, 56, "--warn"], off: [100, 166, 140, 56, "--bad"] };
-      function arrow(d) { svg.appendChild(sv("path", { d: d, "marker-end": "url(#" + mid + ")", style: "fill:none;stroke:var(--muted);stroke-width:1.6" })); }
-      arrow("M146,52 L192,52");
-      arrow("M194,74 L148,74");
-      arrow("M264,90 L224,164");
-      arrow("M100,194 C40,194 30,140 56,92");
-      function lbl(x, y, t, a) { svg.appendChild(sv("text", { x: x, y: y, "text-anchor": a || "middle", style: "fill:var(--text);font-size:12px", text: t })); }
-      lbl(170, 24, "TEC ≥ 128 vagy REC ≥ 128");
-      lbl(165, 110, "TEC ≤ 127 és REC ≤ 127");
-      lbl(256, 140, "TEC ≥ 256", "start");
-      lbl(4, 238, "128-szor 11 egymást követő R bit", "start");
-      lbl(4, 252, "után (TEC = REC = 0)", "start");
-      Object.keys(boxes).forEach(function (k) {
-        var b = boxes[k], on = k === s;
-        svg.appendChild(sv("rect", { x: b[0], y: b[1], width: b[2], height: b[3], rx: 10, style: "fill:var(" + b[4] + ");fill-opacity:" + (on ? 0.3 : 0.06) + ";stroke:var(" + b[4] + ");stroke-width:" + (on ? 3.5 : 1.2) }));
-        svg.appendChild(sv("text", { x: b[0] + b[2] / 2, y: b[1] + 24, "text-anchor": "middle", style: "fill:var(--text);font-size:15px;font-weight:700", text: SN[k] }));
-        svg.appendChild(sv("text", { x: b[0] + b[2] / 2, y: b[1] + 44, "text-anchor": "middle", style: "fill:var(--muted);font-size:12px", text: k === "active" ? "aktív jelző: 6 D" : (k === "passive" ? "passzív jelző: 6 R" : "nem ad, nem nyugtáz") }));
-      });
-    }
     function paint() {
-      clear(bars);
-      var X0 = 42, W = 290, MAX = 320;
-      function bx(v) { return X0 + Math.min(v, MAX) / MAX * W; }
-      [["TEC", dTec, 10, [128, 256]], ["REC", dRec, 54, [128]]].forEach(function (b) {
-        var y = b[2], v = b[1], s = b[0] === "TEC" ? (v >= 256 ? "--bad" : (v >= 128 ? "--warn" : "--good")) : (v >= 128 ? "--warn" : "--good");
-        bars.appendChild(sv("text", { x: 2, y: y + 17, style: "fill:var(--text);font-size:13px;font-weight:700", text: b[0] }));
-        bars.appendChild(sv("rect", { x: X0, y: y, width: W, height: 24, rx: 4, style: "fill:var(--surface);stroke:var(--border)" }));
-        bars.appendChild(sv("rect", { x: X0, y: y, width: Math.max(0, bx(v) - X0), height: 24, rx: 4, style: "fill:var(" + s + ");fill-opacity:.7" }));
-        b[3].forEach(function (m) {
-          bars.appendChild(sv("line", { x1: bx(m), x2: bx(m), y1: y - 3, y2: y + 27, style: "stroke:var(--text);stroke-dasharray:3 2" }));
-          bars.appendChild(sv("text", { x: bx(m) + 2, y: y + 35, style: "fill:var(--muted);font-size:11px", text: String(m) }));
-        });
-        bars.appendChild(sv("text", { x: X0 + 6, y: y + 17, style: "fill:var(--text);font-size:13px;font-weight:700", text: String(Math.round(v)) }));
+      msg = inp.map(function (t, i) { return t.value.length === 11 ? "" : "ABC"[i] + " azonosítója most " + t.value.length + " bit, pontosan 11 kell. Addig a rajz a korábbi értékkel (" + ids[i] + ") számol."; }).filter(Boolean).join(" ");
+      bP.disabled = b0.disabled = k === 0; bN.disabled = bE.disabled = k === 12; show();
+    }
+    paint();
+    return function () {};
+  }
+
+  // 6. bit stuffing
+  function stuffWidget(el, ctx) {
+    var tx = true, inp = h("input", { type: "text", value: "0000011110001", inputmode: "numeric", maxlength: "20", autocomplete: "off", "aria-label": "Bitsorozat, legfeljebb 20 bit" }), lab = h("span");
+    inp.addEventListener("input", function () { touch(ctx); var c = inp.value.replace(/[^01]/g, "").slice(0, 20); if (c !== inp.value) inp.value = c; paint(); });
+    function set(t, v) { return function () { touch(ctx); tx = t; inp.value = v; paint(); }; }
+    var b1 = btn("Adó: beszúr", set(true, "0000011110001")), b2 = btn("Vevő: eltávolít", set(false, "000001111100001")), b3 = btn("Hat azonos bit", set(false, "10100000011"));
+    var show = frame(el, ctx, {
+      controls: [grid(3, [b1, b2, b3]), h("label", {}, [lab, inp])],
+      note: "Színes: a beszúrt bit. A számolás itt a beírt sorozat első bitjénél kezdődik; a keretben a SOF-nál.",
+      draw: function () {
+        var bits = inp.value.split("").filter(Boolean).map(Number), o, n, s;
+        if (tx) {
+          o = stuff(bits); n = o.length - bits.length;
+          s = !bits.length ? "<p>Írj be néhány bitet.</p>" : n ? "<p>Az adó <strong>" + n + " bitet szúrt be</strong>, mindig 5 azonos bit után, ellenkező értékkel. " + bits.length + " bitből " + o.length + " lett a buszon. A beszúrt bit is beleszámít a következő sorozatba.</p>" : "<p>Nem kellett beszúrni: sehol sincs egymás után 5 azonos bit.</p>";
+          return [drawStuff([["az adó bitjei: " + bits.length, bits.map(function (b) { return [b, 0]; })], ["a buszon: " + o.length, o], ["a vevő eltávolítás után: " + plain(unstuff(o.map(function (q) { return q[0]; }))).length, plain(unstuff(o.map(function (q) { return q[0]; })))]]), s];
+        }
+        o = unstuff(bits); n = o.filter(function (q) { return q[1] === 1; }).length;
+        var err = o.length && o[o.length - 1][1] === 2;
+        s = !bits.length ? "<p>Írj be néhány bitet.</p>" : err ? "<p>" + NO + "Bitbeszúrási hiba:" + E + " a " + o.length + ". helyen a 6. azonos bit jött. Itt a keretben ellenkező bitnek kellene lennie. A vevő a következő bitben hibajelzőt küld, a többi bitet már nem értelmezi.</p>" : "<p>" + (n ? "A vevő <strong>" + n + " bitet eltávolított</strong>: 5 azonos bit után a következő, ellenkező bit mindig beszúrt." : "Nincs beszúrt bit, a vevő mindent megtart.") + "</p>";
+        return [drawStuff([["a buszon vett bitek: " + bits.length, o.concat(bits.slice(o.length).map(function (b) { return [b, 0]; }))], [err ? "a hibáig megtartott bitek: " + plain(o).length : "eltávolítás után: " + plain(o).length, plain(o)]]), s];
+      }
+    });
+    function paint() { press(b1, tx); press(b2, !tx && inp.value !== "10100000011"); press(b3, !tx && inp.value === "10100000011"); lab.textContent = (tx ? "Az adó bitjei" : "A buszon vett bitek") + " (0 és 1, legfeljebb 20):"; show(); }
+    paint();
+    return function () {};
+  }
+
+  // 7. what happens after an error
+  var ERRT = {
+    bit: ["az adó", "az adó 0-t küldött az adatmezőben, de zavar miatt 1-et olvas vissza", "a hiba utáni következő bitben", "A vevők csak a 6. domináns bitnél veszik észre, hogy baj van (6 azonos bit szabálytalan), ezért a válaszuk a hibajelző után jön: összesen 12 domináns bit."],
+    stuff: ["minden csomópont, amelyik hat azonos bitet lát", "az adó az 5 domináns bit után beszúrta az ellenkező bitet, de zavar miatt az is domináns lett", "a hiba utáni következő bitben", "Mindenki ugyanakkor veszi észre, ezért a hibajelzők egybeesnek: 6 domináns bit."],
+    crc: ["az a vevő, amelyik más CRC-t számolt", "az A vevő rosszul vette a keretet, a B jól, ezért B nyugtáz", "az ACK-elválasztó után, az EOF helyén", "A többiek az EOF helyén 0-t látnak, ezért egy bittel később ők is jeleznek: összesen 7 domináns bit."],
+    ack: ["az adó", "az ACK-rés recesszív maradt: senki sem nyugtázott, például mert nincs más működő csomópont a buszon", "a hiba utáni következő bitben, vagyis az ACK-elválasztó helyén", "Ha nincs más csomópont, válasz sincs: 6 domináns bit."],
+    form: ["minden csomópont, amelyik látja", "a CRC-elválasztónak recesszívnek kell lennie, de zavar miatt domináns lett", "a hiba utáni következő bitben", "Mindenki ugyanakkor veszi észre, ezért a hibajelzők egybeesnek: 6 domináns bit."]
+  };
+  function errWidget(el, ctx) {
+    var K = ["crc", "ack", "bit", "stuff", "form"], k = "bit", bb = K.map(function (x) { return btn({ crc: "CRC-hiba", ack: "ACK-hiba", bit: "Bithiba", stuff: "Bitbeszúrási hiba", form: "Formai hiba" }[x], function () { touch(ctx); k = x; paint(); }); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, bb)],
+      note: "Példák hibaaktív csomópontokkal. Felső vonal: recesszív, alsó: domináns. Színes sáv: hibajelző. D: domináns, R: recesszív bit.",
+      draw: function () { var t = ERRT[k]; return [drawErr(k), "<ul style=\"margin:0;padding-left:18px\"><li><strong>Mi történt?</strong> " + t[1][0].toUpperCase() + t[1].slice(1) + ".</li><li><strong>Ki veszi észre?</strong> " + t[0][0].toUpperCase() + t[0].slice(1) + ".</li><li><strong>Mikor indul a hibajelző?</strong> " + t[2][0].toUpperCase() + t[2].slice(1) + ".</li><li><strong>A többiek:</strong> " + t[3] + "</li><li><strong>Utána:</strong> 8 recesszív bit, 3 bit szünet, és az adó újraküldi a keretet.</li></ul>"]; }
+    });
+    function paint() { bb.forEach(function (b, i) { press(b, K[i] === k); }); show(); }
+    paint();
+    return function () {};
+  }
+
+  // 8. error states
+  function countStep(q, kind) { // one event; simplified counting
+    if (stOf(q.t, q.r) === 2) return q;
+    return { t: kind === "txbad" ? q.t + 8 : kind === "txok" ? Math.max(0, q.t - 1) : q.t, r: kind === "rxbad" ? Math.min(255, q.r + 1) : kind === "rxok" ? Math.max(0, q.r - 1) : q.r };
+  }
+  function stateWidget(el, ctx) {
+    var q = { t: 0, r: 0 }, ten = false, msg = "Bekapcsolás után mindkét számláló 0, a csomópont hibaaktív.";
+    var EV = { txbad: ["Hibás adás", "TEC\u00a0+8", "adási hiba"], txok: ["Sikeres adás", "TEC\u00a0−1", "sikeres adás"], rxbad: ["Hibás vétel", "REC\u00a0+1", "vételi hiba"], rxok: ["Sikeres vétel", "REC\u00a0−1", "sikeres vétel"] };
+    function ev(kind) {
+      return btn(EV[kind][0] + ": " + EV[kind][1], function () {
+        touch(ctx);
+        var a = stOf(q.t, q.r), n = 0, m = ten ? 10 : 1;
+        while (n < m && stOf(q.t, q.r) < 2) { q = countStep(q, kind); n++; }
+        var b = stOf(q.t, q.r);
+        msg = n + " " + EV[kind][2] + " után." + (a !== b ? " Állapotváltás: " + STN[a] + " → " + STN[b] + "." : "");
+        paint();
       });
     }
-    dTec = tec; dRec = rec;
-    say("Kezdetben a csomópont error-active, TEC = REC = 0. Próbáld ki a gombokat!", "");
-    draw();
-    return function () { recPlayer.stop(); if (raf) cancelAnimationFrame(raf); raf = 0; };
-  }
-
-  // ---------------------------------------------------------------- static figures
-  var S = function (s) { return 'style="' + s + '"'; };
-  var BLOCK_SVG =
-    '<figure><svg viewBox="0 0 420 410" role="img" aria-label="CAN csomópont blokkvázlata: MCU, CAN controller, CAN transceiver, busz" style="max-width:520px;width:100%">' +
-    '<defs><marker id="t10ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" ' + S("fill:var(--text)") + '/></marker></defs>' +
-    '<rect x="50" y="6" width="320" height="58" rx="8" ' + S("fill:var(--surface);stroke:var(--sig3);stroke-width:2") + '/>' +
-    '<text x="210" y="28" text-anchor="middle" ' + S("fill:var(--text);font-size:14px;font-weight:700") + '>Mikrovezérlő (MCU) – alkalmazás</text>' +
-    '<text x="210" y="48" text-anchor="middle" ' + S("fill:var(--muted);font-size:11px") + '>üzenet írása/olvasása, szűrők beállítása, megszakítás</text>' +
-    '<line x1="210" y1="64" x2="210" y2="92" ' + S("stroke:var(--text);stroke-width:1.6") + ' marker-start="url(#t10ah)" marker-end="url(#t10ah)"/>' +
-    '<text x="218" y="76" ' + S("fill:var(--muted);font-size:10px") + '>belső busz (integrált)</text>' +
-    '<text x="218" y="89" ' + S("fill:var(--muted);font-size:10px") + '>vagy SPI (pl. MCP2515)</text>' +
-    '<rect x="50" y="94" width="320" height="80" rx="8" ' + S("fill:var(--surface);stroke:var(--sig1);stroke-width:2") + '/>' +
-    '<text x="210" y="114" text-anchor="middle" ' + S("fill:var(--text);font-size:14px;font-weight:700") + '>CAN controller – protokoll (adatkapcsolati réteg)</text>' +
-    '<text x="210" y="134" text-anchor="middle" ' + S("fill:var(--text);font-size:11px") + '>keretezés · bitstuffing · CRC · ACK · arbitráció</text>' +
-    '<text x="210" y="150" text-anchor="middle" ' + S("fill:var(--text);font-size:11px") + '>hibakezelés (TEC/REC) · bitidőzítés, szinkronizáció</text>' +
-    '<text x="210" y="166" text-anchor="middle" ' + S("fill:var(--text);font-size:11px") + '>üzenetpufferek · elfogadási szűrés</text>' +
-    '<line x1="160" y1="174" x2="160" y2="214" ' + S("stroke:var(--text);stroke-width:1.6") + ' marker-end="url(#t10ah)"/>' +
-    '<line x1="260" y1="214" x2="260" y2="174" ' + S("stroke:var(--text);stroke-width:1.6") + ' marker-end="url(#t10ah)"/>' +
-    '<text x="152" y="198" text-anchor="end" ' + S("fill:var(--text);font-size:12px;font-weight:700") + '>TXD</text>' +
-    '<text x="268" y="198" ' + S("fill:var(--text);font-size:12px;font-weight:700") + '>RXD</text>' +
-    '<text x="210" y="198" text-anchor="middle" ' + S("fill:var(--muted);font-size:10px") + '>logikai szint</text>' +
-    '<rect x="50" y="216" width="320" height="66" rx="8" ' + S("fill:var(--surface);stroke:var(--sig2);stroke-width:2") + '/>' +
-    '<text x="210" y="236" text-anchor="middle" ' + S("fill:var(--text);font-size:14px;font-weight:700") + '>CAN transceiver – fizikai réteg</text>' +
-    '<text x="210" y="255" text-anchor="middle" ' + S("fill:var(--text);font-size:11px") + '>TXD → CAN_H / CAN_L meghajtása (0 = domináns)</text>' +
-    '<text x="210" y="271" text-anchor="middle" ' + S("fill:var(--text);font-size:11px") + '>U_diff = CAN_H − CAN_L → komparátor → RXD</text>' +
-    '<line x1="185" y1="282" x2="185" y2="320" ' + S("stroke:var(--sig1);stroke-width:2.5") + '/>' +
-    '<line x1="235" y1="282" x2="235" y2="345" ' + S("stroke:var(--sig2);stroke-width:2.5") + '/>' +
-    '<line x1="22" y1="320" x2="398" y2="320" ' + S("stroke:var(--sig1);stroke-width:3") + '/>' +
-    '<line x1="22" y1="345" x2="398" y2="345" ' + S("stroke:var(--sig2);stroke-width:3") + '/>' +
-    '<text x="40" y="313" ' + S("fill:var(--sig1);font-size:12px;font-weight:700") + '>CAN_H</text>' +
-    '<text x="40" y="361" ' + S("fill:var(--sig2);font-size:12px;font-weight:700") + '>CAN_L</text>' +
-    '<rect x="15" y="322" width="14" height="21" ' + S("fill:var(--surface);stroke:var(--text);stroke-width:1.5") + '/>' +
-    '<rect x="391" y="322" width="14" height="21" ' + S("fill:var(--surface);stroke:var(--text);stroke-width:1.5") + '/>' +
-    '<text x="22" y="380" text-anchor="middle" ' + S("fill:var(--text);font-size:11px;font-weight:700") + '>120 Ω</text>' +
-    '<text x="398" y="380" text-anchor="end" ' + S("fill:var(--text);font-size:11px;font-weight:700") + '>120 Ω</text>' +
-    '<line x1="306" y1="320" x2="306" y2="384" ' + S("stroke:var(--sig1);stroke-width:2") + '/><line x1="314" y1="345" x2="314" y2="384" ' + S("stroke:var(--sig2);stroke-width:2") + '/>' +
-    '<line x1="106" y1="320" x2="106" y2="384" ' + S("stroke:var(--sig1);stroke-width:2") + '/><line x1="114" y1="345" x2="114" y2="384" ' + S("stroke:var(--sig2);stroke-width:2") + '/>' +
-    '<text x="210" y="402" text-anchor="middle" ' + S("fill:var(--muted);font-size:11px") + '>további csomópontok rövid leágazásokon (busz: csavart érpár)</text>' +
-    '</svg><figcaption>Egy CAN csomópont: az MCU-ban (vagy külön IC-ben) lévő CAN controller a protokollt valósítja meg, a transceiver a logikai TXD/RXD jeleket alakítja a busz differenciális CAN_H/CAN_L szintjeire és vissza. A busz két végén 120 Ω-os lezárás van.</figcaption></figure>';
-
-  var XCVR_SVG = '<figure><svg viewBox="0 0 540 342" role="img" aria-label="CAN transceiver belső felépítése: meghajtó két tranzisztorral, előfeszítő ellenállások, komparátor, lezárt busz" style="max-width:560px;width:100%"><text x="250" y="14" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">V_CC (5 V)</text><line x1="250" y1="20" x2="250" y2="40" style="stroke:var(--text);stroke-width:1.6"/><rect x="200" y="40" width="100" height="36" rx="6" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="250" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">T_H</text><text x="250" y="70" text-anchor="middle" style="fill:var(--muted);font-size:10px">felső tranzisztor</text><line x1="250" y1="76" x2="250" y2="110" style="stroke:var(--text);stroke-width:1.6"/><line x1="250" y1="110" x2="520" y2="110" style="stroke:var(--sig1);stroke-width:3"/><line x1="250" y1="190" x2="520" y2="190" style="stroke:var(--sig2);stroke-width:3"/><circle cx="250" cy="110" r="3" style="fill:var(--text)"/><circle cx="250" cy="190" r="3" style="fill:var(--text)"/><text x="380" y="103" style="fill:var(--sig1);font-size:12px;font-weight:700">CAN_H</text><text x="380" y="206" style="fill:var(--sig2);font-size:12px;font-weight:700">CAN_L</text><line x1="250" y1="190" x2="250" y2="224" style="stroke:var(--text);stroke-width:1.6"/><rect x="200" y="224" width="100" height="36" rx="6" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="250" y="240" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">T_L</text><text x="250" y="254" text-anchor="middle" style="fill:var(--muted);font-size:10px">alsó tranzisztor</text><line x1="250" y1="260" x2="250" y2="276" style="stroke:var(--text);stroke-width:1.6"/><line x1="236" y1="276" x2="264" y2="276" style="stroke:var(--text);stroke-width:2"/><line x1="241" y1="281" x2="259" y2="281" style="stroke:var(--text);stroke-width:2"/><line x1="246" y1="286" x2="254" y2="286" style="stroke:var(--text);stroke-width:2"/><text x="270" y="286" style="fill:var(--muted);font-size:10px">GND</text><rect x="60" y="120" width="100" height="60" rx="6" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/><text x="110" y="146" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">meghajtó</text><text x="110" y="163" text-anchor="middle" style="fill:var(--muted);font-size:10px">(driver)</text><text x="6" y="154" style="fill:var(--text);font-size:12px;font-weight:700">TXD</text><line x1="34" y1="150" x2="53" y2="150" style="stroke:var(--text);stroke-width:1.6"/><polygon points="59,150 51,146 51,154" style="fill:var(--text)"/><path d="M160,135 L180,135 L180,58 L198,58" style="fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 3"/><path d="M160,165 L180,165 L180,242 L198,242" style="fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 3"/><text x="6" y="204" style="fill:var(--text);font-size:10px">TXD = 0: T_H és T_L vezet</text><text x="6" y="218" style="fill:var(--muted);font-size:10px">→ domináns (≈ 3,5 / 1,5 V)</text><text x="6" y="236" style="fill:var(--text);font-size:10px">TXD = 1: mindkettő zár</text><text x="6" y="250" style="fill:var(--muted);font-size:10px">→ recesszív (≈ 2,5 V)</text><line x1="340" y1="110" x2="340" y2="118" style="stroke:var(--text);stroke-width:1.6"/><rect x="334" y="118" width="12" height="24" rx="0" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/><line x1="340" y1="142" x2="340" y2="158" style="stroke:var(--text);stroke-width:1.6"/><rect x="334" y="158" width="12" height="24" rx="0" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/><line x1="340" y1="182" x2="340" y2="190" style="stroke:var(--text);stroke-width:1.6"/><circle cx="340" cy="150" r="3" style="fill:var(--text)"/><circle cx="340" cy="110" r="3" style="fill:var(--text)"/><circle cx="340" cy="190" r="3" style="fill:var(--text)"/><line x1="340" y1="150" x2="352" y2="150" style="stroke:var(--text);stroke-width:1.6"/><text x="356" y="147" style="fill:var(--text);font-size:10px">V_CC/2 (≈ 2,5 V)</text><text x="356" y="161" style="fill:var(--muted);font-size:10px">előfeszítés</text><line x1="510" y1="110" x2="510" y2="136" style="stroke:var(--text);stroke-width:1.6"/><rect x="504" y="136" width="12" height="28" rx="0" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/><line x1="510" y1="164" x2="510" y2="190" style="stroke:var(--text);stroke-width:1.6"/><text x="500" y="154" text-anchor="end" style="fill:var(--text);font-size:11px;font-weight:700">120 Ω</text><circle cx="510" cy="110" r="3" style="fill:var(--text)"/><circle cx="510" cy="190" r="3" style="fill:var(--text)"/><path d="M460,110 L460,290 L380,290" style="fill:none;stroke:var(--sig1);stroke-width:1.6"/><path d="M440,190 L440,310 L380,310" style="fill:none;stroke:var(--sig2);stroke-width:1.6"/><circle cx="460" cy="110" r="3" style="fill:var(--text)"/><circle cx="440" cy="190" r="3" style="fill:var(--text)"/><polygon points="380,278 380,322 330,300" style="fill:var(--surface);stroke:var(--text);stroke-width:1.6"/><text x="366" y="294" style="fill:var(--text);font-size:12px;font-weight:700">+</text><text x="366" y="315" style="fill:var(--text);font-size:12px;font-weight:700">−</text><text x="356" y="336" text-anchor="middle" style="fill:var(--muted);font-size:10px">komparátor (vevő)</text><line x1="330" y1="300" x2="42" y2="300" style="stroke:var(--text);stroke-width:1.6"/><polygon points="34,300 42,296 42,304" style="fill:var(--text)"/><text x="6" y="304" style="fill:var(--text);font-size:12px;font-weight:700">RXD</text><text x="50" y="318" style="fill:var(--muted);font-size:10px">RXD = 0, ha U_diff ≥ 0,9 V (domináns)</text></svg><figcaption>A transceiver elvi belső felépítése (egyszerűsített, nagysebességű CAN). A TXD a meghajtón át két kapcsolót vezérel: a felső tranzisztor (T_H) a CAN_H-t a V_CC, az alsó (T_L) a CAN_L-t a föld felé húzza – ez a domináns állapot. Recesszívben mindkettő zár, és a nagy ohmos előfeszítő ellenállások mindkét vezetéket ≈ V_CC/2-re állítják. A komparátor a CAN_H − CAN_L különbséget alakítja RXD jellé. A busz mindkét végén 120 Ω-os lezárás van (az ábrán az egyik látszik).</figcaption></figure>';
-  var WAVE_SVG = '<figure><svg viewBox="0 0 540 296" role="img" aria-label="CAN_H, CAN_L és U_diff idealizált jelalakja néhány biten, vevőküszöbökkel" style="max-width:560px;width:100%"><text x="116.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">1</text><text x="116.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">R</text><text x="188.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">0</text><text x="188.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">D</text><text x="260.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">0</text><text x="260.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">D</text><text x="332.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">1</text><text x="332.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">R</text><text x="404.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">0</text><text x="404.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">D</text><text x="476.0" y="16" text-anchor="middle" style="fill:var(--muted);font-size:11px">1</text><text x="476.0" y="30" text-anchor="middle" style="fill:var(--text);font-size:12px;font-weight:700">R</text><line x1="80" y1="36" x2="80" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="152" y1="36" x2="152" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="224" y1="36" x2="224" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="296" y1="36" x2="296" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="368" y1="36" x2="368" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="440" y1="36" x2="440" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><line x1="512" y1="36" x2="512" y2="272" style="stroke:var(--border);stroke-width:1;stroke-dasharray:2 3"/><text x="4" y="30" style="fill:var(--muted);font-size:10px">logikai / szint</text><line x1="80" y1="45.0" x2="512" y2="45.0" style="stroke:var(--border);stroke-width:1;stroke-dasharray:1 3"/><text x="72" y="49.0" text-anchor="end" style="fill:var(--muted);font-size:10px">3,5 V</text><line x1="80" y1="75.0" x2="512" y2="75.0" style="stroke:var(--border);stroke-width:1;stroke-dasharray:1 3"/><text x="72" y="79.0" text-anchor="end" style="fill:var(--muted);font-size:10px">2,5 V</text><line x1="80" y1="105.0" x2="512" y2="105.0" style="stroke:var(--border);stroke-width:1;stroke-dasharray:1 3"/><text x="72" y="109.0" text-anchor="end" style="fill:var(--muted);font-size:10px">1,5 V</text><path d="M80,75.0 L152,75.0 L152,105.0 L224,105.0 L224,105.0 L296,105.0 L296,75.0 L368,75.0 L368,105.0 L440,105.0 L440,75.0 L512,75.0 " style="fill:none;stroke:var(--sig2);stroke-width:2.5"/><path d="M80,75.0 L152,75.0 L152,45.0 L224,45.0 L224,45.0 L296,45.0 L296,75.0 L368,75.0 L368,45.0 L440,45.0 L440,75.0 L512,75.0 " style="fill:none;stroke:var(--sig1);stroke-width:2.5"/><text x="192" y="45" text-anchor="middle" style="fill:var(--sig1);font-size:11px;font-weight:700">CAN_H</text><text x="192" y="122" text-anchor="middle" style="fill:var(--sig2);font-size:11px;font-weight:700">CAN_L</text><rect x="80" y="229.6" width="432" height="14.400000000000006" rx="0" style="fill:var(--warn);fill-opacity:0.18;stroke:var(--warn);stroke-width:0"/><line x1="80" y1="229.6" x2="512" y2="229.6" style="stroke:var(--warn);stroke-width:1.2;stroke-dasharray:5 3"/><line x1="80" y1="244.0" x2="512" y2="244.0" style="stroke:var(--warn);stroke-width:1.2;stroke-dasharray:5 3"/><text x="72" y="194" text-anchor="end" style="fill:var(--muted);font-size:10px">2 V</text><text x="72" y="233.6" text-anchor="end" style="fill:var(--warn);font-size:10px">0,9 V</text><text x="72" y="248.0" text-anchor="end" style="fill:var(--warn);font-size:10px">0,5 V</text><text x="72" y="266" text-anchor="end" style="fill:var(--muted);font-size:10px">0 V</text><path d="M80,262 L152,262 L152,190 L224,190 L224,190 L296,190 L296,262 L368,262 L368,190 L440,190 L440,262 L512,262 " style="fill:none;stroke:var(--sig3);stroke-width:2.5"/><text x="84" y="178" style="fill:var(--sig3);font-size:11px;font-weight:700">U_diff = CAN_H − CAN_L</text><text x="80" y="290" style="fill:var(--muted);font-size:10px">sáv 0,5–0,9 V: a vevő kimenete nincs specifikálva</text><text x="512" y="290" text-anchor="end" style="fill:var(--muted);font-size:10px">idő →</text></svg><figcaption>Idealizált (élek és lengések nélküli) jelalak az 1 0 0 1 0 1 bitsorozatra, névleges értékekkel (nagysebességű CAN). Domináns (D, logikai 0): CAN_H ≈ 3,5 V, CAN_L ≈ 1,5 V, U_diff ≈ 2 V. Recesszív (R, logikai 1): mindkét vezeték ≈ 2,5 V, U_diff ≈ 0 V. Szaggatott vonal: vevőküszöbök – U_diff ≥ 0,9 V domináns, U_diff ≤ 0,5 V recesszív; a kettő közötti sávban a vevő kimenete nincs specifikálva.</figcaption></figure>';
-  var FRAME_SVG = '<figure><svg viewBox="0 0 540 350" role="img" aria-label="Standard és kiterjesztett CAN adatkeret bitmezői bitszámokkal és rögzített szintekkel" style="max-width:560px;width:100%"><text x="10" y="16" style="fill:var(--text);font-size:12px;font-weight:700">Standard adatkeret (CAN 2.0A, 11 bites ID): 44 + 8n bit</text><line x1="58" y1="38" x2="260" y2="38" style="stroke:var(--muted);stroke-width:1"/><line x1="58" y1="35" x2="58" y2="41" style="stroke:var(--muted);stroke-width:1"/><line x1="260" y1="35" x2="260" y2="41" style="stroke:var(--muted);stroke-width:1"/><text x="159.0" y="34" text-anchor="middle" style="fill:var(--muted);font-size:10px">arbitrációs mező (12 bit)</text><line x1="264" y1="38" x2="462" y2="38" style="stroke:var(--muted);stroke-width:1"/><line x1="264" y1="35" x2="264" y2="41" style="stroke:var(--muted);stroke-width:1"/><line x1="462" y1="35" x2="462" y2="41" style="stroke:var(--muted);stroke-width:1"/><text x="363.0" y="34" text-anchor="middle" style="fill:var(--muted);font-size:10px">vezérlőmező (6 bit)</text><rect x="10" y="40" width="46" height="50" rx="4" style="fill:var(--surface);stroke:var(--muted);stroke-width:1.5"/><text x="33.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">SOF</text><text x="33.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="33.0" y="85" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D</text><rect x="56" y="40" width="150" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="131.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">azonosító</text><text x="131.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">11 bit</text><text x="131.0" y="85" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="206" y="40" width="56" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="234.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">RTR</text><text x="234.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="234.0" y="85" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D</text><rect x="262" y="40" width="56" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="290.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">IDE</text><text x="290.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="290.0" y="85" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D</text><rect x="318" y="40" width="56" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="346.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">r0</text><text x="346.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="346.0" y="85" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D*</text><rect x="374" y="40" width="90" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="419.0" y="56" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">DLC</text><text x="419.0" y="71" text-anchor="middle" style="fill:var(--muted);font-size:10px">4 bit</text><text x="419.0" y="85" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><line x1="112" y1="112" x2="262" y2="112" style="stroke:var(--muted);stroke-width:1"/><line x1="112" y1="109" x2="112" y2="115" style="stroke:var(--muted);stroke-width:1"/><line x1="262" y1="109" x2="262" y2="115" style="stroke:var(--muted);stroke-width:1"/><text x="187.0" y="108" text-anchor="middle" style="fill:var(--muted);font-size:10px">CRC-mező (16 bit)</text><line x1="266" y1="112" x2="400" y2="112" style="stroke:var(--muted);stroke-width:1"/><line x1="266" y1="109" x2="266" y2="115" style="stroke:var(--muted);stroke-width:1"/><line x1="400" y1="109" x2="400" y2="115" style="stroke:var(--muted);stroke-width:1"/><text x="333.0" y="108" text-anchor="middle" style="fill:var(--muted);font-size:10px">ACK-mező (2 bit)</text><rect x="10" y="114" width="100" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig3);stroke-width:1.5"/><text x="60.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">adatmező</text><text x="60.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">0–64 bit</text><text x="60.0" y="159" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="110" y="114" width="90" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig4);stroke-width:1.5"/><text x="155.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">CRC</text><text x="155.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">15 bit</text><text x="155.0" y="159" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="200" y="114" width="64" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig4);stroke-width:1.5"/><text x="232.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">határoló</text><text x="232.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="232.0" y="159" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="264" y="114" width="74" height="50" rx="4" style="fill:var(--surface);stroke:var(--good);stroke-width:1.5"/><text x="301.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">ACK rés</text><text x="301.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="301.0" y="159" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R → D</text><rect x="338" y="114" width="64" height="50" rx="4" style="fill:var(--surface);stroke:var(--good);stroke-width:1.5"/><text x="370.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">határoló</text><text x="370.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="370.0" y="159" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="402" y="114" width="90" height="50" rx="4" style="fill:var(--surface);stroke:var(--muted);stroke-width:1.5"/><text x="447.0" y="130" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">EOF</text><text x="447.0" y="145" text-anchor="middle" style="fill:var(--muted);font-size:10px">7 bit</text><text x="447.0" y="159" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">7 × R</text><text x="10" y="192" style="fill:var(--text);font-size:12px;font-weight:700">Kiterjesztett adatkeret (CAN 2.0B, 29 bites ID): 64 + 8n bit</text><line x1="52" y1="214" x2="418" y2="214" style="stroke:var(--muted);stroke-width:1"/><line x1="52" y1="211" x2="52" y2="217" style="stroke:var(--muted);stroke-width:1"/><line x1="418" y1="211" x2="418" y2="217" style="stroke:var(--muted);stroke-width:1"/><text x="235.0" y="210" text-anchor="middle" style="fill:var(--muted);font-size:10px">arbitrációs mező (32 bit)</text><line x1="422" y1="214" x2="506" y2="214" style="stroke:var(--muted);stroke-width:1"/><line x1="422" y1="211" x2="422" y2="217" style="stroke:var(--muted);stroke-width:1"/><line x1="506" y1="211" x2="506" y2="217" style="stroke:var(--muted);stroke-width:1"/><text x="464.0" y="210" text-anchor="middle" style="fill:var(--muted);font-size:10px">vezérlőmező →</text><rect x="10" y="216" width="40" height="50" rx="4" style="fill:var(--surface);stroke:var(--muted);stroke-width:1.5"/><text x="30.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">SOF</text><text x="30.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="30.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D</text><rect x="50" y="216" width="96" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="98.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">alap-ID</text><text x="98.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">11 bit</text><text x="98.0" y="261" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="146" y="216" width="48" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="170.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">SRR</text><text x="170.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="170.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="194" y="216" width="48" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="218.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">IDE</text><text x="218.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="218.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="242" y="216" width="130" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="307.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">ID-kiterj.</text><text x="307.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">18 bit</text><text x="307.0" y="261" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="372" y="216" width="48" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig1);stroke-width:1.5"/><text x="396.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">RTR</text><text x="396.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="396.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D</text><rect x="420" y="216" width="44" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="442.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">r1</text><text x="442.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="442.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D*</text><rect x="464" y="216" width="44" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="486.0" y="232" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">r0</text><text x="486.0" y="247" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="486.0" y="261" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">D*</text><line x1="12" y1="288" x2="68" y2="288" style="stroke:var(--muted);stroke-width:1"/><line x1="12" y1="285" x2="12" y2="291" style="stroke:var(--muted);stroke-width:1"/><line x1="68" y1="285" x2="68" y2="291" style="stroke:var(--muted);stroke-width:1"/><text x="40.0" y="284" text-anchor="middle" style="fill:var(--muted);font-size:10px">← (6 bit)</text><line x1="162" y1="288" x2="298" y2="288" style="stroke:var(--muted);stroke-width:1"/><line x1="162" y1="285" x2="162" y2="291" style="stroke:var(--muted);stroke-width:1"/><line x1="298" y1="285" x2="298" y2="291" style="stroke:var(--muted);stroke-width:1"/><text x="230.0" y="284" text-anchor="middle" style="fill:var(--muted);font-size:10px">CRC-mező (16 bit)</text><line x1="302" y1="288" x2="428" y2="288" style="stroke:var(--muted);stroke-width:1"/><line x1="302" y1="285" x2="302" y2="291" style="stroke:var(--muted);stroke-width:1"/><line x1="428" y1="285" x2="428" y2="291" style="stroke:var(--muted);stroke-width:1"/><text x="365.0" y="284" text-anchor="middle" style="fill:var(--muted);font-size:10px">ACK-mező (2 bit)</text><rect x="10" y="290" width="60" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig2);stroke-width:1.5"/><text x="40.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">DLC</text><text x="40.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">4 bit</text><text x="40.0" y="335" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="70" y="290" width="90" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig3);stroke-width:1.5"/><text x="115.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">adatmező</text><text x="115.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">0–64 bit</text><text x="115.0" y="335" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="160" y="290" width="80" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig4);stroke-width:1.5"/><text x="200.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">CRC</text><text x="200.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">15 bit</text><text x="200.0" y="335" text-anchor="middle" style="fill:var(--muted);font-size:10px;font-weight:700">változó</text><rect x="240" y="290" width="60" height="50" rx="4" style="fill:var(--surface);stroke:var(--sig4);stroke-width:1.5"/><text x="270.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">határoló</text><text x="270.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="270.0" y="335" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="300" y="290" width="70" height="50" rx="4" style="fill:var(--surface);stroke:var(--good);stroke-width:1.5"/><text x="335.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">ACK rés</text><text x="335.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="335.0" y="335" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R → D</text><rect x="370" y="290" width="60" height="50" rx="4" style="fill:var(--surface);stroke:var(--good);stroke-width:1.5"/><text x="400.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">határoló</text><text x="400.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">1 bit</text><text x="400.0" y="335" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">R</text><rect x="430" y="290" width="70" height="50" rx="4" style="fill:var(--surface);stroke:var(--muted);stroke-width:1.5"/><text x="465.0" y="306" text-anchor="middle" style="fill:var(--text);font-size:11px;font-weight:700">EOF</text><text x="465.0" y="321" text-anchor="middle" style="fill:var(--muted);font-size:10px">7 bit</text><text x="465.0" y="335" text-anchor="middle" style="fill:var(--accent);font-size:10px;font-weight:700">7 × R</text></svg><figcaption>Klasszikus CAN adatkeretek bitmezői stuff bitek nélkül (CAN 2.0A és 2.0B). D = domináns, R = recesszív, „változó” = a tartalomtól függ. SOF mindig D; adatkeretben az RTR D; a kiterjesztett keretben az SRR és az IDE R, a standardban az IDE D. *Fenntartott bit (r0, r1): dominánsként küldik, a vevők mindkét értéket elfogadják. A CRC- és az ACK-határoló R. ACK rés: az adó R-t küld, minden helyesen vevő csomópont D-vel felülírja („R → D”). EOF: 7 R. Összesen standard 1 + 12 + 6 + 8n + 16 + 2 + 7 = 44 + 8n bit, kiterjesztett 1 + 32 + 6 + 8n + 16 + 2 + 7 = 64 + 8n bit; utána 3 R keretköz (intermission).</figcaption></figure>';
-
-  // Spread correct answers over positions (authored with the correct option first).
-  function rotateQuiz(qs) {
-    var K = [0, 2, 1, 3, 1, 3, 2, 0];
-    return qs.map(function (q, i) {
-      var k = K[i % K.length], n = q.options.length, o = new Array(n);
-      q.options.forEach(function (x, j) { o[(j + k) % n] = x; });
-      return { q: q.q, options: o, answer: (q.answer + k) % n, explain: q.explain };
+    var be = Object.keys(EV).map(ev), bt = btn("", function () { touch(ctx); ten = !ten; paint(); });
+    var bi = btn("Újrainicializálás", function () { touch(ctx); q = { t: 0, r: 0 }; msg = "Újrainicializálás és 128 × 11 recesszív bit kivárása után a csomópont újra hibaaktív."; paint(); }), bz = btn("Elölről", function () { touch(ctx); q = { t: 0, r: 0 }; msg = "Bekapcsolás után mindkét számláló 0, a csomópont hibaaktív."; paint(); });
+    var show = frame(el, ctx, {
+      controls: [grid(2, be.concat([bt, bi])), grid(1, [bz])],
+      note: "Egyszerűsített számolás: adási hiba +8, vételi hiba +1, sikeres átvitel −1. A REC itt 255-nél megáll. Az újrainicializálás csak bus-\u2060off állapotban választható.",
+      draw: function () {
+        var s = stOf(q.t, q.r);
+        return [drawStates(s) + drawBars(q.t, q.r), "<p>" + msg + "</p><p><strong>" + ["Hibaaktív:</strong> adhat, vehet, a hibajelzője 6 domináns bit.", "Hibapasszív:</strong> adhat és vehet, de a hibajelzője 6 recesszív bit. Akkor lesz újra hibaaktív, ha TEC és REC is legfeljebb 127.", "Bus-off:</strong> nem vesz részt a forgalomban. Csak újrainicializálás után térhet vissza."][s] + "</p>"];
+      }
     });
+    function paint() { var off = stOf(q.t, q.r) === 2; be.forEach(function (b) { b.disabled = off; }); bi.disabled = !off; bt.textContent = ten ? "Egy gombnyomás: 10 esemény" : "Egy gombnyomás: 1 esemény"; press(bt, ten); show(); }
+    paint();
+    return function () {};
   }
 
-  // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- content
+  var MISS = "<strong>Gyakori tévedés</strong>, hogy ", SKIP = " <em>Ha kevés az idő, ez kimaradhat.</em>", COURSE = ["11001011111", "11001111111", "11001010001"];
+  var BITS = [1, 0, 1, 1, 0, 0, 1];
+  function FIG_WAVE() { return fig(drawWave(BITS, 0, true), "Felül a logikai jel, középen a két vezeték, alul a különbségük (CAN-H mínusz CAN-L). Színes oszlop: domináns bit. Recesszívnél a két vezeték 2,5 V-on együtt fut."); }
+  function FIG_BUS(len) { return fig(drawBus({ l: true, r: true, len: len }), "Két vezeték, mindkét végén 120 Ω a CAN-H és a CAN-L között. A csomópontok rövid leágazással csatlakoznak. A pont jelöli az összekötést."); }
+  function FIG_EF() { return fig(drawEF(false), "A hibakeret a buszon. Felső vonal: recesszív, alsó: domináns. A szaggatott rész csak akkor van, ha a többiek később válaszolnak."); }
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["10"] = {
     id: "10",
     sections: [
+      // ============================== ALAP
       {
-        id: "attekintes",
-        title: "A CAN busz és működési elve",
-        html:
-          "<p>A <strong>CAN</strong> (Controller Area Network) a Bosch által kifejlesztett (1986-ban bemutatott) soros terepbusz, eredetileg járművekbe. A protokoll az adatkapcsolati réteget és a fizikai jelzést (bitidőzítés) határozza meg; a fizikai réteg legelterjedtebb változata a nagysebességű CAN (high-speed, ISO 11898-2; klasszikus CAN-nél max. 1 Mbit/s). A CAN FD adatfázisa ennél gyorsabb is lehet (pl. 5 Mbit/s-ig, ehhez megfelelő transceiver kell). Ma járművekben, ipari automatizálásban (CANopen, DeviceNet), orvosi és beágyazott/IoT rendszerekben használják.</p>" +
-          "<h4>Működési elv</h4><ul>" +
-          "<li><strong>Többmesteres (multi-master) busz:</strong> nincs központi vezérlő; bármely csomópont adhat, ha a busz szabad (bus idle).</li>" +
-          "<li><strong>Üzenetorientált címzés:</strong> a keret azonosítója (identifier) az <em>üzenet tartalmát</em> és egyben prioritását jelöli, nem a címzett csomópontot. Minden keretet minden csomópont vesz (broadcast), és elfogadási szűréssel (acceptance filtering) dönti el, hogy szüksége van-e rá.</li>" +
-          "<li><strong>Közeghozzáférés:</strong> CSMA/CR (carrier sense multiple access with collision resolution; a régebbi irodalomban CSMA/CD+AMP, arbitration on message priority): adás előtt a csomópont figyeli a buszt; ha egyszerre többen kezdenek, a bitenkénti, nem roncsoló arbitráció dönt a legmagasabb prioritású (legkisebb azonosítójú) üzenet javára.</li>" +
-          "<li><strong>Fizikai réteg:</strong> két vezeték (CAN_H, CAN_L), csavart érpár, differenciális jelátvitel; két logikai buszállapot: <em>domináns</em> (logikai 0) és <em>recesszív</em> (logikai 1). A domináns felülírja a recesszívet.</li>" +
-          "<li><strong>Bitkódolás:</strong> NRZ (non-return-to-zero); a szinkronizációhoz szükséges éleket a bitbeszúrás (bit stuffing) biztosítja.</li>" +
-          "<li><strong>Megbízhatóság:</strong> öt hibadetektáló mechanizmus (bitfigyelés, stuff-, CRC-, forma- és ACK-ellenőrzés), hibakeret, automatikus újraküldés, hibakorlátozás (fault confinement: error-active / error-passive / bus-off).</li>" +
-          "<li><strong>Klasszikus CAN:</strong> 0–8 adatbájt keretenként, legfeljebb 1 Mbit/s.</li></ul>" +
-          "<h4>Négyféle keret</h4><ol><li><strong>Adatkeret</strong> (data frame): adatot visz.</li><li><strong>Távoli keret</strong> (remote frame): adott azonosítójú adatkeret küldését kéri (RTR = recesszív, nincs adatmező).</li><li><strong>Hibakeret</strong> (error frame): hiba jelzése.</li><li><strong>Túlterhelési keret</strong> (overload frame): késleltetés kérése két keret között.</li></ol>" +
-          "<p>Az adat- és távoli kereteket a keretköz (interframe space) választja el az előző kerettől.</p>",
-        keyPoints: [
-          "Többmesteres, üzenetorientált (azonosító = tartalom + prioritás), broadcast busz.",
-          "CSMA/CR: bitenkénti, nem roncsoló arbitráció; alacsonyabb ID = magasabb prioritás.",
-          "Két állapot: domináns = 0 (felülír), recesszív = 1; differenciális jelátvitel CAN_H/CAN_L-en.",
-          "Négy kerettípus: adat-, távoli, hiba-, túlterhelési keret; klasszikus CAN max. 8 bájt, 1 Mbit/s."
-        ]
+        id: "attekintes", level: "alap", title: "Miért van CAN busz, és miből áll?", src: "E1, E2; G5 P42; H26, H27",
+        html: "<p>Egy autóban sok kis számítógép dolgozik: külön egység figyeli a motort, a féket (ABS), az ajtókat, a lámpákat. Ezeknek adatot kell cserélniük. Ha mindegyiket mindegyikkel külön kábel kötné össze, vastag, drága kábelköteg lenne belőle.</p>" +
+          "<p>A <strong>CAN</strong> (Controller Area Network) erre ad megoldást: minden egység ugyanarra a <strong>közös vezetékpárra</strong> csatlakozik. A közös vezeték neve <strong>busz</strong>, a rákötött egységé <strong>csomópont</strong> (node).</p>" + fig(drawBundle(), "Ugyanaz a négy egység külön vezetékekkel és közös busszal.") +
+          "<h3>Hasonlat: csoportos beszélgetés</h3><p>Képzelj el egy csevegőcsoportot, ahol minden üzenetet mindenki megkap, és mindenki a témával kezdi az üzenetét. Mindenki maga dönti el, hogy a téma érdekli-e. A csoport a busz, a tagok a csomópontok, a téma az üzenet <strong>azonosítója</strong>. A CAN ezért <strong>üzenetalapú</strong>: nem címzettnek küldünk, hanem témát jelölünk meg.</p>" +
+          "<h3>Egy csomópont három része</h3>" + fig(drawNode(false), "A CAN controller sokszor a mikrovezérlőben van, de lehet külön áramkör is.") +
+          "<ul><li><strong>Mikrovezérlő:</strong> a program itt fut. Ez dönti el, mit kell üzenni.</li><li><strong>CAN controller</strong> (vezérlő): a szabályokat ismeri. Összeállítja az üzenetet, kivárja a sorát, ellenőrzi a vett biteket.</li><li><strong>CAN transceiver</strong> (adó-vevő): a biteket feszültséggé alakítja a vezetéken, és vissza.</li></ul><p>A CAN-t a Bosch fejlesztette járművekbe, szabványa az ISO 11898. <strong>Soros</strong> busz: a biteket egymás után viszi át. Olcsó, zavartűrő és könnyen bővíthető, sebessége legfeljebb 1 Mbit/s (másodpercenként egymillió bit). Nincs központ: minden csomópont egyenrangú.</p>",
+        keyPoints: ["Sok egység egyetlen közös vezetékpáron: ez a CAN busz.", "Üzenetalapú: az üzenetnek van azonosítója, és mindenki megkapja.", "Csomópont = mikrovezérlő + CAN controller + CAN transceiver.", "Controller: szabályok. Transceiver: feszültségek."]
       },
       {
-        id: "blokkvazlat",
-        title: "Blokkvázlat: MCU – CAN controller – transceiver – busz",
-        html:
-          BLOCK_SVG +
-          "<table><thead><tr><th></th><th>CAN controller (vezérlő)</th><th>CAN transceiver (adó-vevő)</th></tr></thead><tbody>" +
-          "<tr><td>Réteg</td><td>adatkapcsolati réteg (keretezés, közeghozzáférés) + bitidőzítés</td><td>fizikai réteg, közegcsatlakozás (nagysebességű CAN)</td></tr>" +
-          "<tr><td>Feladat</td><td>keret összeállítása/szétbontása, bitstuffing és destuffing, CRC számítás/ellenőrzés, ACK, arbitráció, hibadetektálás, hibakeret küldése, TEC/REC kezelése, bitszinkronizáció és mintavétel, elfogadási szűrés, üzenetpufferek</td><td>a logikai TXD jelből a buszon differenciális feszültséget hajt (domináns) vagy elengedi (recesszív); a CAN_H − CAN_L különbséget komparátorral logikai RXD jellé alakítja</td></tr>" +
-          "<tr><td>Interfész</td><td>MCU felé: belső busz / regiszterek (integrált), vagy SPI (pl. MCP2515); transceiver felé: TXD, RXD</td><td>controller felé: TXD, RXD (logikai szint); busz felé: CAN_H, CAN_L</td></tr>" +
-          "<tr><td>Példák</td><td>MCU-ba integrált (pl. STM32 bxCAN/FDCAN, ESP32 TWAI) vagy önálló (MCP2515)</td><td>TJA1050/TJA1051, MCP2551/MCP2562, SN65HVD230 (3,3 V)</td></tr>" +
-          "</tbody></table>" +
-          "<ul><li>A TXD = 0 domináns, a TXD = 1 recesszív buszállapotot eredményez.</li>" +
-          "<li>Az <strong>RXD mindig a busz tényleges állapotát</strong> adja vissza, a saját adás közben is. A controller ebből végzi a bitfigyelést (bit monitoring): az arbitráció, az ACK és a bithiba felismerése erre épül.</li>" +
-          "<li>Tipikus transceiver-többletfunkciók (típusfüggő): rövidzár- és túlmelegedés-védelem, TXD domináns időtúllépés (dominant time-out; a beragadt TXD nem blokkolhatja a buszt), meredekség-szabályozás (EMC), készenléti mód buszról ébresztéssel.</li>" +
-          "<li>A transceiver nem ismeri a protokollt: nem tud keretről, CRC-ről vagy azonosítóról.</li></ul>" +
-          "<h4>A transceiver belső felépítése (elvi rajz)</h4>" + XCVR_SVG,
-        keyPoints: [
-          "Controller = protokoll (keretezés, stuffing, CRC, ACK, arbitráció, hibakezelés, bitidőzítés).",
-          "Transceiver = fizikai réteg: TXD → CAN_H/CAN_L, CAN_H − CAN_L → RXD.",
-          "Az RXD a saját adás alatt is visszaolvassa a buszt – erre épül az arbitráció és a bitfigyelés."
-        ]
+        id: "ket-vezetek-alap", level: "alap", title: "Két vezeték, két állapot: a domináns győz", src: "E2; G5 P43; H25",
+        html: "<p>A busz két összesodort vezeték: a <strong>CAN-H</strong> és a <strong>CAN-L</strong> (H: magas, L: alacsony). A bitet a két vezeték feszültségének <strong>különbsége</strong> hordozza. Ez a <strong>differenciális jelátvitel</strong>.</p>" +
+          "<h3>Miért jó a különbség?</h3><p>Az autóban sok a zavar, ez a vezetékekben apró feszültségingadozást, <strong>zajt</strong> kelt. A két vezeték egymás mellett fut, ezért a zaj mindkettőt közel ugyanannyira emeli meg. A különbségük közben nem változik.</p>" +
+          "<h3>Hasonlat: két ember a liftben</h3><p>Akármerre megy a lift, a két ember közti magasságkülönbség ugyanannyi. A lift mozgása a zaj, a két ember a két vezeték, a magasságkülönbségük a jel.</p>" +
+          "<h3>A két állapot</h3>" + table(["Állapot", "Bit", "A két vezeték", "Ki hajtja?"], [["<strong>domináns</strong>", "0", "eltér, 2 V-tal", "aki 0-t küld"], ["<strong>recesszív</strong>", "1", "egyforma", "senki"]]) +
+          "<p>A csomópont a dominánst <strong>hajtja</strong> (ráadja a két feszültséget), a recesszívnél <strong>elengedi</strong> a buszt. Ezért ha bárki dominánst küld, a busz domináns. Nyugalomban a busz recesszív.</p>" +
+          "<h3>Hasonlat: egy csengő, több nyomógombbal</h3><p>A csengő szól, ha legalább egy gombot nyomnak, bármelyiket. Csak akkor néma, ha senki sem nyom gombot. A szóló csengő a domináns, a néma a recesszív állapot. Próbáld ki:</p>",
+        widget: domWidget,
+        keyPoints: ["A bitet a CAN-H és a CAN-L különbsége hordozza.", "A zaj mindkét vezetéket közel egyformán éri, ezért a különbségből kiesik.", "Domináns = 0: van különbség. Recesszív = 1: nincs különbség.", "Ha bárki dominánst küld, a busz domináns."]
       },
       {
-        id: "differencialis",
-        title: "Differenciális jelátvitel, domináns és recesszív állapot",
-        html:
-          "<p>A CAN két vezetéken, <strong>differenciálisan</strong> visz át: a bitértéket nem egy vezeték földhöz mért feszültsége, hanem a <code>U_diff = U_CAN_H − U_CAN_L</code> különbség hordozza. A két ér csavart érpár, így egy külső zavar mindkét érben (közel) azonos feszültséget indukál: ez a <strong>közös módusú</strong> (common-mode) zavar, amely a kivonásnál kiesik. A két érben ellentétes irányú áramok mágneses tere is nagyrészt kioltja egymást, ezért a busz kevésbé sugároz. A vevő emellett a csomópontok közötti, néhány voltos földpotenciál-eltérést is tűri.</p>" +
-          "<table><thead><tr><th>Állapot</th><th>Logikai érték</th><th>CAN_H</th><th>CAN_L</th><th>U_diff</th><th>Ki hajtja?</th></tr></thead><tbody>" +
-          "<tr><td><strong>Domináns</strong></td><td>0</td><td>≈ 3,5 V</td><td>≈ 1,5 V</td><td>≈ 2 V (adó: 1,5–3,0 V 60 Ω terhelésen)</td><td>az adó aktívan: CAN_H a táp, CAN_L a föld felé</td></tr>" +
-          "<tr><td><strong>Recesszív</strong></td><td>1</td><td>≈ 2,5 V</td><td>≈ 2,5 V</td><td>≈ 0 V</td><td>senki: a vonalakat belső ellenállások ≈ 2,5 V-ra (V<sub>CC</sub>/2) állítják, a lezárás a különbséget 0-ra húzza</td></tr>" +
-          "</tbody></table>" +
-          "<p>Névleges értékek nagysebességű (high-speed) CAN-nél, 5 V-os transceiverrel. A vevő döntési küszöbei: <strong>U_diff ≥ 0,9 V → domináns</strong>, <strong>U_diff ≤ 0,5 V → recesszív</strong>; a 0,5 V és 0,9 V közötti sávban a vevő kimenete nincs specifikálva (domináns és recesszív is lehet). A vevő hiszterézise ettől külön transceiver-paraméter (típusfüggő), amely ezen a sávon belül helyezkedik el.</p>" +
-          WAVE_SVG +
-          "<p><em>Kontextus (nem a high-speed CAN része):</em> a kis sebességű, hibatűrő (low-speed, fault-tolerant) CAN (<strong>ISO 11898-3</strong>) külön fizikai réteg: legfeljebb 125 kbit/s, más feszültségszintekkel és lezárással, és egy vezeték szakadása vagy zárlata esetén is tovább működik (egyvezetékes üzemben). Az ebben a témában megadott szintek és küszöbök a nagysebességű CAN-re (ISO 11898-2) vonatkoznak.</p>" +
-          "<h4>A domináns felülírja a recesszívet (huzalozott ÉS, wired-AND)</h4>" +
-          "<p>Mivel a recesszív állapotot senki sem hajtja, egyetlen domináns adó is domináns állapotba viszi a buszt, rövidzár-jellegű konfliktus nélkül. Logikai 0 = domináns esetén a busz értéke az összes adott bit <strong>ÉS</strong> kapcsolata:</p>" +
-          "<table><thead><tr><th>A adja</th><th>B adja</th><th>Busz</th></tr></thead><tbody><tr><td>0 (D)</td><td>0 (D)</td><td>0 (D)</td></tr><tr><td>0 (D)</td><td>1 (R)</td><td>0 (D)</td></tr><tr><td>1 (R)</td><td>0 (D)</td><td>0 (D)</td></tr><tr><td>1 (R)</td><td>1 (R)</td><td>1 (R)</td></tr></tbody></table>" +
-          "<p>Erre épül az arbitráció, az ACK (bármely vevő domináns bitje felülírja az adó recesszív bitjét) és az aktív hibajelző (6 domináns bit mindenkinél látszik).</p>" +
-          "<p><strong>Szkóp:</strong> állíts be bitmintát, adj közös módusú zajt – a CAN_H és CAN_L együtt mozog, de U_diff tiszta marad. Ha a zaj csak az egyik eren jelenik meg (nem csavart, rosszul vezetett ér), a különbség is elromlik.</p>",
-        widget: scopeWidget,
-        keyPoints: [
-          "Domináns (0): CAN_H ≈ 3,5 V, CAN_L ≈ 1,5 V, U_diff ≈ 2 V; recesszív (1): mindkettő ≈ 2,5 V, U_diff ≈ 0 V.",
-          "Vevő: U_diff ≥ 0,9 V domináns, ≤ 0,5 V recesszív (nagysebességű CAN).",
-          "Közös módusú zaj mindkét érben azonos → a különbségből kiesik (csavart érpár).",
-          "Domináns felülírja a recesszívet: a busz a küldött bitek ÉS kapcsolata (wired-AND)."
-        ]
+        id: "vonal-alap", level: "alap", title: "Egy vonal, két végén ellenállás", src: "E3; G5 P44, P46; H29",
+        html: "<p>A CAN <strong>busztopológiája</strong> (elrendezése) egyetlen hosszú vonal. A csomópontok rövid darabbal, <strong>leágazással</strong> csatlakoznak hozzá.</p>" + FIG_BUS("a busz hossza") +
+          "<h3>Mire való a lezáróellenállás?</h3><p>A jel végigfut a vezetéken. Ha a vége nyitott, onnan visszaverődik, és rárakódik a következő bitekre. A vonal két végén ezért egy-egy <strong>120 Ω</strong>-os <strong>lezáróellenállás</strong> van: ez elnyeli a jelet.</p><p><strong>Hasonlat:</strong> az üres szoba fala visszaveri a hangot, a vastag függöny elnyeli. A hang a jel, a csupasz fal a nyitott vezetékvég, a függöny a lezáróellenállás.</p>" +
+          "<h3>Hosszabb busz, lassabb adás</h3><p>A jelnek idő kell, hogy végigérjen. Minél hosszabb a vezeték, annál tovább kell tartania egy bitnek, tehát annál kisebb lehet a sebesség:</p><ul><li><strong>1 Mbit/s</strong>: kb. 40 m-ig,</li><li><strong>125 kbit/s</strong> (nyolcadannyi): kb. 500 m-ig.</li></ul>",
+        keyPoints: ["Topológia: egyetlen vonal, rövid leágazásokkal.", "Mindkét végén 120 Ω, hogy a jel ne verődjön vissza.", "Hosszabb busz: kisebb sebesség.", "1 Mbit/s kb. 40 m-ig, 125 kbit/s kb. 500 m-ig."]
       },
       {
-        id: "topologia",
-        title: "Busztopológia és lezáró-ellenállások",
-        html:
-          "<ul><li><strong>Lineáris busz</strong> (line topology): egyetlen fő vezeték, a csomópontok rövid <strong>leágazásokon</strong> (stub) csatlakoznak. A leágazás minél rövidebb legyen; 1 Mbit/s-nál az ajánlott hossz kb. 0,3 m. Csillag- és gyűrűs elrendezés nagy sebességen nem ajánlott, mert impedancia-ugrásokat és reflexiókat okoz.</li>" +
-          "<li><strong>Lezárás:</strong> a busz <em>mindkét fizikai végén</em> egy-egy 120 Ω-os ellenállás köti össze a CAN_H és CAN_L vezetéket. Ez illeszkedik a kábel ≈ 120 Ω-os hullámimpedanciájához (characteristic impedance), így a vezeték végén nem keletkezik <strong>reflexió</strong>. Lezáratlan vagy rosszul lezárt vezetéken a jel visszaverődik, és a reflexiók a mintavételi pontig sem csillapodnak le – bithibák lesznek.</li>" +
-          "<li>A lezárás a <strong>recesszív állapotot</strong> is biztosítja: a domináns bit után kisüti a busz kapacitását, így U_diff gyorsan 0 V közelébe esik. Egyben ez a 60 Ω a meghajtó névleges terhelése.</li>" +
-          "<li>Eredő: két 120 Ω párhuzamosan <strong>60 Ω</strong>. Ellenőrzés: kikapcsolt buszon CAN_H–CAN_L között ohmmérővel 60 Ω ≈ helyes; 120 Ω ≈ hiányzik egy lezárás (vagy szakadás); ≈ 40 Ω ≈ eggyel több lezárás van. A 60 Ω szükséges, de nem elégséges: egy véglezárás és egy busz közepére tett lezárás is 60 Ω-ot ad, a lezáratlan végen mégis reflexió lesz – a két ellenállásnak a busz két <em>végén</em> kell lennie.</li>" +
-          "<li>Változat: <strong>osztott lezárás</strong> (split termination): 2 × 60 Ω sorban, a középpont kondenzátoron (tipikusan 4,7 nF) át a földre – a közös módusú zajt szűri (EMC).</li>" +
-          "<li>A busz közbülső csomópontjaiban <strong>nincs</strong> lezárás.</li></ul>",
-        widget: topologyWidget,
-        keyPoints: [
-          "Lineáris busz, rövid leágazások; csillag/gyűrű nagy sebességen reflexiót okoz.",
-          "120 Ω mindkét végen (kábel-hullámimpedancia ≈ 120 Ω) → nincs reflexió; eredő 60 Ω.",
-          "Kikapcsolt buszon CAN_H–CAN_L: 60 Ω jó, 120 Ω egy hiányzik, 40 Ω eggyel több.",
-          "A lezárás húzza vissza a buszt recesszívbe (U_diff → 0)."
-        ]
+        id: "keret-alap", level: "alap", title: "Az üzenet: egy felcímkézett boríték", src: "E4, E5, E6; H34",
+        html: "<p>A csomópont nem csupasz adatot küld, hanem <strong>adatkeretet</strong> (data frame): az adat köré kötött sorrendben szolgálati biteket tesz. Az éppen küldő csomópont az <strong>adó</strong>, a többi a <strong>vevő</strong>.</p><p><strong>Hasonlat:</strong> egy boríték, amelyre nem a címzett nevét írják, hanem azt, miről szól a levél.</p>" + fig(drawEnvelope(), "A keret legfontosabb részei és sorrendjük. A tartalom példa. A nyugtát nem az adó, hanem a vevők adják.") +
+          "<ul><li><strong>Azonosító</strong> (identifier): miről szól az üzenet, és mennyire fontos.</li><li><strong>Adat:</strong> 0–8 bájt (1 bájt = 8 bit). Előtte néhány vezérlőbit mondja meg, hány bájt jön.</li><li><strong>CRC:</strong> ellenőrző szám. Az adó a keret elejéből és az adatból számolja, a vevő ugyanúgy újraszámolja. Ha nem egyezik, a keret megsérült.</li><li><strong>ACK</strong> (nyugta): aki hibátlanul vette a keretet, egy domináns bittel jelzi.</li></ul>" +
+          "<h3>Szabványos és kiterjesztett azonosító</h3><p>Kétféle hosszúságú azonosító van: a <strong>szabványos</strong> 11 bites, a <strong>kiterjesztett</strong> 29 bites. A hosszabbal több különböző üzenet jelölhető.</p><p>" + MISS + "a csomópontoknak címük van. Valójában az azonosító az üzeneté: minden csomópont minden üzenetet megkap, és az azonosító alapján dönti el, kell-e neki.</p>",
+        keyPoints: ["Keret: kezdés, azonosító, vezérlőbitek, adat, CRC, ACK, vége.", "Az azonosító az üzenetet jelöli, nem a csomópontot.", "Szabványos: 11 bit. Kiterjesztett: 29 bit.", "CRC: sérült-e? ACK: vette-e valaki hibátlanul?"]
       },
       {
-        id: "sebesseg-hossz",
-        title: "Kommunikációs sebesség és vezetékhossz",
-        html:
-          "<p>Az arbitráció és az ACK csak akkor működik, ha egy biten belül, a <strong>mintavételi pont előtt</strong> minden csomópont ugyanazt a buszállapotot látja. A legtávolabbi csomópont domináns bitjének vissza kell érnie az adóhoz: a jelnek oda-vissza be kell járnia a buszt. Így a kritikus idő a <strong>hurokkésleltetés</strong>:</p>" +
-          "<p><code>t_kör ≈ 2 · (t_kábel + t_csomópont)</code>, ahol a kábelben a terjedés kb. <strong>5 ns/m</strong> (a fénysebesség ≈ 2/3-a), t_csomópont pedig egy csomópont egyirányú késleltetése (transceiver adó- és vevőága + controller).</p>" +
-          "<p>A bitidőt a controller időkvantumokra (time quantum, tq) osztja: <strong>Sync_Seg</strong> (1 tq, ide várjuk az élt), <strong>Prop_Seg</strong> (a hurokkésleltetést kompenzálja: <code>t_Prop_Seg ≥ 2 · (t_kábel + t_csomópont)</code>), <strong>Phase_Seg1</strong> és <strong>Phase_Seg2</strong> (újraszinkronizáláskor nyújtható/rövidíthető). A <strong>mintavételi pont</strong> a Phase_Seg1 végén van. A bitidő tq-számának legalább 8 és 25 között programozhatónak kell lennie.</p>" +
-          "<p>Mivel a hurokkésleltetésnek a bitidő egy részébe (a Prop_Seg-be) kell beleférnie, <strong>a bitsebesség és a maximális vezetékhossz szorzata közel állandó</strong>: kétszeres sebesség ≈ fele akkora hossz.</p>" +
-          "<h4>Számolt példa (a lenti interaktív ábra modellje)</h4>" +
-          "<p>Feltevések: 16 tq-s bitidő = Sync 1 + Prop 9 + Phase1 3 + Phase2 3 (mintavétel 13/16 ≈ 81%-nál; a Phase_Seg2 = max(Phase_Seg1, IPT) szabály teljesül; Prop_Seg = 9/16 · t_bit); kábel ≈ 5 ns/m; t_csomópont = 150 ns <em>példaérték</em> (hurokban 2 × 150 ns = 300 ns; valójában típusfüggő). Feltétel: <code>2 · (5 ns/m · L + 150 ns) ≤ t_Prop_Seg</code>, azaz <code>L ≤ (t_Prop_Seg / 2 − 150 ns) / (5 ns/m)</code>.</p>" +
-          "<table><thead><tr><th>Bitsebesség</th><th>t_Prop_Seg</th><th>Max. hossz (modell)</th></tr></thead><tbody>" +
-          "<tr><td>1 Mbit/s</td><td>562,5 ns</td><td>≈ 26 m</td></tr><tr><td>500 kbit/s</td><td>1125 ns</td><td>≈ 82 m</td></tr><tr><td>250 kbit/s</td><td>2250 ns</td><td>≈ 195 m</td></tr><tr><td>125 kbit/s</td><td>4500 ns</td><td>≈ 420 m</td></tr><tr><td>50 kbit/s</td><td>11 250 ns</td><td>≈ 1095 m</td></tr><tr><td>10 kbit/s</td><td>56 250 ns</td><td>≈ 5595 m</td></tr></tbody></table>" +
-          "<h4>Gyakorlati irányelv (ökölszabály – nem a fenti modell eredménye)</h4>" +
-          "<table><thead><tr><th>Bitsebesség</th><th>Max. buszhossz (ökölszabály)</th></tr></thead><tbody>" +
-          "<tr><td>1 Mbit/s</td><td>≈ 40 m (egyes ajánlások, pl. CANopen: 25 m)</td></tr><tr><td>500 kbit/s</td><td>≈ 100 m</td></tr><tr><td>250 kbit/s</td><td>≈ 250 m</td></tr><tr><td>125 kbit/s</td><td>≈ 500 m</td></tr><tr><td>50 kbit/s</td><td>≈ 1 km</td></tr><tr><td>10 kbit/s</td><td>≈ 5 km</td></tr></tbody></table>" +
-          "<p>Ezek <em>tájékoztató ökölszabály-értékek</em> (gyakorlati ajánlások), nem szigorúan rögzített határok; a pontos érték a transceiver késleltetésétől, a bitidőzítéstől, a kábeltől és a leágazásoktól függ. Nagy távolságon a kábel ellenállása és csillapítása is korlátoz.</p>",
-        widget: speedWidget,
-        keyPoints: [
-          "A hurokkésleltetésnek bele kell férnie a Prop_Seg-be: t_Prop_Seg ≥ 2·(t_kábel + t_csomópont) (arbitráció, ACK).",
-          "Bitsebesség × buszhossz ≈ állandó: 1 Mbit/s ~40 m, 500 kbit/s ~100 m, 125 kbit/s ~500 m (ökölszabály).",
-          "Bitidő = Sync_Seg + Prop_Seg + Phase_Seg1 + Phase_Seg2; mintavétel a Phase_Seg1 végén."
-        ]
+        id: "verseny-alap", level: "alap", title: "Ki beszélhet, és mi van, ha baj történik?", src: "E5, E8; G5 P48, P52",
+        html: "<h3>Ketten egyszerre kezdenek</h3><p>Ha a busz foglalt, mindenki vár. Ha szabad, és ketten egyszerre kezdenek, a <strong>kisebb azonosító nyer</strong>. Ez a <strong>prioritásalapú buszarbitráció</strong> (prioritás = fontosság, arbitráció = döntés a busz használatáról).</p>" +
+          "<p>Nem kell hozzá bíró. Mindkét csomópont az azonosítóját küldi, bitenként, és közben figyeli a buszt. Aki 1-et küld, de 0-t lát, tudja, hogy fontosabb üzenet is van. Abbahagyja, és vevő lesz.</p>" +
+          table(["", "1. bit", "2. bit", "3. bit"], [["A küld", "0", "1", "<strong>1</strong>, kiesik"], ["B küld", "0", "1", "<strong>0</strong>, nyer"], ["a busz", "0", "1", "0"]]) +
+          "<p>B üzenete eközben nem sérül meg, neki nem kell újrakezdenie. Az A csomópont később újra próbálja.</p>" +
+          "<h3>Hiba: hibakeret</h3><p>Minden csomópont ellenőrzi a kereteket. Ha valamelyik hibát talál, <strong>hibakeretet</strong> (error frame) küld: több domináns bitet egymás után. Ezzel szándékosan elrontja a keretet, így a többiek is eldobják. Az adó utána <strong>újraküldi</strong>.</p>" +
+          "<h3>Túlterhelés: „várjatok egy kicsit”</h3><p>Ha egy csomópont még az előző keret feldolgozásával van elfoglalva, két keret között <strong>túlterhelési keretet</strong> (overload frame) küldhet. Ez a következő keretet késlelteti, de semmit sem tesz tönkre, ezért nem kell újraküldeni semmit.</p><p>" + MISS + "egy központi egység keresi a hibákat. Valójában minden csomópont maga ellenőriz.</p>",
+        keyPoints: ["Egyszerre kezdésnél a kisebb azonosító nyer, az üzenete sértetlen.", "Aki 1-et küld, de 0-t lát, abbahagyja és vevő lesz.", "Hibakeret: a hibás keretet mindenki eldobja, az adó újraküldi.", "Túlterhelési keret: időkérés két keret között, újraküldés nélkül."]
+      },
+
+      // ============================== HALADO
+      {
+        id: "blokkvazlat", level: "halado", title: "Blokkvázlat: controller és transceiver", src: "E1, E2; G5 P42; G6; H26",
+        html: fig(drawNode(true), "A mikrovezérlő, benne a CAN controller, alatta a CAN transceiver és a buszpár. A nyíl a jel irányát mutatja.") +
+          table(["Rész", "Feladata"], [["<strong>mikro~vezérlő</strong>", "a program: előállítja és felhasználja az adatot"], ["<strong>CAN controller</strong>", "a protokoll (a kommunikáció szabályai): keret, arbitráció, CRC, nyugta, hibakezelés, hibaszámlálás"], ["<strong>CAN trans~ceiver</strong>", "a jelszintek: logikai jelből (0 vagy 1) két feszültség a buszon, és vissza"]]) +
+          "<h3>A két vonal köztük</h3><ul><li><strong>TXD</strong> (adás): a controller ezen adja a biteket a transceivernek. TXD = 0: a transceiver dominánsra hajtja a buszt. TXD = 1: elengedi.</li><li><strong>RXD</strong> (vétel): a transceiver ezen adja vissza a busz állapotát.</li></ul><p>Az RXD <strong>adás közben is</strong> a busz valódi állapotát mutatja. A controller így összeveti, amit küldött, azzal, ami a buszon van. Ebből látja, hogy elvesztette-e az arbitrációt, megjött-e a nyugta, és hibás-e egy bit.</p>" +
+          "<h3>Hol van ez a rétegek között?</h3><p>Az <strong>OSI-modell</strong> hét rétegre osztja a kommunikációt. A CAN a két alsót írja le: a <strong>fizikai</strong> réteget (vezeték, feszültség) és az <strong>adatkapcsolati</strong> réteget (keret, hibaellenőrzés). A felsőbbeket a gyártók határozzák meg.</p><p>" + MISS + "mindkét réteg a controllerben van. Valójában a controller az adatkapcsolati rétegé, a jelszinteket a transceiver adja.</p>",
+        keyPoints: ["Controller: keret, arbitráció, CRC, nyugta, hibakezelés.", "Transceiver: logikai jel ↔ két feszültség.", "TXD: adás, 0 = domináns. RXD: a busz állapota, adás közben is.", "OSI: fizikai és adatkapcsolati réteg."]
       },
       {
-        id: "adatkeret",
-        title: "A CAN adatkeret felépítése",
-        html:
-          "<table><thead><tr><th>Mező</th><th>Bitek</th><th>Szerep</th></tr></thead><tbody>" +
-          "<tr><td>SOF (Start of Frame)</td><td>1 (D)</td><td>keret kezdete; az éle szinkronizálja (hard sync) a csomópontokat</td></tr>" +
-          "<tr><td>Arbitrációs mező</td><td>standard: 11 ID + RTR = 12; kiterjesztett: 11 ID + SRR + IDE + 18 ID + RTR = 32</td><td>azonosító (tartalom, prioritás) és RTR (adat- vagy távoli keret)</td></tr>" +
-          "<tr><td>Vezérlőmező (control field)</td><td>6: standard: IDE, r0, DLC(4); kiterjesztett: r1, r0, DLC(4)</td><td>formátum (IDE), fenntartott bitek, adathossz (DLC)</td></tr>" +
-          "<tr><td>Adatmező</td><td>0–64 (0–8 bájt)</td><td>hasznos adat, MSB elöl</td></tr>" +
-          "<tr><td>CRC mező</td><td>15 + 1 határoló (R)</td><td>hibadetektálás</td></tr>" +
-          "<tr><td>ACK mező</td><td>ACK rés + ACK határoló (R) = 2</td><td>nyugtázás: helyes vétel esetén a vevők dominánst írnak az ACK résbe</td></tr>" +
-          "<tr><td>EOF (End of Frame)</td><td>7 (R)</td><td>keret vége</td></tr>" +
-          "<tr><td>Keretköz – intermission</td><td>3 (R)</td><td>keretek elválasztása (nem a keret része)</td></tr>" +
-          "</tbody></table>" +
-          "<ul><li>Bitszám stuff bitek nélkül (SOF-tól EOF-ig): <strong>standard 44 + 8n</strong>, <strong>kiterjesztett 64 + 8n</strong> bit, ahol n az adatbájtok száma. 8 bájttal: 108, illetve 128 bit.</li>" +
-          "<li>Bitstuffing csak a SOF-tól a CRC-szekvencia végéig van; legrosszabb esetben 8 bájtos standard keret: 108 + 24 stuff = 132 bit (+3 IFS = 135), kiterjesztett: 128 + 29 = 157 bit (+3 = 160).</li>" +
-          "<li><strong>RTR</strong>: adatkeretben domináns, távoli keretben recesszív. A távoli keretnek nincs adatmezője; DLC-je a kért adat hossza.</li>" +
-          "<li><strong>DLC</strong>: 4 bit; klasszikus CAN-ben 0–8 bájt. 8 bájtnál több adat nem küldhető; a 9–15 értékek is 8 bájtot jelentenek.</li>" +
-          "<li>A fenntartott bitek (r0, r1) dominánsként küldendők, a vevők mindkét értéket elfogadják. (CAN FD-ben a standard keret r0 helyén az FDF bit áll.)</li>" +
-          "<li>Rögzített formájú mezők (fixed form): CRC határoló, ACK határoló, EOF – itt tilos a domináns bit (formahiba).</li>" +
-          "<li>Kivétel: az EOF <strong>utolsó (7.) bitjében</strong> észlelt domináns bit a <strong>vevők</strong> számára nem formahiba. A vevő ilyenkor nem jelez formahibát: elfogadja a keretet, és túlterhelési keretet kezd.</li></ul>" +
-          FRAME_SVG +
-          "<p><strong>Keretépítő:</strong> állítsd be az azonosítót, a típust és az adatot, majd lépj végig a mezőkön. A CRC valódi CRC-15 számítás, a stuff bitek narancssárgák.</p>",
+        id: "differencialis", level: "halado", title: "Differenciális jelátvitel és jelalakok", src: "E2; G5 P43; G6; H14, H25",
+        html: table(["Állapot", "CAN-H", "CAN-L", "Különb~ség"], [["recesszív, 1", "2,5 V", "2,5 V", "0 V"], ["domináns, 0", "3,5 V", "1,5 V", "2 V"]]) + FIG_WAVE() +
+          "<p>Domináns bitnél a CAN-H 1 V-tal feljebb, a CAN-L 1 V-tal lejjebb megy: a jel a két éren egymás ellentettje. Recesszívnél senki sem hajtja a vonalat, a két vezeték 2,5 V-on együtt fut.</p>" +
+          "<h3>Miért esik ki a zaj?</h3><p>Legyen <strong>s</strong> a jel (eltérés a 2,5 V-tól), <strong>n</strong> a zaj. A CAN-H-n s + n, a CAN-L-en −s + n az eltérés. A transceiver egyik része, a <strong>differenciálerősítő</strong>, kivonja a kettőt:</p><p><strong>(s + n) − (−s + n) = 2s</strong></p><p>A zaj kiesik, a jel kétszeres lesz: domináns bitnél s = 1 V, a különbség 2 V. Ez akkor igaz, ha a zaj a két éren egyforma. Ezt segíti a <strong>sodrott érpár</strong>. A kábel lehet árnyékolt (fémburkolatú) vagy árnyékolatlan. Összeadásnál épp a jel esne ki.</p>" +
+          "<h3>Huzalozott ÉS</h3><p>A busz csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további csomópont 1-et küld. Az ÉS műveletet maga a közös vezeték adja. Szemléltető modellje:</p>" + fig(drawAnd([1, 0, 1]), "Egyetlen közös vonal felhúzó ellenállással és három tranzisztorral. A tranzisztor elektronikus kapcsoló: ha 0-t küld a csomópont, vezet, és a földre (0 V-ra) húzza a vonalat. A felhúzó ellenállás a tápfeszültségre köti a vonalat, ezért a vonal értéke 1, amíg senki sem húzza le. Itt B vezet, ezért a vonal domináns.") +
+          "<p>A felhúzó és a három tranzisztor <strong>csak modell</strong>. A valódi transceiver két vonalat hajt: a CAN-H-t fel, a CAN-L-t le.</p><p>" + MISS + "a CAN aszimmetrikus, vagyis egy vezetéken, a földhöz képest viszi a jelet. Valójában szimmetrikus, differenciális: két vezeték különbségét méri.</p><p>Kapcsold a biteket, és állítsd a zajt:</p>",
+        widget: diffWidget,
+        keyPoints: ["Recesszív (1): 2,5 / 2,5 V, különbség 0 V.", "Domináns (0): 3,5 / 1,5 V, különbség 2 V.", "(s + n) − (−s + n) = 2s: az egyforma zaj kiesik.", "Huzalozott ÉS: a busz csak akkor 1, ha mindenki 1-et küld."]
+      },
+      {
+        id: "topologia", level: "halado", title: "Busztopológia, lezárás, sebesség és hossz", src: "E3; G5 P44, P46; H29",
+        html: "<ul><li><strong>Vonalas busz:</strong> egy fővezeték, rövid leágazásokkal. 1 Mbit/s-nál egy leágazás legfeljebb kb. <strong>0,4 m</strong>.</li><li><strong>Lezárás:</strong> 120 Ω a CAN-H és a CAN-L között, <strong>csak a két végen</strong>. Közbülső csomópontnál nincs.</li><li><strong>Miért 120 Ω?</strong> Ekkora a kábel hullámimpedanciája, vagyis ekkorának „érzi” a jel a vezetéket. Ha a végén ugyanekkora ellenállás van, a jel nem verődik vissza. Ez az <strong>impedanciaillesztés</strong>.</li><li><strong>Ellenőrzés:</strong> a két 120 Ω párhuzamosan <strong>60 Ω</strong>. Kikapcsolt buszon ennyi mérhető a CAN-H és a CAN-L között.</li></ul>" +
+          "<h3>Sebesség és hossz</h3>" + table(["Sebesség", "Hossz, kb.", "1 bit ideje"], [["1 Mbit/s", "40 m", "1 µs"], ["500 kbit/s", "100 m", "2 µs"], ["250 kbit/s", "250 m", "4 µs"], ["125 kbit/s", "500 m", "8 µs"], ["50 kbit/s", "1000 m", "20 µs"]]) +
+          "<p>Ezek ökölszabályok, a pontos érték a késleltetésektől függ. 1 Mbit/s-nál a 40 m a szokásos szám, de van, aki csak 30 m-t enged. A busz akár 1000 m is lehet, csak lassabban.</p><p>Vedd ki az ellenállásokat, és állítsd a hosszt:</p>",
+        widget: busWidget,
+        keyPoints: ["Vonalas busz, leágazás 1 Mbit/s-nál legfeljebb kb. 0,4 m.", "120 Ω mindkét végen, együtt 60 Ω.", "Lezárás nélkül a jel visszaverődik és torzul.", "1 Mbit/s: 40 m; 500: 100 m; 250: 250 m; 125: 500 m; 50 kbit/s: 1000 m."]
+      },
+      {
+        id: "adatkeret", level: "halado", title: "Az adatkeret mezőről mezőre", src: "E4; G6; H30, H33, H51",
+        html: fig(drawFrame(false, false, -1, false), "A szabványos adatkeret. A szám a bitek száma. A vonal felül recesszív (1), alul domináns (0), a sáv a tartalomtól függ. ARB.: arbitrációs mező, VEZ.: vezérlőmező.") +
+          table(["Mező", "Bit", "Szerepe"], [["<strong>SOF</strong>", "1", "keretkezdet, domináns; ehhez szinkroni~zálnak"], ["<strong>Arbitrá~ciós</strong>", "12 vagy 32", "azonosító és RTR: téma, prioritás, kerettípus"], ["<strong>Vezérlő</strong>", "6", "IDE, fenntartott bit, DLC (az adat hossza)"], ["<strong>Adat</strong>", "0–64", "0–8 bájt hasznos tartalom"], ["<strong>CRC</strong>", "15 + 1", "hibaellen~őrzés, majd recesszív elválasztó"], ["<strong>ACK</strong>", "1 + 1", "nyugtázó bit, majd recesszív elválasztó"], ["<strong>EOF</strong>", "7", "keretvég, recesszív"]]) +
+          "<p>Az <strong>RTR</strong> bit mutatja, hogy a keret adatot visz vagy adatot kér, az <strong>IDE</strong> bit azt, hogy szabványos vagy kiterjesztett az azonosító. A <strong>fenntartott bit</strong> későbbi célra van félretéve, az értéke 0. A részletek a következő részben jönnek.</p><p>A keret után <strong>IFS</strong> (keretköz) jön: legalább 3 recesszív bit. A vevők ekkor dolgozzák fel az adatot. Új keret ekkor még nem indulhat, csak túlterhelési keret.</p>" +
+          "<p>A <strong>DLC</strong> (data length code) 4 bites szám: hány adatbájt jön. Ebből tudja a vevő, hol kezdődik a CRC.</p>" +
+          "<p>Külön órajelvezeték nincs. A csomópontok a jel recesszív → domináns éleihez (szintváltásaihoz) igazítják a saját órájukat, először a SOF élénél.</p><p>" + MISS + "a control field ellenőrző mező. Valójában <strong>vezérlőmező</strong>, ellenőrzésre a CRC való.</p><p>Járd végig a keretet:</p>",
         widget: frameWidget,
-        keyPoints: [
-          "SOF | arbitráció (ID + RTR) | vezérlő (IDE, r0, DLC) | adat 0–8 B | CRC 15 + határoló | ACK rés + határoló | EOF 7 R | IFS 3 R.",
-          "Stuff bitek nélkül: standard 44 + 8n, kiterjesztett 64 + 8n bit.",
-          "RTR domináns = adatkeret, recesszív = távoli keret (nincs adatmező).",
-          "Stuffing: SOF-tól a CRC-szekvencia végéig; határolók, ACK, EOF rögzített formájúak."
-        ]
+        keyPoints: ["Sorrend: SOF, arbitrációs, vezérlő, adat, CRC, ACK, EOF, utána IFS.", "Bitszám: 1, 12 (32), 6, 0–64, 15 + 1, 1 + 1, 7, utána 3.", "DLC: az adatbájtok száma (0–8).", "Nincs órajelvezeték: a recesszív → domináns élekre szinkronizálnak."]
       },
       {
-        id: "azonositok",
-        title: "Szabványos és kiterjesztett azonosító",
-        html:
-          "<table><thead><tr><th></th><th>Szabványos (standard, CAN 2.0A)</th><th>Kiterjesztett (extended, CAN 2.0B)</th></tr></thead><tbody>" +
-          "<tr><td>Azonosító</td><td>11 bit (2<sup>11</sup> = 2048 kód)</td><td>29 bit = 11 bit alap ID + 18 bit kiterjesztés (2<sup>29</sup> ≈ 537 millió kód)</td></tr>" +
-          "<tr><td>Arbitrációs mező</td><td>ID(11) + RTR</td><td>ID(11) + SRR + IDE + ID(18) + RTR</td></tr>" +
-          "<tr><td>IDE bit</td><td>domináns (a vezérlőmezőben)</td><td>recesszív (az arbitrációs mezőben)</td></tr>" +
-          "<tr><td>Vezérlőmező</td><td>IDE, r0, DLC</td><td>r1, r0, DLC</td></tr>" +
-          "<tr><td>Hossz (n bájt, stuff nélkül)</td><td>44 + 8n bit</td><td>64 + 8n bit</td></tr></tbody></table>" +
-          "<ul><li>Az <strong>SRR</strong> (Substitute Remote Request) recesszív bit a standard RTR helyén áll, az <strong>IDE</strong> recesszív értéke jelzi a kiterjesztett formátumot.</li>" +
-          "<li><strong>Azonos alap-ID esetén a standard keret nyer</strong> a kiterjesztett ellen: a standard adatkeret domináns RTR-je az SRR (recesszív) ellen nyer; standard távoli keretnél (RTR recesszív) a döntés az IDE biten születik, ahol a standard domináns.</li>" +
-          "<li>Azonos azonosítónál az <strong>adatkeret nyer a távoli keret ellen</strong> (RTR domináns vs. recesszív).</li>" +
-          "<li>Egy adott azonosítójú adatkeretet a hálózatban <strong>csak egy csomópont</strong> küldhet, különben az arbitráció nem dönt, és a különböző adatbitek bithibát okoznak.</li>" +
-          "<li>A CAN 2.0A formátumban a 7 legfelső ID-bit nem lehet mind recesszív (így 2032 standard ID használható).</li>" +
-          "<li>Kompatibilitás: a „2.0B aktív” controller mindkét formátumot küldi és veszi; a „2.0B passzív” a kiterjesztett kereteket hiba nélkül figyelmen kívül hagyja; egy csak 2.0A-t ismerő régi controller a kiterjesztett keretre hibát jelez.</li></ul>",
-        keyPoints: [
-          "Standard: 11 bites ID; kiterjesztett: 29 bit = 11 + 18, közte SRR és IDE (recesszív).",
-          "IDE domináns = standard, recesszív = kiterjesztett.",
-          "Azonos alap-ID: a standard keret nyer; azonos ID: az adatkeret nyer a távoli keret ellen."
-        ]
+        id: "azonositok", level: "halado", title: "Szabványos és kiterjesztett azonosító, adatkérő keret", src: "E4; H32",
+        html: fig(drawIds(), "Az arbitrációs mező és a vezérlőmező bitjei adatkeretben. Középen a bitszám, alul az érték. ID: azonosító, r0, r1: fenntartott bitek.") +
+          table(["", "Szabvá~nyos", "Kiter~jesztett"], [["változat", "CAN 2.0A", "CAN 2.0B"], ["azonosító", "11 bit", "11 + 18 = 29 bit"], ["üzenetek", "2<sup>11</sup> = 2048", "2<sup>29</sup> = 536 870 912"], ["IDE", "0, domináns", "1, recesszív"], ["arbitrációs mező", "12 bit", "32 bit"]]) +
+          "<ul><li><strong>IDE</strong> (identifier extension): megmutatja, melyik fajta. Szabványosnál a vezérlőmezőben van, kiterjesztettnél az arbitrációs mezőben.</li><li><strong>SRR</strong>: recesszív helykitöltő bit a kiterjesztett keretben, ott, ahol a szabványosban az RTR van.</li><li><strong>r0, r1:</strong> fenntartott bitek, az adó 0-t küld bennük.</li></ul>" +
+          "<h3>Adatkeret vagy adatkérő keret?</h3><p>Az <strong>RTR</strong> (remote transmission request) bit dönti el:</p><ul><li><strong>RTR = 0, domináns: adatkeret</strong> (data frame). Adatot visz.</li><li><strong>RTR = 1, recesszív: adatkérő keret</strong> (remote frame). Adatot kér: az azonosító mondja meg, mit. Nincs adatmezője, ezért a kért adat hosszával rövidebb.</li></ul><p>Ha azonos azonosítóval egyszerre indul egy adatkeret és egy adatkérő keret, az adatkeret nyer, mert az RTR bitje domináns.</p>",
+        keyPoints: ["Szabványos: 11 bit, 2048 azonosító, IDE = 0.", "Kiterjesztett: 11 + 18 = 29 bit, IDE = 1, SRR = 1.", "RTR = 0: adatkeret. RTR = 1: adatkérő keret, adatmező nélkül.", "Arbitrációs mező: 12, illetve 32 bit."]
       },
       {
-        id: "arbitracio",
-        title: "Prioritásalapú, bitenkénti arbitráció",
-        html:
-          "<ol><li>A busz szabad; ha több csomópont egyszerre kezd adni, mindegyik elküldi a SOF-ot (közös hard sync).</li>" +
-          "<li>Ezután bitenként, MSB-vel kezdve küldik az arbitrációs mezőt (azonosító + RTR; kiterjesztettnél SRR, IDE is), és <strong>minden bit után visszaolvassák a buszt</strong> (RXD).</li>" +
-          "<li>A busz a wired-AND miatt dominánsat mutat, ha bárki dominánst küld. Aki <strong>recesszívet küldött, de dominánst olvasott</strong>, elvesztette az arbitrációt: azonnal abbahagyja az adást, és vevőként folytatja.</li>" +
-          "<li>A végén egyetlen adó marad – a <strong>legkisebb azonosítójú</strong> (a legtöbb vezető 0 bit), azaz a legmagasabb prioritású üzenet. A vesztesek a busz felszabadulása után automatikusan újra próbálkoznak.</li></ol>" +
-          "<ul><li><strong>Nem roncsoló</strong> (non-destructive): a nyertes kerete sértetlen, nincs újraküldés és nincs elveszett busz-idő – ellentétben pl. az Ethernet CSMA/CD ütközésével.</li>" +
-          "<li>Az <strong>arbitrációs mezőben</strong> a „recesszívet küldtem, dominánst láttam” <strong>nem bithiba</strong>, hanem az arbitráció elvesztése.</li>" +
-          "<li>Az <strong>ACK résben</strong> ugyanez a helyzet a <strong>normális nyugta</strong> (egy vevő helyesen vette a keretet) – ez nem arbitrációvesztés, és nem is hiba; az adó folytatja a keretet.</li>" +
-          "<li>A legmagasabb prioritású üzenet késleltetése korlátos (determinisztikus); nagy buszterhelésnél az alacsony prioritású üzenetek sokáig várhatnak (kiéheztetés).</li>" +
-          "<li>A működés feltétele, hogy a bit oda-vissza terjedése beleférjen a bitidőbe (lásd: sebesség és vezetékhossz).</li></ul>",
-        widget: arbitrationWidget,
-        keyPoints: [
-          "Mindenki adja az azonosítót MSB-től, és visszaolvassa a buszt.",
-          "Recesszívet küldött, dominánst olvasott → vesztett, vevővé válik.",
-          "Legkisebb ID = legmagasabb prioritás; a nyertes kerete sértetlen (nem roncsoló)."
-        ]
+        id: "arbitracio", level: "halado", title: "Prioritásalapú buszarbitráció bitről bitre", src: "E5; G5 P48; G6; H31",
+        html: "<p>Az azonosító egyben a prioritás: <strong>a kisebb azonosító a fontosabb</strong>. Ennek oka, hogy a 0 domináns, és felülírja az 1-et.</p><ol><li>A versenyzők a SOF után az azonosítót küldik, a legnagyobb helyi értékű bittel (<strong>MSB</strong>) kezdve.</li><li>Mindegyik minden bitnél visszaolvassa a buszt.</li><li>Aki recesszívet küldött, de dominánst lát, <strong>kiesik</strong>, és vevő lesz.</li><li>Aki a végén marad, zavartalanul befejezi a keretét.</li></ol>" +
+          "<h3>Példa három csomóponttal</h3><p>A bitek számozása: 10 az MSB, 0 az utolsó.</p>" + fig(drawArb(COURSE, 12, true), "A: 11001011111, B: 11001111111, C: 11001010001. S: SOF. Felső vonal: 1, alsó: 0. A piros bitnél esik ki a csomópont.") +
+          "<ul><li>10–6. bit: mindhárman azonosat küldenek, senki sem esik ki.</li><li><strong>5. bit:</strong> a B csomópont 1-et küld, a busz 0, ezért kiesik.</li><li><strong>3. bit:</strong> az A csomópont 1-et küld, a busz 0, ezért kiesik.</li><li>C nyer: az övé a legkisebb azonosító.</li></ul>" +
+          "<h3>Következmények</h3><ul><li>Az arbitráció <strong>nem roncsoló</strong>: a nyertes kerete sértetlen, nem veszett el idő. A vesztesek a busz felszabadulása után automatikusan újra próbálják.</li><li>Ugyanazt az azonosítót adatkeretben csak egy csomópont használhatja, különben az arbitráció nem tudna dönteni.</li><li>Sok üzenetnél a kis prioritásúak ritkán jutnak szóhoz.</li></ul><p>" + MISS + "az eszköznek van prioritása. Valójában az üzenetnek: egy csomópont fontos és kevésbé fontos üzenetet is küldhet.</p>",
+        widget: arbWidget,
+        keyPoints: ["Kisebb azonosító = nagyobb prioritás.", "Aki 1-et küld, de 0-t lát, kiesik és vevő lesz.", "Példa: B az 5., A a 3. bitnél esik ki, C nyer.", "Nem roncsoló: a nyertes kerete sértetlen."]
+      },
+
+      // ============================== INTENZIV
+      {
+        id: "crc-ack", level: "intenziv", title: "A CRC és az ACK szerepe", src: "E6; G5 P49; H34, H35, H36",
+        html: "<h3>CRC: megsérült-e a keret?</h3><p>A <strong>CRC</strong> (cyclic redundancy check, ciklikus redundancia-ellenőrzés) 15 bites kód. Az adó a SOF-ból, az arbitrációs mezőből, a vezérlőmezőből és az adatmezőből számolja, és a keretbe teszi. A vevő ugyanazzal a szabállyal újraszámolja. Ha a kettő nem egyezik, a keret hibás.</p>" +
+          "<p>Aki eltérést talál, hibakeretet küld, és a keretet mindenki eldobja. Ha minden vevő hibásnak látja, valószínűleg az adó a hibás, de a vezeték zavara is lehet az ok.</p>" +
+          "<h3>ACK: vette-e valaki hibátlanul?</h3>" + fig(drawAck(), "Az ACK mező a kiemelt ACK-rés és az utána álló elválasztó. Felső vonal: recesszív, alsó: domináns. A vevő küld, az adó figyel.") +
+          "<ol><li>Az adó az <strong>ACK-résben</strong> (ACK slot) recesszívet küld, vagyis elengedi a buszt.</li><li>Minden csomópont, amelyik hibátlanul vette a keretet, dominánsra húzza. Az is, amelyiknek az üzenet nem kell.</li><li>Az adó 0-t olvas vissza: megvan a nyugta. Ha 1-et lát, <strong>ACK-hiba</strong> van, és újraküldi a keretet.</li></ol>" +
+          "<h3>Mit bizonyít a nyugta?</h3><ul><li><strong>Igen:</strong> legalább egy csomópont hibátlanul vette a keretet.</li><li><strong>Nem:</strong> nem mondja meg, ki volt az, és azt sem, hogy megkapta-e, akinek szántuk.</li></ul><p>" + MISS + "az ACK mező második bitje a nyugta. Valójában az első; a második a mindig recesszív elválasztó.</p>",
+        keyPoints: ["CRC: 15 bit, a SOF-tól az adatmező végéig számolva; a vevő újraszámolja.", "ACK-rés: az adó 1-et küld, a hibátlanul vevők 0-ra húzzák.", "ACK = legalább egy csomópont hibátlanul vette.", "Nincs nyugta: ACK-hiba, újraküldés."]
       },
       {
-        id: "crc-ack",
-        title: "A CRC és az ACK szerepe",
-        html:
-          "<h4>CRC (ciklikus redundancia-ellenőrzés)</h4><ul>" +
-          "<li>15 bites CRC-szekvencia, generátorpolinom: <code>x¹⁵ + x¹⁴ + x¹⁰ + x⁸ + x⁷ + x⁴ + x³ + 1</code> (0x4599).</li>" +
-          "<li>A SOF, az arbitrációs, a vezérlő- és az adatmező <strong>destuffolt</strong> bitjeiből számolják; az adó elküldi, minden vevő újraszámolja és összeveti.</li>" +
-          "<li>Eltérés = <strong>CRC hiba</strong>: a vevő ilyenkor nem nyugtáz (recesszív marad az ACK résben), és a hibakeretet az ACK határolót követő bitben kezdi.</li>" +
-          "<li>A CRC mezőt a CRC határoló (1 recesszív bit) zárja.</li>" +
-          "<li>A CAN hibadetektálása együttesen: minden globális hibát és az adó minden lokális hibáját felismeri, egy üzenetben legfeljebb 5 véletlenszerűen elhelyezkedő hibás bitet, 15-nél rövidebb hibacsomót (burst) és bármely páratlan számú bithibát; a fel nem ismert hibás üzenet maradék valószínűsége kisebb, mint az üzenethiba-arány × 4,7·10⁻¹¹.</li></ul>" +
-          "<h4>ACK (nyugtázás)</h4>" +
-          "<table><thead><tr><th></th><th>CRC határoló</th><th>ACK rés</th><th>ACK határoló</th></tr></thead><tbody>" +
-          "<tr><td>Adó küldi</td><td>R</td><td>R</td><td>R</td></tr><tr><td>Helyesen vevő csomópont</td><td>R</td><td><strong>D</strong></td><td>R</td></tr><tr><td>Busz</td><td>R</td><td><strong>D</strong></td><td>R</td></tr></tbody></table>" +
-          "<ul><li>Bármely csomópont, amely a keretet <strong>helyesen vette</strong> (CRC egyezik), dominánst ír az ACK résbe – függetlenül attól, hogy az üzenetre szüksége van-e (szűréstől függetlenül).</li>" +
-          "<li>Az ACK azt jelenti: <em>legalább egy</em> csomópont helyesen vette – nem azt, hogy mindenki. Ha egy <strong>error-active</strong> vevő hibát talál, aktív hibajelzőjével (6 domináns bit) mindenki számára érvénytelenné teszi a keretet (globális konzisztencia), és az adó újraküld. Egy <strong>error-passive</strong> vevő passzív hibajelzője (6 recesszív bit) ezt nem teszi meg: a többiek nem látják, számukra a keret érvényes maradhat.</li>" +
-          "<li>Ha az adó az ACK résben nem lát dominánst: <strong>ACK hiba</strong> → hibakeret, TEC nő, újraküldés (pl. egyedül van a buszon, vagy szakadt a vezeték).</li>" +
-          "<li>Az ACK rést két recesszív bit fogja közre: a CRC határoló és az ACK határoló.</li></ul>",
-        keyPoints: [
-          "CRC-15 (x¹⁵+x¹⁴+x¹⁰+x⁸+x⁷+x⁴+x³+1) a SOF…adatmező destuffolt bitjein.",
-          "CRC hiba esetén a hibakeret az ACK határoló utáni bitben indul.",
-          "ACK: az adó recesszívet küld, bármely helyesen vevő csomópont dominánssal felülírja.",
-          "Nincs domináns ACK → ACK hiba (az adó észleli)."
-        ]
+        id: "bitstuffing", level: "intenziv", title: "Szinkronizálás és bitbeszúrás", src: "E4, E7; G5 P50; H30, H37",
+        html: "<p>A CAN <strong>NRZ</strong> kódolású (non-return-to-zero): a szint a bit alatt végig állandó. Sok azonos bit alatt ezért egyetlen <strong>él</strong> (szintváltás) sincs. A csomópontok viszont éppen a recesszív → domináns élekhez igazítják az órájukat. Él nélkül az órák lassan elcsúsznának egymástól.</p>" +
+          "<h3>A szabály</h3><p><strong>Bitbeszúrás</strong> (bit stuffing): 5 azonos bit után az adó beszúr egy <strong>ellentétes</strong> bitet. A vevő tudja ezt, és eltávolítja. Így mindig van él, és az adat sem változik.</p>" +
+          fig(drawStuff([["az adó bitjei: 13", plain(stuff([0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1])).map(function (q) { return [q[0], 0]; })], ["a buszon: 15", stuff([0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1])], ["a vevő eltávolítás után: 13", plain(stuff([0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1]))]]), "0000011110001 → 000001111100001 → 0000011110001. Színes: a beszúrt bit.") +
+          "<ul><li>Öt 0 után egy 1 kerül be.</li><li>Ez a beszúrt 1 és az utána jövő négy 1 megint öt azonos bit, ezért most egy 0 kerül be. <strong>A beszúrt bit is beleszámít</strong> a következő sorozatba.</li></ul>" +
+          "<h3>Hol érvényes?</h3><p>A SOF-tól a CRC kódjának végéig. Az elválasztók, az ACK és az EOF kötött formájú, oda nem kerül beszúrt bit.</p><p>Hat azonos bit ezen a szakaszon <strong>szabálytalan</strong>. Erre épül a hibajelzés: a hibakeret eleje a <strong>hibajelző</strong>. Az ép (hibaaktív) csomópont ilyenkor szándékosan 6 domináns bitet küld, így minden csomópont észreveszi.</p><p>" + MISS + "az NRZ jelenti a bitbeszúrást. Valójában az NRZ csak azt mondja ki, hogy a szint a bit alatt állandó; a beszúrás külön szabály.</p>",
+        widget: stuffWidget,
+        keyPoints: ["5 azonos bit után egy ellentétes bit jön, a vevő eltávolítja.", "Célja: legyen elég él a szinkronizáláshoz.", "A beszúrt bit beleszámít a következő sorozatba.", "Érvényes: SOF-tól a CRC végéig. 6 azonos bit itt hiba."]
       },
       {
-        id: "bitstuffing",
-        title: "Bitbeszúrás (bit stuffing)",
-        html:
-          "<ul><li>Szabály: <strong>5 azonos értékű egymást követő bit után az adó egy ellentétes értékű stuff bitet szúr be</strong>. A stuff bit maga is beleszámít a következő azonos sorozatba.</li>" +
-          "<li>A vevő 5 azonos bit után a következő bitet stuff bitként eldobja. Ha az is azonos lenne (6 azonos bit), az <strong>stuff hiba</strong>.</li>" +
-          "<li>Érvényessége: adat- és távoli keretben a <strong>SOF-tól a CRC-szekvencia végéig</strong>. A CRC határoló, az ACK mező és az EOF rögzített formájú, ott nincs stuffing; a hiba- és túlterhelési keret sem stuffolt.</li>" +
-          "<li>Célja: <strong>elég él</strong> a vevők újraszinkronizálásához (NRZ kódolásnál hosszú azonos sorozatban nincs él), valamint a 6 azonos bit így „tilos” mintává válik – ezt használja ki az aktív hibajelző (6 domináns bit).</li>" +
-          "<li>Legrosszabb esetben minden 4. bit után kell stuff bit (a stuff bit maga indítja a következő sorozatot): ezért 8 bájtos standard keretben legfeljebb 24 stuff bit lehet.</li></ul>",
-        widget: stuffingWidget,
-        keyPoints: [
-          "5 azonos bit után ellentétes stuff bit; 6 azonos bit = stuff hiba.",
-          "Stuffing: SOF-tól a CRC-szekvencia végéig; EOF, határolók, ACK nem stuffoltak.",
-          "Cél: elég él a szinkronizációhoz, és a 6 azonos bit hibajelzőként használható."
-        ]
+        id: "sebesseg-hossz", level: "intenziv", title: "Négy mélyebb kérdés: bitidő, kétféle keret versenye, bithiba, vevőküszöb", src: "E3, E5; G5 P43, P45, P47, P51",
+        html: "<h3>Miért függ a sebesség a hossztól?</h3><p>Az arbitrációnál és a nyugtánál a válasznak <strong>még ugyanazon a biten belül</strong> meg kell érkeznie. Ezért egy bit alatt a jelnek el kell jutnia a legtávolabbi csomópontig, és onnan a válasznak vissza is kell érnie:</p>" + fig(drawTrip(), "Az A csomópont 1-et küld, a legtávolabbi B 0-t. Az A csak akkor veszi észre, ha B bitje a leolvasás előtt visszaér. Az arányok nem mérethűek.") +
+          "<p>Hosszabb busz → hosszabb oda-vissza út → hosszabb bitidő → kisebb sebesség. 1 Mbit/s-nál egy bit 1 µs, 125 kbit/s-nál 8 µs: több idő jut az útra.</p>" +
+          "<h3>Szabványos és kiterjesztett keret azonos kezdettel</h3><p>Ha az első 11 azonosítóbit egyforma, a <strong>szabványos nyer</strong> a kiterjesztett ellen:</p>" + table(["A 11 bit után", "1. bit", "2. bit"], [["szabványos adatkeret", "RTR = <strong>0</strong>", "IDE = 0"], ["kiterjesztett keret", "SRR = <strong>1</strong>", "IDE = 1"], ["a busz", "0", "0"]]) +
+          "<p>A kiterjesztett már az SRR-nél kiesik. Ha a szabványos adatkérő keret (RTR = 1), akkor az IDE dönt, ugyanúgy a szabványos javára.</p>" +
+          "<h3>Mikor nem hiba, ha mást látok, mint amit küldtem?</h3><p>Bithiba az, ha az adó mást olvas vissza, mint amit küldött. A keret küldése közben két kivétel van, mindkettőben recesszívet küld és dominánst lát:</p><ul><li>az arbitrációs mezőben: elvesztette az arbitrációt;</li><li>az ACK-résben: megjött a nyugta.</li></ul>" +
+          "<h3>Mikor domináns a jel a vevőnek?</h3><p>Ha a különbség legalább <strong>0,9 V</strong>, domináns; ha legfeljebb <strong>0,5 V</strong>, recesszív. A 2 V és a 0 V mindkettőtől távol van, ezért marad tartalék a zajra.</p>",
+        keyPoints: ["Egy bit alatt a jelnek oda és vissza is kell érnie.", "Azonos 11 bitnél a szabványos keret nyer, mert az SRR és az IDE a kiterjesztettben recesszív.", "Nem bithiba: elvesztett arbitráció és nyugta.", "Vevőküszöb: 0,9 V-tól domináns, 0,5 V-ig recesszív."]
       },
       {
-        id: "hibakeret",
-        title: "Hibatípusok és a hibakeret",
-        html:
-          "<table><thead><tr><th>Hibatípus</th><th>Mikor?</th><th>Ki észleli?</th></tr></thead><tbody>" +
-          "<tr><td><strong>Bithiba</strong> (bit error)</td><td>a küldött és a visszaolvasott bit eltér. Kivétel: recesszívet küld, dominánst lát az arbitrációs mezőben (arbitrációvesztés) vagy az ACK résben (nyugta); illetve passzív hibajelző küldése közben</td><td>az adó (bármely éppen bitet küldő csomópont)</td></tr>" +
-          "<tr><td><strong>Stuff hiba</strong></td><td>6 azonos bit egymás után a stuffolt tartományban</td><td>minden csomópont</td></tr>" +
-          "<tr><td><strong>CRC hiba</strong></td><td>a számolt CRC nem egyezik a vett CRC-vel</td><td>a vevők</td></tr>" +
-          "<tr><td><strong>Formahiba</strong> (form error)</td><td>rögzített formájú mezőben (CRC határoló, ACK határoló, EOF) érvénytelen (domináns) bit; a vevőnél kivétel az EOF utolsó bitje</td><td>minden csomópont</td></tr>" +
-          "<tr><td><strong>ACK hiba</strong></td><td>az ACK résben nincs domináns bit</td><td>az adó</td></tr></tbody></table>" +
-          "<h4>A hibakeret (error frame)</h4><ul>" +
-          "<li>Két része: <strong>hibajelző</strong> (error flag) és <strong>hiba-határoló</strong> (error delimiter, 8 recesszív bit).</li>" +
-          "<li><strong>Aktív hibajelző</strong> (error-active csomópont): <strong>6 domináns bit</strong>. Szándékosan megsérti a stuffing-szabályt (vagy a rögzített formát), ezért minden más csomópont is hibát észlel és a saját hibajelzőjét küldi – a hiba így globálissá válik. A jelzők egymásra/egymás után kerülnek: a buszon <strong>6–12 bit</strong> domináns szakasz látszik.</li>" +
-          "<li><strong>Passzív hibajelző</strong> (error-passive csomópont): <strong>6 recesszív bit</strong> – mások forgalmát nem rontja el; akkor teljes, ha a csomópont 6 egymást követő azonos polaritású bitet észlelt.</li>" +
-          "<li><strong>Hiba-határoló</strong>: a jelző után mindenki recesszívet küld, és miután recesszív bitet észlel, még 7-et: a buszon összesen 8 recesszív bit.</li>" +
-          "<li>Időzítés: a hibajelző a hiba észlelését követő bitben indul; <strong>CRC hiba esetén</strong> az ACK határolót követő bitben.</li>" +
-          "<li>A hibás keretet mindenki eldobja; az adó <strong>automatikusan újraküldi</strong>.</li></ul>",
-        widget: timelineWidget(["local", "global", "passive"]),
-        keyPoints: [
-          "5 hibatípus: bit, stuff, CRC, forma, ACK (bit- és ACK hibát az adó észlel, CRC hibát a vevő).",
-          "Hibakeret = hibajelző + 8 recesszív hiba-határoló.",
-          "Aktív jelző 6 D (a buszon a szuperpozíció 6–12 bit), passzív jelző 6 R.",
-          "Hiba után az adó automatikusan újraküldi a keretet."
-        ]
+        id: "hibakeret", level: "intenziv", title: "Hibatípusok és a hibakeret", src: "E8; G5 P50; G6; H28, H36, H38, H39",
+        html: "<h3>Az öt hibatípus</h3>" + table(["Hiba", "Mi történt?", "Ki veszi észre?"], [["<strong>bithiba</strong>", "a busz más, mint a küldött bit", "az adó"], ["<strong>bit~beszúrási</strong>", "6 azonos bit a SOF és a CRC vége között", "bármelyik csomópont"], ["<strong>CRC-hiba</strong>", "a számolt CRC más, mint a kapott", "a vevő"], ["<strong>ACK-hiba</strong>", "az ACK-rés recesszív maradt", "az adó"], ["<strong>formai</strong>", "kötötten recesszív helyen (elválasztó, EOF) domináns bit", "bármelyik csomópont"]]) +
+          "<h3>A hibakeret felépítése</h3>" + FIG_EF() +
+          "<ol><li><strong>Hibajelző</strong> (error flag): ép csomópontnál 6 domináns bit. Szándékosan megsérti a bitbeszúrás szabályát.</li><li><strong>A többiek válasza:</strong> 0–6 további domináns bit. Ők is elküldik a saját hibajelzőjüket. Ha egyszerre vették észre a hibát, a jelzők egybeesnek, és nincs többletbit.</li><li><strong>Elválasztó</strong> (error delimiter): 8 recesszív bit.</li></ol><p>Összesen tehát 6–12 domináns és 8 recesszív bit. A folyamatban lévő keret megsemmisül, mindenki eldobja, az adó pedig <strong>újraküldi</strong>.</p>" +
+          "<h3>Mikor indul?</h3><ul><li>CRC-hibánál az <strong>ACK-elválasztó után</strong>.</li><li>A többi hibánál a hiba utáni <strong>következő bitben</strong>.</li></ul>" +
+          "<h3>Aktív és passzív hibajelző</h3>" + fig(drawFlags(), "A passzív hibajelző recesszív, ezért más csomópont keretét nem tudja elrontani.") +
+          "<p>Az ép csomópont aktív, domináns hibajelzőt küld. Az a csomópont, amelyik már sokat hibázott, csak passzívat. Hogy melyik mikor, azt a hibaállapot dönti el.</p>",
+        widget: errWidget,
+        keyPoints: ["Öt hiba: bit-, bitbeszúrási, CRC-, ACK- és formai hiba.", "Hibakeret: 6 domináns + 0–6 domináns válasz + 8 recesszív.", "CRC-hibánál az ACK-elválasztó után, másnál a következő bitben indul.", "A keret megsemmisül, az adó újraküldi."]
       },
       {
-        id: "hibaallapotok",
-        title: "Hibaszámlálók és hibaállapotok (fault confinement)",
-        html:
-          "<p>Minden csomópont két számlálót vezet: <strong>TEC</strong> (Transmit Error Counter) és <strong>REC</strong> (Receive Error Counter). Céljuk, hogy egy tartósan hibás csomópont ne béníthassa meg a buszt: a számlálók alapján a csomópont fokozatosan kivonja magát a forgalomból.</p>" +
-          "<table><thead><tr><th>Állapot</th><th>Feltétel</th><th>Viselkedés</th></tr></thead><tbody>" +
-          "<tr><td><strong>Error-active</strong></td><td>TEC ≤ 127 és REC ≤ 127</td><td>normál működés; hibánál <em>aktív</em> hibajelzőt (6 D) küld</td></tr>" +
-          "<tr><td><strong>Error-passive</strong></td><td>TEC ≥ 128 vagy REC ≥ 128</td><td>részt vesz a forgalomban, de csak <em>passzív</em> hibajelzőt (6 R) küldhet; adás után 8 recesszív bit „felfüggesztés” (suspend transmission) a következő adás előtt</td></tr>" +
-          "<tr><td><strong>Bus-off</strong></td><td>TEC ≥ 256</td><td>nem ad és nem nyugtáz, lekapcsolódik a buszról; 128-szor 11 egymást követő recesszív bit megfigyelése után (nem 1408 egymást követő bit) (controllertől függően automatikusan vagy szoftveres kérésre) újra error-active, TEC = REC = 0</td></tr></tbody></table>" +
-          "<h4>A számlálók fő szabályai</h4><ul>" +
-          "<li>Vevő hibát észlel: REC +1; ha a saját hibajelzője utáni első bit domináns: REC +8.</li>" +
-          "<li>Adó hibajelzőt küld: TEC +8. Kivételek: error-passive adó ACK hibája, ha a passzív hibajelző alatt nem lát domináns bitet; illetve stuff hiba az arbitráció alatt, ha egy recesszív stuff bitet dominánsnak olvas vissza.</li>" +
-          "<li>Bithiba saját aktív hibajelző vagy túlterhelésjelző küldése közben: adónál TEC +8, vevőnél REC +8.</li>" +
-          "<li>Sikeres adás: TEC −1; sikeres vétel: REC −1 (ha REC > 127 volt, 119 és 127 közé áll).</li>" +
-          "<li>A REC egyedül nem visz bus-off állapotba, csak error-passive-ba.</li></ul>" +
-          "<p>Következmény: az adási hiba 8-szor „drágább”, mint a vételi, így a hibát okozó adó jut előbb passzív, majd bus-off állapotba. A kivétel miatt a buszon <strong>egyedül maradt</strong> csomópont (nincs ACK) csak error-passive lesz, nem bus-off. A kb. 96 feletti számlálóérték erősen zavart buszra utal; sok controller ezt figyelmeztetésként (error warning) jelzi.</p>",
-        widget: errorStateWidget,
-        keyPoints: [
-          "Error-active: TEC és REC ≤ 127; error-passive: TEC vagy REC ≥ 128; bus-off: TEC ≥ 256.",
-          "Adási hiba TEC +8, vételi hiba REC +1; sikeres adás/vétel −1.",
-          "Bus-off-ból: 128-szor 11 egymást követő recesszív bit után vissza error-active-ba (számlálók 0).",
-          "Error-passive: csak passzív (6 R) hibajelző, adás után 8 bit felfüggesztés."
-        ]
+        id: "hibaallapotok", level: "intenziv", title: "Hibaállapotok: a hibás csomópont elszigetelése", src: "E8; H40, H41, H50",
+        html: "<p>Egy elromlott csomópont a hibajelzőivel az egész buszt megbéníthatná. Ezért minden controller számolja a hibáit, és fokozatosan visszavonul.</p><ul><li><strong>TEC</strong> (transmit error counter): adási hibaszámláló.</li><li><strong>REC</strong> (receive error counter): vételi hibaszámláló.</li></ul><p>A számlálás súlyozott: adási hiba <strong>+8</strong>, vételi hiba jellemzően <strong>+1</strong>, sikeres átvitel <strong>−1</strong>.</p>" + fig(drawStates(), "A három állapot és az átmenetek feltételei.") +
+          table(["Állapot", "Feltétel", "Mit tehet?"], [["<strong>hiba~aktív</strong> (error active)", "TEC és REC legfeljebb 127", "mindent; hibajelzője 6 domináns bit"], ["<strong>hiba~passzív</strong> (error passive)", "TEC vagy REC több, mint 127", "ad és vesz; hibajelzője 6 recesszív bit"], ["<strong>bus-off</strong> (leválasz~tott)", "TEC több, mint 255", "nem vesz részt a forgalom~ban"]]) +
+          "<ul><li><strong>Hibapasszívból vissza:</strong> ha TEC és REC is újra legfeljebb 127. A számlálók nem nullázódnak, sikeres átvitelenként csökkennek.</li><li><strong>Bus-offból vissza:</strong> újrainicializálás kell (a program újraindítja a controllert), majd 128-szor 11 recesszív bit kivárása.</li></ul><p>" + MISS + "a hibapasszív csomópont nem adhat. Valójában adhat és vehet, csak domináns hibajelzőt nem küldhet.</p>",
+        widget: stateWidget,
+        keyPoints: ["TEC: adási, REC: vételi hibaszámláló; hiba +8, illetve +1, siker −1.", "Hibapasszív: TEC > 127 vagy REC > 127. Bus-off: TEC > 255.", "A hibapasszív is adhat, de a hibajelzője recesszív.", "Bus-offból újrainicializálás és 128 × 11 recesszív bit után térhet vissza."]
       },
       {
-        id: "tulterheles",
-        title: "Túlterhelési keret (overload frame)",
-        html:
-          "<ul><li>Felépítése a hibakeretéhez hasonló: <strong>túlterhelésjelző</strong> (overload flag, <strong>6 domináns bit</strong>) + <strong>túlterhelés-határoló</strong> (overload delimiter, <strong>8 recesszív bit</strong>). A többi csomópont is túlterhelésjelzővel válaszol, így a jelzők itt is egymásra kerülhetnek.</li>" +
-          "<li>Kiváltó okok:<ol><li>a vevő belső állapota miatt késleltetést kér a következő adat- vagy távoli keret előtt;</li><li>domináns bitet észlel az intermission első vagy második bitjében;</li><li>domináns bitet észlel a hiba- vagy túlterhelés-határoló utolsó (8.) bitjében.</li></ol></li>" +
-          "<li>Csak <strong>keretek között</strong> léphet fel: az 1. eset csak az intermission első bitjében indulhat, a 2–3. esetben a jelző a domináns bit észlelése utáni bitben kezdődik. A következő adat- vagy távoli keret késleltetésére legfeljebb két túlterhelési keret generálható.</li>" +
-          "<li>A hibakerettel ellentétben <strong>nem teszi érvénytelenné</strong> az előző keretet, nem okoz újraküldést, és önmagában nem növeli a hibaszámlálókat – csak késlelteti a következő keretet.</li>" +
-          "<li>Gyakorlati megjegyzés: a mai, gyors controllerek az 1. típusú (kért) túlterhelési keretet jellemzően nem használják; a 2–3. eset viszont a protokoll része.</li></ul>",
-        widget: timelineWidget(["overload"]),
-        keyPoints: [
-          "Túlterhelési keret = 6 D túlterhelésjelző + 8 R határoló.",
-          "Csak keretek között (intermission) lép fel; nem okoz újraküldést és nem hiba.",
-          "Okok: vevő késleltetést kér, domináns bit az intermission 1./2. bitjében vagy a határoló 8. bitjében."
-        ]
+        id: "tulterheles", level: "intenziv", title: "Túlterhelési keret", src: "E8; G5 P52; H38, H42",
+        html: "<p>A <strong>túlterhelési keret</strong> (overload frame) időkérés: a csomópont még nem készült fel a következő keretre.</p>" + fig(drawEF(true), "A túlterhelési keret az EOF után, az IFS alatt kezdődik. Utána új, teljes IFS jön. A formája olyan, mint a hibakereté.") +
+          "<ul><li>6 domináns bites <strong>túlterhelési jelző</strong>, a többiek válaszával együtt 6–12 bit, majd 8 recesszív bit.</li><li>Egymás után legfeljebb <strong>kettő</strong> küldhető.</li><li>Az előző keret már sértetlenül megérkezett, ezért <strong>nincs újraküldés</strong>.</li></ul>" +
+          "<h3>Hibakeret és túlterhelési keret</h3>" + table(["", "Hibakeret", "Túlterhelési"], [["forma", "6–12 domináns + 8 recesszív", "ugyanaz"], ["oka", "hiba egy keretben", "idő kell a feldolgo~záshoz"], ["mikor?", "a hibás keret közben", "keretek között, az IFS alatt"], ["hatása", "a keret meg~semmisül", "a következő keret késik"], ["újra~küldés", "van", "nincs"]]) +
+          "<p>A kettőt tehát nem az alakja, hanem a <strong>helye</strong> különbözteti meg. Az IFS-ben megjelenő domináns bit ezért nem formai hiba.</p>",
+        keyPoints: ["Időkérés a következő keret előtt.", "Alakja a hibakereté: 6–12 domináns + 8 recesszív bit.", "Az IFS alatt kezdődik, egymás után legfeljebb kettő.", "Nem ront el keretet, nincs újraküldés."]
       },
       {
-        id: "can-fd",
-        title: "Kitekintés: CAN FD",
-        html:
-          "<p>A <strong>CAN FD</strong> (Flexible Data-rate; Bosch, 2012) a klasszikus CAN továbbfejlesztése, röviden:</p><ul>" +
-          "<li>legfeljebb <strong>64 adatbájt</strong> keretenként (DLC 9–15 → 12, 16, 20, 24, 32, 48, 64 bájt);</li>" +
-          "<li>az arbitráció a klasszikus (lassabb) bitsebességgel megy, majd a <strong>BRS</strong> (bit rate switch) bit után az adatfázis gyorsabb lehet (az arbitráció lezárult, a teljes buszhossznyi oda-vissza terjedési feltétel itt már nem kell);</li>" +
-          "<li>az <strong>FDF</strong> bit (a standard keret korábbi r0 helyén) jelzi az FD formátumot; hosszabb CRC (17 vagy 21 bit) és stuff-bitszámláló.</li></ul>" +
-          "<p>A fizikai réteg (differenciális busz, domináns/recesszív, lezárás) és az arbitráció elve ugyanaz.</p>",
-        keyPoints: ["CAN FD: max. 64 bájt, gyorsabb adatfázis (BRS), FDF bit, CRC-17/21; az arbitráció elve változatlan."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "E1–E8; G5 P42–P52; G6",
+        html: "<p>Mondd végig hangosan, és közben rajzold le a hat ábrát. A szöveg kimondva 5–6 perc, a hat rajz egyenként kb. egy perc, együtt tehát nagyjából 11–12 perc. Ha sürget az idő, a hibakeretet elég szóban elmondani rajz nélkül, ezzel kb. egy percet nyersz.</p>" +
+          "<h3>1. Fizikai felépítés és működési elv</h3><p>A CAN a Bosch által járművekbe fejlesztett soros busz, a sok külön vezeték kiváltására. Szabványa az ISO 11898, sebessége legfeljebb 1 Mbit/s. Minden csomópont ugyanarra a sodrott érpárra csatlakozik. Üzenetalapú: az üzenetnek van azonosítója, nem a csomópontnak. Minden csomópont minden üzenetet vesz, és az azonosító alapján dönt, kell-e neki. Nincs központ.</p>" +
+          "<h3>2. Controller és transceiver</h3><p><strong>Első rajz:</strong> a csomópont blokkvázlata.</p>" + fig(drawNode(true), "Mikrovezérlő, benne a controller, alatta a transceiver, majd a két buszvezeték.") +
+          "<ul><li><strong>CAN controller:</strong> a protokollt kezeli: keret, arbitráció, CRC, nyugta, hibakezelés. Ez az adatkapcsolati réteg.</li><li><strong>CAN transceiver:</strong> a logikai jelet két feszültséggé alakítja és vissza. Ez a fizikai réteg.</li><li>TXD-n megy az adás, RXD-n jön vissza a busz állapota, adás közben is.</li></ul>" +
+          "<h3>3. Differenciális jelátvitel, domináns és recesszív állapot</h3><p><strong>Második rajz:</strong> a jelalakok közös időtengelyen.</p>" + FIG_WAVE() +
+          "<ul><li><strong>Recesszív, 1:</strong> mindkét vezeték 2,5 V, a különbség 0 V, senki sem hajtja.</li><li><strong>Domináns, 0:</strong> CAN-H 3,5 V, CAN-L 1,5 V, a különbség 2 V.</li><li>A zaj a két érre egyformán hat: (s + n) − (−s + n) = 2s, tehát kiesik.</li><li><strong>Huzalozott ÉS:</strong> egyetlen domináns bit elég, hogy a busz domináns legyen.</li></ul>" +
+          "<h3>4. Topológia, lezárás, sebesség és hossz</h3><p><strong>Harmadik rajz:</strong> a busz a két lezárással.</p>" + FIG_BUS("1 Mbit/s: kb. 40 m") +
+          "<ul><li>Vonalas busz, rövid leágazásokkal, 1 Mbit/s-nál legfeljebb kb. 0,4 m.</li><li>Mindkét végén 120 Ω lezáróellenállás, hogy a jel ne verődjön vissza. Együtt 60 Ω mérhető.</li><li>1 Mbit/s kb. 40 m, 500 kbit/s 100 m, 125 kbit/s 500 m, 50 kbit/s 1000 m.</li><li>Ok: egy bit alatt a jelnek a legtávolabbi csomópontig és vissza is el kell érnie.</li></ul>" +
+          "<h3>5. Az adatkeret, a mezők és az azonosítók</h3><p><strong>Negyedik rajz:</strong> a keret mezői bitszámokkal.</p>" + fig(drawFrame(false, false, -1, false), "Szabványos adatkeret, utána az IFS. Kiterjesztettnél az arbitrációs mező 32 bit.") +
+          "<ul><li><strong>SOF:</strong> 1 domináns bit, keretkezdet és szinkronizálás. <strong>Arbitrációs mező:</strong> azonosító és RTR. <strong>Vezérlőmező:</strong> IDE, r0 és a 4 bites DLC, az adatbájtok száma. <strong>Adat:</strong> 0–8 bájt. <strong>CRC:</strong> 15 bit és elválasztó. <strong>ACK:</strong> nyugtázó bit és elválasztó. <strong>EOF:</strong> 7 recesszív bit. Utána legalább 3 bit <strong>IFS</strong>.</li><li><strong>Szabványos azonosító:</strong> 11 bit, 2048 üzenet, IDE = 0. <strong>Kiterjesztett:</strong> 11 + 18 = 29 bit, IDE = 1, és van benne SRR bit.</li><li><strong>RTR:</strong> 0: adatkeret, 1: adatkérő keret, adatmező nélkül.</li><li>Bitbeszúrás: 5 azonos bit után egy ellentétes jön, hogy legyen él a szinkronizáláshoz.</li></ul>" +
+          "<h3>6. Prioritásalapú buszarbitráció</h3><p><strong>Ötödik rajz:</strong> három azonosító és a busz.</p>" + fig(drawArb(COURSE, 12, true), "B az 5., A a 3. bitnél esik ki, C nyer. A bitek számozása: 10 az MSB, 0 az utolsó.") +
+          "<ul><li>Egyszerre kezdésnél mindenki az azonosítóját küldi, MSB-vel kezdve, és figyeli a buszt. Aki 1-et küld, de 0-t lát, kiesik, és vevő lesz.</li><li>A kisebb azonosító nyer. Nem roncsoló: a nyertes kerete sértetlen, a vesztesek később újra próbálják.</li><li>Azonos 11 bites kezdetnél a szabványos keret megelőzi a kiterjesztettet." + SKIP + "</li></ul>" +
+          "<h3>7. CRC és ACK</h3><ul><li><strong>CRC:</strong> az adó a SOF-tól az adat végéig számolja, a vevő újraszámolja. Eltérésnél hibakeretet küld.</li><li><strong>ACK:</strong> az adó recesszívet küld, a hibátlanul vevők dominánsra húzzák. Azt jelenti, hogy legalább egy csomópont jól vette, nem azt, hogy a címzett. Nyugta nélkül ACK-hiba van.</li></ul>" +
+          "<h3>8. Hibakeret és túlterhelési keret</h3><p><strong>Hatodik rajz:</strong> a hibakeret.</p>" + FIG_EF() +
+          "<ul><li><strong>Öt hiba:</strong> bithiba, bitbeszúrási, CRC-, ACK- és formai hiba.</li><li><strong>Hibakeret:</strong> 6 domináns hibajelző, 0–6 domináns válasz, 8 recesszív elválasztó. A keret megsemmisül, az adó újraküldi. CRC-hibánál az ACK-elválasztó után, a többinél a következő bitben indul.</li><li><strong>Hibaállapotok:</strong> a TEC az adási, a REC a vételi hibákat számolja. Ha mindkettő legfeljebb 127, a csomópont hibaaktív; ha valamelyik több, hibapasszív, ilyenkor a hibajelzője recesszív. TEC 255 fölött bus-off." + SKIP + "</li><li><strong>Túlterhelési keret:</strong> ugyanilyen alakú, de az IFS alatt indul. Időt kér a következő keret előtt, egymás után legfeljebb kétszer. Nem ront el keretet, nincs újraküldés.</li></ul>" +
+          "<h3>Zárómondat</h3><p>A CAN két vezetéken, központ nélkül ad megbízható kommunikációt: a különbségi jel véd a zaj ellen, a domináns bit dönti el az arbitrációt, a CRC, a nyugta és a hibakeret pedig kiszűri a hibás kereteket.</p>",
+        keyPoints: ["Sorrend: elv, controller és transceiver, jelek, topológia, keret, arbitráció, CRC és ACK, hiba- és túlterhelési keret.", "Hat rajz: blokkvázlat, jelalakok, busz lezárással, keret, arbitráció, hibakeret.", "Fejből: 2,5 / 3,5 / 1,5 V; 120 Ω; 40 m; 1–12–6–(0–64)–15+1–1+1–7–3; 6 + 0–6 + 8."]
       }
     ],
 
     cards: [
-      { q: "Mi a CAN controller és a CAN transceiver feladatmegosztása?", a: "Controller: protokoll/adatkapcsolati réteg – keretezés, bitstuffing, CRC, ACK, arbitráció, hibakezelés (TEC/REC), bitidőzítés. Transceiver: fizikai réteg – TXD logikai jelből CAN_H/CAN_L differenciális szint, a buszkülönbségből RXD." },
-      { q: "Miért olvassa vissza a controller a buszt (RXD) a saját adása közben?", a: "Bitfigyelés: így ismeri fel az arbitráció elvesztését (recesszívet küldött, dominánst lát), a bithibát és az ACK-t." },
-      { q: "Domináns állapot feszültségei (nagysebességű CAN, névleges)?", a: "CAN_H ≈ 3,5 V, CAN_L ≈ 1,5 V, U_diff ≈ 2 V; logikai 0." },
-      { q: "Recesszív állapot feszültségei?", a: "CAN_H ≈ CAN_L ≈ 2,5 V, U_diff ≈ 0 V; logikai 1. Senki sem hajtja a buszt." },
-      { q: "Mik a high-speed CAN vevő küszöbei?", a: "U_diff ≥ 0,9 V → domináns; U_diff ≤ 0,5 V → recesszív (nagysebességű CAN)." },
-      { q: "Miért zajtűrő a differenciális jelátvitel?", a: "A csavart érpár két erében a külső zavar azonos (közös módusú) feszültséget indukál, ami a CAN_H − CAN_L különbségben kiesik." },
-      { q: "Mit jelent, hogy a domináns felülírja a recesszívet?", a: "A dominánst aktívan hajtják, a recesszívet nem; ha bárki dominánst ad, a busz domináns. Logikai 0 = domináns mellett a busz a bitek ÉS kapcsolata (wired-AND)." },
-      { q: "Mekkora a lezáró-ellenállás és hová kerül?", a: "120 Ω a busz mindkét fizikai végére, CAN_H és CAN_L közé (a kábel ≈ 120 Ω hullámimpedanciájához illesztve)." },
-      { q: "Mit mérsz kikapcsolt, helyesen lezárt buszon CAN_H és CAN_L között?", a: "≈ 60 Ω (két 120 Ω párhuzamosan). 120 Ω: hiányzik egy lezárás; ≈ 40 Ω: eggyel több van." },
-      { q: "Miért kell lezárni a buszt?", a: "Reflexiók elkerülése (illesztés a hullámimpedanciához), valamint a lezárás húzza vissza a buszt recesszívbe (U_diff → 0) a domináns bit után." },
-      { q: "Miért csökken a max. buszhossz a bitsebesség növelésével?", a: "Az arbitrációhoz és az ACK-hoz a legtávolabbi csomópont bitjének a mintavételi pont előtt vissza kell érnie (oda-vissza terjedés + késleltetések egy biten belül)." },
-      { q: "Ökölszabály: bitsebesség – buszhossz?", a: "1 Mbit/s ≈ 40 m, 500 kbit/s ≈ 100 m, 250 kbit/s ≈ 250 m, 125 kbit/s ≈ 500 m, 50 kbit/s ≈ 1 km (tájékoztató értékek)." },
-      { q: "Sorold fel a standard adatkeret mezőit!", a: "SOF(1) – arbitrációs mező: ID(11)+RTR(1) – vezérlőmező(6): IDE(1)+r0(1)+DLC(4) – adatmező(0–64 bit = 0–8 bájt) – CRC-mező: CRC(15)+határoló(1) – ACK-mező: rés(1)+határoló(1) – EOF(7). (Minden hossz bitben.) Utána keretköz: intermission, 3 recesszív bit." },
-      { q: "Hány bites a standard és a kiterjesztett keret stuff bitek nélkül?", a: "Standard: 44 + 8n bit, kiterjesztett: 64 + 8n bit (n = adatbájtok száma, SOF-tól EOF-ig)." },
-      { q: "Hogyan épül fel a kiterjesztett arbitrációs mező?", a: "11 bit alap ID + SRR (recesszív) + IDE (recesszív) + 18 bit ID-kiterjesztés + RTR = 32 bit; 29 bites azonosító." },
-      { q: "Mit jelöl az RTR bit?", a: "Domináns: adatkeret; recesszív: távoli keret (remote frame) – ez adatot kér, nincs adatmezője." },
-      { q: "Mit tartalmaz a DLC?", a: "4 bites adathossz-kód: 0–8 adatbájt (klasszikus CAN). A 9–15 érték is 8 bájtot jelent." },
-      { q: "Ki nyer az arbitrációban?", a: "A legkisebb azonosítójú (legtöbb vezető domináns 0 bit) üzenet, azaz a legmagasabb prioritású." },
-      { q: "Miért nem roncsoló a CAN arbitráció?", a: "A nyertes bitjei a buszon változatlanok, kerete sértetlenül megy tovább; a vesztesek csak vevővé válnak. Nincs elvesztett busz-idő." },
-      { q: "Azonos alap-ID esetén standard vagy kiterjesztett keret nyer?", a: "A standard: az RTR (adatkeretnél domináns) az SRR (recesszív) ellen, illetve az IDE (standardnál domináns) nyer." },
-      { q: "Mi a bitstuffing szabálya és célja?", a: "5 azonos bit után ellentétes bit beszúrása (SOF-tól a CRC végéig). Cél: elég él a szinkronizációhoz; a 6 azonos bit hibajelzésre használható." },
-      { q: "Milyen CRC-t használ a klasszikus CAN?", a: "15 bites CRC, g(x) = x¹⁵+x¹⁴+x¹⁰+x⁸+x⁷+x⁴+x³+1, a SOF…adatmező destuffolt bitjein." },
-      { q: "Ki küld domináns ACK-t?", a: "Bármely csomópont, amely a keretet helyesen vette (CRC is egyezik) – az adó recesszívet küld az ACK résben." },
-      { q: "Mi az öt CAN hibatípus?", a: "Bithiba, stuff hiba, CRC hiba, formahiba, ACK hiba." },
-      { q: "Hogyan épül fel a hibakeret?", a: "Hibajelző (aktív: 6 domináns, passzív: 6 recesszív bit; a buszon az aktív jelzők szuperpozíciója 6–12 bit) + hiba-határoló (8 recesszív bit)." },
-      { q: "Mik a hibaállapotok határai?", a: "Error-active: TEC ≤ 127 és REC ≤ 127; error-passive: TEC ≥ 128 vagy REC ≥ 128; bus-off: TEC ≥ 256." },
-      { q: "Hogyan változnak a hibaszámlálók?", a: "Adó hibajelzője: TEC +8; vevő hibája: REC +1 (bizonyos esetekben +8); sikeres adás TEC −1, sikeres vétel REC −1." },
-      { q: "Hogyan kerül ki egy csomópont bus-off állapotból?", a: "128-szor 11 egymást követő recesszív bit megfigyelése után újra error-active, TEC = REC = 0 (controllertől függően automatikusan vagy szoftveres kérésre)." },
-      { q: "Mi a túlterhelési keret?", a: "6 domináns túlterhelésjelző + 8 recesszív határoló; keretek között késleltet (pl. domináns bit az intermissionben). Nem okoz újraküldést, és az overload frame önmagában nem növeli a hibaszámlálókat (a túlterhelésjelző küldése közbeni bithiba viszont igen, +8)." }
+      { level: "alap", q: "Mire való a CAN busz?", a: "Sok egység (például egy autóban) egyetlen közös vezetékpáron cserél adatot, külön kábelek helyett." },
+      { level: "alap", q: "Mit jelent, hogy a CAN üzenetalapú?", a: "Az üzenetnek van azonosítója, nem a csomópontnak. Mindenki megkapja, és maga dönti el, kell-e neki." },
+      { level: "alap", q: "Melyik három részből áll egy CAN csomópont?", a: "Mikrovezérlő, CAN controller és CAN transceiver." },
+      { level: "alap", q: "Mi a differenciális jelátvitel lényege?", a: "A bitet két vezeték, a CAN-H és a CAN-L feszültségének különbsége hordozza." },
+      { level: "alap", q: "Mit jelent a domináns és a recesszív állapot?", a: "Domináns: 0, a két vezeték eltér. Recesszív: 1, a két vezeték egyforma. A domináns győz." },
+      { level: "alap", q: "Mi történik, ha egy csomópont dominánst, a többi recesszívet küld?", a: "A busz domináns lesz, mert a recesszívet küldők nem hajtják." },
+      { level: "alap", q: "Milyen a CAN busztopológiája?", a: "Egyetlen vonal, amelyhez a csomópontok rövid leágazással csatlakoznak. A két végén 120 Ω van." },
+      { level: "alap", q: "Mi a lezáróellenállás szerepe?", a: "Elnyeli a vezeték végére érő jelet, így az nem verődik vissza." },
+      { level: "alap", q: "Milyen hosszú a szabványos és a kiterjesztett azonosító?", a: "Szabványos: 11 bit. Kiterjesztett: 29 bit." },
+      { level: "alap", q: "Két csomópont egyszerre kezd adni. Ki nyer?", a: "Akinek a kisebb az azonosítója. A másik abbahagyja, és később újra próbálja." },
+      { level: "alap", q: "Mi a hibakeret, és mi a túlterhelési keret?", a: "Hibakeret: elrontja a hibás keretet, amelyet az adó újraküld. Túlterhelési keret: időt kér a következő keret előtt." },
+
+      { level: "halado", q: "Mi a CAN controller feladata?", a: "A protokoll: keret összeállítása, arbitráció, CRC, nyugta, hibakezelés és hibaszámlálás." },
+      { level: "halado", q: "Mi a CAN transceiver feladata?", a: "A logikai jelet a CAN-H és a CAN-L feszültségeivé alakítja, és a busz jelét vissza logikai jellé." },
+      { level: "halado", q: "Mire való a TXD és az RXD?", a: "TXD: a controller adja a biteket (0 = domináns). RXD: a transceiver visszaadja a busz állapotát, adás közben is." },
+      { level: "halado", q: "Mennyi a CAN-H és a CAN-L feszültsége recesszív és domináns bitnél?", a: "Recesszív: 2,5 V és 2,5 V. Domináns: 3,5 V és 1,5 V, a különbség 2 V." },
+      { level: "halado", q: "Vezesd le, miért esik ki a zaj!", a: "(s + n) − (−s + n) = 2s. A két éren azonos zaj a kivonásnál kiesik, a jel kétszeres lesz." },
+      { level: "halado", q: "Mekkora ellenállás mérhető egy kikapcsolt, jól lezárt buszon?", a: "60 Ω: a két 120 Ω párhuzamosan." },
+      { level: "halado", q: "Milyen hosszú lehet a busz 1 Mbit/s, 500, 250, 125 és 50 kbit/s sebességnél?", a: "Kb. 40 m, 100 m, 250 m, 500 m és 1000 m." },
+      { level: "halado", q: "Sorold fel az adatkeret mezőit sorrendben!", a: "SOF, arbitrációs mező, vezérlőmező, adatmező, CRC, ACK, EOF. Utána IFS." },
+      { level: "halado", q: "Hány bites az adatkeret egyes mezői?", a: "SOF 1, arbitrációs 12 vagy 32, vezérlő 6, adat 0–64, CRC 15 + 1, ACK 1 + 1, EOF 7. Utána legalább 3 bit IFS." },
+      { level: "halado", q: "Mit ad meg a DLC?", a: "Az adatbájtok számát, 0–8. 4 bites, a vezérlőmezőben van." },
+      { level: "halado", q: "Mit mutat az RTR bit?", a: "0: adatkeret. 1: adatkérő keret, amelynek nincs adatmezője." },
+      { level: "halado", q: "Mit mutat az IDE bit?", a: "0: szabványos, 1: kiterjesztett azonosító." },
+      { level: "halado", q: "A: 11001011111, B: 11001111111, C: 11001010001. Ki mikor esik ki? (10 az MSB, 0 az utolsó bit)", a: "B az 5. bitnél, A a 3. bitnél. C nyer." },
+      { level: "halado", q: "Miért nem roncsoló az arbitráció?", a: "A nyertes kerete sértetlen, mert a buszon végig az ő bitjei voltak. A vesztesek később újra próbálják." },
+
+      { level: "intenziv", q: "Miből készül a CRC?", a: "A SOF-ból, az arbitrációs, a vezérlő- és az adatmezőből. 15 bites, a vevő újraszámolja." },
+      { level: "intenziv", q: "Mi történik az ACK-résben?", a: "Az adó recesszívet küld. Aki hibátlanul vette a keretet, dominánsra húzza. Az adó ezt olvassa vissza." },
+      { level: "intenziv", q: "Mit nem bizonyít a nyugta?", a: "Azt, hogy a címzett is megkapta. Csak annyit jelent, hogy legalább egy csomópont hibátlanul vette." },
+      { level: "intenziv", q: "Mi a bitbeszúrás szabálya és célja?", a: "5 azonos bit után egy ellentétes bit jön, a vevő eltávolítja. Így mindig van él a szinkronizáláshoz." },
+      { level: "intenziv", q: "Mi lesz a 0000011110001 sorozatból a buszon?", a: "000001111100001. Az 5 nulla után egy 1, majd az 5 egyes után egy 0 a beszúrt bit." },
+      { level: "intenziv", q: "Miért függ a sebesség a busz hosszától?", a: "Egy bit alatt a jelnek el kell jutnia a legtávolabbi csomópontig és vissza, mert az arbitrációnál és a nyugtánál a válasznak még ugyanazon a biten belül meg kell érkeznie." },
+      { level: "intenziv", q: "Azonos 11 bites kezdetnél miért nyer a szabványos keret?", a: "A kiterjesztett keretben itt az SRR és az IDE is recesszív, a szabványosban az IDE domináns, és adatkeretnél az RTR is." },
+      { level: "intenziv", q: "Mi az öt hibatípus?", a: "Bithiba, bitbeszúrási hiba, CRC-hiba, ACK-hiba, formai hiba." },
+      { level: "intenziv", q: "Miből áll a hibakeret?", a: "6 domináns bites hibajelző, 0–6 domináns bit válasz, 8 recesszív bites elválasztó." },
+      { level: "intenziv", q: "Mi a három hibaállapot feltétele?", a: "Hibaaktív: TEC és REC legfeljebb 127. Hibapasszív: valamelyik több, mint 127. Bus-off: TEC több, mint 255." },
+      { level: "intenziv", q: "Miben tér el a hibapasszív csomópont a hibaaktívtól?", a: "Adhat és vehet, de a hibajelzője 6 recesszív bit, ezért vevőként nem rontja el a többiek keretét." },
+      { level: "intenziv", q: "Miben tér el a túlterhelési keret a hibakerettől?", a: "Alakja ugyanaz, de keretek között, az IFS alatt indul, nem tesz tönkre keretet, és nincs újraküldés." }
     ],
 
-    quiz: rotateQuiz([
-      { q: "Nagysebességű (high-speed) CAN, domináns állapot: melyik a helyes névleges feszültségkészlet?", options: ["CAN_H ≈ 3,5 V, CAN_L ≈ 1,5 V, U_diff ≈ 2 V", "CAN_H ≈ 2,5 V, CAN_L ≈ 2,5 V, U_diff ≈ 0 V", "CAN_H ≈ 5 V, CAN_L ≈ 0 V, U_diff ≈ 5 V", "CAN_H ≈ 1,5 V, CAN_L ≈ 3,5 V, U_diff ≈ −2 V"], answer: 0, explain: "Dominánsnál a transceiver CAN_H-t a táp, CAN_L-t a föld felé hajtja: ≈ 3,5 V és ≈ 1,5 V, a különbség ≈ 2 V. A 2,5/2,5 V a recesszív állapot." },
-      { q: "Melyik logikai értékhez tartozik a domináns buszállapot?", options: ["0", "1", "a protokolltól függően bármelyikhez", "egyikhez sem, csak hibajelzéskor használják"], answer: 0, explain: "Domináns = logikai 0, recesszív = logikai 1. Ezért a busz a küldött bitek ÉS kapcsolata, és a kisebb azonosító nyer." },
-      { q: "Kikapcsolt, helyesen lezárt high-speed CAN buszon mekkora ellenállást mérünk CAN_H és CAN_L között?", options: ["≈ 60 Ω", "≈ 120 Ω", "≈ 240 Ω", "≈ 0 Ω"], answer: 0, explain: "A két végen lévő 120 Ω párhuzamosan 60 Ω. 120 Ω azt jelzi, hogy az egyik lezárás hiányzik." },
-      { q: "Három csomópont egyszerre kezd standard adatkeretet: 0x1A3, 0x1A1, 0x1B0. Melyik nyer?", options: ["0x1A1", "0x1A3", "0x1B0", "Mindhárom keret megsérül, és újraküldik őket"], answer: 0, explain: "A legkisebb azonosító nyer. 0x1B0 az ID4 bitnél kiesik (ő 1-et, a többiek 0-t küldenek), majd 0x1A3 az ID1 bitnél veszít 0x1A1 ellen. Az arbitráció nem roncsoló." },
-      { q: "Mi történik azzal a csomóponttal, amely arbitráció közben recesszív bitet küld, de dominánst olvas vissza?", options: ["Elvesztette az arbitrációt, vevőként folytatja, később újrapróbálja", "Bus-off állapotba kerül, mert hibát észlelt a vonalon, és leáll", "Bithibát jelez, hibakeretet küld, és az adást azonnal újrakezdi", "A TEC számlálóját 8-cal növeli, mert adás közben bithibát észlelt"], answer: 0, explain: "Az arbitrációs mezőben ez nem bithiba, hanem az arbitráció elvesztése; a csomópont vevővé válik, és a busz felszabadulása után újra próbál." },
-      { q: "Mikor szúr be az adó stuff bitet?", options: ["5 azonos értékű egymást követő bit után, ellentétes értékkel", "Minden 8. bit után, a bájthatáron, ellentétes értékkel", "6 azonos értékű bit után, ugyanolyan értékű bittel", "Csak az adatmezőben, minden bájt után, ellentétes értékű bittel"], answer: 0, explain: "5 azonos bit után egy ellentétes stuff bit jön; 6 azonos bit a stuffolt részen stuff hiba." },
-      { q: "Mely tartományra vonatkozik a bitstuffing az adatkeretben?", options: ["A SOF-tól a CRC-szekvencia végéig", "A teljes keretre az EOF-fal együtt", "Csak az adatmezőre", "Az azonosítótól az ACK határolóig"], answer: 0, explain: "A CRC határoló, az ACK mező és az EOF rögzített formájú, nem stuffolt." },
-      { q: "Ki ír domináns bitet az ACK résbe?", options: ["Minden csomópont, amely a keretet helyesen vette", "Csak a címzett csomópont", "Az adó", "Csak az a csomópont, amelynek szűrője elfogadta az azonosítót"], answer: 0, explain: "Az adó recesszívet küld; bármely vevő, amely hibátlanul vette (CRC is egyezik), dominánssal felülírja – a szűréstől függetlenül." },
-      { q: "Mikor vált egy csomópont error-passive állapotba?", options: ["Ha TEC ≥ 128 vagy REC ≥ 128", "Ha TEC ≥ 256", "Ha TEC és REC is ≥ 96", "Ha 6 egymást követő hibát észlel"], answer: 0, explain: "127 felett (≥ 128) bármelyik számláló error-passive állapotot okoz; bus-off csak TEC ≥ 256 esetén. A 96 egyes controllerek figyelmeztető szintje." },
-      { q: "Melyik állítás igaz a bus-off állapotra?", options: ["TEC ≥ 256 okozza; a csomópont nem ad és nem nyugtáz", "REC ≥ 256 is okozhatja", "A csomópont csak passzív hibajelzőt küldhet", "Azonnal error-active lesz, ha egy keretet sikeresen vesz"], answer: 0, explain: "Bus-off-ba csak a TEC vihet. Kilépés: 128-szor 11 egymást követő recesszív bit megfigyelése után, számlálók nullázásával." },
-      { q: "Milyen az aktív hibajelző?", options: ["6 domináns bit, amely megsérti a stuffing-szabályt", "11 recesszív bit, a busz szabad állapotának jelzésére", "6 recesszív bit, amely szintén megsérti a stuffing-szabályt", "8 domináns bit, amelyet a hibás keret után adnak"], answer: 0, explain: "A 6 domináns bit miatt minden csomópont hibát észlel (globalizálja a hibát). A passzív jelző 6 recesszív bit, a határoló 8 recesszív bit." },
-      { q: "Hány bit egy 8 adatbájtos standard adatkeret a SOF-tól az EOF végéig, stuff bitek nélkül?", options: ["108", "111", "128", "135"], answer: 0, explain: "44 + 8·8 = 108 bit. 128 a kiterjesztett keret; 135 a legrosszabb eset stuff bitekkel és 3 bit IFS-sel." },
-      { q: "Azonos alap-azonosítónál egy standard adatkeret és egy kiterjesztett adatkeret versenyez. Mi történik?", options: ["A standard nyer: az RTR bitje domináns, a kiterjesztett SRR bitje recesszív", "Véletlenszerű, hogy melyik nyer, mert az azonosítók megegyeznek", "A kiterjesztett nyer, mert hosszabb az azonosítója, így több bitet küld", "Egyik sem nyer, a két azonos azonosító miatt bithiba keletkezik"], answer: 0, explain: "Az alap-ID után a standard RTR (adatkeretnél domináns) az SRR (mindig recesszív) ellen nyer; standard távoli keretnél az IDE bit dönt a standard javára." },
-      { q: "Miért van összefüggés a bitsebesség és a maximális buszhossz között?", options: ["Mert egy biten belül a jelnek oda-vissza be kell járnia a buszt az arbitráció és az ACK miatt", "Mert a lezáró-ellenállás teljesítménye a sebességgel nő, és a hosszú vezeték ezt nem bírja", "Mert nagyobb bitsebességnél több stuff bitet kell beszúrni, ami a keretet megnöveli", "Mert a CRC hossza a vezetékhossztól függ, ezért hosszabb buszon hosszabb a CRC"], answer: 0, explain: "A bitenkénti arbitrációban mindenkinek ugyanazt kell látnia a mintavételkor, így a hurokkésleltetés (kábel + transceiverek + controller, oda-vissza) a bitidő része. Ezért sebesség × hossz ≈ állandó." },
-      { q: "Melyik feladatot végzi a CAN transceiver?", options: ["A TXD jelet differenciális CAN_H/CAN_L szintekké alakítja, a busz szintjét pedig RXD-re adja", "Az arbitráció eldöntését és a TEC/REC hibaszámlálók kezelését az üzenetek között", "A bitstuffing beszúrását és eltávolítását, valamint a keret összeállítását", "A CRC számítását és ellenőrzését a kereten, valamint az ACK-bit kezelését"], answer: 0, explain: "A transceiver a fizikai réteg; a CRC, a stuffing, az arbitráció és a hibaszámlálók a controller feladatai." },
-      { q: "Egy csomópont egyedül van a buszon, és folyamatosan küld. Mi történik a hibaállapotával?", options: ["Error-passive lesz, de bus-off nem: passzív állapotban az ACK hiba nem növeli a TEC-et", "Bus-off állapotba kerül kb. 32 sikertelen próbálkozás után, a TEC 256 fölé nő", "Error-active marad, mert az ACK hiba nem számít hibának, a TEC nem nő", "A REC-je nő, majd bus-off lesz, mert nem kap egyetlen nyugtát sem"], answer: 0, explain: "Nincs nyugta → ACK hiba → TEC +8, 16 próbálkozás után TEC = 128, error-passive. Ott a (fent tárgyalt) kivétel miatt az ACK hiba (domináns bit nélküli passzív jelzővel) nem növeli a TEC-et." },
-      { q: "Mi jellemzi a túlterhelési keretet?", options: ["6 domináns jelző + 8 recesszív határoló, keretek között; nem okoz újraküldést", "6 recesszív jelző + 7 recesszív határoló, a keret közepén, újraküldést okozva", "A hibás keret újraküldését kéri, és minden csomópont TEC-jét növeli", "A TEC-et 8-cal növeli minden alkalommal, és a keretet megismétli"], answer: 0, explain: "A túlterhelési keret csak késleltet (intermission alatt lép fel), az előző keretet nem teszi érvénytelenné, és önmagában nem növeli a hibaszámlálókat." },
-      { q: "CRC hiba esetén mikor kezdi a vevő a hibakeretet?", options: ["Az ACK határolót követő bitben", "Azonnal, a CRC-szekvencia utolsó bitje után", "Az EOF végén", "Csak a következő keret SOF-ja után"], answer: 0, explain: "A CRC hibás vevő nem nyugtáz, és a hibajelzőt az ACK határoló utáni bitben indítja (ha más hiba miatt még nem kezdett)." }
-    ]),
+    quiz: [
+      { level: "alap", q: "Melyik rész alakítja a biteket a két buszvezeték feszültségévé?", options: ["A mikrovezérlő", "A CAN controller", "A lezáróellenállás", "A CAN transceiver"], answer: 3, explain: "A controller a szabályokat kezeli és a biteket adja, a transceiver csinál belőlük feszültséget, és olvassa vissza a buszt." },
+      { level: "alap", q: "Három csomópont egyszerre küld: 1, 1, 0. Mi lesz a buszon?", options: ["1, mert ketten küldik", "0, mert a 0 domináns", "1, mert a busz nyugalomban is 1", "Hiba, mert a bitek eltérnek"], answer: 1, explain: "A recesszív 1-nél a csomópont elengedi a buszt, a domináns 0-t viszont hajtja. Egyetlen domináns bit elég." },
+      { level: "alap", q: "Mire való a busz két végén az ellenállás?", options: ["Megakadályozza, hogy a jel visszaverődjön", "Csökkenti a csomópontok tápfeszültségét", "Kiválasztja, melyik csomópont adhat éppen", "Megtartja a recesszív állapotot domináns bitnél"], answer: 0, explain: "A nyitott végről a jel visszaverődne, és torzítaná a következő biteket. A 120 Ω-os lezárás elnyeli." },
+      { level: "alap", q: "Ki kap meg egy buszra küldött CAN üzenetet?", options: ["Az, akinek a címe az üzenetben szerepel", "Az, amelyik a legközelebb van az adóhoz", "Minden csomópont, és az azonosítóból dönt", "Minden csomópont, amelyik előre kérte"], answer: 2, explain: "Az üzenetben nincs címzett, csak azonosító. Mindenki veszi, és maga dönti el, szüksége van-e rá." },
+      { level: "alap", q: "Két csomópont egyszerre kezd adatkeretet küldeni egy szabad buszon, mindkettő szabványos azonosítóval. Melyik csomópont üzenete megy át elsőként?", options: ["Amelyik több adatbájtot küld", "Amelyik a busz végéhez közelebb van", "Amelyiknek rövidebb a leágazása", "Amelyik kisebb azonosítót küld"], answer: 3, explain: "Az első eltérő helyen a kisebb azonosítóban 0 áll, és a 0 domináns. A másik csomópont ezt látja, és abbahagyja." },
 
-    sources: [
-      "Robert Bosch GmbH: CAN Specification, Version 2.0 (Part A és Part B), 1991",
-      "ISO 11898-1:2015 Road vehicles – Controller area network (CAN) – Part 1: Data link layer and physical signalling",
-      "ISO 11898-2:2016 Road vehicles – Controller area network (CAN) – Part 2: High-speed medium access unit",
-      "Texas Instruments: Introduction to the Controller Area Network (CAN), SLOA101B",
-      "CAN in Automation (CiA): CAN knowledge – physical layer, bit timing; CiA 301 bitidőzítési/buszhossz-táblázat",
-      "NXP TJA1050 / TJA1051 és Microchip MCP2551 / MCP2515 adatlapok (transceiver és önálló controller példák)"
-    ]
+      { level: "halado", q: "Mekkora feszültség van a két vezetéken domináns bitnél?", options: ["CAN-H 2,5 V, CAN-L 2,5 V", "CAN-H 3,5 V, CAN-L 1,5 V", "CAN-H 1,5 V, CAN-L 3,5 V", "CAN-H 5,0 V, CAN-L 0,0 V"], answer: 1, explain: "Dominánsnál a CAN-H 1 V-tal feljebb, a CAN-L 1 V-tal lejjebb megy a 2,5 V-hoz képest. A különbség 2 V." },
+      { level: "halado", q: "A zaj a CAN-H és a CAN-L feszültségét is 0,4 V-tal megemeli. Mekkora a különbségük domináns bitnél?", options: ["2,0 V", "2,4 V", "1,6 V", "2,8 V"], answer: 0, explain: "3,9 V − 1,9 V = 2,0 V. A két éren azonos zaj a kivonásnál kiesik." },
+      { level: "halado", q: "Kikapcsolt buszon a CAN-H és a CAN-L között 120 Ω mérhető 60 Ω helyett. Mi a legvalószínűbb ok?", options: ["Három lezáróellenállás van a buszon", "A leágazások a megengedettnél hosszabbak", "Az egyik lezáróellenállás hiányzik", "A két vezeték valahol összeér"], answer: 2, explain: "Két 120 Ω párhuzamosan 60 Ω. Ha csak 120 Ω mérhető, az egyik nincs bekötve. Három ellenállásnál 40 Ω, összeérő vezetékeknél közel 0 Ω volna." },
+      { level: "halado", q: "Egy 220 m hosszú buszhoz a szokásos ökölszabály szerint melyik a legnagyobb választható sebesség?", options: ["1 Mbit/s", "500 kbit/s", "125 kbit/s", "250 kbit/s"], answer: 3, explain: "250 kbit/s-hoz kb. 250 m tartozik, ez még elég. 500 kbit/s-nál csak kb. 100 m a határ. A 125 kbit/s is működne, de nem az a legnagyobb." },
+      { level: "halado", q: "Melyik mezőből tudja meg a vevő, hány adatbájt következik?", options: ["A vezérlőmezőből", "Az arbitrációs mezőből", "A CRC mezőből", "Az ACK mezőből"], answer: 0, explain: "A vezérlőmezőben van a 4 bites DLC, amely az adatbájtok számát adja meg." },
+      { level: "halado", q: "Egy keretben RTR = 1 és IDE = 0. Milyen keret ez?", options: ["Kiterjesztett adatkérő keret", "Szabványos adatkérő keret", "Kiterjesztett adatkeret", "Szabványos adatkeret"], answer: 1, explain: "Az RTR = 1 adatkérő keretet jelent, az IDE = 0 pedig 11 bites, szabványos azonosítót." },
+      { level: "halado", q: "Három csomópont egyszerre kezd. Azonosítójuk eleje: A: 0110…, B: 0101…, C: 0111…. Melyik nyer?", options: ["A nyer", "C nyer", "B nyer", "Még nem dőlt el"], answer: 2, explain: "Az első két bit azonos. A harmadiknál B 0-t küld, a másik kettő 1-et, ezért ők kiesnek." },
+      { level: "halado", q: "Mit tesz az a csomópont, amelyik elvesztette az arbitrációt?", options: ["Hibakeretet küld, és elölről kezdi az adást", "Megvárja, amíg a nyertes átadja neki a buszt", "Folytatja az adást, de recesszív bitekkel", "Vevő lesz, és szabad busznál újra próbálja"], answer: 3, explain: "Az elvesztett arbitráció nem hiba. A csomópont abbahagyja az adást, veszi a nyertes keretét, majd automatikusan újra próbálkozik." },
+
+      { level: "intenziv", q: "Az adó domináns bitet olvas az ACK-résben, és a buszon nincs zavar. Mit jelent ez?", options: ["Minden csomópont hibátlanul vette a keretet", "Legalább egy csomópont hibátlanul vette", "A címzett csomópont feldolgozta az adatot", "Egyik vevő sem fog hibakeretet küldeni"], answer: 1, explain: "A nyugtát bármelyik hibátlanul vevő csomópont adhatja, egy is elég. Közben más vevő találhat CRC-hibát, és hibakeretet küldhet." },
+      { level: "intenziv", q: "Az adó bitjei a SOF-tól: 0 0 0 0 0 0 1. Mi kerül a buszra bitbeszúrással?", options: ["0 0 0 0 0 1 0 1", "0 0 0 0 0 0 1 1", "0 0 0 0 1 0 0 1", "0 0 0 0 0 1 1"], answer: 0, explain: "Az ötödik 0 után egy 1 kerül be, majd folytatódik az eredeti sorozat: 0, 1. A hét bitből nyolc lesz." },
+      { level: "intenziv", q: "Egy vevő CRC-hibát talál. Mikor kezdi küldeni a hibajelzőt?", options: ["A CRC utolsó bitje után azonnal", "Az EOF hetedik bitje után", "Az ACK-elválasztó után", "Az ACK-rés helyén"], answer: 2, explain: "CRC-hibánál a hibakeret az ACK-elválasztó után kezdődik. A többi hibatípusnál a hiba utáni következő bitben." },
+      { level: "intenziv", q: "Minden csomópont hibaaktív. Az egyik 6 domináns bites hibajelzőt küld, és a többiek csak a 6. bitnél veszik észre a hibát. Hány domináns bit lesz a hibakeretben?", options: ["6", "8", "14", "12"], answer: 3, explain: "A többiek ezután küldik el a saját 6 bites jelzőjüket, ezért 6 + 6 = 12. Ez a legtöbb; ha egyszerre vennék észre, 6 volna. A 8 a recesszív elválasztó hossza." },
+      { level: "intenziv", q: "Egy csomópontnál TEC = 130, REC = 5. Mit tehet?", options: ["Vehet, de adni nem adhat, amíg TEC nem nulla", "Adhat és vehet, hibajelzője 6 domináns bit", "Adhat és vehet, hibajelzője 6 recesszív bit", "Sem adni, sem venni nem tud újraindításig"], answer: 2, explain: "TEC több, mint 127, de nem több, mint 255: a csomópont hibapasszív. Részt vesz a forgalomban, de domináns hibajelzőt nem küldhet." },
+      { level: "intenziv", q: "Mi történik az előző keret adataival, ha egy csomópont túlterhelési keretet küld?", options: ["Érvényesek maradnak, a következő keret késik", "Elvesznek, és az adó rögtön újraküldi őket", "Csak a túlterhelt csomópont veszíti el őket", "A CRC-vel újra kell őket ellenőrizni"], answer: 0, explain: "A túlterhelési keret két keret között, az IFS alatt indul. Az előző keret már rendben megérkezett, újraküldés nincs." },
+      { level: "intenziv", q: "Egy szabványos adatkeret és egy kiterjesztett adatkeret egyszerre indul, az első 11 azonosítóbitjük azonos. Mi történik?", options: ["A kiterjesztett nyer, mert több bitje van", "A szabványos nyer, mert az RTR bitje 0", "Hibakeret jön, mert a hosszuk eltér", "A kiterjesztett nyer, mert az SRR bitje 1"], answer: 1, explain: "A 11 bit után a szabványos adatkeret az RTR = 0 bitet küldi, a kiterjesztett az SRR = 1 bitet. A 0 domináns, ezért a kiterjesztett kiesik." }
+    ],
+
+    sources: ["docs/forras/NKXBP1HBNF.md: E (CAN), G5 P42–P52, G6, H14, H25–H42, H50, H51"]
   };
+  window.STUDY_TOPICS["10"].sections.forEach(function (s) { s.html = glue(s.html); s.keyPoints = s.keyPoints.map(glue); });
+  window.STUDY_TOPICS["10"].cards.forEach(function (c) { c.q = glue(c.q); c.a = glue(c.a); });
+  window.STUDY_TOPICS["10"].quiz.forEach(function (q) { q.q = glue(q.q); q.options = q.options.map(glue); q.explain = glue(q.explain); });
 })();

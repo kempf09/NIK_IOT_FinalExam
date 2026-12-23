@@ -406,7 +406,7 @@ A tételszöveg azon részei, amelyek a jegyzetekből hiányoznak vagy pontosít
 - **P42.** A controller és a transceiver között két vonal van: TXD (adás) és RXD (vétel). A transceiver az adás alatt is visszaadja a busz állapotát, ebből látja a controller az arbitrációt, a nyugtát és a bithibát. TXD = 0 → domináns.
 - **P43.** A vevő küszöbei: különbség ≥ 0,9 V → domináns, ≤ 0,5 V → recesszív. Recesszív állapotban senki sem hajtja a vonalat.
 - **P44.** A két 120 Ω párhuzamosan **60 Ω**: kikapcsolt buszon ennyi mérhető CAN-H és CAN-L között. Lezárás nélkül a jel a vezeték végéről visszaverődik, és torzítja a biteket. Közbülső csomópontban nincs lezárás.
-- **P45.** **Miért függ a sebesség a hossztól?** Egy bit alatt a jelnek el kell érnie a legtávolabbi csomópontot, és vissza is kell érnie, mert az arbitráció és a nyugta ugyanabban a bitben dől el. Hosszabb busz → hosszabb bitidő.
+- **P45.** **Miért függ a sebesség a hossztól?** Egy bit alatt a jelnek el kell érnie a legtávolabbi csomópontot, és vissza is kell érnie, mert az arbitrációnál és a nyugtánál a válasznak még ugyanazon a biten belül meg kell érkeznie. Hosszabb busz → hosszabb bitidő.
 - **P46.** Ökölszabály: 1 Mbit/s – 40 m; 500 kbit/s – 100 m; 250 kbit/s – 250 m; 125 kbit/s – 500 m; 50 kbit/s – 1 km. A leágazás legyen rövid: 1 Mbit/s-nál legfeljebb kb. 0,3–0,4 m.
 - **P47.** Azonos 11 bites kezdetnél a szabványos keret megelőzi a kiterjesztettet, mert az SRR és az IDE ott recesszív.
 - **P48.** Az arbitráció nem roncsoló: a nyertes kerete sértetlen, a vesztesek a busz felszabadulása után automatikusan újra próbálják. Ugyanazt az azonosítót adatkeretben csak egy csomópont használhatja.
