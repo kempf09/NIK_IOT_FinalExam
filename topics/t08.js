@@ -26,7 +26,7 @@
   function btn(label, onclick) { return h("button", { type: "button", onclick: onclick, text: label }); }
   function press(b, on) { b.setAttribute("aria-pressed", on ? "true" : "false"); }
   function az(n) { return n === 1 || n === 5 ? "az " + n : "a " + n; } // Hungarian article before a number below 10
-  function glue(s) { return s.replace(/([A-Z0-9])-([a-zé]{1,2})(?![a-zé])/g, "$1-\u2060$2"); } // keeps "SDA-n" on one line
+  function glue(s) { return s.replace(/<[^>]*>|([A-Z0-9])-([a-zé]{1,2})(?![a-zé])/g, function (m, x, y) { return x ? x + "-\u2060" + y : m; }); } // keeps "SDA-n" on one line
   function num(x, d) { return x.toFixed(d).replace(".", ","); }
 
   // SVG text is 13 user units on 340-wide viewBoxes, so labels stay >= 10 px on a 360 px phone.
