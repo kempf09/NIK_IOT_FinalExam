@@ -211,7 +211,7 @@ window.SYLLABUS = {
       "subject": "rob",
       "title": "Pick-and-place feladat programozása",
       "prompt": "Mutassa be egy ipari robot segítségével megvalósított pick-and-place feladat programozásának lépéseit! Térjen ki a robotpozíciók meghatározására, a megközelítési és eltávolodási mozgásokra, a megfogó vezérlésére és a biztonságos végrehajtás szempontjaira!",
-      "module": false
+      "module": true
     }
   ]
 };

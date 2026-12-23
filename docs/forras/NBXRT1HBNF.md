@@ -263,7 +263,7 @@ Négy kapcsoló: A (bal felső), B (jobb felső), C (bal alsó), D (jobb alsó);
 
 # G) Pótlások általános tankönyvi ismeretből
 
-A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17., R72 a 18., R73–R74 a 19. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
+A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak ennyi külső anyag használható a 16–20. tételhez. (R58 a bírálat során kiesett, R67–R68 a bírálók javaslatára került be, R69–R71 a 17., R72 a 18., R73–R74 a 19., R75–R77 a 20. tétel bírálatakor. A R14, R16, R26, R33, R41, R42 részletei csak kiegészítésnek valók.)
 
 ## G1. Robottípusok kiegészítése (16. tétel)
 
@@ -380,6 +380,9 @@ A hivatalos tételszöveg azon részei, amelyek a jegyzetből hiányoznak. Csak 
 - **R64.** **Biztonság – cella:** kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító. Kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés; ott a megfogó és a tárgy is legyen veszélytelen.
 - **R65.** **Biztonság – program:** próba kézi üzemben, csökkentett sebességgel, léptetve; először tárgy nélkül. Ütközésmentes köztes pontok, munkatér-korlátozás, biztonságos alaphelyzet.
 - **R66.** **Biztonság – megfogó:** energiakimaradáskor se ejtse el a tárgyat: önzáró vagy rugóval záró megfogó, visszacsapó szelep, vákuumtartály.
+- **R75.** **Mit bizonyít az érzékelő (R60)?** Véghelyzet: csak a pofák helyzetét; ha egészen összezártak, nincs köztük tárgy. Tárgyjel: a pofák tárgyra zártak, de a szorítás elégségét nem jelzi. Vákuumszint: közvetve utal a tárgyra.
+- **R76.** **Bekötés (R60, R66):** hogy a kimenet melyik értéke zár, a bekötéstől függ. Biztonságos, rugóval záró megfogónál a kimenet 1 értéke nyit; 0-nál, a jel kiesésekor is, a rugó szorít. A visszacsapó szelep és a vákuumtartály csak korlátozott ideig tart. Felemelt tárgy alatt egyik megoldásnál sem tartózkodhat senki.
+- **R77.** **Tárgy nélküli próba (R65):** az induló „van tárgy?” és a megfogás utáni tárgyjel hiányzik, ezért ezeket kézi üzemben szimulálni kell; a szimulációt a tárggyal végzett próba előtt ki kell kapcsolni.
 
 ---
 

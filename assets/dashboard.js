@@ -96,7 +96,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     const loaded = SY.topics.filter((t) => moduleOf(t.id)).length;
-    $("topics-hint").textContent = loaded + " / " + SY.topics.length + " tételhez van már tananyag. A többi tétel oldalán a hivatalos kérdés olvasható.";
+    $("topics-hint").textContent = loaded + " / " + SY.topics.length + (loaded === SY.topics.length ? " tétel tananyaga elkészült." : " tételhez van már tananyag. A többi tétel oldalán a hivatalos kérdés olvasható.");
     $("foot-count").textContent = loaded + " / " + SY.topics.length + " tétel";
     $("foot-term").textContent = SY.term || "";
     const wrap = $("subjects");
