@@ -46,7 +46,7 @@ A topic agent edits **only** its own `topics/tNN.js` (and may add `topics/tNN.cs
 
 - Pure DOM + inline SVG (or `<canvas>`), created inside `el` only. No globals except the module registration. No `eval`, no network.
 - Must work at **360 px** width and on touch (tap targets ≥ 44 px). Use `viewBox` SVGs scaled to 100% width.
-- Colours only via CSS variables: `--text`, `--muted`, `--surface`, `--bg`, `--border`, `--accent`, `--good`, `--bad`, `--warn`, `--sig1`, `--sig2`, `--sig3`, `--sig4` (signal colours for timing diagrams). Dark mode then works automatically.
+- Colours only via CSS variables: `--text`, `--muted`, `--surface`, `--bg`, `--border`, `--accent`, `--good`, `--bad`, `--warn`, `--sig1`, `--sig2`, `--sig3`, `--sig4` (signal colours for timing diagrams). Dark mode then works automatically. The site accent is green; inside an SVG `--accent` is the figure blue (`--fig`), because green there means "right".
 - Animations: `requestAnimationFrame` or CSS; always provide Play/Pause/Step/Reset controls where there is time-based animation; stop all timers in cleanup.
 - Text in widgets is Hungarian.
 - Prefer widgets where seeing beats reading: timing diagrams you can step through bit by bit, circuits where you toggle a switch and see voltages, frames you build field by field, arbitration you can race.

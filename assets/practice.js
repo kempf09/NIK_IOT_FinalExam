@@ -13,7 +13,7 @@
   function fillSubjects() {
     const sel = $("f-subject");
     sel.replaceChildren(el("option", { value: "", text: "Összes tantárgy" }),
-      ...SY.subjects.map((s) => el("option", { value: s.id, text: s.code + " – " + s.title })));
+      ...SY.subjects.map((s) => el("option", { value: s.id, text: s.title })));
   }
   function fillTopics() {
     const sub = $("f-subject").value;

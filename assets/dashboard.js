@@ -14,20 +14,67 @@
     return e;
   }
 
+  // Open/closed state of the folds is a small UI preference, kept apart from the tracker data.
+  const FOLDS = "nikiot.folds";
+  let open = {};
+  try { open = JSON.parse(localStorage.getItem(FOLDS)) || {}; } catch (e) { /* storage blocked or unreadable */ }
+  if (typeof open !== "object" || Array.isArray(open)) open = {};
+  function rememberFold(d) {
+    d.open = open[d.id] === true;
+    d.addEventListener("toggle", () => {
+      open[d.id] = d.open;
+      try { localStorage.setItem(FOLDS, JSON.stringify(open)); } catch (e) { /* storage blocked */ }
+    });
+  }
+
   function tiles(sum) {
-    let secDone = 0, secTotal = 0;
-    SY.topics.forEach((t) => { const s = sectionsDone(t.id, sum); secDone += s.done; secTotal += s.total; });
     const data = [
       ["Ma", fmtMin(sum.today)],
       ["Ezen a héten", fmtMin(sum.week)],
       ["Összesen", fmtMin(sum.all)],
-      ["Sorozat", sum.streak + " nap"],
-      ["Fejezetek kész", secDone + " / " + secTotal],
-      ["Kvíz pontosság", sum.quizTotal ? pct(sum.quizAccuracy) : "–", sum.quizTotal ? sum.quizScore + " / " + sum.quizTotal + " helyes" : "még nincs kitöltve"],
-      ["Kártyák átnézve", String(sum.cardsReviewed)],
+      ["Kvíz pontosság", sum.quizTotal ? pct(sum.quizAccuracy) : "–"],
     ];
-    $("tiles").replaceChildren(...data.map(([k, v, sub]) =>
-      el("div", { class: "tile" }, el("span", { class: "tile-label", text: k }), el("span", { class: "tile-value", text: v }), sub ? el("span", { class: "tile-sub", text: sub }) : null)));
+    $("tiles").replaceChildren(...data.map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", { text: v }))));
+  }
+
+  // The topic to continue: the one opened last on this device, else the most studied unfinished one,
+  // else the first unfinished one. Null when every topic is finished.
+  function nextTopic(sum) {
+    const isOpen = (t) => moduleOf(t.id) && topicStatus(t.id, sum).key !== "done";
+    const from = SY.topics.findIndex((t) => t.id === Study.getLastTopic());
+    if (from >= 0) return SY.topics.slice(from).concat(SY.topics.slice(0, from)).find(isOpen) || null;
+    const secs = (t) => (sum.perTopic[t.id] || { seconds: 0 }).seconds;
+    return SY.topics.filter(isOpen).sort((a, b) => secs(b) - secs(a) || a.n - b.n)[0] || null;
+  }
+
+  function bar(done, total) {
+    return el("span", { class: "meter", "aria-hidden": "true" }, el("span", { style: "width:" + (total ? done / total * 100 : 0) + "%" }));
+  }
+
+  let resumeSig = "";
+  function resume(sum) {
+    let done = 0, total = 0;
+    SY.topics.forEach((t) => { const s = sectionsDone(t.id, sum); done += s.done; total += s.total; });
+    if (!total) return; // modules are still loading
+    const t = nextTopic(sum);
+    const started = done > 0 || sum.all >= 60;
+    const facts = [done + " / " + total + " fejezet kész"];
+    if (sum.today >= 60) facts.push("ma " + fmtMin(sum.today));
+    if (sum.streak > 1) facts.push(sum.streak + " napja minden nap");
+    const sig = [t && t.id, started, facts.join()].join("|");
+    if (sig === resumeSig) return;
+    resumeSig = sig;
+    const focused = document.activeElement && document.activeElement.id === "resume-link";
+    $("resume").replaceChildren(
+      t ? el("a", { class: "resume-link", id: "resume-link", href: "topic.html?id=" + t.id },
+        el("span", { class: "resume-text" },
+          el("span", { class: "resume-kicker", text: started ? "Folytatás" : "Kezdés" }),
+          el("span", { class: "resume-title", text: t.n + ". " + t.title })),
+        el("span", { class: "chevron", "aria-hidden": "true" }))
+        : el("p", { class: "resume-done", text: "Minden tétel kész. Ismételj a kártyákkal és a kvízzel!" }),
+      bar(done, total),
+      el("p", { class: "resume-facts", text: facts.join(" · ") }));
+    if (focused) restoreFocus("resume-link");
   }
 
   let tipDate = "";
@@ -89,53 +136,35 @@
   let lastSig = "";
   function topicsList(sum) {
     // Skip rebuilding (and losing focus) when nothing visible changed.
-    const sig = JSON.stringify(SY.topics.map((t) => {
-      const p = sum.perTopic[t.id];
-      return [!!moduleOf(t.id), topicStatus(t.id, sum).key, sectionsDone(t.id, sum).done, (Study.levelProgress(t.id, sum) || []).map((x) => x.done), p ? [Math.floor(p.seconds / 60), p.quiz.length, p.confident] : 0];
-    }));
+    const sig = JSON.stringify(SY.topics.map((t) => [sectionsDone(t.id, sum), topicStatus(t.id, sum).key, !!(sum.perTopic[t.id] || {}).confident]));
     if (sig === lastSig) return;
     lastSig = sig;
-    const loaded = SY.topics.filter((t) => moduleOf(t.id)).length;
-    $("topics-hint").textContent = loaded + " / " + SY.topics.length + (loaded === SY.topics.length ? " tétel tananyaga elkészült." : " tételhez van már tananyag. A többi tétel oldalán a hivatalos kérdés olvasható.");
-    $("foot-count").textContent = loaded + " / " + SY.topics.length + " tétel";
     $("foot-term").textContent = SY.term || "";
     const wrap = $("subjects");
-    // Keep keyboard focus on the same control across the rebuild (e.g. after ticking "Magabiztos vagyok").
     const focusId = wrap.contains(document.activeElement) ? document.activeElement.id : "";
     wrap.replaceChildren(...SY.subjects.map((sub) => {
-      const list = el("ul", { class: "topic-list" });
-      sub.topics.forEach((n) => {
-        const t = SY.topics.find((x) => x.n === n);
-        if (!t) return;
-        const p = sum.perTopic[t.id] || { seconds: 0, quiz: [], confident: false };
-        const st = topicStatus(t.id, sum);
-        const sd = sectionsDone(t.id, sum);
-        const metaBits = [fmtMin(p.seconds)];
-        if (sd.total) metaBits.push(sd.done + "/" + sd.total + " fejezet");
-        const lp = Study.levelProgress(t.id, sum);
-        if (lp) metaBits.push(lp.map((x) => x.letter + " " + x.done + "/" + x.total).join(" · "));
-        if (p.quiz.length) {
-          const best = Math.max(...p.quiz.map((r) => r.score / r.total));
-          const last = p.quiz[p.quiz.length - 1];
-          metaBits.push("kvíz: legjobb " + pct(best) + ", utolsó " + pct(last.score / last.total));
-        }
-        const link = el("a", { class: "topic-link", id: "link-" + t.id, href: "topic.html?id=" + t.id },
+      const topics = sub.topics.map((n) => SY.topics.find((x) => x.n === n)).filter(Boolean);
+      let done = 0, total = 0, ready = 0;
+      const list = el("ul", { class: "topic-list" }, ...topics.map((t) => {
+        const st = topicStatus(t.id, sum).key, sd = sectionsDone(t.id, sum);
+        done += sd.done; total += sd.total; if (st === "done") ready++;
+        // Untouched topics show no status at all; only progress is worth a mark.
+        const mark = st === "none" ? "hamarosan" : st === "done" ? "✓ kész" : sd.done ? sd.done + " / " + sd.total : "";
+        const sure = (sum.perTopic[t.id] || {}).confident;
+        return el("li", null, el("a", { class: "topic-link", id: "link-" + t.id, href: "topic.html?id=" + t.id },
           el("span", { class: "topic-n", text: t.n + "." }),
-          el("span", { class: "topic-main" },
-            el("span", { class: "topic-title", text: t.title }),
-            el("span", { class: "topic-meta", text: metaBits.join(" · ") })),
-          el("span", { class: "pill pill-" + st.key, text: st.key === "none" ? "Hamarosan" : st.label }));
-        if (sd.total) {
-          link.append(el("span", { class: "mini-bar", "aria-hidden": "true" }, el("span", { style: "width:" + (sd.done / sd.total * 100) + "%" })));
-        }
-        const box = el("input", { type: "checkbox", id: "conf-" + t.id, checked: !!p.confident });
-        box.addEventListener("change", () => { box.closest("li").classList.toggle("is-confident", box.checked); Tracker.setConfident(t.id, box.checked); });
-        const conf = el("label", { class: "confident", for: "conf-" + t.id }, box, document.createTextNode("Magabiztos vagyok"));
-        list.append(el("li", { class: p.confident ? "is-confident" : "" }, link, conf));
-      });
-      return el("section", { class: "subject" },
-        el("h3", null, el("span", { class: "code", text: sub.code }), document.createTextNode(" " + sub.title)),
+          el("span", { class: "topic-title" }, t.title, sure ? el("span", { class: "topic-sure", text: "Magabiztos" }) : null),
+          mark ? el("span", { class: "topic-mark" + (st === "done" ? " is-done" : ""), text: mark }) : null));
+      }));
+      const d = el("details", { class: "fold subject", id: "fold-" + sub.id },
+        el("summary", { id: "sum-" + sub.id },
+          el("span", { class: "subject-head" },
+            el("h3", { text: sub.title }),
+            el("span", { class: "subject-meta", text: ready + " / " + topics.length + " tétel kész" }),
+            bar(done, total))),
         list);
+      rememberFold(d);
+      return d;
     }));
     restoreFocus(focusId);
   }
@@ -149,6 +178,7 @@
     const name = $("device-name");
     if (document.activeElement !== name) name.value = Tracker.deviceName;
     const list = Tracker.getDevices();
+    $("devices").hidden = list.length < 2; // the list only says something once a second device was imported
     $("devices").replaceChildren(...list.map((d) => el("li", null,
       el("strong", { text: d.name }),
       document.createTextNode((d.me ? " (ez az eszköz)" : "") + (d.updated ? " · utoljára: " + new Date(d.updated).toLocaleString("hu-HU") : " · még nincs adat")))));
@@ -156,6 +186,7 @@
 
   function render() {
     const sum = Tracker.getSummary();
+    resume(sum);
     tiles(sum);
     chart();
     topicsList(sum);
@@ -189,6 +220,7 @@
   let pending = false;
   Tracker.onChange(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; render(); }, 300); });
 
+  ["fold-stats", "fold-data"].forEach((id) => rememberFold($(id)));
   Tracker.startSession("general");
   Study.storageNotice();
   Study.loadModules().then(render);

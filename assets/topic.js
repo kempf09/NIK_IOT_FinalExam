@@ -59,7 +59,7 @@
   }
 
   "use strict";
-  const { LEVELS, levelRank, hasLevels, getLevelLimit, setLevelLimit, levelFilter, el, fmtMin, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
+  const { LEVELS, levelRank, hasLevels, getLevelLimit, setLevelLimit, levelFilter, el, fmtMin, topicById, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
   const $ = (id) => document.getElementById(id);
   const reducedMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -78,10 +78,8 @@
   Study.storageNotice();
 
   // ---------- header, prompt, confident ----------
-  const subject = subjectById(topic.subject);
   document.title = topic.n + ". " + topic.title + " – IoT záróvizsga";
   $("title").textContent = topic.n + ". " + topic.title;
-  if (subject) $("subject").textContent = "· " + subject.code + " · " + subject.title;
   // One bullet per sentence of the official prompt, so each requirement is visible on its own.
   const sentences = topic.prompt.split(/(?<=[!?.])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ])/).filter(Boolean);
   $("prompt-list").replaceChildren(...sentences.map((s) => el("li", { text: s })));
@@ -93,11 +91,12 @@
     const sum = Tracker.getSummary();
     const p = sum.perTopic[topic.id];
     conf.checked = !!(p && p.confident);
-    $("topic-time").textContent = "Eddig " + fmtMin(p ? p.seconds : 0) + " ezzel a tétellel";
+    $("topic-time").textContent = "Eddig " + fmtMin(p ? p.seconds : 0);
   }
   Tracker.onChange(refreshBar);
   refreshBar();
   Tracker.startSession(topic.id);
+  Study.setLastTopic(topic.id);
 
   loadModules([topic.id]).then(() => {
     const mod = moduleOf(topic.id);
@@ -225,8 +224,9 @@
       stepper.replaceChildren(...LEVELS.filter((l) => sections.some((s) => s.level === l.key)).map((l) => {
         const inLevel = sections.map((s, i) => [s, i]).filter(([s]) => s.level === l.key);
         const ld = inLevel.filter(([s]) => d.has(s.id)).length;
-        return el("section", { class: "level-group level-" + l.key },
-          el("h4", { class: "level-head" }, el("span", { text: l.label }), el("span", { class: "level-count", text: ld + "/" + inLevel.length + " megértve" })),
+        // Only the level being read is open; the others fold to one line.
+        return el("details", { class: "level-group level-" + l.key, open: inLevel.some(([, i]) => i === idx) },
+          el("summary", { class: "level-head" }, el("span", { text: l.label }), el("span", { class: "level-count", text: ld + " / " + inLevel.length + " megértve" })),
           el("p", { class: "level-desc", text: l.desc }),
           el("ol", { class: "stepper" }, ...inLevel.map(([s, i]) => mkStep(s, i))));
       }));

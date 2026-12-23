@@ -272,6 +272,9 @@
     return "intenziv";
   }
   function setLevelLimit(id, v) { try { localStorage.setItem(limitKey(id), v); } catch (e) { /* storage blocked */ } }
+  // The topic opened last on this device, for the "Folytatás" card on the dashboard.
+  function getLastTopic() { try { return localStorage.getItem("nikiot.last") || ""; } catch (e) { return ""; } }
+  function setLastTopic(id) { try { localStorage.setItem("nikiot.last", id); } catch (e) { /* storage blocked */ } }
   // Filter select Mind/Alap/Haladó/Intenzív; null when no item has a level. onChange(levelKey|"").
   function levelFilter(items, onChange, id) {
     if (!items.some((x) => levelRank(x.level) >= 0)) return null;
@@ -298,5 +301,5 @@
     Tracker.onChange(show);
   }
 
-  window.Study = { LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz };
+  window.Study = { getLastTopic, setLastTopic, LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz };
 })();

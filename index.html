@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
   <title>Áttekintés – IoT záróvizsga</title>
-  <meta name="theme-color" content="#1f4e79">
+  <meta name="theme-color" content="#1b7043">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="assets/style.css?v=20261223u">
+  <link rel="stylesheet" href="assets/style.css?v=20261223v">
 </head>
 <body>
   <a class="skip" href="#main">Ugrás a tartalomra</a>
@@ -24,47 +24,52 @@
   </header>
 
   <main id="main">
-    <section aria-labelledby="h-stats">
-      <h2 id="h-stats">Statisztika</h2>
-      <div class="tiles" id="tiles"></div>
-    </section>
-
-    <section aria-labelledby="h-chart" class="panel">
-      <h2 id="h-chart">Tanulási idő – utolsó 14 nap</h2>
-      <div id="chart"></div>
-      <details class="table-view">
-        <summary>Számok táblázatban</summary>
-        <table id="chart-table"><thead><tr><th scope="col">Nap</th><th scope="col">Perc</th></tr></thead><tbody></tbody></table>
-      </details>
-    </section>
+    <h2 class="visually-hidden">Áttekintés</h2>
+    <section id="resume" class="resume" aria-label="Haladás"></section>
 
     <section aria-labelledby="h-topics">
       <h2 id="h-topics">Tételek</h2>
-      <p class="hint" id="topics-hint"></p>
       <div id="subjects"></div>
     </section>
 
-    <section aria-labelledby="h-data" class="panel">
-      <h2 id="h-data">Adatok és eszközök</h2>
-      <p class="hint">A statisztika ebben a böngészőben tárolódik, eszközönként külön. Exportáld egy JSON-fájlba, és importáld a másik eszközön: az összesítés minden eszköz adatát együtt mutatja, és ugyanazt a fájlt kétszer importálva sem számol duplán.</p>
-      <label class="field" for="device-name">Ennek az eszköznek a neve
-        <input id="device-name" type="text" maxlength="60" autocomplete="off">
-      </label>
-      <div class="controls">
-        <button type="button" id="export">Exportálás</button>
-        <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
-        <label class="button secondary" for="import-file">Importálás</label>
-      </div>
-      <p id="data-msg" class="hint" role="status"></p>
-      <ul id="devices" class="device-list"></ul>
+    <section aria-label="Továbbiak" class="more">
+      <details class="fold" id="fold-stats">
+        <summary><h2>Statisztika</h2></summary>
+        <div class="fold-body">
+          <dl id="tiles" class="stats"></dl>
+          <h3>Tanulási idő az utolsó 14 napban</h3>
+          <div id="chart"></div>
+          <details class="table-view">
+            <summary>Számok táblázatban</summary>
+            <table id="chart-table"><thead><tr><th scope="col">Nap</th><th scope="col">Perc</th></tr></thead><tbody></tbody></table>
+          </details>
+        </div>
+      </details>
+
+      <details class="fold" id="fold-data">
+        <summary><h2>Átvitel másik eszközre</h2></summary>
+        <div class="fold-body">
+          <p class="hint">A haladásod csak ebben a böngészőben tárolódik. Exportáld egy fájlba, majd importáld a másik eszközön. A két eszköz adata összeadódik.</p>
+          <label class="field" for="device-name">Ennek az eszköznek a neve
+            <input id="device-name" type="text" maxlength="60" autocomplete="off">
+          </label>
+          <div class="controls">
+            <button type="button" id="export">Exportálás</button>
+            <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
+            <label class="button secondary" for="import-file">Importálás</label>
+          </div>
+          <p id="data-msg" class="hint" role="status"></p>
+          <ul id="devices" class="device-list"></ul>
+        </div>
+      </details>
     </section>
   </main>
 
-  <footer>Tananyag: <span id="foot-count"></span> · Hivatalos tételsor <span id="foot-term"></span></footer>
+  <footer>Hivatalos tételsor <span id="foot-term"></span></footer>
 
-  <script src="data/syllabus.js?v=20261223u"></script>
-  <script src="assets/tracker.js?v=20261223u"></script>
-  <script src="assets/common.js?v=20261223u"></script>
-  <script src="assets/dashboard.js?v=20261223u"></script>
+  <script src="data/syllabus.js?v=20261223v"></script>
+  <script src="assets/tracker.js?v=20261223v"></script>
+  <script src="assets/common.js?v=20261223v"></script>
+  <script src="assets/dashboard.js?v=20261223v"></script>
 </body>
 </html>

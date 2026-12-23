@@ -68,7 +68,7 @@
     ".t14w .t14-c1{border-color:var(--good)}.t14w .t14-c1 b{color:var(--good)}" +
     ".t14w .t14-c2{border-color:var(--warn)}.t14w .t14-c2 b{color:var(--warn)}" +
     ".t14w ol.t14-leg{margin:6px 0;padding-left:22px;font-size:14px}" +
-    ".t14w ol.t14-leg li.t14-on{font-weight:700;color:var(--accent)}";
+    ".t14w ol.t14-leg li.t14-on{font-weight:700;color:var(--fig)}";
 
   function root(el) {
     clear(el);
