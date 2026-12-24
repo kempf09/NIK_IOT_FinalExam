@@ -96,7 +96,11 @@
         return a[0] || null;
       },
       foreign(map) { P.forEach((p) => { if (map[p.t]) B.issue("extra", map[p.t], p); }); },
-      near: (p, list) => list.slice().sort((a, b) => dist(p, a) - dist(p, b))[0] || null,
+      // Nearest piece: measured to its box, then to its centre.
+      near(p, list) {
+        const d = (q) => Math.hypot(Math.max(0, Math.abs(p.x - q.x) - q.w / 2), Math.max(0, Math.abs(p.y - q.y) - q.h / 2)) + dist(p, q) / 20;
+        return list.slice().sort((a, b) => d(a) - d(b))[0] || null;
+      },
       // Angle in degrees between a piece's direction and the direction from a to b.
       off(p, a, b) { const d = dist(a, b) || 1; return Math.acos(Math.max(-1, Math.min(1, (p.dir.x * (b.x - a.x) + p.dir.y * (b.y - a.y)) / d))) * 180 / Math.PI; },
       // Position of p along the line a→b (0 at a, 1 at b).

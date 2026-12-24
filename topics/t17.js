@@ -789,8 +789,126 @@
   var Xe = "x<sub>e</sub>", Xd = "x<sub>d</sub>", dXe = "ẋ<sub>e</sub>", KM = "k<sub>m</sub>", UI = "U<sub>ind</sub>", IT = "I<sub>t</sub>";
   function F(s) { return '<p style="text-align:center;font-size:1.08rem;margin:10px 0"><strong>' + s + "</strong></p>"; }
 
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0], b: e[1] }; }); }
+
+    // ---- 1. mass, spring, damper
+    function hatch(x) { return [-70, -50, -30, -10, 10, 30, 50, 70].map(function (y) { return L(x + "," + y + " " + (x - 8) + "," + (y + 8), TX, 1.5); }).join(""); }
+    var WALL = { id: "wall", name: "fal", g: "part", w: 20, h: 160, rots: [0], solid: true, icon: ["-40 -80 80 160", L("0,-78 0,78", TX, 4) + hatch(0)], term: [{ id: "a", x: 10, y: -40, dx: 1, dy: 0 }, { id: "b", x: 10, y: 40, dx: 1, dy: 0 }], draw: function () { return L("4,-78 4,78", TX, 4) + hatch(4) + L("4,-40 10,-40") + L("4,40 10,40"); } };
+    var MASS = { id: "mass", name: "tömeg", g: "part", w: 60, h: 140, rots: [0], solid: true, icon: ["-50 -50 100 100", '<rect x="-32" y="-32" width="64" height="64" rx="5" style="' + SF + '"/>' + T(0, 7, "m", "font-weight:700;font-size:22px")], term: [{ id: "a", x: -30, y: -40, dx: -1, dy: 0 }, { id: "b", x: -30, y: 40, dx: -1, dy: 0 }], draw: function () { return '<rect x="-29" y="-69" width="58" height="138" rx="6" style="' + SF + '"/>' + T(0, 6, "m", "font-weight:700;font-size:17px"); } };
+    var SPRING = D.two("spring", "rugó", function () { return L("-30,0 -20,0 -17,-9 -11,9 -5,-9 1,9 7,-9 13,9 17,0 30,0"); }), DAMP = D.two("damp", "csillapító", function () { return L("-30,0 -14,0") + L("14,-11 -14,-11 -14,11 14,11") + L("4,-8 4,8", TX, 4) + L("4,0 30,0"); });
+    var goal = { id: "goal", name: "a cél helye", cap: "cél", g: "part", w: 20, h: 180, icon: ["-20 -20 40 40", L("0,-18 0,18", "var(--good)", 2.5, "stroke-dasharray:6 4;")], rots: [0], draw: function () { return L("0,-90 0,74", "var(--good)", 2.5, "stroke-dasharray:6 4;") + T(0, 90, "cél", BO + ";fill:var(--good)"); } };
+    var model = {
+      id: "modell", title: "Modell", w: 340, h: 390, wires: true,
+      task: "Rajzold fel egy csúszó csukló egyszerűsített modelljét a PD-szabályozás szerint, a fallal és a cél helyével együtt! Írd az elemek mellé, melyik szabályozótagnak felelnek meg, jelöld nyíllal a hibát, és írd fel a mozgásegyenletet!",
+      parts: [WALL, MASS, SPRING, DAMP, goal, P.coil, P.capacitor, P.resistor, D.arrow("err", "hiba", 80, "var(--bad)"),
+        D.label("tp", "P tag"), D.label("td", "D tag"), D.label("ti", "I tag"), D.label("e0", "m·ẍ + b·ẋ + k·x = 0"), D.label("e1", "m·ẍ + b·x + k·ẋ = 0"), D.label("e2", "m·ẍ = b·ẋ + k·x")],
+      check: function (b) {
+        b.foreign({ coil: "Ez elektromos tekercs, itt mechanikai elem kell.", capacitor: "Ez kondenzátor, itt mechanikai elem kell.", resistor: "Ez ellenállás, itt mechanikai elem kell.", ti: "Az I tagnak nincs ilyen egyszerű megfelelője: az eddigi hibát összegzi." });
+        var w = b.one("wall", "Hiányzik, amihez a rugó és a csillapító rögzül."), m = b.one("mass", "Hiányzik, ami mozog."), s = b.one("spring", "Hiányzik, ami a cél felé húz."), d = b.one("damp", "Hiányzik, ami a mozgást fékezi."), g = b.one("goal", "Hiányzik a cél helye."), e = b.one("err", "Hiányzik a hiba jelölése.");
+        b.tags([["tp", "spring", "A rugó ereje a hibával arányos: ez a P tag."], ["td", "damp", "A csillapító ereje a sebességgel arányos: ez a D tag."]], "Hiányzik, melyik szabályozótagnak felel meg az egyik elem.");
+        b.choice("e0", { e1: "A rugóerő a helyzettel (k·x), a csillapítóerő a sebességgel (b·ẋ) arányos.", e2: "Mindkét erő a kitérés, illetve a mozgás ellen hat, ezért jobb oldalon negatívak." }, "Hiányzik a mozgásegyenlet.");
+        if (m && g && w && (g.x - m.x) * (w.x - m.x) > 0) b.issue("place", "A cél legyen a tömeg szabad oldalán, hogy a hiba látszódjon.", g);
+        else if (e && m && g) { var dx = Math.cos(e.r * Math.PI / 180); if (Math.abs(dx) < 0.5 || dx * (g.x - m.x) < 0) b.issue("dir", "A hiba = cél − helyzet: a nyíl a tömegtől a cél felé mutat.", e); }
+        if (!w || !m) return; if (!b.wires.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return; }
+        var n = b.nets(), WN = w.term.map(n), MN = m.term.map(n);
+        function on(p) { var a = n(p.term[0]), c = n(p.term[1]); return (WN.indexOf(a) >= 0 && MN.indexOf(c) >= 0) || (WN.indexOf(c) >= 0 && MN.indexOf(a) >= 0); }
+        if (WN.some(function (x) { return MN.indexOf(x) >= 0; })) { b.issue("wire", "A tömeg mereven a falhoz van kötve, így nem mozdulhat.", w, m); return; }
+        if (s && d && !on(s) && !on(d) && [n(s.term[0]), n(s.term[1])].some(function (x) { return x === n(d.term[0]) || x === n(d.term[1]); })) b.issue("wire", "A rugó és a csillapító sorosan van. Párhuzamosan kell, mert a két erő összeadódik.", s, d);
+        else { if (s && !on(s)) b.issue("wire", "A rugó a fal és a tömeg közé kerül.", s); if (d && !on(d)) b.issue("wire", "A csillapító a fal és a tömeg közé kerül.", d); }
+      },
+      solution: { p: S([["w", 30, 120, "wall"], ["s", 100, 80, "spring"], ["d", 100, 160, "damp"], ["m", 190, 120, "mass"], ["g", 300, 120, "goal"], ["e", 257, 100, "err"], ["l1", 100, 45, "tp"], ["l2", 100, 195, "td"], ["l3", 170, 300, "e0"]]), w: W([["w.a", "s.a"], ["w.b", "d.a"], ["s.b", "m.a"], ["d.b", "m.b"]]) },
+      say: ["A rugó és a csillapító párhuzamosan köti a tömeget a falhoz.", "Rugó: P tag, ereje k·hiba. Csillapító: D tag, a sebesség ellen fékez.", "Normálalakban α = √(k/m) a saját körfrekvencia, D = b/(2·m·α) a relatív csillapítás.", "Forgó csuklónál ugyanez: tömeg helyett tehetetlenségi nyomaték, x helyett φ."]
+    };
+
+    // ---- 2. step responses
+    function curve(id, f) {
+      return { id: id, name: "válaszgörbe", g: "part", w: 120, h: 90, vw: 112, big: true, rots: [0], solid: true, draw: function () {
+        var p = []; for (var i = 0; i <= 100; i++) p.push((i - 48) + "," + Math.round((34 - 34 * f(i / 100 * 6 * Math.PI)) * 10) / 10);
+        return '<rect x="-59" y="-44" width="118" height="88" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:1.500"/>' + L("-48,-38 -48,36 54,36", "var(--muted)", 1.5) + L("-48,0 52,0", "var(--good)", 1.5, "stroke-dasharray:4 3;") + L(p.join(" "), TX, 2.5); } };
+    }
+    var CUR = { c0: function (t) { return 1 - Math.cos(t); }, c1: function (t) { return 1 - Math.exp(-0.2 * t) * Math.cos(t); }, c2: function (t) { return 1 - Math.exp(-t) * (1 + t); }, c3: function (t) { return 1 - Math.exp(-0.13 * t); }, cu: function (t) { return 1 - 0.12 * Math.exp(0.11 * t) * Math.cos(t); }, cs: function (t) { return 0.6 * (1 - Math.exp(-t) * (1 + t)); } };
+    var resp = {
+      id: "valaszgorbek", title: "Válaszgörbék", w: 340, h: 390,
+      task: "Válaszd ki a négy görbét, amely a relatív csillapítás (D) négy esetéhez tartozik! Írd mindegyik mellé a D értékét és a viselkedést! A zöld szaggatott vonal a cél.",
+      parts: Object.keys(CUR).map(function (k) { return curve(k, CUR[k]); }).concat([D.label("d0", "D = 0"), D.label("d1", "0 < D < 1"), D.label("d2", "D = 1"), D.label("d3", "D > 1"), D.label("d4", "D < 0"), D.label("v0", "állandó lengés"), D.label("v1", "csillapodó lengés"), D.label("v2", "erre hangolunk"), D.label("v3", "lassú"), D.label("v4", "instabil")]),
+      check: function (b) {
+        b.foreign({ cu: "Ez a lengés egyre nő: instabil rendszer, nem a csillapítás négy esetének egyike.", cs: "Ez a görbe a cél alatt megáll: maradó hiba, a száraz súrlódás hatása.", d4: "Negatív csillapítás nincs a négy eset között.", v4: "A négy eset egyike sem instabil." });
+        ["c0", "c1", "c2", "c3"].forEach(function (k) { b.one(k, "Hiányzik az egyik eset görbéje."); });
+        b.tags([["d0", "c0", "D = 0: nincs csillapítás, az energia megmarad."], ["d1", "c1", "0 < D < 1: túllendül, de a lengés elhal."], ["d2", "c2", "D = 1: a leggyorsabb beállás túllendülés nélkül."], ["d3", "c3", "D > 1: nem lendül túl, de lassan ér oda."]], "Hiányzik az egyik D érték.");
+        b.tags([["v0", "c0", "Csillapítás nélkül a lengés nem hal el."], ["v1", "c1", "Kevés csillapításnál a lengés elhal."], ["v2", "c2", "A kritikus csillapításra (D = 1) hangolunk."], ["v3", "c3", "Túl sok csillapításnál lassú a beállás."]], "Hiányzik az egyik eset viselkedése.");
+      },
+      solution: { p: S([["a", 80, 60, "c0"], ["b", 250, 60, "c1"], ["c", 80, 240, "c2"], ["d", 250, 240, "c3"], ["n0", 80, 120, "d0"], ["n1", 250, 120, "d1"], ["n2", 80, 300, "d2"], ["n3", 250, 300, "d3"], ["m0", 80, 146, "v0"], ["m1", 250, 146, "v1"], ["m2", 80, 326, "v2"], ["m3", 250, 326, "v3"]]), w: [] },
+      say: ["Csak P tag: D = 0, állandó lengés. Kevés D tag: csillapodó lengés.", "D = 1 a kritikus csillapítás: a leggyorsabb beállás túllendülés nélkül, erre hangolunk.", "D > 1: nem lendül túl, de lassú.", "A csillapító energiát von el: dE/dt = −b·ẋ², ezért hal el a lengés."]
+    };
+
+    // ---- 3. H bridge
+    var MOT = D.two("motor", "motor", function (r) { return L("-30,0 -17,0") + L("17,0 30,0") + '<circle r="17" style="' + SF + '"/>' + D.up(r, 0, 1, "M", "font-weight:700;font-size:16px"); });
+    var OPEN = D.two("open", "nyitott kapcsoló", function () { return L("-30,0 -16,0") + L("16,0 30,0") + L("-16,0 13,-14", TX, 3) + '<circle cx="-16" r="3" style="fill:var(--text)"/><circle cx="16" r="3" style="' + SF + '"/>'; }), CLOSED = D.two("closed", "zárt kapcsoló", function () { return L("-30,0 30,0") + L("-16,0 16,0", "var(--fig)", 6) + '<circle cx="-16" r="4" style="fill:var(--text)"/><circle cx="16" r="4" style="fill:var(--text)"/>'; });
+    var bridge = {
+      id: "h-hid", title: "H-híd", w: 340, h: 400, wires: true,
+      task: "Rajzold fel a H-hidat a motorral, a táppal és a földdel, olyan állásban, amikor a motor forog! Írd mellé, mi történik, ha a két felső kapcsoló zár, és mi, ha egy oldalon mindkettő, és hogy mi szabja meg az irányt és a sebességet!",
+      parts: [OPEN, CLOSED, MOT, P.supply, P.ground, P.resistor, P.capacitor, P.ac, P.voltmeter,
+        D.label("a0", "két felső zárva: fékez"), D.label("a1", "két felső zárva: rövidzár"), D.label("b0", "egy oldalon mindkettő: rövidzár"), D.label("b1", "egy oldalon mindkettő: fékez"), D.label("c0", "irány: átló, sebesség: PWM"), D.label("c1", "irány: PWM, sebesség: átló")],
+      check: function (b) {
+        b.foreign({ resistor: "Ellenállás nem kell: csak veszteséget okozna.", capacitor: "Kondenzátor nem része a hídnak.", ac: "A híd egyenfeszültségű tápról megy.", voltmeter: "Műszer nem kell a hídba." });
+        b.choice("a0", { a1: "A felső két kapcsoló a motor két kapcsát köti össze: a forgó motor fékez, a táp nincs rövidre zárva." }, "Hiányzik, mi történik, ha a két felső kapcsoló zár.");
+        b.choice("b0", { b1: "Egy oldal két kapcsolója a tápot köti a földhöz: ez tiltott." }, "Hiányzik, mi történik, ha egy oldalon mindkettő zár.");
+        b.choice("c0", { c1: "Az átló az áram irányát, a kitöltési tényező az átlagfeszültséget állítja." }, "Hiányzik, mi szabja meg az irányt és a sebességet.");
+        var m = b.one("motor", "Hiányzik, amit a híd hajt."), v = b.one("supply", "Hiányzik a táp."), g = b.one("ground", "Hiányzik a föld."), K = b.all("open").concat(b.all("closed"));
+        for (var i = K.length; i < 4; i++) b.issue("missing", "A hídhoz négy kapcsoló kell."); K.slice(4).forEach(function (p) { b.issue("extra", "Négy kapcsoló elég.", p); }); K = K.slice(0, 4);
+        if (!m || !v || !g || K.length < 4) return; if (!b.wires.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return; }
+        var n = b.nets(), V = n(v.term[0]), G = n(g.term[0]), X = n(m.term[0]), Y = n(m.term[1]), at = {}, bad = [];
+        if (V === G) { b.issue("wire", "A táp rövidre van zárva a földdel.", v, g); return; } if (X === Y) { b.issue("wire", "A motor két kapcsa össze van kötve.", m); return; }
+        if ([X, Y].some(function (q) { return q === V || q === G; })) { b.issue("wire", "A motor nem a két oldal közepe között van: kapcsolón át jut a táphoz és a földhöz.", m); return; }
+        K.forEach(function (k) { var e = [n(k.term[0]), n(k.term[1])], hit = [["VX", V, X], ["VY", V, Y], ["XG", X, G], ["YG", Y, G]].filter(function (q) { return (e[0] === q[1] && e[1] === q[2]) || (e[0] === q[2] && e[1] === q[1]); })[0]; if (hit && !at[hit[0]]) at[hit[0]] = k; else bad.push(k); });
+        if (bad.length) { b.issue.apply(null, ["wire", "Mindkét motorkapocs egy-egy kapcsolóval a tápra és a földre is köthető: négy ág van."].concat(bad)); return; }
+        var on = Object.keys(at).filter(function (k) { return at[k].t === "closed"; }).sort().join("+");
+        if (on === "VX+YG" || on === "VY+XG") return;
+        var C = K.filter(function (k) { return k.t === "closed"; });
+        b.issue.apply(null, ["wrong", /VX.*XG|VY.*YG/.test(on) ? "Egy oldalon mindkét kapcsoló zárva van: rövidre zárod a tápot." : on === "VX+VY" || on === "XG+YG" ? "Így a motor két kapcsa össze van kötve: fékez, nem forog." : "A forgáshoz egy átló két kapcsolója zár, a másik kettő nyitva van."].concat(C.length ? C : K));
+      },
+      solution: { p: S([["v", 170, 30, "supply"], ["a", 80, 100, "closed", 90], ["b", 260, 100, "open", 90], ["m", 170, 160, "motor"], ["c", 80, 220, "open", 90], ["d", 260, 220, "closed", 90], ["g", 170, 290, "ground"], ["l1", 170, 325, "a0"], ["l2", 170, 353, "b0"], ["l3", 170, 381, "c0"]]), w: W([["v.a", "a.a"], ["v.a", "b.a"], ["a.b", "c.a"], ["b.b", "d.a"], ["m.a", "a.b"], ["m.b", "b.b"], ["c.b", "g.a"], ["d.b", "g.a"]]) },
+      say: ["Egy átló zárva: a motor forog; a másik átló: ellenkező irányba.", "Két felső vagy két alsó zárva: fékez, mert a forgó motor generátorként hajt áramot.", "Egy oldalon mindkettő zárva: rövidzár, ezért váltáskor holtidő kell.", "A tekercs áramát a szabadonfutó dióda vezeti tovább."]
+    };
+
+    // ---- 4. PWM; one period is 60 units, rising edges at -90, -30, 30
+    function pwm(id, duty, per, top) {
+      return { id: id, duty: duty, name: "jel", g: "part", w: 200, h: 44, vw: 200, rots: [0], solid: true, draw: function () { var p = ["-98,16"]; for (var x = -90; x < 89; x += per) { var e = x + per * duty; p.push(x + ",16", x + "," + top, e + "," + top, e + ",16"); } p.push("98,16"); return L("-98,16 98,16", "var(--border)", 1.5) + L(p.join(" "), TX, 2.5); } };
+    }
+    function span(id, s, w) { return { id: id, name: "nyíl: " + s, g: "arrow", w: w, h: 30, rots: [0], arrow: true, draw: function () { var h = w / 2; return L(-h + ",-6 " + h + ",-6", "var(--sig2)", 2) + L(-h + 5 + ",-10 " + -h + ",-6 " + (5 - h) + ",-2", "var(--sig2)", 2) + L(h - 5 + ",-10 " + h + ",-6 " + (h - 5) + ",-2", "var(--sig2)", 2) + T(0, 11, s, BO + ";fill:var(--sig2)"); } }; }
+    var pw = {
+      id: "pwm", title: "PWM", w: 340, h: 390,
+      task: "Egy 12 V-os tápról PWM-mel hajtott motor jelét rajzold fel egymás alá 75, 50 és 25 %-os kitöltésnél! Írd mindegyik mellé a kitöltést és az átlagfeszültséget, és jelöld be a legfelső jel alatt a bekapcsolt időt és a periódust!",
+      parts: [pwm("p75", 0.75, 60, -16), pwm("p50", 0.5, 60, -16), pwm("p25", 0.25, 60, -16), pwm("pf", 0.5, 30, -16), pwm("pa", 0.5, 60, 0), span("d", "d", 45), span("T", "T", 60), span("dx", "d", 15),
+        D.label("k75", "75 %"), D.label("k50", "50 %"), D.label("k25", "25 %"), D.label("u9", "9 V"), D.label("u6", "6 V"), D.label("u3", "3 V"), D.label("u12", "12 V"), D.label("s0", "T állandó, d változik"), D.label("s1", "d állandó, T változik")],
+      check: function (b) {
+        b.foreign({ pf: "Itt a periódus is más. A PWM-nél a periódusidő állandó.", pa: "Itt a jel magassága változott. A PWM a teljes tápfeszültséget kapcsolja ki-be.", u12: "12 V átlag csak 100 %-os kitöltésnél lenne.", dx: "A d a bekapcsolt idő, nem a szünet." });
+        b.choice("s0", { s1: "Az információt a d/T arány hordozza, állandó periódus mellett." }, "Hiányzik, mi állandó és mi változik.");
+        var R = {}; ["p75", "p50", "p25"].forEach(function (k) { R[k] = b.one(k, "Hiányzik az egyik jel."); });
+        b.tags([["k75", "p75", "75 %: a periódus háromnegyedében van bekapcsolva."], ["k50", "p50", "50 %: a periódus felében van bekapcsolva."], ["k25", "p25", "25 %: a periódus negyedében van bekapcsolva."]], "Hiányzik az egyik kitöltési tényező.");
+        b.tags([["u9", "p75", "Az átlag a táp d/T-szerese: 12 V · 0,75 = 9 V."], ["u6", "p50", "Az átlag a táp d/T-szerese: 12 V · 0,5 = 6 V."], ["u3", "p25", "Az átlag a táp d/T-szerese: 12 V · 0,25 = 3 V."]], "Hiányzik az egyik átlagfeszültség.");
+        var all = ["p75", "p50", "p25"].map(function (k) { return R[k]; }).filter(Boolean); if (all.length === 3 && all.some(function (p) { return Math.abs(p.x - all[0].x) > 5; })) b.issue("place", "A jelek pontosan egymás alatt legyenek, hogy a közös periódus látszódjon.");
+        var t = R.p75, d = b.one("d", "Hiányzik a bekapcsolt idő jelölése."), q = b.one("T", "Hiányzik a periódus jelölése."); if (!t) return;
+        function edge(x, off) { return [-90, -30, 30, 90].some(function (r) { return Math.abs(t.x + r + off - x) <= 7; }); }
+        if (d && b.near(d, all) === t && !edge(d.x - 22.5, 0)) b.issue("place", "A d a felfutó éltől a lefutó élig tart.", d);
+        if (d && b.near(d, all) !== t) b.issue("place", "Ez a d a 75 %-os jelhez tartozik: ott ilyen hosszú a bekapcsolt idő.", d);
+        if (q && !edge(q.x - 30, 0) && !edge(q.x - 30, 45)) b.issue("place", "A T egy teljes periódus: felfutó éltől a következő felfutó élig tart.", q);
+      },
+      solution: { p: S([["a", 120, 50, "p75"], ["b", 120, 150, "p50"], ["c", 120, 230, "p25"], ["d", 53, 92, "d"], ["q", 120, 92, "T"], ["k1", 265, 50, "k75"], ["k2", 265, 150, "k50"], ["k3", 265, 230, "k25"], ["u1", 310, 50, "u9"], ["u2", 310, 150, "u6"], ["u3", 310, 230, "u3"], ["s", 170, 310, "s0"]]), w: [] },
+      say: ["Állandó periódus (T), változó bekapcsolt idő (d); a kitöltési tényező d/T.", "A motorra jutó átlagfeszültség a táp d/T-szerese.", "A tekercs induktivitása és a forgórész tehetetlensége simítja ki a kapcsolgatást.", "Az irányt a H-híd átlója, a sebességet a kitöltés adja."]
+    };
+    return [model, resp, bridge, pw];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["17"] = {
     id: "17",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {
