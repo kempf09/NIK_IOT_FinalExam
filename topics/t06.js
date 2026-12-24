@@ -721,6 +721,7 @@
   // ---------------------------------------------------------------- module
   var TOPIC = {
     id: "06",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {
@@ -982,5 +983,139 @@
   TOPIC.sections.forEach(function (s) { s.html = nb(s.html); s.keyPoints = s.keyPoints.map(nb); });
   TOPIC.cards.forEach(function (c) { c.q = nb(c.q); c.a = nb(c.a); });
   TOPIC.quiz.forEach(function (q) { q.q = nb(q.q); q.options = q.options.map(nb); q.explain = nb(q.explain); });
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, N = D.node, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function one(b, t, m) { return b.need(t, 1, m)[0]; }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+
+    // ---- 1. two devices
+    var PINS = ["VCC", "TX", "RX", "SCK", "GND"];
+    function device(id, side) { // side 1: pins on the right, -1: on the left
+      return { id: id, name: "eszköz, lábak " + (side > 0 ? "jobbra" : "balra"), g: "part", w: 100, h: 200, rots: [0], solid: true, cap: side > 0 ? "lábak jobbra" : "lábak balra",
+        icon: ["-52 -52 104 104", '<rect x="-34" y="-40" width="68" height="80" rx="8" style="' + SF + '"/>' + [-24, 0, 24].map(function (y) { return L(34 * side + "," + y + " " + 50 * side + "," + y, TX, 4); }).join("")],
+        term: PINS.map(function (p, i) { return { id: p, x: 50 * side, y: -80 + i * 40, dx: side, dy: 0 }; }),
+        draw: function () { return '<rect x="-49" y="-99" width="98" height="198" rx="10" style="' + SF + '"/>' + PINS.map(function (p, i) { return '<text x="' + 40 * side + '" y="' + (-75 + i * 40) + '" style="' + BO + ";text-anchor:" + (side > 0 ? "end" : "start") + '">' + p + "</text>"; }).join("") + T(-18 * side, 5, "eszköz", "fill:var(--muted)"); } };
+    }
+    var link = {
+      id: "osszekotes", title: "Bekötés", w: 340, h: 370, wires: true, straight: true,
+      task: "Köss össze két eszközt UART-tal úgy, hogy mindkét irányban mehessen adat! Mindkettő saját tápról megy. Írd mellé az átvitel irányát, hogy mi adja az ütemet, és mit kell előre egyeztetni!",
+      parts: [device("dl", 1), device("dr", -1), P.resistor, P.capacitor, P.diode, P.battery,
+        D.label("m0", "full-duplex"), D.label("m1", "félduplex"), D.label("m2", "szimplex"), D.label("k0", "ütem: mindkét fél saját órája"), D.label("k1", "ütem: közös órajelvezeték"), D.label("k2", "ütem: az adó órája a TX-en"),
+        D.label("a0", "azonos baud rate és formátum"), D.label("a1", "csak az adó baud rate-je"), D.label("a2", "az eszközök címe")],
+      check: function (b) {
+        b.foreign({ resistor: "Ellenállás nem kell a vonalra.", capacitor: "Kondenzátor nem kell a vonalra.", diode: "Dióda nem kell a vonalra.", battery: "Az eszközöknek saját tápjuk van." });
+        var d = b.all("dl").concat(b.all("dr"));
+        for (var i = d.length; i < 2; i++) b.issue("missing", "Két eszközt kell összekötni.");
+        d.slice(2).forEach(function (p) { b.issue("extra", "Az UART pont–pont kapcsolat: két eszköz elég.", p); });
+        b.choice("m0", { m1: "Két külön adatvezeték van, ezért egyszerre mehet adat mindkét irányban.", m2: "A szimplex csak egy irány." }, "Hiányzik, hogyan mehet az adat a két irányban.");
+        b.choice("k0", { k1: "Az UART aszinkron: nincs órajelvezeték.", k2: "A TX-en csak adat megy. A vevő a START éléhez igazítja a saját óráját." }, "Hiányzik, mi adja az ütemet.");
+        b.choice("a0", { a1: "A vevőnek ugyanazt a sebességet kell tudnia, különben rossz helyen olvas.", a2: "Címe az I²C eszközöknek van; itt csak két fél beszél." }, "Hiányzik, mit kell előre egyeztetni.");
+        if (d.length < 2) return;
+        var n = b.nets(), A = {}, B = {};
+        d[0].term.forEach(function (t) { A[t.id] = n(t); }); d[1].term.forEach(function (t) { B[t.id] = n(t); });
+        if (!b.wires.length) { b.issue("wire", "A két eszköz nincs összekötve."); return; }
+        var same = A.TX === B.TX || A.RX === B.RX;
+        if (same) b.issue("wire", "A TX-et a TX-szel (vagy az RX-et az RX-szel) kötötted össze. Keresztben kell: ami az egyiknek kimenet, a másiknak bemenet.", d[0], d[1]);
+        else { if (A.TX !== B.RX) b.issue("wire", "Az egyik irány hiányzik: a kimenet nem jut el a másik eszköz bemenetére."); if (A.RX !== B.TX) b.issue("wire", "Az egyik irány hiányzik: a kimenet nem jut el a másik eszköz bemenetére."); }
+        if (A.GND !== B.GND) b.issue("wire", "Nincs közös viszonyítási pont, amelyhez a jelszinteket mérni lehet.");
+        if (A.SCK === B.SCK) b.issue("wire", "Az órajellábakat nem kell összekötni: az UART aszinkron.", d[0], d[1]);
+        [A, B].forEach(function (X, k) {
+          var used = {}, bad = false; PINS.forEach(function (p) { if (used[X[p]]) bad = true; used[X[p]] = 1; });
+          if (bad) b.issue("wire", "Egy eszköz két lába össze van kötve egymással.", d[k]);
+        });
+        if (!same && (A.VCC === B.GND || B.VCC === A.GND)) b.issue("wire", "A táp a másik eszköz földjére van kötve: ez rövidzár.");
+      },
+      solution: { p: S([["a", 60, 120, "dl"], ["b", 280, 120, "dr"], ["l1", 170, 260, "m0"], ["l2", 170, 300, "k0"], ["l3", 170, 340, "a0"]]), w: [{ id: "w1", a: "a.TX", b: "b.RX" }, { id: "w2", a: "b.TX", b: "a.RX" }, { id: "w3", a: "a.GND", b: "b.GND" }] },
+      say: ["A TX kimenet, az RX bemenet, ezért keresztben kötjük őket.", "A GND közös, mert ehhez mérjük a jelszinteket.", "Órajelvezeték nincs: aszinkron, mindkét fél a saját óráját használja, azonos baud rate-tel.", "Két külön adatvezeték van, ezért full-duplex."]
+    };
+
+    // ---- 2. frame of the letter A with even parity, assembled from pieces of the signal
+    function seg(id, name, w, bits) {
+      var u = w / bits.length, p = [], g = "";
+      bits.split("").forEach(function (c, i) { var x = -w / 2 + i * u, y = c === "1" ? -16 : 16; p.push(x + "," + y, x + u + "," + y); if (i) g += L(x + ",-20 " + x + ",20", "var(--border)", 1); });
+      return { id: id, name: name, bits: bits, g: "part", w: w, h: 44, vw: 170, rots: [0], draw: function () { return g + L(-w / 2 + ",-20 " + -w / 2 + ",20", "var(--border)", 1) + L(w / 2 + ",-20 " + w / 2 + ",20", "var(--border)", 1) + L(p.join(" "), TX, 3); } };
+    }
+    var frame = {
+      id: "keret", title: "Keret", w: 340, h: 340,
+      extra: function (b) { // vertical edges where neighbouring pieces have different levels
+        var q = b.P.filter(function (p) { return p.def.bits; }), out = "";
+        q.forEach(function (p) { q.forEach(function (r) { var x = p.x + p.w / 2; if (Math.abs(r.x - r.w / 2 - x) < 1 && r.y === p.y && p.def.bits.slice(-1) !== r.def.bits[0]) out += L(x + "," + (p.y - 16) + " " + x + "," + (p.y + 16), TX, 3); }); });
+        return out;
+      },
+      task: "Rakd össze az „A” betű (01000001) UART-keretét jeldarabokból balról jobbra, páros paritással és 1 STOP bittel! Kezdd a nyugalmi szinttel, nevezd meg a részeket, és írd mellé a bitidőt és a mintavétel helyét!",
+      parts: [seg("b0", "alacsony, 1 bit", 20, "0"), seg("b1", "magas, 1 bit", 20, "1"), seg("idle", "tartósan magas", 40, "1"), seg("low", "tartósan alacsony", 40, "0"), seg("dl", "nyolc adatbit", 160, "10000010"), seg("dm", "nyolc adatbit", 160, "01000001"), seg("di", "nyolc adatbit", 160, "01111101"),
+        D.label("ni", "nyugalom"), D.label("ns", "START"), D.label("nd", "adatbitek"), D.label("np", "paritás"), D.label("ne", "STOP"), D.label("nc", "cím"), D.label("nk", "nyugta (ACK)"),
+        D.label("t0", "bitidő = 1 / baud rate"), D.label("t1", "bitidő = baud rate / 10"), D.label("s0", "mintavétel: a bit közepén"), D.label("s1", "mintavétel: a bit elején"), D.label("s2", "mintavétel: a bit végén")],
+      check: function (b) {
+        b.foreign({ low: "Nyugalomban a vonal magas, így látszik a START lefutó éle.", nc: "Cím az I²C-ben van, az UART-ban nincs.", nk: "Nyugtabit az I²C-ben van, az UART-ban nincs." });
+        b.choice("t0", { t1: "A baud rate a másodpercenkénti bitek száma, a bitidő ennek a reciproka." }, "Hiányzik, mennyi egy bitidő.");
+        b.choice("s0", { s1: "Az élhez közel a legkisebb órahiba is rossz bitet adna.", s2: "Az élhez közel a legkisebb órahiba is rossz bitet adna." }, "Hiányzik, hol vesz mintát a vevő.");
+        var dat = b.choice("dl", { dm: "A legkisebb helyi értékű bit (D0) megy elöl: a vonalon 1000 0010 látszik.", di: "A biteket nem fordítja meg az UART: az 1 magas, a 0 alacsony." }, "Hiányzik maga az adat.") || b.all("dm")[0] || b.all("di")[0];
+        var idle = b.all("idle"), bits = b.all("b0").concat(b.all("b1")), names = {};
+        ["ni", "ns", "nd", "np", "ne"].forEach(function (x) { names[x] = b.need(x, 1, "Hiányzik egy rész neve.")[0]; });
+        if (!idle.length) b.issue("missing", "Hiányzik a vonal nyugalmi állapota a keret előtt.");
+        if (!dat) return;
+        function byx(p, q) { return p.x - q.x; }
+        var before = bits.filter(function (p) { return p.x < dat.x; }).sort(byx), after = bits.filter(function (p) { return p.x > dat.x; }).sort(byx), st = before[before.length - 1], pa = after[0], sp = after[1];
+        if (!st) b.issue("missing", "Hiányzik, ami jelzi a keret kezdetét.");
+        else if (st.t !== "b0") b.issue("wrong", "A START 0: az 1 → 0 él indítja a vevőt.", st);
+        before.slice(0, -1).forEach(function (p) { b.issue("extra", "Az adat előtt csak egy bit van.", p); });
+        if (!pa) b.issue("missing", "Az adat után még jön valami."); if (!sp) b.issue("missing", "Az adat után még jön valami.");
+        if (pa && sp) { if (pa.t !== "b0") b.issue("wrong", "Az adatban két egyes van, ez már páros, ezért a páros paritásbit 0.", pa); if (sp.t !== "b1") b.issue("wrong", "A STOP 1, hogy a következő START-nál legyen lefutó él.", sp); }
+        after.slice(2).forEach(function (p) { b.issue("extra", "A feladat 1 STOP bitet kér.", p); });
+        var first = idle.slice().sort(byx)[0];
+        if (first && first.x > dat.x) b.issue("order", "A nyugalmi szint a keret elején is látszódjon, onnan indul a lefutó él.", first);
+        var chain = [first, st, dat, pa, sp].filter(Boolean).sort(byx), gap = false, row = false;
+        chain.forEach(function (p, i) { if (!i) return; var q = chain[i - 1]; if (Math.abs(p.y - q.y) > 5) row = true; else if (Math.abs((p.x - p.w / 2) - (q.x + q.w / 2)) > 6) gap = true; });
+        if (row) b.issue("place", "A jeldarabok egy sorban legyenek: egyetlen vonal jele ez."); else if (gap) b.issue("place", "A jeldarabok hézag és átfedés nélkül csatlakozzanak.");
+        [["ni", first], ["ns", st], ["nd", dat], ["np", pa], ["ne", sp]].forEach(function (x) {
+          var n = names[x[0]]; if (!n || !x[1]) return;
+          function d(p) { return Math.max(0, Math.abs(p.x - n.x) - p.w / 2 + 10); }
+          if (d(x[1]) > Math.min.apply(null, chain.map(d)) + 12) b.issue("label", "Ez a név nem ahhoz a részhez tartozik, amelyik alatt vagy fölött áll.", n);
+        });
+      },
+      solution: { p: S([["i", 50, 100, "idle"], ["s", 80, 100, "b0"], ["d", 170, 100, "dl"], ["p", 260, 100, "b0"], ["e", 280, 100, "b1"], ["n1", 40, 60, "ni"], ["n2", 90, 140, "ns"], ["n3", 170, 60, "nd"], ["n4", 250, 140, "np"], ["n5", 290, 60, "ne"], ["l1", 170, 220, "t0"], ["l2", 170, 260, "s0"]]), w: [] },
+      say: ["Nyugalomban a vonal 1. A START 0, az 1 → 0 él indítja a vevőt.", "Az adat a legkisebb helyi értékű bittel kezdődik.", "A páros paritásbit úgy egészít ki, hogy az egyesek száma páros legyen; egy hibás bitet jelez, javítani nem tud.", "A STOP 1. A leggyakoribb a 8N1: paritás nélkül, összesen 10 bit, 9600 baudnál 960 bájt/s."]
+    };
+
+    // ---- 3–4. transmitter and receiver share one part list
+    var units = [N("bus", "adatbusz", 80), N("treg", "adóregiszter", 100), N("rreg", "vevőregiszter", 100), N("shift", ["léptető-", "regiszter"], 80), N("pgen", ["paritás-", "képző"], 80), N("pchk", ["paritás-", "ellenőrző"], 80), N("tctl", "adásvezérlő", 100), N("rctl", "vételvezérlő", 100), N("baud", ["baud rate", "generátor"], 80), N("samp", "mintavevő", 80), N("tx", "TX", 40), N("rx", "RX", 40), N("adc", "A/D átalakító", 100)];
+    var io = [D.label("d0", "párhuzamos be, soros ki"), D.label("d1", "soros be, párhuzamos ki")];
+    var ord = [D.label("o0", "elsőként D0 megy ki"), D.label("o1", "elsőként D7 megy ki")];
+    var smp = [D.label("q0", "START ellenőrzése: 8. ütem"), D.label("q1", "START ellenőrzése: 16. ütem"), D.label("q2", "START ellenőrzése: 0. ütem")];
+    var send = {
+      id: "adoegyseg", title: "Adó", w: 340, h: 370, wires: true, flow: true,
+      task: "Rajzold fel az UART adóegységének blokkvázlatát nyilakkal, paritásbittel, a processzor felőli oldaltól a kimenő lábig! Írd mellé, mit csinál a léptetőregiszter, és melyik bit megy ki elsőként!",
+      parts: units.concat(io, ord, smp),
+      check: function (b) {
+        b.foreign({ samp: "Mintát a vevő vesz.", adc: "Az UART biteket küld, nincs benne A/D.", q0: "Ez a vevő dolga.", q1: "Ez a vevő dolga.", q2: "Ez a vevő dolga." });
+        var bus = one(b, "bus", "Hiányzik, ahonnan a bájt érkezik."), tr = b.choice("treg", { rreg: "A vevőregiszter a vevőegységben van." }, "Hiányzik, ahová a program a bájtot írja."), sh = one(b, "shift", "Hiányzik, ami a bájtot bitekre bontja."), pg = b.choice("pgen", { pchk: "A paritásbitet az adó képzi; ellenőrizni a vevő szokta." }, "Hiányzik, ami a paritásbitet kiszámolja."), ct = b.choice("tctl", { rctl: "A vételvezérlő a vevőegységben van." }, "Hiányzik, ami beilleszti a START és a STOP bitet."), bd = one(b, "baud", "Hiányzik, ami az ütemet adja."), tx = b.choice("tx", { rx: "Az RX a vevő bemenete." }, "Hiányzik a kimenő láb.");
+        b.flow([[bus, tr, "A bájt az adatbuszról az adóregiszterbe kerül."], [tr, sh, "Az adóregiszterből a bájt egyszerre kerül a léptetőregiszterbe."], [tr, pg, "A paritásképző az adatbitekből számol."], [pg, sh, "A paritásbit a léptetőregiszteren át kerül a keretbe."], [bd, ct, "A baud rate generátor üteme az adásvezérlőt hajtja."], [ct, sh, "Az adásvezérlő lépteti a regisztert."], [sh, tx, "A léptetőregiszter bitenként ad a TX-re."]]);
+        b.choice("d0", { d1: "Soros be, párhuzamos ki a vevő léptetőregisztere." }, "Hiányzik, mit csinál a léptetőregiszter.");
+        b.choice("o0", { o1: "A legkisebb helyi értékű bit, a D0 megy elöl." }, "Hiányzik, melyik bit megy ki elsőként.");
+      },
+      solution: { p: S([["bus", 50, 50], ["treg", 170, 50], ["pgen", 290, 110], ["shift", 170, 150], ["tx", 50, 150], ["tctl", 170, 230], ["baud", 50, 230], ["l1", 170, 300, "d0"], ["l2", 170, 335, "o0"]]), w: W([["bus", "treg"], ["treg", "shift"], ["treg", "pgen"], ["pgen", "shift"], ["baud", "tctl"], ["tctl", "shift"], ["shift", "tx"]]) },
+      say: ["A program az adóregiszterbe ír, ha az üres; a bájt innen kerül a léptetőregiszterbe.", "A léptetőregiszter bitidőnként egy bitet ad ki; az adásvezérlő beilleszti a START-ot és a STOP-ot.", "Az „adóregiszter üres” már a START elején jelez, a „küldés befejeződött” csak a STOP után."]
+    };
+    var recv = {
+      id: "vevoegyseg", title: "Vevő", w: 340, h: 370, wires: true, flow: true,
+      task: "Rajzold fel az UART vevőegységének blokkvázlatát nyilakkal, paritásbittel, a bejövő lábtól a processzor felőli oldalig! Írd mellé, mit csinál a léptetőregiszter, és a 16-szoros mintavételnél melyik ütemben ellenőrzi a START bitet!",
+      parts: units.concat(io, ord, smp),
+      check: function (b) {
+        b.foreign({ adc: "Az UART biteket fogad, nincs benne A/D.", o0: "Ez az adó dolga.", o1: "Ez az adó dolga." });
+        var rx = b.choice("rx", { tx: "A TX az adó kimenete." }, "Hiányzik a bejövő láb."), sa = one(b, "samp", "Hiányzik, ami a vonalat a jó pillanatban leolvassa."), sh = one(b, "shift", "Hiányzik, ami a bitekből bájtot rak össze."), rr = b.choice("rreg", { treg: "Az adóregiszter az adóegységben van." }, "Hiányzik, ahonnan a program a kész bájtot olvassa."), bus = one(b, "bus", "Hiányzik, ahová a bájt továbbmegy."), pc = b.choice("pchk", { pgen: "A paritásbitet az adó képzi, a vevő ellenőrzi." }, "Hiányzik, ami a paritásbitet ellenőrzi."), ct = b.choice("rctl", { tctl: "Az adásvezérlő az adóegységben van." }, "Hiányzik, ami megmondja, mikor kell mintát venni."), bd = one(b, "baud", "Hiányzik, ami az ütemet adja.");
+        b.flow([[rx, sa, "Az RX jelét a mintavevő figyeli."], [sa, sh, "A minták bitenként a léptetőregiszterbe lépnek."], [sh, rr, "A kész bájt egyszerre kerül a vevőregiszterbe."], [rr, bus, "A program az adatbuszon át olvassa ki a bájtot."], [sh, pc, "A paritás-ellenőrző a beérkezett biteket vizsgálja."], [pc, ct, "A paritás eredménye a vételvezérlőbe megy."], [ct, sa, "A vételvezérlő adja meg a mintavétel ütemét."], [bd, ct, "A baud rate generátor üteme a vételvezérlőt hajtja."]]);
+        b.choice("d1", { d0: "Párhuzamos be, soros ki az adó léptetőregisztere." }, "Hiányzik, mit csinál a léptetőregiszter.");
+        b.choice("q0", { q1: "A 16. ütem már a START végén, az élnél van. A bit közepe a 8. ütem.", q2: "A 0. ütem maga az él; ott még lehet, hogy csak zavar volt." }, "Hiányzik, melyik ütemben ellenőrzi a START bitet.");
+      },
+      solution: { p: S([["rx", 40, 50], ["samp", 130, 50], ["shift", 270, 50], ["rctl", 80, 140], ["pchk", 190, 140], ["rreg", 270, 200], ["baud", 80, 220], ["bus", 270, 260], ["l1", 170, 300, "d1"], ["l2", 170, 335, "q0"]]), w: W([["rx", "samp"], ["samp", "shift"], ["shift", "rreg"], ["shift", "pchk"], ["pchk", "rctl"], ["rctl", "samp"], ["baud", "rctl"], ["rreg", "bus"]]) },
+      say: ["A lefutó él indítja a számolást; a 8. ütemnél, a START közepén ellenőrzi, hogy tényleg START-e.", "Innen 16 ütemenként, mindig a bit közepén vesz mintát.", "A bitek a léptetőregiszterbe lépnek, a kész bájt a vevőregiszterbe kerül.", "Hibák: keretezési (a STOP helyén 0), paritás-, túlcsordulási hiba."]
+    };
+    return [link, frame, send, recv];
+  }
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["06"] = TOPIC;
 })();

@@ -216,7 +216,7 @@
         return;
       }
       const a = T0[w.a], z = T0[w.b];
-      if (a && z) out[w.id] = (!def.rays && route(b, def, [a], [z], used)) || [a, z];
+      if (a && z) out[w.id] = (!def.rays && !def.straight && route(b, def, [a], [z], used)) || [a, z];
     });
     return out;
   }
@@ -246,6 +246,7 @@
       out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/>' + head + "</g>");
     });
     b.P.filter((p) => !p.def.back).forEach((p) => out.push(piece(p)));
+    if (def.extra) out.push(def.extra(b)); // drawing that depends on several parts, e.g. signal edges
     if (!def.flow) Object.keys(T0).forEach((k) => {
       const t = T0[k], c = 'cx="' + t.x + '" cy="' + t.y + '"';
       if (opt.wire) out.push("<circle " + c + ' r="7" data-t="' + k + '" class="dr-term' + (opt.from === k ? " is-from" : "") + '" tabindex="0" role="button" aria-label="kivezetés: ' + b.P.find((p) => p.id === t.piece).def.name + '"/>');
