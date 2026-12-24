@@ -565,8 +565,159 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+
+    // ---- 1. ultrasonic timing diagram. Signals carry a faint base line across the whole sheet.
+    var BASE = L("-400,14 400,14", "var(--border)", 1.5);
+    function sig(id, name, w, inner) { return { id: id, name: name, vw: 190, g: "part", w: w, h: 40, rots: [0], draw: function () { return BASE + inner; } }; }
+    function pulse(w) { var e = w / 2; return L(-e + ",14 " + -e + ",-14 " + e + ",-14 " + e + ",14", TX, 2.5); }
+    function waves(w, a) { var p = [], e = w / 2; for (var x = 0; x <= w; x++) p.push((x - e) + "," + (-a * Math.sin(x * Math.PI / 5)).toFixed(1)); return L(p.join(" "), TX, 2); }
+    var echo = {
+      id: "ultrahang", title: "Ultrahang", w: 340, h: 380,
+      task: "Rajzold fel az ultrahangos távolságmérés idődiagramját egymás alatti sorokban! Nevezd meg a jeleket, jelöld az idő irányát és a mért időt, és írd mellé a távolság képletét!",
+      parts: [sig("trig", "rövid impulzus", 20, pulse(20)), sig("burst", "erős rezgéscsomag", 60, waves(60, 14)), sig("back", "gyenge rezgéscsomag", 60, waves(60, 6)),
+        sig("hi60", "magas szakasz, rövid", 60, pulse(60)), sig("hi120", "magas szakasz, közepes", 120, pulse(120)), sig("hi180", "magas szakasz, hosszú", 180, pulse(180)),
+        sig("cont", "folyamatos rezgés", 240, waves(240, 14)), sig("saw", "fűrészjel", 120, L("-60,14 -20,-14 -20,14 20,-14 20,14 60,-14 60,14", TX, 2)),
+        D.arrow("time", "idő", 90, TX), D.arrow("dist", "távolság", 90, "var(--sig2)"),
+        D.label("n1", "trigger"), D.label("n2", "kibocsátott hang"), D.label("n3", "visszhang"), D.label("n4", "kimenet"), D.label("n5", "órajel"), D.label("n6", "PWM-jel"),
+        D.label("t", "t: futásidő"), D.label("t1", "t: holtidő"), D.label("t2", "t: periódusidő"),
+        D.label("f0", "D = t · v / 2"), D.label("f1", "D = t · v"), D.label("f2", "D = f · b / p"), D.label("v0", "v: hangsebesség"), D.label("v1", "v: fénysebesség"), D.label("v2", "v: a tárgy sebessége")],
+      check: function (b) {
+        b.foreign({ cont: "A mérés rövid csomaggal dolgozik: folyamatos hangnál nem látszana, mikor indult a visszhang.", saw: "Ilyen jel nincs ebben a mérésben.", n5: "Órajel nincs ebben a mérésben.", n6: "A PWM-jel periódusideje állandó, itt egyetlen impulzus hossza számít.", dist: "A vízszintes tengely az idő, nem a távolság." });
+        var tr = b.need("trig", 1, "Hiányzik, ami a mérést elindítja.")[0], bu = b.need("burst", 1, "Hiányzik, amit az adó kibocsát.")[0], ba = b.need("back", 1, "Hiányzik, ami a tárgyról visszajön.")[0];
+        var his = b.all("hi60").concat(b.all("hi120"), b.all("hi180")), hi = his[0];
+        if (!hi) b.issue("missing", "Hiányzik az a jel, amelynek a hosszát a vezérlő megméri.");
+        his.slice(1).forEach(function (p) { b.issue("extra", "Egyetlen mért impulzus van.", p); });
+        b.choice("f0", { f1: "A hang oda és vissza is megteszi az utat, ezért felezni kell.", f2: "Ez a lézeres háromszögelés képlete." }, "Hiányzik a távolság képlete.");
+        b.choice("v0", { v1: "Az ultrahang hang: kb. 343 m/s, nem fénysebesség.", v2: "A v a hang sebessége, nem a tárgyé." }, "Nincs megadva, mit jelent a v.");
+        var ti = b.need("time", 1, "Nincs jelölve az idő iránya.")[0], t = b.choice("t", { t1: "A holtidő a mérés elején van, amikor az érzékelő még nem vesz. Nem ebből számolunk.", t2: "Itt nem ismétlődés idejét mérjük, hanem egyetlen impulzusét." }, "Nincs jelölve, melyik időt mérjük.");
+        if (ti && ti.dir.x < 0.5) b.issue("dir", "Az idő balról jobbra telik.", ti);
+        var rows = [["n1", tr], ["n2", bu], ["n3", ba], ["n4", hi]], have = rows.map(function (r) { return r[1]; }).filter(Boolean);
+        have.forEach(function (p, i) { have.slice(i + 1).forEach(function (q) { if (Math.abs(p.y - q.y) < 30) b.issue("place", "Két jel ugyanabban a sorban van. Mindegyik kapjon külön sort.", p, q); }); });
+        rows.forEach(function (r) {
+          var n = b.need(r[0], 1, "Hiányzik egy jel neve.")[0];
+          if (n && r[1] && have.length > 1 && have.slice().sort(function (p, q) { return Math.abs(p.y - n.y) - Math.abs(q.y - n.y); })[0] !== r[1]) b.issue("label", "Ez a név nem ahhoz a jelhez tartozik, amelyik mellett áll.", n);
+        });
+        if (t && hi && have.length > 1 && b.near(t, have) !== hi) b.issue("label", "A futásidő a kimenet magas szakaszának a hossza.", t);
+        function from(p) { return p.x - p.w / 2; } function to(p) { return p.x + p.w / 2; }
+        if (tr && bu && from(bu) < to(tr) - 5) b.issue("order", "Előbb jön az indítás, utána szól az adó.", bu);
+        if (bu && ba && from(ba) < to(bu) + 5) b.issue("order", "A visszhang a kibocsátott csomag után érkezik.", ba);
+        else {
+          if (bu && hi && Math.abs(from(hi) - to(bu)) > 12) b.issue("place", "A kimenet a kibocsátott csomag végén vált magasra.", hi);
+          if (ba && hi && Math.abs(to(hi) - from(ba)) > 12) b.issue("place", "A kimenet akkor vált alacsonyra, amikor a visszhang megérkezik. (A visszhangot is eltolhatod.)", ba);
+        }
+      },
+      solution: {
+        p: [{ id: "a", t: "trig", x: 40, y: 50, r: 0 }, { id: "b", t: "burst", x: 90, y: 110, r: 0 }, { id: "c", t: "back", x: 270, y: 170, r: 0 }, { id: "d", t: "hi120", x: 180, y: 230, r: 0 },
+          { id: "n1", t: "n1", x: 110, y: 50, r: 0 }, { id: "n2", t: "n2", x: 220, y: 110, r: 0 }, { id: "n3", t: "n3", x: 80, y: 170, r: 0 }, { id: "n4", t: "n4", x: 60, y: 230, r: 0 },
+          { id: "t", t: "t", x: 180, y: 260, r: 0 }, { id: "i", t: "time", x: 280, y: 280, r: 0 }, { id: "f", t: "f0", x: 100, y: 330, r: 0 }, { id: "v", t: "v0", x: 240, y: 330, r: 0 }],
+        w: []
+      },
+      say: ["A trigger indít, az adó rövid, 40 kHz-es csomagot bocsát ki.", "A kimenet a csomag végén vált magasra, és a visszhang érkezésekor alacsonyra: a hossza a futásidő.", "A 2-vel osztás oka az oda-vissza út. 20 °C-on v kb. 343 m/s.", "Túl közel a holtidő, túl messze az időablak és a gyenge visszhang a határ."]
+    };
+
+    // ---- 2. laser triangulation; "wires" are light rays (straight lines)
+    function optic(id, s, inner, extra) {
+      return Object.assign({ id: id, name: s, cap: s, icon: ["-30 -42 60 62", inner], g: "part", w: 60, h: 80, rots: [0, 45, 90, 135, 180, 225, 270, 315], term: [{ id: "a", x: 0, y: -10, dx: 0, dy: 0 }],
+        draw: function (r) { return inner + D.up(r, 0, 32, s, "font-weight:600"); } }, extra);
+    }
+    var laser = { id: "laser", name: "lézer", g: "part", w: 60, h: 40, rots: [0, 90, 180, 270], r0: 90, term: [{ id: "a", x: 30, y: 0, dx: 1, dy: 0 }], draw: function (r) { return '<path d="M-28 -14H18L30 -5V5L18 14H-28Z" style="' + SF + '"/>' + D.up(r, -4, 0, "lézer", BO); } };
+    var tri = {
+      id: "haromszogeles", title: "Lézer", w: 340, h: 380, wires: true, rays: true,
+      task: "Rajzold fel a geometriai elven működő lézeres távolságmérést, és húzd be a fény útját! Jelöld a D, b, f, p mennyiségeket, írd mellé a képletet, és hogy hogyan nő a hiba a távolsággal!",
+      parts: [laser,
+        optic("target", "tárgy", L("0,-36 0,16", "var(--muted)", 8)), optic("lens", "lencse", '<ellipse cx="0" cy="-10" rx="8" ry="26" style="' + SF + '"/>'), optic("sensor", "képérzékelő", L("0,-36 0,16", "var(--sig3)", 8), { w: 80 }),
+        optic("mirror", "tükör", L("0,-36 0,16", TX, 3) + L("0,-30 6,-36") + L("0,-18 6,-24") + L("0,-6 6,-12") + L("0,6 6,0") + L("0,16 6,10")), optic("prism", "prizma", '<path d="M0 -36L24 12H-24Z" style="' + SF + '"/>'),
+        optic("clock", "időmérő", '<circle cy="-10" r="20" style="' + SF + '"/>' + L("0,-22 0,-10 8,-6")), optic("sonar", "ultrahangadó", '<circle cy="-10" r="18" style="' + SF + '"/><circle cy="-10" r="10" style="' + SF + '"/>', { w: 84, cap: "hangadó" }),
+        D.label("D", "D"), D.label("b", "b"), D.label("f", "f"), D.label("p", "p"), D.label("tt", "t"), D.label("la", "λ"),
+        D.label("f0", "D = f · b / p"), D.label("f1", "D = f · p / b"), D.label("f2", "D = b · p / f"), D.label("f3", "D = c · t / 2"),
+        D.label("e0", "hiba: D² szerint nő"), D.label("e1", "hiba: D-vel arányos"), D.label("e2", "hiba: D-től független")],
+      check: function (b) {
+        b.foreign({ mirror: "Nem kell tükör: a tárgyról szóródó fényt nézzük.", prism: "A prizma színekre bont, itt nincs rá szükség.", clock: "Itt nem időt, hanem irányt (szöget) mérünk.", sonar: "Ez a mérés fénnyel dolgozik, nem hanggal.", tt: "Futásidő nem szerepel a geometriai mérésben.", la: "A hullámhossz nem szerepel a távolság képletében." });
+        var la = b.need("laser", 1, "Hiányzik a fényforrás.")[0], ta = b.need("target", 1, "Hiányzik, aminek a távolságát mérjük.")[0], le = b.need("lens", 1, "Hiányzik, ami a visszaverődő fényt összegyűjti.")[0], se = b.need("sensor", 1, "Hiányzik, ahol a folt képe megjelenik.")[0];
+        b.choice("f0", { f1: "A p a nevezőben van: messze kicsi a p, és nagy a D.", f2: "Nézd a két hasonló háromszöget: b / D = p / f.", f3: "Ez a futásidős mérés képlete." }, "Hiányzik a távolság képlete.");
+        b.choice("e0", { e1: "Kétszer akkora távolságon nem kétszer, hanem négyszer akkora a hiba.", e2: "Ez a futásidős lézerre jellemző; itt messze a folt alig mozdul." }, "Hiányzik, hogyan függ a hiba a távolságtól.");
+        var lab = {}; ["D", "b", "f", "p"].forEach(function (x) { lab[x] = b.need(x, 1, "Hiányzik egy jelölés a rajzról.")[0]; });
+        if (!la || !ta || !le || !se) return;
+        var A = la.term[0], S = ta.term[0], C = le.term[0], E = se.term[0], names = {}; names[A.key] = "A"; names[S.key] = "S"; names[C.key] = "C"; names[E.key] = "E";
+        var ray = {}; b.wires.forEach(function (w) { var k = [names[w.a], names[w.b]].sort().join(""); if (names[w.a] && names[w.b]) ray[k] = w.id; });
+        if (!b.wires.length) b.issue("missing", "Nincs behúzva a fény útja.");
+        else {
+          [["AS", "A lézer a tárgyra vetít foltot: ez a sugár hiányzik."], ["CS", "A folttól a lencsébe jutó sugár hiányzik."], ["CE", "A lencsétől a képérzékelőig tartó sugár hiányzik."]].forEach(function (x) { if (!ray[x[0]]) b.issue("missing", x[1]); });
+          [["AC", "A lézer nem a lencsébe világít, hanem a tárgyra."], ["AE", "A lézer nem az érzékelőre világít, hanem a tárgyra."], ["ES", "A fény a lencsén át jut az érzékelőre."]].forEach(function (x) { if (ray[x[0]]) b.issue("extra", x[1], ray[x[0]]); });
+        }
+        if (b.off(la, la, S) > 50) b.issue("dir", "A lézer nem a tárgy felé néz.", la);
+        var f = b.frac(C, A, S), foot = { x: A.x + (S.x - A.x) * f, y: A.y + (S.y - A.y) * f }, B0 = b.dist(C, foot);
+        if (B0 < 45) { b.issue("place", "A kamerának a lézersugártól távolabb kell állnia, különben a folt nem vándorol a képen.", le); return; }
+        // the ray through the middle of the lens goes straight on
+        var a1 = Math.atan2(C.y - S.y, C.x - S.x), a2 = Math.atan2(E.y - C.y, E.x - C.x), d = Math.abs(Math.atan2(Math.sin(a1 - a2), Math.cos(a1 - a2))) * 180 / Math.PI;
+        if (d > 90) { b.issue("place", "A képérzékelő a lencse mögött van, a tárggyal ellentétes oldalon.", se); return; }
+        if (d > 25) b.issue("place", "A lencse közepén átmenő sugár egyenesen halad tovább, nem törik meg.", se);
+        var at = { D: { x: (A.x + S.x) / 2, y: (A.y + S.y) / 2 }, b: { x: (C.x + foot.x) / 2, y: (C.y + foot.y) / 2 }, f: { x: (C.x + E.x) / 2, y: (C.y + E.y) / 2 }, p: E };
+        var why = { D: "A D a lézer és a tárgy közti távolság.", b: "A b a lézersugár és a lencse távolsága.", f: "Az f a lencse és a képérzékelő távolsága.", p: "A p a folt helye a képérzékelőn." };
+        ["D", "b", "f", "p"].forEach(function (x) {
+          if (!lab[x]) return;
+          var n = Object.keys(at).sort(function (u, v) { return b.dist(lab[x], at[u]) - b.dist(lab[x], at[v]); })[0];
+          if (n !== x) b.issue("label", why[x], lab[x]);
+        });
+      },
+      solution: {
+        p: [{ id: "l", t: "laser", x: 40, y: 50, r: 0 }, { id: "t", t: "target", x: 300, y: 60, r: 0 }, { id: "c", t: "lens", x: 170, y: 160, r: 0 }, { id: "s", t: "sensor", x: 60, y: 240, r: 0 },
+          { id: "D", t: "D", x: 190, y: 30, r: 0 }, { id: "b", t: "b", x: 150, y: 90, r: 0 }, { id: "f", t: "f", x: 110, y: 170, r: 0 }, { id: "p", t: "p", x: 30, y: 230, r: 0 },
+          { id: "k", t: "f0", x: 90, y: 330, r: 0 }, { id: "e", t: "e0", x: 240, y: 330, r: 0 }],
+        w: [{ id: "w1", a: "l.a", b: "t.a" }, { id: "w2", a: "t.a", b: "c.a" }, { id: "w3", a: "c.a", b: "s.a" }]
+      },
+      say: ["Háromszögelés: nem időt mérünk, hanem azt, milyen irányban látszik a folt.", "A lézer és a kamera egymáshoz rögzített, köztük a b bázistávolság.", "Két hasonló háromszögből b / D = p / f, ezért D = f · b / p.", "Messze a folt alig mozdul, ezért a hiba a távolság négyzetével nő."]
+    };
+
+    // ---- 3. the value 7 (scale 0–10) as three kinds of signal
+    function wave(id, name, inner) { return { id: id, name: name, g: "part", w: 200, h: 44, rots: [0], solid: true, draw: function () { return inner; } }; }
+    function level(v) { var y = (16 - 3.2 * v).toFixed(1); return L("-76,16 90,16", "var(--muted)", 1.5) + L("-76,-16 90,-16", "var(--muted)", 1.5, "stroke-dasharray:4 4;") + T(-88, 20, "0") + T(-88, -12, "10") + L("-76," + y + " 90," + y, TX, 3); }
+    function bits(s) { var p = [], g = ""; s.split("").forEach(function (c, i) { var y = c === "1" ? -14 : 14; p.push((-80 + i * 40) + "," + y, (-40 + i * 40) + "," + y); if (i) g += L((-80 + i * 40) + ",-19 " + (-80 + i * 40) + ",19", "var(--border)", 1.5, "stroke-dasharray:3 3;"); }); return g + L(p.join(" "), TX, 3); }
+    function duty(n) { var g = ""; for (var i = 0; i <= 10; i++) g += L((-80 + i * 16) + ",18 " + (-80 + i * 16) + ",22", "var(--muted)", 1.5); return g + L("-80,14 -80,-14 " + (-80 + n * 16) + ",-14 " + (-80 + n * 16) + ",14 80,14 80,-14", TX, 3); }
+    var three = {
+      id: "harom-jel", title: "Három jel", w: 340, h: 400,
+      task: "Rajzold fel egymás alá ugyanazt az értéket, a 7-et (0–10-es skálán) háromféle jelként! Írd mindegyik mellé a nevét, azt, hogy mi hordozza az információt, és hogyan olvassa be a gép!",
+      parts: [wave("a7", "vízszintes szint", level(7)), wave("a3", "vízszintes szint", level(3)), wave("d7", "négy bit", bits("0111")), wave("d5", "négy bit", bits("0101")), wave("d14", "négy bit", bits("1110")), wave("q7", "impulzus", duty(7)), wave("q3", "impulzus", duty(3)),
+        D.label("n1", "analóg"), D.label("n2", "digitális"), D.label("n3", "kvázi digitális"), D.label("n4", "optikai"), D.label("n5", "logaritmikus"),
+        D.label("i1", "amplitúdó"), D.label("i2", "bitsorozat"), D.label("i3", "időzítés"), D.label("i4", "a jel sebessége"), D.label("i5", "a vezeték hossza"),
+        D.label("r1", "A/D átalakító"), D.label("r2", "közvetlenül"), D.label("r3", "számláló, időzítő"), D.label("r4", "D/A átalakító")],
+      check: function (b) {
+        b.foreign({ n4: "Az optikai az átvitel közege, nem a három jelfajta egyike.", n5: "Ilyen jelfajta nincs a három között.", i4: "A terjedési sebesség nem hordoz értéket.", i5: "A vezeték hossza nem hordoz értéket, legfeljebb rontja a jelet." });
+        function row(right, wrongs, miss) { var w = Object.keys(wrongs).map(function (k) { return b.all(k)[0]; }).filter(Boolean)[0]; return b.choice(right, wrongs, miss) || w || null; }
+        var R = [row("a7", { a3: "Ez a szint 3-nál áll, nem 7-nél." }, "Hiányzik az egyik jelfajta."), row("d7", { d5: "Ez 0101, vagyis 5.", d14: "Ez 1110, vagyis 14. A legnagyobb helyi értékű bit van elöl." }, "Hiányzik az egyik jelfajta."), row("q7", { q3: "Ez a jel tíz részből csak 3-ig magas." }, "Hiányzik az egyik jelfajta.")];
+        var have = R.filter(Boolean);
+        have.forEach(function (p, i) { have.slice(i + 1).forEach(function (q) { if (Math.abs(p.y - q.y) < 40) b.issue("place", "A jelek egymás alatt legyenek, elég hellyel a feliratoknak.", p, q); }); });
+        var why = [["n1", "n2", "n3"], ["i1", "i2", "i3"], ["r1", "r2", "r3"]], miss = ["Hiányzik egy jelfajta neve.", "Nincs megadva, mi hordozza az információt.", "Nincs megadva a beolvasás módja."];
+        var text = [["Az analóg jel szintje folytonos.", "A digitális jel bitekből áll.", "A kvázi digitális jel kétszintű, de az értéke az időben van."],
+          ["Az analóg jelnél a nagyság (amplitúdó) hordozza az értéket.", "A digitális jelnél a bitek kódja hordozza az értéket.", "A kvázi digitális jelnél az időzítés, itt az impulzus hossza hordozza az értéket."],
+          ["Az analóg jelhez A/D átalakító kell.", "A digitális jelet a gép közvetlenül olvassa.", "A kvázi digitális jelet számláló vagy időzítő olvassa."]];
+        if (b.all("r4").length) b.issue(b.all("r1").length ? "extra" : "wrong", "A D/A átalakító számból csinál feszültséget; beolvasáshoz A/D kell.", b.all("r4")[0]);
+        why.forEach(function (ids, k) {
+          ids.forEach(function (id, i) {
+            if (id === "r1" && !b.all("r1").length && b.all("r4").length) return;
+            var n = b.need(id, 1, miss[k])[0];
+            if (n && R[i] && have.length > 1 && have.slice().sort(function (p, q) { return Math.abs(p.y - n.y) - Math.abs(q.y - n.y); })[0] !== R[i]) b.issue("label", text[k][i], n);
+          });
+        });
+      },
+      solution: {
+        p: [["a7", "n1", "i1", "r1"], ["d7", "n2", "i2", "r2"], ["q7", "n3", "i3", "r3"]].map(function (r, i) {
+          var y = 60 + i * 130;
+          return [{ id: "w" + i, t: r[0], x: 120, y: y, r: 0 }, { id: "n" + i, t: r[1], x: 280, y: y, r: 0 }, { id: "i" + i, t: r[2], x: 90, y: y + 40, r: 0 }, { id: "r" + i, t: r[3], x: 240, y: y + 40, r: 0 }];
+        }).reduce(function (a, c) { return a.concat(c); }, []),
+        w: []
+      },
+      say: ["Az analógnál a nagyság, a digitálisnál a kód, a kvázi digitálisnál az időzítés viszi az értéket.", "Az analóg jelet a zaj és a csillapítás közvetlenül rontja; a két kétszintű jel zajtűrő.", "A digitálisnak kvantálási hibája van, a kvázi digitálishoz mérési idő kell.", "Az ultrahangos modul kimenete kvázi digitális: az impulzus hossza a futásidő."]
+    };
+    return [echo, tri, three];
+  }
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["03"] = {
     id: "03",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

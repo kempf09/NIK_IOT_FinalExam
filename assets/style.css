@@ -292,6 +292,7 @@ summary { list-style: none; }
 .dr-hit.is-bad { stroke: var(--bad); stroke-width: 2; }
 .dr-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 .dr-whit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.dr-wire.is-ray .dr-line { stroke: var(--sig2); stroke-width: 2.5; }
 .dr-wire.is-sel .dr-line { stroke: var(--fig); stroke-width: 4; }
 .dr-wire.is-bad .dr-line { stroke: var(--bad); }
 .dr-term { fill: var(--surface); stroke: var(--fig); stroke-width: 2.5; cursor: pointer; }
@@ -318,6 +319,8 @@ body:has(.dr-layout:not([hidden] *)) > header { position: static; }
 .dr-chips[hidden] { display: none; }
 .dr-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .dr-chip svg { --accent: var(--fig); display: block; width: 100%; max-width: 76px; height: 40px; pointer-events: none; }
+.dr-chip.dr-wide { grid-column: span 2; }
+.dr-chip.dr-wide svg { max-width: 190px; height: 44px; }
 .dr-chip[aria-pressed="true"] { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
 .dr-chip:disabled { opacity: .45; cursor: default; }
 .dr-check { margin: 18px 0 12px; }

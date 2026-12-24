@@ -167,8 +167,8 @@
       const a = T0[w.a], z = T0[w.b];
       if (!a || !z) return;
       deg[w.a] = (deg[w.a] || 0) + 1; deg[w.b] = (deg[w.b] || 0) + 1;
-      const pts = route(b, def, a, z, used).map((p) => p.x + "," + p.y).join(" ");
-      out.push('<g data-w="' + w.id + '" class="dr-wire' + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/></g>');
+      const pts = (def.rays ? [a, z] : route(b, def, a, z, used)).map((p) => p.x + "," + p.y).join(" ");
+      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/></g>');
     });
     b.P.filter((p) => !p.def.back).forEach((p) => out.push(piece(p)));
     Object.keys(T0).forEach((k) => {
@@ -208,7 +208,7 @@
     board.style.maxWidth = "max(300px, calc((100vh - 150px) * " + (def.w / def.h).toFixed(3) + "))"; // as large as the window allows
     const status = el("p", { class: "dr-status", role: "status" });
     const B = (text, on, cls) => el("button", { type: "button", text, class: cls || "", onclick: () => { Tracker.activity(); on(); } });
-    const bWire = B("Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
+    const bWire = B(def.rays ? "Sugár" : "Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
     const bRot = B("Forgatás", () => rotate());
     const bDel = B("Törlés", () => remove());
     const bUndo = B("Vissza", () => { if (W.hist.length) { W.s = JSON.parse(W.hist.pop()); sel = null; from = null; bad = null; draw(); } });
@@ -231,10 +231,12 @@
       groupBar.append(groupBtns[g]);
       palette.append(groupBox[g] = el("div", { class: "dr-chips dr-" + g + (list.every((p) => p.text) ? " dr-words" : "") }, ...list.map((p) => {
         const c = el("button", { type: "button", class: "dr-chip", "aria-label": p.name, "aria-pressed": "false" });
-        const pad = 6, vb = [-(p.w / 2) - pad, -(p.h / 2) - pad, p.w + 2 * pad, p.h + 2 * pad];
+        // Optional: `vw` = thumbnail width in board units (keeps relative lengths visible), `icon` = [viewBox, drawing] without the text.
+        const pad = 6, vw = p.vw || p.w, vb = p.icon ? [p.icon[0]] : [-(vw / 2) - pad, -(p.h / 2) - pad, vw + 2 * pad, p.h + 2 * pad];
+        if (vw > 110 && !p.text && !p.arrow) c.classList.add("dr-wide");
         if (p.text) c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") }));
         else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^nyíl: /, "") }));
-        else { c.append(svg("svg", { viewBox: vb.join(" "), "aria-hidden": "true" }, p.draw(0))); if (p.cap) c.append(el("span", { text: p.cap })); }
+        else { c.append(svg("svg", { viewBox: vb.join(" "), "aria-hidden": "true" }, p.icon ? p.icon[1] : p.draw(0))); if (p.cap) c.append(el("span", { text: p.cap })); }
         c.addEventListener("click", (e) => {
           Tracker.activity();
           wire = false; from = null; sel = null;
@@ -416,9 +418,9 @@
       bSol.textContent = showSol ? "Vissza a rajzomhoz" : "Megoldás";
       status.textContent = showSol ? "Egy jó megoldás; más elrendezés is helyes lehet."
         : hand ? "Koppints a lapra, ahová teszed."
-        : wire ? (from ? "Koppints a másik kivezetésre!" : "Koppints az egyik kivezetésre (karika)!")
+        : wire ? (from ? "Koppints a másik karikára!" : "Koppints az egyik karikára, onnan indul!")
         : q ? "Húzd a helyére" + (defOf(q).rots.length > 1 ? ", vagy forgasd el." : ".")
-        : wsel ? "Vezeték kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
+        : wsel ? (def.rays ? "Sugár" : "Vezeték") + " kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
     }
     draw();
   }
