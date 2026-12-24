@@ -295,6 +295,7 @@ summary { list-style: none; }
 .dr-head { fill: var(--text); pointer-events: none; }
 .dr-wire.is-sel .dr-head { fill: var(--fig); }
 .dr-wire.is-bad .dr-head { fill: var(--bad); }
+.dr-wire.is-link .dr-line { stroke-width: 8; stroke-linecap: round; opacity: .55; }
 .dr-wire.is-ray .dr-line { stroke: var(--sig2); stroke-width: 2.5; }
 .dr-wire.is-sel .dr-line { stroke: var(--fig); stroke-width: 4; }
 .dr-wire.is-bad .dr-line { stroke: var(--bad); }

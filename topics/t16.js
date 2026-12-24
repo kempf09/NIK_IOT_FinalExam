@@ -729,8 +729,78 @@
   })();
 
   // ---------------------------------------------------------------- content
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke-width:2.5;stroke:";
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
+
+    // ---- joints: circle = revolute (dashed line = its axis; without it the axis is perpendicular to the page), square = prismatic (arrow = direction)
+    function part(id, name, draw, w) { return { id: id, name: name, g: "part", w: w || 40, h: 40, vw: 60, icon: ["-28 -28 56 56", draw()], big: true, rots: id === "tool" ? [0, 90, 180, 270] : [0], node: true, draw: draw }; }
+    var AR = "var(--sig2)", RO = "var(--sig1)";
+    function rot(axis) { return function () { return (axis ? L(axis, RO, 2, "stroke-dasharray:5 3;") : "") + '<circle r="14" style="' + SF + RO + '"/>' + T(0, 4.5, "R", BO); }; }
+    function arrow2(x) { return L("-14,0 14,0", AR, 2) + L("-9,-4 -14,0 -9,4", AR, 2) + L("9,-4 14,0 9,4", AR, 2); }
+    function slide(v) { return function () { return '<rect x="-13" y="-13" width="26" height="26" style="' + SF + AR + '"/>' + T(0, 4.5, "T", BO) + '<g transform="' + (v ? "translate(22 0) rotate(90)" : "translate(0 -21)") + '">' + arrow2() + "</g>"; }; }
+    var JOINTS = [part("rv", "forgó csukló, függőleges tengely", rot("0,-26 0,26")), part("ra", "forgó csukló, vízszintes tengely", rot("-26,0 26,0")), part("rp", "forgó csukló, lapra merőleges tengely", rot()), part("tv", "csúszó csukló, függőleges", slide(true)), part("th", "csúszó csukló, vízszintes", slide(false)),
+      part("ball", "gömbcsukló", function () { return '<circle r="13" style="fill:' + TX + '"/>' + L("-20,8 -12,18 12,18 20,8", TX, 2.5); }),
+      part("base", "bázis", function () { return '<path d="M-10 -12H10L20 8H-20Z" style="fill:var(--muted)"/>' + L("-28,8 28,8", TX, 2.5) + [-22, -10, 2, 14, 26].map(function (x) { return L(x + ",8 " + (x - 7) + ",16", TX, 1.5); }).join(""); }),
+      part("tool", "szerszám a TCP-vel", function () { return L("0,-18 0,-6", "var(--sig3)", 3) + L("-10,10 -10,-6 10,-6 10,10", "var(--sig3)", 3) + '<path d="M0 4L6 10L0 16L-6 10Z" style="fill:var(--sig4)"/>'; })];
+    var FORM = { f1: "RTT", f2: "RRT", f3: "RRTR", f4: "RRRRRR", f5: "TTT" }, SPACE = { m1: "munkatér: hengergyűrű", m2: "munkatér: gömbhéj része", m3: "munkatér: vese alakú alap", m4: "munkatér: gömbszerű, üreggel", m5: "munkatér: téglatest" };
+    var TRAIT = { t1: "a szerszám iránya a karral fordul", t2: "a szerszám a karral dől", t3: "függőlegesen merev, oldalra enged", t4: "R1–R3: hely, R4–R6: irány", t5: "R1–R3: irány, R4–R6: hely", t6: "a motorok az álló kereten vannak" };
+    function labels(o) { return Object.keys(o).map(function (k) { return D.label(k, o[k]); }); }
+    function pick(b, set, right, missing, why) { var o = {}; Object.keys(set).forEach(function (k) { if (k !== right) o[k] = why(k); }); b.choice(right, o, missing); }
+
+    function robot(d) {
+      return { id: d.id, title: d.title, w: 340, h: 390, wires: true, flow: true, links: true, task: d.task + " Írd mellé a csuklóképletet, a munkatér alakját és a típus egy jellemzőjét!",
+        parts: JOINTS.concat(labels(FORM), labels(SPACE), labels(TRAIT)), solution: { p: S(d.p.concat([["l1", 170, 305, d.f], ["l2", 170, 335, d.m], ["l3", 170, 365, d.t]])), w: W(d.w) }, say: d.say,
+        check: function (b) {
+          b.foreign({ ball: "Az itt tárgyalt csuklók egyetlen szabadsági fokot adnak: forgók vagy csúszók." });
+          pick(b, FORM, d.f, "Hiányzik a csuklóképlet.", function () { return "A csuklóképletet a bázistól a szerszámig olvassuk: forgó R, csúszó T."; });
+          pick(b, SPACE, d.m, "Hiányzik a munkatér alakja.", function () { return d.space; });
+          pick(b, TRAIT, d.t, "Hiányzik a típus egy jellemzője.", function (k) { return k === "t5" && d.t === "t4" ? "Fordítva: az első három csukló viszi helyre a kézcsukló középpontját." : "Ez egy másik robottípus jellemzője."; });
+          var base = b.one("base", "Hiányzik, amihez a kar rögzül."), tool = b.one("tool", "Hiányzik a kar vége, amellyel dolgozik."), J = b.P.filter(function (p) { return ["rv", "ra", "rp", "tv", "th"].indexOf(p.t) >= 0; });
+          var A = b.arrows();
+          function next(p) { return A.filter(function (e) { return e[0] === p || e[1] === p; }).map(function (e) { return e[0] === p ? e[1] : e[0]; }); }
+          if (!J.length) { b.issue("missing", "Hiányoznak a csuklók."); return; }
+          if (!A.length) { b.issue("edge", "A csuklókat merev tagok kötik össze."); return; }
+          if (!base || !tool) return;
+          var chain = [], seen = [base], cur = base, fork = false;
+          for (;;) { var n = next(cur).filter(function (q) { return seen.indexOf(q) < 0; }); if (n.length > 1) fork = true; if (!n.length || fork) break; cur = n[0]; seen.push(cur); if (cur === tool) break; chain.push(cur); }
+          if (fork || next(tool).length > 1 || A.length > J.length + 1) { b.issue("edge", "Ez a kar nyílt, soros lánc: a bázistól egyetlen út vezet a szerszámig, elágazás és hurok nélkül.", cur); return; }
+          if (cur !== tool) { b.issue("edge", "A lánc megszakad: a bázistól a szerszámig minden elemet össze kell kötni.", cur); return; }
+          if (J.length > chain.length) { b.issue.apply(null, ["edge", "Nem része a láncnak."].concat(J.filter(function (p) { return chain.indexOf(p) < 0; }))); }
+          b.sequence(d.chain(chain).map(function (w, i) { var a = [].concat(w[0]); return [chain[i] && a.indexOf(chain[i].t) >= 0 ? chain[i].t : a[0], w[1]]; }), chain);
+        } };
+    }
+
+    var cyl = robot({ id: "hengerkoordinatas", title: "Henger", f: "f1", m: "m1", t: "t1", space: "Egy téglalapot forgat körbe az első csukló, és a kar nem húzható vissza a tengelyig.",
+      task: "Rajzold fel oldalról a hengerkoordinátás robotot csuklójelekkel a bázistól a szerszámig!",
+      chain: function () { return [["rv", "Az első csukló az oszlop körül forgat."], ["tv", "A második csukló a kart az oszlopon fel-le viszi."], ["th", "A harmadik csukló a kart ki-be tolja."]]; },
+      p: [["base", 80, 260], ["rv", 80, 200], ["tv", 80, 100], ["th", 170, 100], ["tool", 270, 100, "tool", 270]], w: [["base", "rv"], ["rv", "tv"], ["tv", "th"], ["th", "tool"]],
+      say: ["RTT: forog, fel-le és ki-be csúszik. A TCP helyét szög, magasság és sugár adja meg.", "Munkatere hengergyűrű, középen üres, mert a kar nem húzható vissza a tengelyig.", "Körben eléri a környezetét, de a szerszám iránya a karral együtt fordul. Ma ritka."] });
+    var sph = robot({ id: "gombkoordinatas", title: "Gömb", f: "f2", m: "m2", t: "t2", space: "Egy ívelt sávot forgat körbe az első csukló.",
+      task: "Rajzold fel oldalról a gömbkoordinátás robotot csuklójelekkel a bázistól a szerszámig!",
+      chain: function () { return [["rv", "Az első csukló az egész kart fordítja."], ["rp", "A második csukló a kart emeli, dönti."], ["th", "A harmadik csukló a kart ki-be tolja."]]; },
+      p: [["base", 80, 260], ["rv", 80, 200], ["rp", 80, 120], ["th", 170, 90], ["tool", 270, 60, "tool", 270]], w: [["base", "rv"], ["rv", "rp"], ["rp", "th"], ["th", "tool"]],
+      say: ["RRT: fordul, a karját emeli vagy dönti, és kinyúl.", "Munkatere gömbhéj része.", "Csúszópálya nélkül emel, de a szerszám a karral együtt dől. Ilyen volt az Unimate."] });
+    var scara = robot({ id: "scara", title: "SCARA", f: "f3", m: "m3", t: "t3", space: "Két vízszintesen forduló tag rajzolja az alapot, a függőleges csúszás adja a magasságot.",
+      task: "Rajzold fel oldalról a SCARA robotot csuklójelekkel a bázistól a szerszámig úgy, hogy a szerszámot külön csukló forgassa a végén!",
+      chain: function () { return [["rv", "Az első forgó csukló tengelye függőleges."], ["rv", "A második forgó csukló tengelye is függőleges: a kar vízszintesen mozog."], ["tv", "A harmadik csukló függőlegesen csúszik."], ["rv", "Az utolsó csukló a szerszámot forgatja a függőleges tengely körül."]]; },
+      p: [["base", 60, 260], ["r1", 60, 70, "rv"], ["r2", 170, 70, "rv"], ["tv", 270, 90], ["r4", 270, 160, "rv"], ["tool", 270, 220]], w: [["base", "r1"], ["r1", "r2"], ["r2", "tv"], ["tv", "r4"], ["r4", "tool"]],
+      say: ["RRTR (az utolsó két csukló cserélhető: RRRT), négy szabadsági fok: X, Y, Z és forgatás Z körül.", "Oldalirányban engedékeny, mert ott csak a motor tart ellen; függőlegesen a csapágyak tartják, ezért merev.", "Szereléshez jó: a csap a furatban oldalra igazodhat. Dönteni nem tud."] });
+    var six = robot({ id: "antropomorf", title: "Hattengelyes", f: "f4", m: "m4", t: "t4", space: "A hosszú kar gömbszerű teret ér el, a talp körül üreg marad.",
+      task: "Rajzold fel oldalról a hattengelyes antropomorf kart csuklójelekkel a bázistól a szerszámig!",
+      chain: function () { return [["rv", "R1 a talpon fordít: a tengelye függőleges."], ["rp", "R2 a váll: a kart előre-hátra dönti."], ["rp", "R3 a könyök: az alkart emeli."], [["ra", "rv"], "R4 az alkar hossztengelye körül forgat."], ["rp", "R5 a kézcsuklót hajlítja."], [["rv", "ra"], "R6 a szerszámot a saját tengelye körül forgatja."]]; },
+      p: [["base", 60, 270], ["r1", 60, 210, "rv"], ["r2", 60, 130, "rp"], ["r3", 110, 50, "rp"], ["r4", 180, 50, "ra"], ["r5", 250, 50, "rp"], ["r6", 280, 120, "rv"], ["tool", 280, 180]], w: [["base", "r1"], ["r1", "r2"], ["r2", "r3"], ["r3", "r4"], ["r4", "r5"], ["r5", "r6"], ["r6", "tool"]],
+      say: ["RRRRRR: hat szabadsági fok, a szerszám bármilyen irányba állítható.", "Az első három csukló a kézcsukló középpontját viszi helyre, a másik három a szerszám irányát állítja.", "Sokoldalú, de drágább, és szinguláris helyzetei vannak. Hegesztés, festés, összetett szerelés."] });
+    return [cyl, sph, scara, six];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["16"] = {
     id: "16",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

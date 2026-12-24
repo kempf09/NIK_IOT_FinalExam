@@ -116,10 +116,11 @@
       linked(a, b, through) { const n = B.nets(through); return n(a) === n(b); },
       // Pieces read like text (rows top to bottom, left to right), compared with [[type, reason], ...].
       // One wrong field is one mistake: replaced, missing, superfluous or misplaced.
-      sequence(want) {
+      // With `list` the given pieces are compared in the given order.
+      sequence(want, list) {
         const types = new Set(want.map((w) => w[0])), rows = [];
         P.filter((p) => types.has(p.t)).sort((a, b) => a.y - b.y).forEach((p) => { const r = rows[rows.length - 1]; if (r && p.y - r[0].y < 22) r.push(p); else rows.push([p]); });
-        const got = [].concat(...rows.map((r) => r.sort((a, b) => a.x - b.x))), n = want.length, m = got.length;
+        const got = list || [].concat(...rows.map((r) => r.sort((a, b) => a.x - b.x))), n = want.length, m = got.length;
         const d = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (i && j ? 0 : i + j)));
         for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j - 1] + (want[i - 1][0] === got[j - 1].t ? 0 : 1), d[i - 1][j] + 1, d[i][j - 1] + 1);
         const miss = [], extra = [];
@@ -256,6 +257,11 @@
     const sides = (k, side) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return (p ? p.term : []).map((t) => Object.assign({}, t, { pen: !taken[t.key] || (side === "out" && taken[t.key] === "out") ? 0 : side === "in" && taken[t.key] === "in" ? 9 : 30 })); };
     const net = def.flow || def.rays ? null : b.nets();
     state.w.forEach((w) => {
+      if (def.links) { // straight arm segments between the centres of two parts
+        const c = (k) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return p && { x: p.x, y: p.y }; }, a = c(w.a), z = c(w.b);
+        if (a && z) out[w.id] = [a, z];
+        return;
+      }
       if (def.flow) {
         const r = route(b, def, sides(w.a, "out"), sides(w.b, "in"), used, w.a, w.b);
         if (r) { taken[r.a.key] = "out"; taken[r.z.key] = "in"; out[w.id] = r; }
@@ -300,12 +306,12 @@
       if (!P0) return;
       deg[w.a] = (deg[w.a] || 0) + 1; deg[w.b] = (deg[w.b] || 0) + 1;
       let head = "";
-      if (def.flow) {
+      if (def.flow && !def.links) {
         const e = P0[P0.length - 1], q = P0[P0.length - 2], d = Math.atan2(e.y - q.y, e.x - q.x) * 180 / Math.PI;
         head = '<path class="dr-head" d="M0 0L-10 -5.500V5.500Z" transform="translate(' + e.x + " " + e.y + ") rotate(" + d + ')"/>';
       }
       const pts = P0.map((p) => p.x + "," + p.y).join(" ");
-      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + '"' : "") + "/>" + head + "</g>");
+      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : def.links ? " is-link" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + '"' : "") + "/>" + head + "</g>");
     });
     b.P.filter((p) => !p.def.back).forEach((p) => out.push(piece(p)));
     const own = {}; // a part's own lead counts as a branch
@@ -349,7 +355,7 @@
     board.style.maxWidth = "max(300px, calc((100vh - 150px) * " + (def.w / def.h).toFixed(3) + "))"; // as large as the window allows
     const status = el("p", { class: "dr-status", role: "status" });
     const B = (text, on, cls) => el("button", { type: "button", text, class: cls || "", onclick: () => { Tracker.activity(); on(); } });
-    const bWire = B(def.rays ? "Sugár" : def.flow ? "Nyíl" : "Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
+    const bWire = B(def.rays ? "Sugár" : def.links ? "Tag" : def.flow ? "Nyíl" : "Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
     const bRot = B("Forgatás", () => rotate());
     const bDel = B("Törlés", () => remove());
     const bUndo = B("Vissza", () => { if (W.hist.length) { W.s = JSON.parse(W.hist.pop()); sel = null; from = null; bad = null; draw(); } });
@@ -443,7 +449,7 @@
     }
     function connect(key) {
       if (!from) { from = key; draw(); return; }
-      if (from !== key && !W.s.w.some((w) => (w.a === from && w.b === key) || (!def.flow && w.a === key && w.b === from))) {
+      if (from !== key && !W.s.w.some((w) => (w.a === from && w.b === key) || ((!def.flow || def.links) && w.a === key && w.b === from))) {
         save(); bad = null; W.s.w.push({ id: "w" + (++W.n), a: from, b: key });
       }
       from = null; draw();
@@ -538,7 +544,7 @@
         const n = {};
         iss.forEach((i) => { n[i.kind] = (n[i.kind] || 0) + 1; });
         result.replaceChildren(el("div", { class: "feedback bad" }, el("strong", { text: iss.length + " hiba van a rajzon." }),
-          el("ul", null, ...Object.keys(n).map((k) => el("li", { text: n[k] + " " + KIND[k] }))),
+          el("ul", null, ...Object.keys(n).map((k) => el("li", { text: n[k] + " " + (def.links ? KIND[k].replace("nyíl", "tag") : KIND[k]) }))),
           el("p", { text: W.tries < 2 ? "Keresd meg, javítsd, és ellenőrizd újra! A második próba után megnézheted a hibák helyét." : "Megnézheted a hibák helyét vagy a megoldást is." })));
       }
       draw();
@@ -571,10 +577,11 @@
       bSol.textContent = showSol ? "Vissza a rajzomhoz" : "Megoldás";
       status.textContent = showSol ? "Egy jó megoldás; más elrendezés is helyes lehet."
         : hand ? "Koppints a lapra, ahová teszed."
+        : wire && def.links ? (from ? "Koppints arra, amihez a tag kapcsolódik!" : "Koppints arra, ahonnan a tag indul!")
         : wire && def.flow ? (from ? "Koppints arra, ahová a jel érkezik!" : "Koppints arra, ahonnan a jel indul!")
         : wire ? (from ? "Koppints a másik karikára!" : "Koppints az egyik karikára, onnan indul!")
         : q ? "Húzd a helyére" + (defOf(q).rots.length > 1 ? ", vagy forgasd el." : ".")
-        : wsel ? (def.rays ? "Sugár" : def.flow ? "Nyíl" : "Vezeték") + " kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
+        : wsel ? (def.rays ? "Sugár" : def.links ? "Tag" : def.flow ? "Nyíl" : "Vezeték") + " kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
     }
     draw();
   }
