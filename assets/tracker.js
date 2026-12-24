@@ -1,4 +1,4 @@
-// Study tracker: the ONLY module that touches localStorage.
+// Study tracker: all statistics live here. (assets/draw.js keeps unfinished drawings, a few modules keep view settings.)
 //
 // State (one versioned key, data grouped per device):
 //   { version: 1, me: "<this device's id>",
@@ -7,7 +7,8 @@
 //       sections:  { [topicId]: [sectionId, ...] },
 //       quiz:      { [topicId]: [{ t, score, total }] },
 //       cards:     { [topicId]: { [cardKey]: { k: knownCount, a: againCount, t: lastTimestamp } } },
-//       confident: { [topicId]: { on: bool, t: timestamp } } } } }   (latest t wins across devices)
+//       confident: { [topicId]: { on: bool, t: timestamp } },        (latest t wins across devices)
+//       drawings: { [topicId]: { [drawingId]: { n: days it was drawn right, t: last time } } } } } }
 //
 // A device only ever writes its own bucket. Totals are merged across all buckets
 // (time summed, sections unioned, quiz results concatenated). Import replaces a
@@ -69,7 +70,7 @@
   }
 
   function emptyBucket(name) {
-    return { name: name || defaultName(), rev: 0, updated: 0, days: map(), sections: map(), quiz: map(), cards: map(), confident: map() };
+    return { name: name || defaultName(), rev: 0, updated: 0, days: map(), sections: map(), quiz: map(), cards: map(), confident: map(), drawings: map() };
   }
 
   // ---------- validation (used for both stored and imported data; never executes anything) ----------
@@ -125,6 +126,16 @@
     part("confident", (t, c) => {
       if (!okKey(RE_TOPIC, t) || !isObj(c) || typeof c.on !== "boolean" || !isNum(c.t, 1e14)) throw new Error("hibás confident");
       out.confident[t] = { on: c.on, t: c.t };
+    });
+    part("drawings", (t, m) => {
+      if (!okKey(RE_TOPIC, t) || !isObj(m) || Object.keys(m).length > 100) throw new Error("hibás drawings");
+      const dm = map();
+      for (const k of Object.keys(m)) {
+        const c = m[k];
+        if (!okKey(RE_SECTION, k) || !isObj(c) || !isInt(c.n, 1e5) || !isNum(c.t, 1e14)) throw new Error("hibás rajz-adat");
+        dm[k] = { n: c.n, t: c.t };
+      }
+      out.drawings[t] = dm;
     });
     return out;
   }
@@ -258,6 +269,15 @@
     touch();
   }
 
+  // A drawing was completed without mistakes. `n` counts days, not repeats within a day. `when` only for moving old records.
+  function recordDrawing(topicId, id, when) {
+    if (!RE_TOPIC.test(topicId) || !okKey(RE_SECTION, id)) return;
+    const all = mine().drawings, m = all[topicId] || (all[topicId] = map()), c = m[id] || (m[id] = { n: 0, t: 0 }), t = when || Date.now();
+    if (!c.n || dateKey(new Date(c.t)) !== dateKey(new Date(t))) c.n++;
+    c.t = Math.max(c.t, t);
+    touch();
+  }
+
   function setDeviceName(name) {
     mine().name = String(name || "").trim().slice(0, 60) || defaultName();
     touch();
@@ -274,7 +294,7 @@
   function getSummary() {
     const perDay = map();   // date -> seconds
     const perTopic = map();    // topicId -> { seconds, sections:Set, quiz:[], cards:{key:{k,a}}, confident }
-    const T = (id) => perTopic[id] || (perTopic[id] = { seconds: 0, sections: new Set(), quiz: [], cards: map(), confident: false });
+    const T = (id) => perTopic[id] || (perTopic[id] = { seconds: 0, sections: new Set(), quiz: [], cards: map(), confident: false, drawings: map() });
     let general = 0;
 
     for (const id of Object.keys(state.devices)) {
@@ -295,6 +315,13 @@
           const m = tc[k] || (tc[k] = { k: 0, a: 0, t: 0 });
           m.k += c.k; m.a += c.a; m.t = Math.max(m.t, c.t);
         }
+      }
+    }
+    for (const id of Object.keys(state.devices)) {
+      const dr = state.devices[id].drawings;
+      for (const t of Object.keys(dr)) for (const k of Object.keys(dr[t])) {
+        const m = T(t).drawings[k] || (T(t).drawings[k] = { n: 0, t: 0 });
+        m.n += dr[t][k].n; m.t = Math.max(m.t, dr[t][k].t);
       }
     }
     // "Confident" is last-writer-wins per topic across devices, so unticking on any device works.
@@ -420,7 +447,7 @@
 
   window.Tracker = {
     // write
-    addTime, markSection, recordQuiz, recordCard, setConfident, setDeviceName,
+    addTime, markSection, recordQuiz, recordCard, recordDrawing, setConfident, setDeviceName,
     // read
     getSummary, lastDays, getDevices,
     get deviceId() { return state.me; },

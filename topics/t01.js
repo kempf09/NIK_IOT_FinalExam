@@ -689,8 +689,9 @@
     // ---- 1. Wheatstone bridge
     var F = { f1: ["r1", "Rₓ = R₂ · R₃ / R₁"], f2: ["r2", "Rₓ = R₁ · R₃ / R₂"], f3: ["r3", "Rₓ = R₁ · R₂ / R₃"] }; // valid when Rx is opposite to that resistor
     var bridge = {
-      id: "mero-hid", title: "Mérőhíd", w: 340, h: 370, wires: true,
-      task: "Rajzold fel a mérőhidat, amely az Rₓ ellenállást méri! Írd mellé, mennyi Rₓ egyensúlyban, és hogy mit mutat ekkor a műszer!",
+      id: "mero-hid", title: "Mérőhíd",
+      notes: [["Mennyi az ismeretlen ellenállás?", "f1 f2 f3 f4 f5"], ["Mikor van egyensúlyban a híd?", "z0 z1 z2"]], w: 340, h: 370, wires: true,
+      task: "Rajzold fel a mérőhidat, amely az Rₓ ellenállást méri!",
       parts: [D.named("r1", "R₁"), D.named("r2", "R₂"), D.named("r3", "R₃"), D.named("rx", "Rₓ"), P.battery, P.galvanometer, P.voltmeter, P.ohmmeter, P.capacitor, P.coil, P.diode,
         D.label("f1", F.f1[1]), D.label("f2", F.f2[1]), D.label("f3", F.f3[1]), D.label("f4", "Rₓ = R₁ + R₂ − R₃"), D.label("f5", "Rₓ = U / I"),
         D.label("z0", "egyensúly: a műszer 0-t mutat"), D.label("z1", "egyensúly: a műszer a tápot mutatja"), D.label("z2", "egyensúly: csak ha mind a 4 egyenlő")],
@@ -746,8 +747,9 @@
         draw: function (r) { return L("-47,0 47,0", col, 7) + D.up(r, 0, r ? -15 : -13, s, "font-weight:700;fill:" + col); } };
     }
     var thermo = {
-      id: "termoelem", title: "Termoelem", w: 340, h: 340, wires: true,
-      task: "Rajzold fel a termoelemet a jelét mérő műszerrel! Jelöld a mérőhelyet és azt a helyet, amelynek a hőmérsékletét ismerni kell, és írd mellé, mitől függ a feszültség!",
+      id: "termoelem", title: "Termoelem",
+      notes: [["Mitől függ a feszültség?", "u0 u1 u2 u3"]], w: 340, h: 340, wires: true,
+      task: "Rajzold fel a termoelemet a jelét mérő műszerrel! Jelöld a mérőhelyet és azt a helyet, amelynek a hőmérsékletét ismerni kell!",
       parts: [metal("ma", "A fém", "var(--sig2)"), metal("mb", "B fém", "var(--sig1)"), P.voltmeter, P.ammeter, P.ohmmeter, P.battery, P.resistor, P.diode, P.thermistor,
         D.label("hot", "melegpont"), D.label("cold", "hidegpont"), D.label("pn", "pn-átmenet"), D.label("zero", "abszolút nulla"),
         D.label("u0", "U függ: T(meleg) − T(hideg)"), D.label("u1", "U függ: csak T(meleg)"), D.label("u2", "U függ: T(meleg) + T(hideg)"), D.label("u3", "U függ: a szálak hosszától")],
@@ -790,8 +792,9 @@
     function conv(id, s) { return D.block(id, s, 60, IN, turn); }
     var follower = D.two("follower", "feszültségkövető", function () { return L("-30,0 -16,0") + L("18,0 30,0") + '<path d="M-16 -18V18L18 0Z" style="fill:var(--surface);stroke:var(--text);stroke-width:2"/>'; }, { cap: "követő" });
     var divider = {
-      id: "termisztor", title: "Termisztor", w: 340, h: 370, wires: true,
-      task: "Rajzold fel, hogyan jut a termisztor jele a számítógépbe úgy, hogy a mérés ne terhelje a kapcsolást! Írd mellé a közös pont feszültségének képletét, és hogy merre változik, ha az NTC melegszik!",
+      id: "termisztor", title: "Termisztor illesztése",
+      notes: [["Mekkora a kimenő feszültség?", "e0 e1 e2"], ["Mi történik, ha az NTC melegszik?", "dn upp same"]], w: 340, h: 370, wires: true,
+      task: "Rajzold fel, hogyan jut a termisztor jele a számítógépbe! A mérés ne terhelje a kapcsolást.",
       parts: [P.supply, P.ground, P.resistor, P.thermistor, follower, conv("ad", "A/D"), conv("da", "D/A"), P.capacitor, P.coil, P.diode, P.ammeter,
         D.label("e0", "U = Uₜ · alsó / (felső + alsó)"), D.label("e1", "U = Uₜ · felső / (felső + alsó)"), D.label("e2", "U = Uₜ · (felső + alsó) / alsó"),
         D.label("dn", "az NTC melegszik: U csökken"), D.label("upp", "az NTC melegszik: U nő"), D.label("same", "az NTC melegszik: U nem változik")],

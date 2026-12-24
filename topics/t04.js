@@ -643,7 +643,7 @@
     // ---- 1. PID block diagram
     var circle = { id: "sum", name: "különbségképző vagy összegző kör", g: "part", w: 40, h: 40, rots: [0], solid: true, node: true, draw: function () { return '<circle r="20" style="' + SF + '"/>'; } };
     var pid = {
-      id: "pid", title: "PID", w: 340, h: 390, wires: true, flow: true,
+      id: "pid", title: "PID-szabályozó", w: 340, h: 390, wires: true, flow: true,
       task: "Rajzold fel a PID-szabályozó teljes blokkvázlatát nyilakkal, a külső hatással együtt! Írd oda a hiba, a beavatkozó jel és az ellenőrző jel nevét, az előjeleket a visszacsatolásnál, és hogy melyik tag melyik időre figyel!",
       parts: [D.node("ref", "célérték", 80), circle, D.node("P", "P", 60), D.node("I", "I", 60), D.node("D", "D", 60), D.node("act", ["beavatkozó", "szerv"], 100), D.node("plant", ["szabályozott", "szakasz"], 100), D.node("sens", "érzékelő", 80), D.node("dist", "zavarás", 80),
         D.node("comp", "komparátor", 100), D.node("cnt", "számláló", 80), D.node("psu", "tápegység", 80), D.node("mem", "memória", 80),
@@ -683,7 +683,7 @@
         var tags = [P, I, Dd].filter(Boolean);
         [["now", P, "A P a jelenlegi hibára hat."], ["past", I, "Az I a múltbeli hibák összegére hat."], ["fut", Dd, "A D a hiba változásából a várható jövőre reagál."]].forEach(function (x) {
           var p = b.need(x[0], 1, "Hiányzik, hogy egy tag melyik időre figyel.")[0];
-          if (p && x[1] && tags.length > 1 && b.near(p, tags) !== x[1]) b.issue("label", x[2], p);
+          if (p && x[1] && tags.length > 1 && !b.at(p, x[1], tags)) b.issue("label", x[2], p);
         });
       },
       solution: {
@@ -703,8 +703,9 @@
     var on = [D.label("s0", "bekapcsolva ismeri a helyzetét"), D.label("s1", "bekapcsolva nem tudja, hol áll")];
     var dirWhy = { d1: "A motornak addig kell mennie a cél felé, amíg el nem éri: ha kisebb a tényleges, előre.", d2: "Megállni akkor kell, amikor a kettő egyenlő." };
     var digital = {
-      id: "digitalis-szervo", title: "Digitális szervo", w: 340, h: 400, wires: true, flow: true,
-      task: "Rajzold fel a pozíciószabályozott szervomotor digitális megvalósítását nyilakkal! Írd mellé, merre indul a motor, ha még nem érte el a célt, milyen alakú a pozíció, és mit tud bekapcsoláskor!",
+      id: "digitalis-szervo", title: "Digitális szervo",
+      notes: [["Merre forog a motor, ha még nem ért a célba?", "d0 d1 d2"], ["Milyen alakú a pozíció?", "k0 k1"], ["Mit tud bekapcsoláskor?", "s1 s0"]], w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel a pozíciószabályozott szervomotor digitális megvalósítását nyilakkal!",
       parts: servo.concat(dir, form, on),
       check: function (b) {
         b.foreign({ ad: "A jeladó impulzusokat ad, ezeket számolni kell, nem átalakítani.", cam: "A helyzetet a tengelyen lévő jeladó méri." });
@@ -725,8 +726,9 @@
       say: ["A jeladó impulzusait a számláló számolja, az értéke a tényleges pozíció.", "A digitális összehasonlító a célszámmal veti össze: előre, stop vagy hátra.", "Bekapcsolás után meg kell keresni a referenciapontot, mert a jeladó csak elmozdulást mér.", "Olcsóbb, megbízhatóbb és rugalmasan módosítható; a számlálót és az összehasonlítót rendszerint mikrovezérlő valósítja meg."]
     };
     var analog = {
-      id: "analog-szervo", title: "Analóg szervo", w: 340, h: 400, wires: true, flow: true,
-      task: "Rajzold fel a pozíciószabályozott szervomotor analóg megvalósítását nyilakkal! Jelöld, hol van a kívánt és hol a mért helyzet, és írd mellé, merre indul a motor, milyen alakú a pozíció, és mit tud bekapcsoláskor!",
+      id: "analog-szervo", title: "Analóg szervo",
+      notes: [["Merre forog a motor, ha még nem ért a célba?", "d0 d1 d2"], ["Milyen alakú a pozíció?", "k1 k0"], ["Mit tud bekapcsoláskor?", "s0 s1"]], w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel a pozíciószabályozott szervomotor analóg megvalósítását nyilakkal! Jelöld, hol van a kívánt és hol a mért helyzet!",
       parts: servo.filter(function (p) { return p.id !== "goal"; }).concat([D.label("want", "célpozíció"), D.label("real", "tényleges pozíció")], dir, form, on),
       check: function (b) {
         b.foreign({ cnt: "Számláló a digitális szervóban van, itt nincs mit számolni.", zero: "A potenciométer azonnal megmutatja a helyzetet, referenciapont nem kell.", ad: "Az analóg szervo végig feszültséggel dolgozik, átalakító nem kell.", cam: "A helyzetet a tengelyre szerelt érzékelő méri." });

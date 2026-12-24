@@ -537,7 +537,7 @@
   function drawings(D) {
     var N = D.node;
     var base = [N("va", "mért jel", 80), N("cmp", "komparátor", 100), N("and", "ÉS kapu", 80), N("clk", "órajel", 60), N("start", "Start", 60), N("cnt", "számláló", 80), N("da", "D/A átalakító", 100), N("code", "kód", 60), N("sh", "jeltartó", 80), N("log", ["vezérlő", "logika"], 100), N("reg", "regiszter", 80),
-      N("div", ["ellenállás-", "osztó"], 100), N("prio", ["prioritás-", "kódoló"], 80), N("uref", "referencia", 80), N("or", "VAGY kapu", 80), N("mem", "memória", 80)];
+      N("div", ["ellenállás-", "osztó"], 80), N("prio", ["prioritás-", "kódoló"], 80), N("uref", "referencia", 80), N("or", "VAGY kapu", 80), N("mem", "memória", 80)];
     var plus = D.label("plus", "+"), minus = D.label("minus", "−");
     var steps = [D.label("s0", "legfeljebb 2ⁿ − 1 ütem"), D.label("s1", "mindig n ütem"), D.label("s2", "nincs ütem, csak késleltetés")];
     var dep = [D.label("i0", "az idő függ a bemenettől"), D.label("i1", "az idő nem függ a bemenettől")];
@@ -557,8 +557,9 @@
     function P(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
 
     var counter = {
-      id: "szamlalo", title: "Számláló", w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel a számlálóelvű A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét, és írd mellé, hány ütem kell, és függ-e az idő a mért feszültségtől!",
+      id: "szamlalo", title: "Számlálós A/D átalakító",
+      notes: [["Meddig tart egy átalakítás?", "s0 s1 s2"], ["Függ az idő a bemenettől?", "i0 i1"]], w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel a számlálóelvű A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét!",
       parts: base.concat([plus, minus], steps, dep),
       check: function (b) {
         wrongs(b, { sh: "Jeltartó a fokozatos közelítésű (SAR) átalakítóhoz kell.", log: "Vezérlő logika a SAR-ban van; itt elég egy ÉS kapu.", reg: "A regiszter a SAR része; itt számláló tárolja az eredményt.", div: "Az ellenállásosztó a Flash része.", prio: "A prioritáskódoló a Flash része.", uref: "A referencia a D/A-ban van, külön doboz nem kell." });
@@ -568,14 +569,15 @@
         b.choice("s0", { s1: "Mindig n ütem a SAR-nál van. Itt egyesével számolunk.", s2: "Ütem nélkül a Flash működik." }, "Hiányzik, hány ütem kell.");
         b.choice("i0", { i1: "Nagyobb feszültségig tovább kell számolni, tehát függ tőle." }, "Hiányzik, függ-e az idő a mért feszültségtől.");
       },
-      solution: { p: P([["va", 50, 40], ["cmp", 80, 110], ["start", 180, 40], ["clk", 290, 40], ["and", 210, 110], ["cnt", 210, 190], ["da", 210, 270], ["code", 305, 190], ["l1", 110, 75, "plus"], ["l2", 105, 145, "minus"], ["l3", 170, 330, "s0"], ["l4", 170, 360, "i0"]]),
+      solution: { p: P([["va", 50, 40], ["cmp", 80, 110], ["start", 180, 40], ["clk", 290, 40], ["and", 210, 110], ["cnt", 210, 190], ["da", 210, 270], ["code", 310, 190], ["l1", 110, 75, "plus"], ["l2", 105, 145, "minus"], ["l3", 170, 330, "s0"], ["l4", 170, 360, "i0"]]),
         w: W([["va", "cmp"], ["da", "cmp"], ["cmp", "and"], ["start", "and"], ["clk", "and"], ["and", "cnt"], ["cnt", "da"], ["cnt", "code"], ["start", "cnt"]]) },
       say: ["A Start nulláz, az órajel egyesével lépteti a számlálót, a D/A feszültsége lépcsőzetesen nő.", "Amikor eléri a mért jelet, a komparátor 0-t ad, az ÉS kapu leállítja az órajelet, a szám kész.", "Legfeljebb 2ⁿ − 1 ütem, átlagosan ennek a fele: 8 bit, 10 MHz mellett legfeljebb 25,5 µs.", "Egyszerű, de lassú; minden további bit megduplázza az időt."]
     };
 
     var flash = {
-      id: "flash", title: "Flash", w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel egy 2 bites Flash A/D átalakító blokkvázlatát nyilakkal, minden összehasonlítót külön! Írd mellé, melyik bemenetre mi jut, hány darab kell belőlük n bithez, és mitől függ az idő!",
+      id: "flash", title: "Flash A/D átalakító",
+      notes: [["Melyik jel megy a komparátorok melyik bemenetére?", "p0 p1"], ["Hány komparátor kell?", "c0 c1 c2"], ["Meddig tart egy átalakítás?", "s2 s0 s1"]], w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel egy 2 bites Flash A/D átalakító blokkvázlatát nyilakkal! Minden összehasonlítót külön rajzolj meg!",
       parts: base.concat([D.label("p0", "+ : mért jel, − : osztó"), D.label("p1", "+ : osztó, − : mért jel"), D.label("c0", "n bithez 2ⁿ − 1 komparátor"), D.label("c1", "n bithez 2ⁿ komparátor"), D.label("c2", "n bithez n komparátor")], steps),
       check: function (b) {
         wrongs(b, { and: "ÉS kapu a számlálóelvű átalakítóban van.", clk: "A Flash nem ütemenként dolgozik, órajel nem kell.", start: "Indítójel nem kell: a kimenet folyamatosan követi a bemenetet.", cnt: "A Flash nem számol, egyszerre hasonlít össze.", da: "A Flashben nincs visszavezetés, D/A nem kell.", sh: "Jeltartó a SAR-hoz kell; itt az összehasonlítás egy lépés.", log: "Vezérlő logika a SAR-ban van.", reg: "Regiszter a SAR-ban van." });
@@ -597,8 +599,9 @@
     };
 
     var sar = {
-      id: "sar", title: "SAR", w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel a fokozatos közelítés elvén működő A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét, és írd mellé, hány ütem kell, és függ-e az idő a mért feszültségtől!",
+      id: "sar", title: "SAR A/D átalakító",
+      notes: [["Meddig tart egy átalakítás?", "s1 s0 s2"], ["Függ az idő a bemenettől?", "i1 i0"]], w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel a fokozatos közelítés elvén működő A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét!",
       parts: base.concat([plus, minus], steps, dep),
       check: function (b) {
         wrongs(b, { and: "ÉS kapu a számlálóelvű átalakítóban van.", cnt: "A SAR nem egyesével számol, hanem bitenként próbál.", div: "Az ellenállásosztó a Flash része.", prio: "A prioritáskódoló a Flash része.", uref: "A referencia a D/A-ban van, külön doboz nem kell." });

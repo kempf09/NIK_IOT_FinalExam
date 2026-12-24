@@ -571,12 +571,13 @@
 
     // ---- 1. ultrasonic timing diagram. Signals carry a faint base line across the whole sheet.
     var BASE = L("-400,14 400,14", "var(--border)", 1.5);
-    function sig(id, name, w, inner) { return { id: id, name: name, vw: 190, g: "part", w: w, h: 40, rots: [0], draw: function () { return BASE + inner; } }; }
+    function sig(id, name, w, inner) { var k = id.slice(0, 2) === "hi" ? "+b" : "-b"; return { id: id, name: name, mag: [[-w / 2, 0, k, "x"], [w / 2, 0, k, "x"]], vw: 190, g: "part", w: w, h: 40, rots: [0], draw: function () { return BASE + inner; } }; }
     function pulse(w) { var e = w / 2; return L(-e + ",14 " + -e + ",-14 " + e + ",-14 " + e + ",14", TX, 2.5); }
     function waves(w, a) { var p = [], e = w / 2; for (var x = 0; x <= w; x++) p.push((x - e) + "," + (-a * Math.sin(x * Math.PI / 5)).toFixed(1)); return L(p.join(" "), TX, 2); }
     var echo = {
-      id: "ultrahang", title: "Ultrahang", w: 340, h: 380,
-      task: "Rajzold fel az ultrahangos távolságmérés idődiagramját egymás alatti sorokban! Nevezd meg a jeleket, jelöld az idő irányát és a mért időt, és írd mellé a távolság képletét!",
+      id: "ultrahang", title: "Ultrahangos távolságmérés",
+      notes: [["Hogyan számolod a távolságot?", "f0 f1 f2"], ["Mit jelent a v?", "v0 v1 v2"]], w: 340, h: 380,
+      task: "Rajzold fel az ultrahangos távolságmérés idődiagramját egymás alatti sorokban! Nevezd meg a jeleket! Jelöld az idő irányát és a mért időt!",
       parts: [sig("trig", "rövid impulzus", 20, pulse(20)), sig("burst", "erős rezgéscsomag", 60, waves(60, 14)), sig("back", "gyenge rezgéscsomag", 60, waves(60, 6)),
         sig("hi60", "magas szakasz, rövid", 60, pulse(60)), sig("hi120", "magas szakasz, közepes", 120, pulse(120)), sig("hi180", "magas szakasz, hosszú", 180, pulse(180)),
         sig("cont", "folyamatos rezgés", 240, waves(240, 14)), sig("saw", "fűrészjel", 120, L("-60,14 -20,-14 -20,14 20,-14 20,14 60,-14 60,14", TX, 2)),
@@ -600,13 +601,13 @@
           var n = b.need(r[0], 1, "Hiányzik egy jel neve.")[0];
           if (n && r[1] && have.length > 1 && have.slice().sort(function (p, q) { return Math.abs(p.y - n.y) - Math.abs(q.y - n.y); })[0] !== r[1]) b.issue("label", "Ez a név nem ahhoz a jelhez tartozik, amelyik mellett áll.", n);
         });
-        if (t && hi && have.length > 1 && b.near(t, have) !== hi) b.issue("label", "A futásidő a kimenet magas szakaszának a hossza.", t);
+        if (t && hi && have.length > 1 && !b.at(t, hi, have)) b.issue("label", "A futásidő a kimenet magas szakaszának a hossza.", t);
         function from(p) { return p.x - p.w / 2; } function to(p) { return p.x + p.w / 2; }
-        if (tr && bu && from(bu) < to(tr) - 5) b.issue("order", "Előbb jön az indítás, utána szól az adó.", bu);
-        if (bu && ba && from(ba) < to(bu) + 5) b.issue("order", "A visszhang a kibocsátott csomag után érkezik.", ba);
+        if (tr && bu && from(bu) < to(tr) - 14) b.issue("order", "Előbb jön az indítás, utána szól az adó.", bu);
+        if (bu && ba && from(ba) < to(bu) + 2) b.issue("order", "A visszhang a kibocsátott csomag után érkezik.", ba);
         else {
-          if (bu && hi && Math.abs(from(hi) - to(bu)) > 12) b.issue("place", "A kimenet a kibocsátott csomag végén vált magasra.", hi);
-          if (ba && hi && Math.abs(to(hi) - from(ba)) > 12) b.issue("place", "A kimenet akkor vált alacsonyra, amikor a visszhang megérkezik. (A visszhangot is eltolhatod.)", ba);
+          if (bu && hi && Math.abs(from(hi) - to(bu)) > 22) b.issue("place", "A kimenet a kibocsátott csomag végén vált magasra.", hi);
+          if (ba && hi && Math.abs(to(hi) - from(ba)) > 22) b.issue("place", "A kimenet akkor vált alacsonyra, amikor a visszhang megérkezik. (A visszhangot is eltolhatod.)", ba);
         }
       },
       solution: {
@@ -625,8 +626,9 @@
     }
     var laser = { id: "laser", name: "lézer", g: "part", w: 60, h: 40, rots: [0, 90, 180, 270], r0: 90, term: [{ id: "a", x: 30, y: 0, dx: 1, dy: 0 }], draw: function (r) { return '<path d="M-28 -14H18L30 -5V5L18 14H-28Z" style="' + SF + '"/>' + D.up(r, -4, 0, "lézer", BO); } };
     var tri = {
-      id: "haromszogeles", title: "Lézer", w: 340, h: 380, wires: true, rays: true,
-      task: "Rajzold fel a geometriai elven működő lézeres távolságmérést, és húzd be a fény útját! Jelöld a D, b, f, p mennyiségeket, írd mellé a képletet, és hogy hogyan nő a hiba a távolsággal!",
+      id: "haromszogeles", title: "Lézeres háromszögelés",
+      notes: [["Hogyan számolod a távolságot?", "f0 f1 f2 f3"], ["Hogyan változik a hiba a távolsággal?", "e0 e1 e2"]], w: 340, h: 380, wires: true, rays: true,
+      task: "Rajzold fel a geometriai elven működő lézeres távolságmérést, és húzd be a fény útját! Jelöld a D, b, f és p mennyiségeket!",
       parts: [laser,
         optic("target", "tárgy", L("0,-36 0,16", "var(--muted)", 8)), optic("lens", "lencse", '<ellipse cx="0" cy="-10" rx="8" ry="26" style="' + SF + '"/>'), optic("sensor", "képérzékelő", L("0,-36 0,16", "var(--sig3)", 8), { w: 80 }),
         optic("mirror", "tükör", L("0,-36 0,16", TX, 3) + L("0,-30 6,-36") + L("0,-18 6,-24") + L("0,-6 6,-12") + L("0,6 6,0") + L("0,16 6,10")), optic("prism", "prizma", '<path d="M0 -36L24 12H-24Z" style="' + SF + '"/>'),
@@ -678,7 +680,8 @@
     function bits(s) { var p = [], g = ""; s.split("").forEach(function (c, i) { var y = c === "1" ? -14 : 14; p.push((-80 + i * 40) + "," + y, (-40 + i * 40) + "," + y); if (i) g += L((-80 + i * 40) + ",-19 " + (-80 + i * 40) + ",19", "var(--border)", 1.5, "stroke-dasharray:3 3;"); }); return g + L(p.join(" "), TX, 3); }
     function duty(n) { var g = ""; for (var i = 0; i <= 10; i++) g += L((-80 + i * 16) + ",18 " + (-80 + i * 16) + ",22", "var(--muted)", 1.5); return g + L("-80,14 -80,-14 " + (-80 + n * 16) + ",-14 " + (-80 + n * 16) + ",14 80,14 80,-14", TX, 3); }
     var three = {
-      id: "harom-jel", title: "Három jel", w: 340, h: 400,
+      id: "harom-jel", title: "Három jeltípus",
+      names: {"a7": "magas vízszintes szint", "a3": "alacsony vízszintes szint", "d7": "négy bit: 0111", "d5": "négy bit: 0101", "d14": "négy bit: 1110", "q7": "hosszú impulzus", "q3": "rövid impulzus"}, w: 340, h: 400,
       task: "Rajzold fel egymás alá ugyanazt az értéket, a 7-et (0–10-es skálán) háromféle jelként! Írd mindegyik mellé a nevét, azt, hogy mi hordozza az információt, és hogyan olvassa be a gép!",
       parts: [wave("a7", "vízszintes szint", level(7)), wave("a3", "vízszintes szint", level(3)), wave("d7", "négy bit", bits("0111")), wave("d5", "négy bit", bits("0101")), wave("d14", "négy bit", bits("1110")), wave("q7", "impulzus", duty(7)), wave("q3", "impulzus", duty(3)),
         D.label("n1", "analóg"), D.label("n2", "digitális"), D.label("n3", "kvázi digitális"), D.label("n4", "optikai"), D.label("n5", "logaritmikus"),

@@ -473,21 +473,22 @@
     // ---- 1. map: 40 units per decade of range, 20 per decade of data rate; origin (10 cm, 10 bps) at (-90, 95) of the axes
     var OX = -90, OY = 95;
     function axes(id, xs, ys, lx, ly) {
-      return { id: id, name: "tengelyek", icon: ["-64 -44 128 88", L("-50,-36 -50,34 58,34", TX, 3) + T(8, -12, lx, "font-size:20px;font-weight:600") + T(8, 16, ly, "font-size:20px;font-weight:600")], g: "part", w: 320, h: 250, vw: 200, rots: [0], back: true, draw: function () {
+      return { id: id, name: "tengelyek", mag: [0, 1, 2, 3, 4, 5, 6].reduce(function (a, i) { return a.concat([0, 1, 2, 3, 4].map(function (j) { return [OX + 40 * i, OY - 40 * j, "-c"]; })); }, []), icon: ["-64 -44 128 88", L("-50,-36 -50,34 58,34", TX, 3) + T(8, -12, lx, "font-size:20px;font-weight:600") + T(8, 16, ly, "font-size:20px;font-weight:600")], g: "part", w: 320, h: 250, vw: 200, rots: [0], back: true, draw: function () {
         return L(OX + "," + (OY - 210) + " " + OX + "," + OY + " " + (OX + 250) + "," + OY, TX, 2) + xs.map(function (s, i) { var x = OX + 40 * i; return L(x + "," + OY + " " + x + "," + (OY + 5), TX, 2) + T(x, OY + 17, s, "font-size:10.5px"); }).join("") +
           ys.map(function (s, i) { var y = OY - 40 * i; return L(OX - 5 + "," + y + " " + OX + "," + y, TX, 2) + '<text x="' + (OX - 8) + '" y="' + (y + 4) + '" style="text-anchor:end;font-size:10.5px">' + s + "</text>"; }).join(""); } };
     }
     var REG = { wwan: [0, 240, 0, 200, "var(--muted)"], wlan: [0, 180, 0, 180, "var(--sig1)"], wpan: [0, 140, 0, 100, "var(--sig4)"], lpwan: [160, 240, 0, 100, "var(--sig2)"], wran: [220, 260, 110, 130, "var(--sig3)"] }; // x0, x1, y0, y1 above the origin
     function region(id) {
       var r = REG[id], w = r[1] - r[0], h = r[3] - r[2];
-      return { id: "r" + id, name: "tartomány", g: "part", w: w, h: h, vw: 100, big: true, rots: [0], back: true, icon: ["-125 -105 250 210", shape()], draw: shape };
+      return { id: "r" + id, name: "tartomány", mag: id === "wran" ? [] : [[-w / 2, h / 2, "+c"]], g: "part", w: w, h: h, vw: 100, big: true, rots: [0], back: true, icon: ["-125 -105 250 210", shape()], draw: shape };
       function shape() { return '<rect x="' + (2 - w / 2) + '" y="' + (2 - h / 2) + '" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="9" style="fill:' + r[4] + ";fill-opacity:.1;stroke:" + r[4] + ';stroke-width:2"/>'; }
     }
     var XS = ["10 cm", "1 m", "10 m", "100 m", "1 km", "10 km", "100 km"], YS = ["10 bps", "1 kbps", "100 kbps", "10 Mbps", "1 Gbps", "100 Gbps"];
     var IN = [["nwpan", "WPAN", "wpan"], ["nwlan", "WLAN", "wlan"], ["nwwan", "WWAN", "wwan"], ["nlpwan", "LPWAN", "lpwan"], ["nwran", "WRAN", "wran"], ["zig", "Zigbee, RFID", "wpan"], ["wif", "802.11n, ac", "wlan"], ["lte", "LTE, 5G", "wwan"], ["lor", "LoRa", "lpwan"]];
     var WHY = { wpan: "néhány száz m-ig, kb. 1 Mbps alatt", wlan: "2–3 km-ig, kb. 10 Gbps-ig", wwan: "a legnagyobb: kb. 100 km-ig és 100 Gbps-ig", lpwan: "1 km fölött, de 1 Mbps alatt", wran: "kb. 100 km, kb. 10 Mbps" };
     var map = {
-      id: "terkep", title: "Térkép", w: 340, h: 340,
+      id: "terkep", title: "Hatótáv–adatsebesség térkép",
+      names: {"ax": "tengelyek tízszeres lépésekkel", "ay": "tengelyek egyenletes lépésekkel", "rwwan": "a legnagyobb tartomány", "rwlan": "nagy tartomány", "rwpan": "közepes tartomány", "rlpwan": "keskeny tartomány", "rwran": "a legkisebb tartomány"}, w: 340, h: 340,
       task: "Rajzold fel a vezeték nélküli technológiák térképét! Válaszd ki a jó tengelyeket, tedd a helyére az öt tartományt, írd beléjük a nevüket, és a példákat is abba, ahová tartoznak!",
       parts: [axes("ax", XS, YS, "hatótáv →", "↑ adatseb."), axes("ay", ["0 km", "1 km", "2 km", "3 km", "4 km", "5 km", "6 km"], ["0", "20 Mbps", "40 Mbps", "60 Mbps", "80 Mbps", "100 Mbps"], "egyenletes", "beosztás"), region("wwan"), region("wlan"), region("wpan"), region("lpwan"), region("wran")].concat(IN.map(function (x) { return D.label(x[0], x[1]); }), [D.label("can", "CAN"), D.label("mqtt", "MQTT")]),
       check: function (b) {
@@ -495,12 +496,15 @@
         var a = b.choice("ax", { ay: "10 cm és 100 km egyenletes skálán nem fér el együtt: mindkét tengely logaritmikus." }, "Hiányoznak a tengelyek.");
         var R = {}; Object.keys(REG).forEach(function (k) {
           var p = b.one("r" + k, "Hiányzik egy tartomány."), r = REG[k]; if (!p || !a) return;
-          if (Math.abs(p.x - (a.x + OX + (r[0] + r[1]) / 2)) > 16 || Math.abs(p.y - (a.y + OY - (r[2] + r[3]) / 2)) > 16) b.issue("place", "Nem jó helyen van ez a tartomány. A helye: " + WHY[k] + ".", p); else R[k] = r;
+          if (Math.abs(p.x - (a.x + OX + (r[0] + r[1]) / 2)) > 24 || Math.abs(p.y - (a.y + OY - (r[2] + r[3]) / 2)) > 24) b.issue("place", "Nem jó helyen van ez a tartomány. A helye: " + WHY[k] + ".", p); else R[k] = r;
         });
         IN.forEach(function (x) {
           var l = b.one(x[0], x[0].charAt(0) === "n" ? "Hiányzik egy tartomány neve." : "Hiányzik egy példa."); if (!l || !a || !R[x[2]]) return;
-          var px = l.x - a.x - OX, py = a.y + OY - l.y, inside = Object.keys(REG).filter(function (k) { var r = REG[k]; return px >= r[0] && px <= r[1] && py >= r[2] - 2 && py <= r[3] + 2; }).sort(function (k, m) { function s(r) { return (r[1] - r[0]) * (r[3] - r[2]); } return s(REG[k]) - s(REG[m]); });
-          if (!inside.length || inside[0] !== x[2] && !(x[2] === "wran" && Math.abs(px - 240) < 45 && Math.abs(py - 120) < 34)) b.issue("label", x[1] + ": " + (x[0].charAt(0) === "n" ? "" : x[2].toUpperCase() + ", ") + WHY[x[2]] + ".", l);
+          var px = l.x - a.x - OX, py = a.y + OY - l.y, own = REG[x[2]];
+          function out(r) { return Math.hypot(Math.max(0, r[0] - px, px - r[1]), Math.max(0, r[2] - py, py - r[3])); }
+          function size(r) { return (r[1] - r[0]) * (r[3] - r[2]); }
+          var deeper = Object.keys(REG).some(function (k) { var r = REG[k]; return r !== own && size(r) < size(own) && Math.min(px - r[0], r[1] - px, py - r[2], r[3] - py) > 10; }); // well inside a smaller region
+          if (out(own) > (x[2] === "wran" ? 46 : 10) || deeper) b.issue("label", x[1] + ": " + (x[0].charAt(0) === "n" ? "" : x[2].toUpperCase() + ", ") + WHY[x[2]] + ".", l);
         });
       },
       solution: { p: S([["a", 165, 170, "ax"], ["r1", 195, 165, "rwwan"], ["r2", 165, 175, "rwlan"], ["r3", 145, 215, "rwpan"], ["r4", 275, 215, "rlpwan"], ["r5", 315, 145, "rwran"], ["n1", 285, 75, "nwwan"], ["n2", 160, 100, "nwlan"], ["n3", 140, 190, "nwpan"], ["n4", 285, 190, "nlpwan"], ["n5", 295, 120, "nwran"], ["e1", 140, 230, "zig"], ["e2", 160, 135, "wif"], ["e3", 285, 100, "lte"], ["e4", 285, 230, "lor"]]), w: [] },
@@ -515,7 +519,8 @@
     }
     var six = [[-38, -26], [2, -32], [38, -20], [36, 24], [-4, 30], [-38, 20]];
     var topo = {
-      id: "topologia", title: "Topológia", w: 340, h: 370,
+      id: "topologia", title: "Hálózati topológiák",
+      names: {"star": "hálózat: egy központ hat eszközzel", "mesh": "hálózat: az eszközök egymással is összekötve", "relay": "hálózat: központ, közvetítők, eszközök", "ring": "hálózat: körben összekötött eszközök", "bus": "hálózat: közös vonal leágazásokkal"}, w: 340, h: 370,
       task: "Válaszd ki a három topológiát, amely a hosszú hatótávú LPWAN-hálózatoknál, a Zigbee-nél és a Wi-Fi HaLow-nál jellemző! Nevezd meg őket, és írd mindegyik mellé a technológiát és a jellemzőjét!",
       parts: [net("star", [[0, 0]].concat(six), [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]], 0), net("mesh", six.concat([[0, 0]]), [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [2, 6], [4, 6], [1, 6]]), net("relay", [[0, 0], [-24, 0], [24, 0], [-44, -24], [-44, 24], [44, -24], [44, 24], [0, -32]], [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [0, 7]], 0, [1, 2]), net("ring", six, [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]), net("bus", [[-36, -22], [0, -22], [36, -22], [-36, 0], [0, 0], [36, 0]], [[3, 5], [0, 3], [1, 4], [2, 5]]),
         D.label("ns", "csillag"), D.label("nm", "mesh"), D.label("nr", "csillag relékkel"), D.label("nb", "gyűrű"), D.label("ts", "LoRaWAN, Sigfox"), D.label("tm", "Zigbee, Z-Wave"), D.label("tr", "Wi-Fi HaLow"), D.label("tb", "Ethernet"), D.label("fs", "előfizetés, 10–40 km"), D.label("fm", "átjáró kell az IP-hez"), D.label("fr", "natív TCP/IP, 1 km")],

@@ -405,20 +405,21 @@
     var N = D.node;
     function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
     function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
-    function box(id, s) { var n = N(id, s, 80); return Object.assign({}, n, { term: [], node: false }); }
+    function box(id, s) { var n = N(id, s, 80); return Object.assign({}, n, { mag: [[0, 0, "row", "y"]], term: [], node: false }); }
 
     // ---- 1. protocol stack, graded by rows
     var ROWS = [["phy"], ["ll"], ["l2"], ["smp", "att"], ["gap", "gatt"]], NAME = { phy: "LE PHY", ll: "Link Layer", l2: "L2CAP", smp: "SMP", att: "ATT", gap: "GAP", gatt: "GATT" };
     var WHY = { phy: "A fizikai réteg van legalul.", ll: "A Link Layer közvetlenül a rádió fölött van.", l2: "Az L2CAP a Link Layer fölött, az SMP és az ATT alatt van.", smp: "Az SMP az L2CAP-re épül, az ATT mellett.", att: "Az ATT az L2CAP-re épül, az SMP mellett.", gap: "A GAP a verem tetején van, a GATT mellett.", gatt: "A GATT a verem tetején van, a GAP mellett." };
     var stack = {
-      id: "protokollverem", title: "Verem", w: 340, h: 370,
-      task: "Építsd fel a BLE protokollvermét alulról fölfelé! Amelyik két elem egy szinten van, az egymás mellé kerüljön. Írd az alsó három réteg mellé a feladatát, és oda, melyik kettő profil!",
+      id: "protokollverem", title: "BLE protokollverem",
+      notes: [["Melyik kettő profil?", "p0 p1"], ["Melyik réteg szigorúan valós idejű?", "r0 r1"]], w: 340, h: 370,
+      task: "Építsd fel a BLE protokollvermét alulról fölfelé! Amelyik két elem egy szinten van, az egymás mellé kerüljön. Írd az alsó három réteg mellé a feladatát!",
       parts: Object.keys(NAME).map(function (k) { return box(k, NAME[k]); }).concat([box("ip", "IP"), box("tcp", "TCP"), box("mq", "MQTT"),
         D.label("t1", "rádió, 2,4 GHz"), D.label("t2", "hirdetés, keresés"), D.label("t3", "multiplexelés"), D.label("t4", "útvonalválasztás"), D.label("p0", "profil: GAP, GATT"), D.label("p1", "profil: ATT, SMP"), D.label("r0", "Link Layer: szigorúan valós idejű"), D.label("r1", "L2CAP: szigorúan valós idejű")]),
       check: function (b) {
         b.foreign({ ip: "A BLE maga nem beszél IP-t, ezért kell átjáró.", tcp: "A BLE-veremben nincs TCP.", mq: "Az MQTT TCP fölött fut, nem a BLE-veremben.", t4: "Ez nem az alsó három réteg dolga." });
         var p = {}, all = []; ROWS.forEach(function (r) { r.forEach(function (k) { p[k] = b.one(k, "Hiányzik a verem egyik eleme."); if (p[k]) all.push(p[k]); }); });
-        var rows = []; all.slice().sort(function (x, y) { return y.y - x.y; }).forEach(function (q) { var r = rows[rows.length - 1]; if (r && r[0].y - q.y < 18) r.push(q); else rows.push([q]); });
+        var rows = []; all.slice().sort(function (x, y) { return y.y - x.y; }).forEach(function (q) { var r = rows[rows.length - 1]; if (r && r[0].y - q.y < 26) r.push(q); else rows.push([q]); });
         var pos = {}; rows.forEach(function (r, i) { r.forEach(function (q) { pos[q.t] = i; }); });
         function level(k) { return ROWS.findIndex(function (r) { return r.indexOf(k) >= 0; }); }
         function clash(q, m) { var d = level(m.t) - level(q.t), e = pos[m.t] - pos[q.t]; return d < 0 ? e >= 0 : d > 0 ? e <= 0 : e !== 0; }
@@ -439,7 +440,8 @@
 
     // ---- 2. from advertising to connection
     var conn = {
-      id: "kapcsolodas", title: "Kapcsolódás", w: 340, h: 370, wires: true, flow: true,
+      id: "kapcsolodas", title: "Hirdetéstől a kapcsolatig",
+      notes: [["Hogyan viszonyul a slave a kliens–szerver szerepekhez?", "k0 k1"], ["Mit tud a broadcast?", "b0 b1"]], w: 340, h: 370, wires: true, flow: true,
       task: "Egy karóra-érzékelő hirdet, egy telefon keres. Rajzold fel nyilakkal az üzeneteiket, és azt, milyen Link Layer-szerepbe kerülnek a kapcsolat létrejötte után! Nevezd meg az üzeneteket és a két GAP-szerepet!",
       parts: [N("adv", ["érzékelő:", "advertiser"], 100), N("scn", ["telefon:", "scanner"], 100), N("sl", "slave", 60), N("ma", "master", 80), N("br", "broker", 80), N("gw", "átjáró", 80),
         D.label("m1", "hirdetés"), D.label("m2", "csatlakozási kérés"), D.label("m3", "START"), D.label("g1", "peripheral"), D.label("g2", "central"), D.label("g3", "observer"), D.label("k0", "slave is lehet kliens vagy szerver"), D.label("k1", "a slave mindig szerver"), D.label("b0", "broadcast: legfeljebb 31 bájt, válasz nélkül"), D.label("b1", "broadcast: a vevő nyugtázza")],
@@ -448,7 +450,7 @@
         var a = b.one("adv", "Hiányzik, aki elérhetővé teszi magát."), s = b.one("scn", "Hiányzik, aki eszközt keres."), l = b.one("sl", "Hiányzik az egyik szerep a kapcsolat után."), m = b.one("ma", "Hiányzik az egyik szerep a kapcsolat után.");
         b.flow([[a, s, "A hirdető eszköz küldi a hirdetési csomagokat."], [s, a, "A kapcsolatot a kereső kezdeményezi."], [a, l, "Aki a kérést elfogadja, abból slave lesz."], [s, m, "Aki a kapcsolatot kezdeményezi, abból master lesz."]]);
         b.wireTags([["m1", a, s, "A hirdetés az érzékelőtől megy a telefon felé."], ["m2", s, a, "A csatlakozási kérés a telefontól megy az érzékelő felé."]], "Hiányzik egy üzenet neve.");
-        var f = [a, s, l, m].filter(Boolean); [["g1", [a, l], "A peripheral hirdet, és várja a csatlakozási kérést."], ["g2", [s, m], "A central figyeli a hirdetéseket, és kezdeményezi a kapcsolatot."]].forEach(function (x) { var t = b.one(x[0], "Hiányzik egy GAP-szerep."); if (t && f.length === 4 && x[1].indexOf(b.near(t, f)) < 0) b.issue("label", x[2], t); });
+        var f = [a, s, l, m].filter(Boolean); [["g1", [a, l], "A peripheral hirdet, és várja a csatlakozási kérést."], ["g2", [s, m], "A central figyeli a hirdetéseket, és kezdeményezi a kapcsolatot."]].forEach(function (x) { var t = b.one(x[0], "Hiányzik egy GAP-szerep."); if (t && f.length === 4 && !b.at(t, x[1], f)) b.issue("label", x[2], t); });
         b.choice("k0", { k1: "A kapcsolati és az attribútumszintű szerepek függetlenek egymástól." }, "Hiányzik, hogyan viszonyul a slave a kliens–szerver szerepekhez.");
         b.choice("b0", { b1: "A broadcaster nem tudja, veszi-e valaki: nincs visszajelzés." }, "Hiányzik, mit tud a broadcast.");
       },
@@ -461,8 +463,10 @@
     function frame(id) { var w = FR[id][0], h = FR[id][1]; function draw() { return '<rect x="' + (1 - w / 2) + '" y="' + (1 - h / 2) + '" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="10" style="fill:var(--sig1);fill-opacity:.06;stroke:var(--text);stroke-width:2"/>'; } return { id: id, name: "keret", g: "part", w: w, h: h, big: true, vw: 100, icon: ["-165 -125 330 250", draw()], rots: [0], back: true, draw: draw }; }
     function chip(id, s, w) { var n = N(id, s, w); return Object.assign({}, n, { term: [], node: false }); }
     var gatt = {
-      id: "gatt", title: "GATT", w: 340, h: 370,
-      task: "Rajzold fel egymásba ágyazott keretekkel, hogyan tárolja egy pulzusmérő a mért értéket a GATT szerint! Nevezd meg a kereteket, tedd a legbelsőbe a három elemét, és írd oda, ki kezdeményezi az olvasást, és mi azonosít egy attribútumot!",
+      id: "gatt", title: "GATT-hierarchia",
+      names: {"fx": "a legnagyobb keret", "fl": "közepes keret", "fm": "a legkisebb keret"},
+      notes: [["Ki kezdeményezi az olvasást?", "o0 o1"], ["Mi azonosít egy attribútumot?", "u0 u1"]], w: 340, h: 370,
+      task: "Rajzold fel egymásba ágyazott keretekkel, hogyan tárolja egy pulzusmérő a mért értéket a GATT szerint! Nevezd meg a kereteket! Tedd a legbelsőbe a három elemét!",
       parts: [frame("fx"), frame("fl"), frame("fm"), chip("dek", "deklaráció", 90), chip("ert", "mért érték", 90), chip("cccd", "leíró (CCCD)", 100), chip("top", "topic", 60), chip("reg", "keretszám", 80),
         D.label("n1", "szerver"), D.label("n2", "service"), D.label("n3", "characteristic"), D.label("n4", "kliens"), D.label("o0", "olvasást a kliens kezdeményez"), D.label("o1", "olvasást a szerver kezdeményez"), D.label("u0", "handle: egyedi, UUID: a típus"), D.label("u1", "UUID: egyedi, handle: a típus")],
       check: function (b) {

@@ -802,8 +802,9 @@
     var SPRING = D.two("spring", "rugó", function () { return L("-30,0 -20,0 -17,-9 -11,9 -5,-9 1,9 7,-9 13,9 17,0 30,0"); }), DAMP = D.two("damp", "csillapító", function () { return L("-30,0 -14,0") + L("14,-11 -14,-11 -14,11 14,11") + L("4,-8 4,8", TX, 4) + L("4,0 30,0"); });
     var goal = { id: "goal", name: "a cél helye", cap: "cél", g: "part", w: 20, h: 180, icon: ["-20 -20 40 40", L("0,-18 0,18", "var(--good)", 2.5, "stroke-dasharray:6 4;")], rots: [0], draw: function () { return L("0,-90 0,74", "var(--good)", 2.5, "stroke-dasharray:6 4;") + T(0, 90, "cél", BO + ";fill:var(--good)"); } };
     var model = {
-      id: "modell", title: "Modell", w: 340, h: 390, wires: true,
-      task: "Rajzold fel egy csúszó csukló egyszerűsített modelljét a PD-szabályozás szerint, a fallal és a cél helyével együtt! Írd az elemek mellé, melyik szabályozótagnak felelnek meg, jelöld nyíllal a hibát, és írd fel a mozgásegyenletet!",
+      id: "modell", title: "Tömeg, rugó, csillapító",
+      notes: [["Melyik a mozgásegyenlet?", "e0 e1 e2"]], w: 340, h: 390, wires: true,
+      task: "Rajzold fel egy csúszó csukló egyszerűsített modelljét a PD-szabályozás szerint, a fallal és a cél helyével együtt! Írd az elemek mellé, melyik szabályozótagnak felelnek meg! Jelöld nyíllal a hibát!",
       parts: [WALL, MASS, SPRING, DAMP, goal, P.coil, P.capacitor, P.resistor, D.arrow("err", "hiba", 80, "var(--bad)"),
         D.label("tp", "P tag"), D.label("td", "D tag"), D.label("ti", "I tag"), D.label("e0", "m·ẍ + b·ẋ + k·x = 0"), D.label("e1", "m·ẍ + b·x + k·ẋ = 0"), D.label("e2", "m·ẍ = b·ẋ + k·x")],
       check: function (b) {
@@ -832,7 +833,8 @@
     }
     var CUR = { c0: function (t) { return 1 - Math.cos(t); }, c1: function (t) { return 1 - Math.exp(-0.2 * t) * Math.cos(t); }, c2: function (t) { return 1 - Math.exp(-t) * (1 + t); }, c3: function (t) { return 1 - Math.exp(-0.13 * t); }, cu: function (t) { return 1 - 0.12 * Math.exp(0.11 * t) * Math.cos(t); }, cs: function (t) { return 0.6 * (1 - Math.exp(-t) * (1 + t)); } };
     var resp = {
-      id: "valaszgorbek", title: "Válaszgörbék", w: 340, h: 390,
+      id: "valaszgorbek", title: "Válaszgörbék",
+      names: {"c0": "görbe: egyforma hullámok", "c1": "görbe: elhaló hullámok", "c2": "görbe: gyorsan beáll a célra", "c3": "görbe: lassan közelít a célhoz", "cu": "görbe: egyre nagyobb hullámok", "cs": "görbe: a cél alatt áll meg"}, w: 340, h: 390,
       task: "Válaszd ki a négy görbét, amely a relatív csillapítás (D) négy esetéhez tartozik! Írd mindegyik mellé a D értékét és a viselkedést! A zöld szaggatott vonal a cél.",
       parts: Object.keys(CUR).map(function (k) { return curve(k, CUR[k]); }).concat([D.label("d0", "D = 0"), D.label("d1", "0 < D < 1"), D.label("d2", "D = 1"), D.label("d3", "D > 1"), D.label("d4", "D < 0"), D.label("v0", "állandó lengés"), D.label("v1", "csillapodó lengés"), D.label("v2", "erre hangolunk"), D.label("v3", "lassú"), D.label("v4", "instabil")]),
       check: function (b) {
@@ -841,7 +843,7 @@
         b.tags([["d0", "c0", "D = 0: nincs csillapítás, az energia megmarad."], ["d1", "c1", "0 < D < 1: túllendül, de a lengés elhal."], ["d2", "c2", "D = 1: a leggyorsabb beállás túllendülés nélkül."], ["d3", "c3", "D > 1: nem lendül túl, de lassan ér oda."]], "Hiányzik az egyik D érték.");
         b.tags([["v0", "c0", "Csillapítás nélkül a lengés nem hal el."], ["v1", "c1", "Kevés csillapításnál a lengés elhal."], ["v2", "c2", "A kritikus csillapításra (D = 1) hangolunk."], ["v3", "c3", "Túl sok csillapításnál lassú a beállás."]], "Hiányzik az egyik eset viselkedése.");
       },
-      solution: { p: S([["a", 80, 60, "c0"], ["b", 250, 60, "c1"], ["c", 80, 240, "c2"], ["d", 250, 240, "c3"], ["n0", 80, 120, "d0"], ["n1", 250, 120, "d1"], ["n2", 80, 300, "d2"], ["n3", 250, 300, "d3"], ["m0", 80, 146, "v0"], ["m1", 250, 146, "v1"], ["m2", 80, 326, "v2"], ["m3", 250, 326, "v3"]]), w: [] },
+      solution: { p: S([["a", 80, 60, "c0"], ["b", 250, 60, "c1"], ["c", 80, 250, "c2"], ["d", 250, 250, "c3"], ["n0", 80, 118, "d0"], ["n1", 250, 118, "d1"], ["n2", 80, 308, "d2"], ["n3", 250, 308, "d3"], ["m0", 80, 138, "v0"], ["m1", 250, 138, "v1"], ["m2", 80, 328, "v2"], ["m3", 250, 328, "v3"]]), w: [] },
       say: ["Csak P tag: D = 0, állandó lengés. Kevés D tag: csillapodó lengés.", "D = 1 a kritikus csillapítás: a leggyorsabb beállás túllendülés nélkül, erre hangolunk.", "D > 1: nem lendül túl, de lassú.", "A csillapító energiát von el: dE/dt = −b·ẋ², ezért hal el a lengés."]
     };
 
@@ -849,8 +851,9 @@
     var MOT = D.two("motor", "motor", function (r) { return L("-30,0 -17,0") + L("17,0 30,0") + '<circle r="17" style="' + SF + '"/>' + D.up(r, 0, 1, "M", "font-weight:700;font-size:16px"); });
     var OPEN = D.two("open", "nyitott kapcsoló", function () { return L("-30,0 -16,0") + L("16,0 30,0") + L("-16,0 13,-14", TX, 3) + '<circle cx="-16" r="3" style="fill:var(--text)"/><circle cx="16" r="3" style="' + SF + '"/>'; }), CLOSED = D.two("closed", "zárt kapcsoló", function () { return L("-30,0 30,0") + L("-16,0 16,0", "var(--fig)", 6) + '<circle cx="-16" r="4" style="fill:var(--text)"/><circle cx="16" r="4" style="fill:var(--text)"/>'; });
     var bridge = {
-      id: "h-hid", title: "H-híd", w: 340, h: 400, wires: true,
-      task: "Rajzold fel a H-hidat a motorral, a táppal és a földdel, olyan állásban, amikor a motor forog! Írd mellé, mi történik, ha a két felső kapcsoló zár, és mi, ha egy oldalon mindkettő, és hogy mi szabja meg az irányt és a sebességet!",
+      id: "h-hid", title: "H-híd",
+      notes: [["Mi történik, ha a két felső kapcsoló zár?", "a0 a1"], ["Mi történik, ha egy oldalon mindkét kapcsoló zár?", "b0 b1"], ["Mi szabja meg az irányt és a sebességet?", "c0 c1"]], w: 340, h: 400, wires: true,
+      task: "Rajzold fel a H-hidat a motorral, a táppal és a földdel, olyan állásban, amikor a motor forog!",
       parts: [OPEN, CLOSED, MOT, P.supply, P.ground, P.resistor, P.capacitor, P.ac, P.voltmeter,
         D.label("a0", "két felső zárva: fékez"), D.label("a1", "két felső zárva: rövidzár"), D.label("b0", "egy oldalon mindkettő: rövidzár"), D.label("b1", "egy oldalon mindkettő: fékez"), D.label("c0", "irány: átló, sebesség: PWM"), D.label("c1", "irány: PWM, sebesség: átló")],
       check: function (b) {
@@ -877,12 +880,14 @@
 
     // ---- 4. PWM; one period is 60 units, rising edges at -90, -30, 30
     function pwm(id, duty, per, top) {
-      return { id: id, duty: duty, name: "jel", g: "part", w: 200, h: 44, vw: 200, rots: [0], solid: true, draw: function () { var p = ["-98,16"]; for (var x = -90; x < 89; x += per) { var e = x + per * duty; p.push(x + ",16", x + "," + top, e + "," + top, e + ",16"); } p.push("98,16"); return L("-98,16 98,16", "var(--border)", 1.5) + L(p.join(" "), TX, 2.5); } };
+      return { id: id, duty: duty, name: "jel", mag: [[0, 0, "col", "x"]].concat([-90, -30, 30, 90].reduce(function (a, x) { return a.concat([[x, 0, "-e", "x", 60], [x + per * duty, 0, "-e", "x", 60]]); }, [])), g: "part", w: 200, h: 44, vw: 200, rots: [0], solid: true, draw: function () { var p = ["-98,16"]; for (var x = -90; x < 89; x += per) { var e = x + per * duty; p.push(x + ",16", x + "," + top, e + "," + top, e + ",16"); } p.push("98,16"); return L("-98,16 98,16", "var(--border)", 1.5) + L(p.join(" "), TX, 2.5); } };
     }
-    function span(id, s, w) { return { id: id, name: "nyíl: " + s, g: "arrow", w: w, h: 30, rots: [0], arrow: true, draw: function () { var h = w / 2; return L(-h + ",-6 " + h + ",-6", "var(--sig2)", 2) + L(-h + 5 + ",-10 " + -h + ",-6 " + (5 - h) + ",-2", "var(--sig2)", 2) + L(h - 5 + ",-10 " + h + ",-6 " + (h - 5) + ",-2", "var(--sig2)", 2) + T(0, 11, s, BO + ";fill:var(--sig2)"); } }; }
+    function span(id, s, w) { return { id: id, name: "nyíl: " + s, mag: [[-w / 2, 0, "+e", "x"]], g: "arrow", w: w, h: 30, vw: 60, rots: [0], draw: function () { var h = w / 2; return L(-h + ",-6 " + h + ",-6", "var(--sig2)", 2) + L(-h + 5 + ",-10 " + -h + ",-6 " + (5 - h) + ",-2", "var(--sig2)", 2) + L(h - 5 + ",-10 " + h + ",-6 " + (h - 5) + ",-2", "var(--sig2)", 2) + T(0, 11, s, BO + ";fill:var(--sig2)"); } }; }
     var pw = {
-      id: "pwm", title: "PWM", w: 340, h: 390,
-      task: "Egy 12 V-os tápról PWM-mel hajtott motor jelét rajzold fel egymás alá 75, 50 és 25 %-os kitöltésnél! Írd mindegyik mellé a kitöltést és az átlagfeszültséget, és jelöld be a legfelső jel alatt a bekapcsolt időt és a periódust!",
+      id: "pwm", title: "PWM-jel",
+      names: {"p75": "jel: a periódus háromnegyedében magas", "p50": "jel: a periódus felében magas", "p25": "jel: a periódus negyedében magas", "pf": "jel: kétszer olyan sűrű impulzusok", "pa": "jel: fele olyan magas impulzusok", "d": "hosszabb nyíl: d", "dx": "rövid nyíl: d", "T": "leghosszabb nyíl: T"},
+      notes: [["Mi állandó, és mi változik?", "s0 s1"]], w: 340, h: 390,
+      task: "Egy 12 V-os tápról PWM-mel hajtott motor jelét rajzold fel egymás alá 75, 50 és 25 %-os kitöltésnél! Írd mindegyik mellé a kitöltést és az átlagfeszültséget! Jelöld a legfelső jel alatt a bekapcsolt időt és a periódust!",
       parts: [pwm("p75", 0.75, 60, -16), pwm("p50", 0.5, 60, -16), pwm("p25", 0.25, 60, -16), pwm("pf", 0.5, 30, -16), pwm("pa", 0.5, 60, 0), span("d", "d", 45), span("T", "T", 60), span("dx", "d", 15),
         D.label("k75", "75 %"), D.label("k50", "50 %"), D.label("k25", "25 %"), D.label("u9", "9 V"), D.label("u6", "6 V"), D.label("u3", "3 V"), D.label("u12", "12 V"), D.label("s0", "T állandó, d változik"), D.label("s1", "d állandó, T változik")],
       check: function (b) {
@@ -894,8 +899,8 @@
         var all = ["p75", "p50", "p25"].map(function (k) { return R[k]; }).filter(Boolean); if (all.length === 3 && all.some(function (p) { return Math.abs(p.x - all[0].x) > 5; })) b.issue("place", "A jelek pontosan egymás alatt legyenek, hogy a közös periódus látszódjon.");
         var t = R.p75, d = b.one("d", "Hiányzik a bekapcsolt idő jelölése."), q = b.one("T", "Hiányzik a periódus jelölése."); if (!t) return;
         function edge(x, off) { return [-90, -30, 30, 90].some(function (r) { return Math.abs(t.x + r + off - x) <= 7; }); }
-        if (d && b.near(d, all) === t && !edge(d.x - 22.5, 0)) b.issue("place", "A d a felfutó éltől a lefutó élig tart.", d);
-        if (d && b.near(d, all) !== t) b.issue("place", "Ez a d a 75 %-os jelhez tartozik: ott ilyen hosszú a bekapcsolt idő.", d);
+        if (d && b.at(d, t, all) && !edge(d.x - 22.5, 0)) b.issue("place", "A d a felfutó éltől a lefutó élig tart.", d);
+        if (d && !b.at(d, t, all)) b.issue("place", "Ez a d a 75 %-os jelhez tartozik: ott ilyen hosszú a bekapcsolt idő.", d);
         if (q && !edge(q.x - 30, 0) && !edge(q.x - 30, 45)) b.issue("place", "A T egy teljes periódus: felfutó éltől a következő felfutó élig tart.", q);
       },
       solution: { p: S([["a", 120, 50, "p75"], ["b", 120, 150, "p50"], ["c", 120, 230, "p25"], ["d", 53, 92, "d"], ["q", 120, 92, "T"], ["k1", 265, 50, "k75"], ["k2", 265, 150, "k50"], ["k3", 265, 230, "k25"], ["u1", 310, 50, "u9"], ["u2", 310, 150, "u6"], ["u3", 310, 230, "u3"], ["s", 170, 310, "s0"]]), w: [] },

@@ -437,7 +437,8 @@
     function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
 
     var loop = {
-      id: "alapkor", title: "Alapkör", w: 340, h: 370, wires: true, flow: true,
+      id: "alapkor", title: "Az IoT alapköre",
+      notes: [["Hogyan látja a központ a világot?", "m0 m1"]], w: 340, h: 370, wires: true, flow: true,
       task: "Rajzold fel nyilakkal az IoT-rendszer „nulladik közelítését”: a kört, amely a világból indul és oda tér vissza! Kösd a központhoz, amit tárol, és aki használja! Írd a két átalakítás mellé, miből mi lesz!",
       parts: [N("vil", "világ", 60), N("mer", "mérés", 80), N("koz", ["központ:", "kiértékelés"], 100), N("bea", "beavatkozás", 100), N("cfg", ["Config,", "History"], 80), N("fel", "felhasználó", 100), N("gw", "átjáró", 80), N("plc", "PLC", 60), N("tr", "trigger", 80),
         D.label("be", "fizikai jel → adat"), D.label("ki", "adat → fizikai jel"), D.label("aa", "adat → adat"), D.label("m0", "a központ a világ modelljével dolgozik"), D.label("m1", "a központ a teljes világot leképezi")],
@@ -448,13 +449,14 @@
         b.tags([["be", "mer", "A mérés fizikai jelből csinál adatot."], ["ki", "bea", "A beavatkozás adatból csinál fizikai jelet."]], "Hiányzik, miből mi lesz az egyik átalakításnál.");
         b.choice("m0", { m1: "A modell a világ egy nézete, csak a feladathoz szükséges részt tartalmazza." }, "Hiányzik, hogyan látja a központ a világot.");
       },
-      solution: { p: S([["vil", 40, 130], ["mer", 140, 50], ["koz", 260, 130], ["bea", 140, 210], ["fel", 260, 40], ["cfg", 260, 230], ["l1", 122, 95, "be"], ["l2", 110, 250, "ki"], ["l3", 170, 330, "m0"]]), w: W([["vil", "mer"], ["mer", "koz"], ["koz", "bea"], ["bea", "vil"], ["koz", "cfg"], ["koz", "fel"]]) },
+      solution: { p: S([["vil", 40, 130], ["mer", 140, 50], ["koz", 260, 130], ["bea", 140, 210], ["fel", 260, 40], ["cfg", 260, 230], ["l1", 140, 14, "be"], ["l2", 110, 250, "ki"], ["l3", 170, 330, "m0"]]), w: W([["vil", "mer"], ["mer", "koz"], ["koz", "bea"], ["bea", "vil"], ["koz", "cfg"], ["koz", "fel"]]) },
       say: ["Mérés: a fizikai jelből adat lesz. Beavatkozás: az adatból újra fizikai jel.", "Közben a központ kiértékel, elemez, következtet, és akciót indít.", "A világ egy modelljével dolgozik; ehhez domain tudás kell.", "A beállításokat (Config) és a korábbi adatokat (History) tárolja, és kapcsolatban áll a felhasználóval és más rendszerekkel."]
     };
 
     var arch = {
-      id: "negy-elem", title: "Négy elem", w: 340, h: 400, wires: true, flow: true,
-      task: "Rajzold fel az IoT referenciaarchitektúra négy elemét sorban, és mellé egy olyan eszközt, amely maga is tud IP-t! Nevezd meg a két összeköttetés technológiáját, írd mindegyik elem mellé a feladatát, és azt, mikor kell az átjáró!",
+      id: "negy-elem", title: "Referenciaarchitektúra",
+      notes: [["Mikor kell átjáró?", "k0 k1"]], w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel az IoT referenciaarchitektúra négy elemét sorban, és mellé egy olyan eszközt, amely maga is tud IP-t! Nevezd meg a két összeköttetés technológiáját! Írd mindegyik elem mellé a feladatát!",
       parts: [N("dev", "végberendezés", 120), N("gw", "átjáró", 100), N("plat", "IoT-platform", 120), N("app", "alkalmazás", 100), N("ipd", ["IP-képes", "eszköz"], 80), N("plc", "PLC", 60), N("reg", "regiszter", 100),
         D.label("w1", "BLE, ZigBee, LoRa"), D.label("w2", "IP"), D.label("w3", "infravörös"), D.label("r1", "fizikai jel ↔ adat"), D.label("r2", "protokollok közti átjárás"), D.label("r3", "adatgyűjtés, eszközmenedzsment"), D.label("r4", "üzleti logika, felület"), D.label("r5", "órajel előállítása"),
         D.label("k0", "átjáró: ha az eszköz nem tud IP-t"), D.label("k1", "átjáró: minden eszközhöz kell")],

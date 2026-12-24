@@ -594,15 +594,16 @@
 
     // ---- 1. the bus with its pull-ups
     function chip(id, s) {
-      return { id: id, name: s, cap: s, icon: ["-40 -34 80 68", '<rect x="-30" y="-22" width="60" height="44" rx="7" style="' + SF + '"/>'], g: "part", w: 80, h: 80, rots: [0], solid: true,
+      return { id: id, name: s, cap: s, icon: ["-40 -34 80 68", '<rect x="-30" y="-22" width="60" height="44" rx="7" class="dr-blk"/>'], g: "part", w: 80, h: 80, rots: [0], solid: true,
         term: [{ id: "SDA", x: -20, y: -40, dx: 0, dy: -1 }, { id: "SCL", x: 20, y: -40, dx: 0, dy: -1 }, { id: "GND", x: 0, y: 40, dx: 0, dy: 1 }],
-        draw: function () { return '<rect x="-39" y="-39" width="78" height="78" rx="8" style="' + SF + '"/>' + T(-20, -24, "SDA", "font-weight:600;font-size:11.5px") + T(19, -24, "SCL", "font-weight:600;font-size:11.5px") + T(0, 6, s, BO) + T(0, 33, "GND", "font-weight:600;font-size:11.5px"); } };
+        draw: function () { return '<rect x="-39" y="-39" width="78" height="78" rx="8" class="dr-blk"/>' + T(-20, -24, "SDA", "font-weight:600;font-size:11.5px") + T(19, -24, "SCL", "font-weight:600;font-size:11.5px") + T(0, 6, s, BO) + T(0, 33, "GND", "font-weight:600;font-size:11.5px"); } };
     }
     var bus = {
-      id: "busz", title: "Busz", w: 340, h: 400, wires: true, colors: true,
-      task: "Rajzold fel az I²C buszt egy masterrel és két slave-vel, minden szükséges alkatrésszel! Írd mellé, milyen a kimenetek típusa, és mi a vonal szintje, ha senki sem hajtja!",
+      id: "busz", title: "I²C busz",
+      notes: [["Milyenek a kimenetek?", "o0 o1"], ["Mi a vonal szintje, ha senki sem hajtja?", "h0 h1"]], w: 340, h: 400, wires: true, colors: true,
+      task: "Rajzold fel az I²C buszt egy masterrel és két slave-vel, minden szükséges alkatrésszel!",
       parts: [chip("ma", "master"), chip("sl", "slave"), P.resistor, P.supply, P.ground, P.capacitor, P.diode, P.coil,
-        D.label("o0", "kimenet: open-drain"), D.label("o1", "kimenet: HIGH-ra is hajt"), D.label("h0", "szabad vonal: HIGH"), D.label("h1", "szabad vonal: LOW"), D.label("ss", "slave-enként egy SS vonal")],
+        D.label("o0", "kimenet: open-drain"), D.label("o1", "kimenet: HIGH-ra is hajt"), D.label("h0", "szabad vonal: HIGH"), D.label("h1", "szabad vonal: LOW")],
       check: function (b) {
         b.foreign({ capacitor: "Kondenzátort nem teszünk a buszra: a kapacitása lassítaná a felfutó élt.", diode: "Dióda nem kell a buszra.", coil: "Tekercs nem kell a buszra.", ss: "Az I²C címmel választ, SS vonal nincs." });
         var m = one(b, "ma", "Hiányzik, aki az átvitelt indítja és az órajelet adja."), s = b.need("sl", 2, "Két slave kell."), R = b.all("resistor"), V = b.all("supply")[0], g = b.all("ground")[0];
@@ -638,8 +639,9 @@
     function port(id, s, w) { return { id: id, name: s, cap: s, icon: ["-20 -16 40 32", '<circle r="5" style="' + SF + '"/>'], g: "part", w: w, h: 40, rots: [0], solid: true, term: [{ id: "a", x: w / 2, y: 0, dx: 1, dy: 0 }], draw: function () { return '<circle cx="' + (w / 2 - 5) + '" cy="0" r="4" style="' + SF + '"/>' + T(-5, 4.5, s, BO); } }; }
     function portL(id, s, w) { var p = port(id, s, w); p.term = [{ id: "a", x: -w / 2, y: 0, dx: -1, dy: 0 }]; p.draw = function () { return '<circle cx="' + (5 - w / 2) + '" cy="0" r="4" style="' + SF + '"/>' + T(5, 4.5, s, BO); }; return p; }
     var od = {
-      id: "open-drain", title: "Open-drain", w: 340, h: 370, wires: true,
-      task: "Rajzold fel egy I²C kimenet belsejét és a hozzá tartozó külső alkatrészt! Írd mellé, mit csinál a vonal, ha a vezérlőjel HIGH, és mi történik, ha LOW!",
+      id: "open-drain", title: "Open-drain kimenet",
+      notes: [["Mi történik HIGH vezérlőjelnél?", "a0 a1"], ["Mi történik LOW vezérlőjelnél?", "b0 b1"]], w: 340, h: 370, wires: true,
+      task: "Rajzold fel egy I²C kimenet belsejét és a hozzá tartozó külső alkatrészt!",
       parts: [fet, P.resistor, P.supply, P.ground, portL("line", "SDA vonal", 100), port("sig", "belső jel", 80), P.capacitor, P.diode, P.battery, P.coil,
         D.label("a0", "vezérlőjel HIGH: a vonal LOW"), D.label("a1", "vezérlőjel HIGH: a vonal HIGH"), D.label("b0", "vezérlőjel LOW: az ellenállás húz fel"), D.label("b1", "vezérlőjel LOW: a FET hajt HIGH-ra")],
       check: function (b) {
@@ -668,7 +670,8 @@
     }
     var H1 = -30, L1 = -12, H2 = 10, L2 = 28;
     var marks = {
-      id: "start-stop", title: "START, STOP", w: 340, h: 390,
+      id: "start-stop", title: "START és STOP",
+      names: {"s": "az SDA lefut, amíg az SCL magas", "p": "az SDA felfut, amíg az SCL magas", "r": "az SDA előbb felfut, majd lefut az SCL magas szintje alatt", "d": "az SDA az SCL alacsony szintje alatt vált", "b": "SCL-impulzus, közben az SDA végig magas", "i": "mindkét vonal végig magas"}, w: 340, h: 390,
       task: "Keresd meg a START, a STOP és a REPEATED START jelzést, tedd őket a lapra, és nevezd meg mindet! Írd mindegyik mellé, mi lesz utána a busszal!",
       parts: [tile("s", "jelalak", "-26," + H1 + " 40," + H1 + " 40," + L1 + " 58," + L1, "-26," + H2 + " 10," + H2 + " 10," + L2 + " 58," + L2), tile("p", "jelalak", "-26," + L1 + " -8," + L1 + " -8," + H1 + " 58," + H1, "-26," + L2 + " 22," + L2 + " 22," + H2 + " 58," + H2),
         tile("r", "jelalak", "-26," + L1 + " 0," + L1 + " 0," + H1 + " 44," + H1 + " 44," + L1 + " 58," + L1, "-26," + L2 + " -14," + L2 + " -14," + H2 + " 22," + H2 + " 22," + L2 + " 58," + L2),
@@ -681,7 +684,7 @@
         ["n", "e"].forEach(function (k) {
           ["s", "p", "r"].forEach(function (x) {
             var l = one(b, k + x, k === "n" ? "Hiányzik egy jelzés neve." : "Hiányzik, mi lesz a busszal egy jelzés után.");
-            if (l && tiles.length > 1 && tiles.some(function (p) { return p.t === x; }) && b.near(l, tiles).t !== x) b.issue("label", want[x], l);
+            if (l && tiles.length > 1 && tiles.some(function (p) { return p.t === x; }) && !b.at(l, tiles.filter(function (p) { return p.t === x; }), tiles)) b.issue("label", want[x], l);
           });
         });
       },
@@ -690,10 +693,11 @@
     };
 
     // ---- 4. register read, field by field
-    function field(id, s, w) { return { id: id, name: s, g: "part", w: w, h: 34, rots: [0], text: true, draw: function () { return '<rect x="' + (1 - w / 2) + '" y="-15" width="' + (w - 2) + '" height="30" rx="5" style="' + SF + '"/>' + T(0, 4.5, s, "font-weight:600"); } }; }
+    function field(id, s, w) { return { id: id, name: s, mag: [[0, 0, "row", "y"]], g: "part", w: w, h: 34, rots: [0], text: true, draw: function () { return '<rect x="' + (1 - w / 2) + '" y="-15" width="' + (w - 2) + '" height="30" rx="5" class="dr-blk"/>' + T(0, 4.5, s, "font-weight:600"); } }; }
     var read = {
-      id: "olvasas", title: "Olvasás", w: 340, h: 360,
-      task: "Rakd sorba egy szenzor egyik regiszterének kiolvasását START-tól STOP-ig! Balról jobbra haladj, több sorban is folytathatod. Írd mellé, hány órajel egy bájt, és ki adja a záró nyugtabitet!",
+      id: "olvasas", title: "Regiszter olvasása",
+      notes: [["Hány órajel egy bájt?", "n0 n1"], ["Ki adja a záró nyugtabitet?", "m0 m1"]], w: 340, h: 360,
+      task: "Rakd sorba egy szenzor egyik regiszterének kiolvasását START-tól STOP-ig! Balról jobbra haladj, több sorban is folytathatod.",
       parts: [field("S", "S", 30), field("Sr", "Sr", 34), field("P", "P", 30), field("W", "W", 30), field("R", "R", 30), field("A", "ACK", 44), field("N", "NACK", 54), field("C", "cím", 50), field("G", "regisztercím", 100), field("D", "adat", 60), field("K", "CRC", 50), field("U", "START bit", 80),
         D.label("n0", "egy bájt: 9 órajel"), D.label("n1", "egy bájt: 8 órajel"), D.label("m0", "a NACK-ot a master adja"), D.label("m1", "a NACK-ot a slave adja")],
       check: function (b) {
@@ -710,11 +714,13 @@
     function bits(id, s) {
       var p = [], g = "", dash = "";
       s.split("").forEach(function (c, i) { var x = -80 + i * 40, y = c === "0" ? 14 : -14; if (c === "-") dash = L(x + ",-14 " + (x + 40) + ",-14", TX, 2.5, "stroke-dasharray:5 4;"); else p.push(x + "," + y, x + 40 + "," + y); if (i) g += L(x + ",-20 " + x + ",20", "var(--border)", 1); });
-      return { id: id, name: "négy bit", g: "part", w: 160, h: 44, rots: [0], solid: true, draw: function () { return g + L(p.join(" "), TX, 3) + dash; } };
+      return { id: id, name: "négy bit", mag: [[0, 0, "col", "x"]], g: "part", w: 160, h: 44, rots: [0], solid: true, draw: function () { return g + L(p.join(" "), TX, 3) + dash; } };
     }
     var arb = {
-      id: "arbitracio", title: "Arbitráció", w: 340, h: 390,
-      task: "Két master egyszerre kezd: az M1 az 1010, az M2 az 1001 bitekkel. Rajzold fel egymás alá a két master jelét és a közös SDA-t, nevezd meg a sorokat, jelöld, hol dől el, ki nyer, és írd oda a szabályt!",
+      id: "arbitracio", title: "Arbitráció",
+      names: {"a": "jel: 1 0 1, majd elengedve", "ax": "jel: 1 0 1 0", "m": "jel: 1 0 0 1", "o": "jel: 1 0 1 1", "n": "jel: 1 0 0 0", "z": "jel: 0 1 1 0"},
+      notes: [["Ki nyer?", "w2 w1 w3"], ["Mi a szabály?", "r0 r1 r2"]], w: 340, h: 390,
+      task: "Két master egyszerre kezd: az M1 az 1010, az M2 az 1001 bitekkel. Rajzold fel egymás alá a két master jelét és a közös SDA-t! Nevezd meg a sorokat! Jelöld, hol dől el, ki nyer!",
       parts: [bits("a", "101-"), bits("ax", "1010"), bits("m", "1001"), bits("o", "1011"), bits("n", "1000"), bits("z", "0110"),
         D.label("n1", "M1"), D.label("n2", "M2"), D.label("n3", "SDA"), D.label("n4", "SS"), D.label("mk", "↑ itt dől el"), D.label("w1", "az M1 nyer"), D.label("w2", "az M2 nyer"), D.label("w3", "mindkettő újrakezdi"),
         D.label("r0", "1-et küld, de 0-t lát: abbahagyja"), D.label("r1", "0-t küld, de 1-et lát: abbahagyja"), D.label("r2", "aki később kezdett, abbahagyja")],

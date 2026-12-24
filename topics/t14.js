@@ -460,8 +460,9 @@
     function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
 
     var pubsub = {
-      id: "publish-subscribe", title: "Publish/subscribe", w: 340, h: 380, wires: true, flow: true,
-      task: "Egy szenzor a temp topicra küld mérést. A kijelző erre a topicra, az öntöző viszont a moisture topicra iratkozott fel. Rajzold fel az összes üzenetet nyíllal, nevezd meg a szerepeket és a nyilakat, és írd oda a két alapszabályt!",
+      id: "publish-subscribe", title: "Publish/subscribe",
+      notes: [["Kit ismer a küldő?", "k0 k1"], ["Mi lesz az üzenettel, ha senki sem iratkozott fel?", "e0 e1"]], w: 340, h: 380, wires: true, flow: true,
+      task: "Egy szenzor a temp topicra küld mérést. A kijelző erre a topicra, az öntöző viszont a moisture topicra iratkozott fel. Rajzold fel az összes üzenetet nyíllal! Nevezd meg a két szerepet és a két fő nyilat!",
       parts: [N("sz", ["szenzor", "(temp)"], 80), N("br", "broker", 80), N("ki", ["kijelző", "(temp)"], 80), N("on", ["öntöző", "(moisture)"], 100), N("dns", "DNS-kiszolgáló", 120), N("web", "webböngésző", 100),
         D.label("np", "publisher"), D.label("ns", "subscriber"), D.label("nm", "master"), D.label("w1", "publikál"), D.label("w2", "továbbküld"), D.label("w3", "lekérdez"),
         D.label("k0", "a küldő csak a brokert ismeri"), D.label("k1", "a küldő ismeri a fogadókat"), D.label("e0", "feliratkozó nélkül az üzenet elvész"), D.label("e1", "a broker minden üzenetet eltárol")],
@@ -471,17 +472,18 @@
         b.flow([[s, r, "A küldő a brokernek publikál."], [k, r, "A kijelzőnek előbb fel kell iratkoznia a brokernél."], [r, k, "A broker továbbküldi az üzenetet a feliratkozottnak."], [o, r, "Az öntöző is a brokernél iratkozik fel, csak más topicra."]]);
         b.wireTags([["w1", s, r, "A szenzor publikál a brokernek."], ["w2", r, k, "A broker a kijelzőnek küldi tovább az üzenetet."]], "Hiányzik egy nyíl neve.");
         var np = b.one("np", "Hiányzik egy szerep neve."), ns = b.one("ns", "Hiányzik egy szerep neve."), box = [s, r, k, o].filter(Boolean);
-        if (np && s && box.length > 1 && b.near(np, box) !== s) b.issue("label", "A publisher az a kliens, amelyik üzenetet küld.", np);
-        if (ns && (k || o) && box.length > 1 && [k, o].indexOf(b.near(ns, box)) < 0) b.issue("label", "A subscriber az a kliens, amelyik feliratkozik és üzenetet kap.", ns);
+        if (np && s && box.length > 1 && !b.at(np, s, box)) b.issue("label", "A publisher az a kliens, amelyik üzenetet küld.", np);
+        if (ns && (k || o) && box.length > 1 && !b.at(ns, [k, o], box)) b.issue("label", "A subscriber az a kliens, amelyik feliratkozik és üzenetet kap.", ns);
         b.choice("k0", { k1: "A felek nem ismerik egymást, ez a lényeg: a broker leválasztja őket." }, "Hiányzik, kit ismer a küldő.");
         b.choice("e0", { e1: "Alapesetben nem tárol. Kivétel a retained üzenet és a tartós munkamenet." }, "Hiányzik, mi lesz az üzenettel feliratkozó nélkül.");
       },
-      solution: { p: S([["sz", 170, 40], ["br", 170, 140], ["ki", 60, 240], ["on", 280, 240], ["l1", 265, 40, "np"], ["l2", 60, 275, "ns"], ["l3", 212, 90, "w1"], ["l4", 115, 190, "w2"], ["l5", 170, 315, "k0"], ["l6", 170, 350, "e0"]]), w: W([["sz", "br"], ["br", "ki"], ["ki", "br"], ["on", "br"]]) },
+      solution: { p: S([["sz", 170, 40], ["br", 170, 140], ["ki", 60, 240], ["on", 280, 240], ["l1", 265, 40, "np"], ["l2", 60, 275, "ns"], ["l3", 212, 90, "w1"], ["l4", 222, 192, "w2"], ["l5", 170, 315, "k0"], ["l6", 170, 350, "e0"]]), w: W([["sz", "br"], ["br", "ki"], ["ki", "br"], ["on", "br"]]) },
       say: ["A küldő topicra publikál, a fogadó topicra iratkozik fel; egymást nem ismerik, csak a brokert.", "A broker téma szerint szűr: az öntöző nem kap hőmérsékletet.", "Feliratkozó nélkül az üzenet elvész; a retained üzenetet viszont az új feliratkozó azonnal megkapja.", "QoS 0: legfeljebb egyszer, 1: legalább egyszer, 2: pontosan egyszer."]
     };
 
     var tree = {
-      id: "topicfa", title: "Topicfa", w: 340, h: 400, wires: true, flow: true,
+      id: "topicfa", title: "Topicfa",
+      notes: [["Mire lehet feliratkozni?", "k0 k1"]], w: 340, h: 400, wires: true, flow: true,
       task: "Rajzold fel a kerti mérőrendszer topicfáját a gyökértől! Két mérés legyen benne: a levegő hőmérséklete 2 m magasan és a talaj nedvessége 10 cm mélyen. A másik két fő ágat is tedd fel, és írd melléjük, mire valók!",
       parts: [N("v1", "v1", 40), N("sen", "sensors", 80), N("sta", "status", 60), N("met", "meta", 60), N("gar", "garden", 80), N("gre", "greenhouse", 100), N("air", "air", 40), N("soi", "soil", 60), N("h2m", "h2m", 60), N("d10", "d10cm", 60), N("tem", "temp", 60), N("moi", "moisture", 80), N("rh", "rh", 40), N("bro", "broker", 80),
         D.label("ts", "eszközök állapota"), D.label("tm", "mérések leírása"), D.label("tx", "jelszavak"), D.label("k0", "ágra is fel lehet iratkozni"), D.label("k1", "csak teljes topicra lehet feliratkozni")],
@@ -497,8 +499,9 @@
     };
 
     var life = {
-      id: "kapcsolat", title: "Kapcsolat", w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel egy MQTT-kliens kapcsolatának menetét a csatlakozástól! Mutasd meg mindkét befejezést: amikor szabályosan lép ki, és amikor szó nélkül eltűnik! Írd oda, melyik melyik, és a két szabályt is!",
+      id: "kapcsolat", title: "Kapcsolat és Last Will",
+      notes: [["Mikor adja meg a kliens a Last Will üzenetet?", "m0 m1"], ["Mikor folytatja a korábbi munkamenetet?", "c0 c1"]], w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel egy MQTT-kliens kapcsolatának menetét a csatlakozástól! Mutasd meg mindkét befejezést: amikor szabályosan lép ki, és amikor szó nélkül eltűnik! Írd oda, melyik melyik!",
       parts: [N("con", "Connect", 80), N("ps", ["Publish,", "Subscribe"], 80), N("dis", "Disconnect", 100), N("ka", ["keep-alive", "lejár"], 80), N("lw", ["a broker elküldi:", "Last Will"], 120), N("cl", "többi kliens", 100), N("ack", "START bit", 80), N("dlq", "DLQ", 60), N("adv", "hirdetés", 80),
         D.label("t0", "szabályos"), D.label("t1", "nem szabályos"), D.label("m0", "Last Will: csatlakozáskor adja meg"), D.label("m1", "Last Will: kiesés után írja meg"), D.label("c0", "cleanStart = false: folytatja"), D.label("c1", "cleanStart = true: folytatja")],
       check: function (b) {

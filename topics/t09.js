@@ -549,8 +549,10 @@
 
     // ---- 1. totem-pole
     var totem = {
-      id: "totem-pole", title: "Totem-pole", w: 340, h: 390, wires: true,
-      task: "Rajzold fel egy totem-pole kimenet belsejét! Írd mellé, mit ad LOW vezérlőjelre, mi történik, ha két ilyen kimenetet összekötsz, és mivel tud többet a tri-state!",
+      id: "totem-pole", title: "Totem-pole kimenet",
+      names: {"nfet": "FET, a nyíl a csatorna felé mutat", "pfet": "FET, kis körrel a gate-en"},
+      notes: [["Mit ad a kimenet LOW vezérlőjelre?", "a0 a1"], ["Mi történik, ha két ilyen kimenetet összekötsz?", "b0 b1"], ["Mivel tud többet a tri-state?", "c0 c1"]], w: 340, h: 390, wires: true,
+      task: "Rajzold fel egy totem-pole kimenet belsejét!",
       parts: [NF, PF, NPN, P.resistor, P.diode, P.capacitor, P.supply, P.ground, port("gate", "vezérlőjel", 100, 1), OUT,
         D.label("a0", "vezérlőjel LOW: a kimenet HIGH"), D.label("a1", "vezérlőjel LOW: a kimenet LOW"), D.label("b0", "két kimenet összekötve: rövidzár"), D.label("b1", "két kimenet összekötve: huzalozott ÉS"), D.label("c0", "tri-state: mindkettő kikapcsolható"), D.label("c1", "tri-state: a felső helyett ellenállás")],
       check: function (b) {
@@ -573,14 +575,16 @@
 
     // ---- 2. level bands, 40 units per volt
     function bar(id, lo, hi) {
-      return { id: id, lo: lo, hi: hi, name: "szintsávok", g: "part", w: 30, h: 200, big: true, rots: [0], solid: true, draw: function () {
+      return { id: id, lo: lo, hi: hi, name: "szintsávok", mag: [[0, 0, "row", "y"]], g: "part", w: 30, h: 200, big: true, rots: [0], solid: true, draw: function () {
         function r(a, z, f) { return '<rect x="-15" y="' + (100 - z * 40) + '" width="30" height="' + (z - a) * 40 + '" style="' + f + '"/>'; }
         return r(0, 5, "fill:var(--surface)") + r(0, lo, "fill:var(--sig3);fill-opacity:.5") + r(hi, 5, "fill:var(--sig4);fill-opacity:.45") + r(0, 5, "fill:none;stroke:var(--text);stroke-width:1.500") + [1, 2, 3, 4].map(function (v) { return L("-15," + (100 - 40 * v) + " -8," + (100 - 40 * v), TX, 1.5); }).join(""); } };
     }
     var VAL = { voh: "VOH 2,7 V", vol: "VOL 0,5 V", vih: "VIH 2,0 V", vil: "VIL 0,8 V", cih: "VIH 3,5 V", cil: "VIL 1,5 V" };
     var levels = {
-      id: "szintek", title: "Szintek", w: 340, h: 370,
-      task: "Tedd egymás mellé az 5 V-os TTL kimenet, a TTL bemenet és az 5 V-os CMOS bemenet szintsávjait! Nevezd meg őket, írd a határértékeket a megfelelő magasságba, és döntsd el, mi köthető össze közvetlenül! (Egy beosztás 1 V, felül a HIGH, alul a LOW sáv.)",
+      id: "szintek", title: "Logikai szintek",
+      names: {"to": "sávok: LOW 0,5 V-ig, HIGH 2,7 V-tól", "ti": "sávok: LOW 0,8 V-ig, HIGH 2,0 V-tól", "ci": "sávok: LOW 1,5 V-ig, HIGH 3,5 V-tól", "co": "sávok: LOW 0,05 V-ig, HIGH 4,95 V-tól", "xx": "sávok: LOW 0,8 V-ig, HIGH 3,5 V-tól"},
+      notes: [["Köthető-e TTL kimenet TTL bemenetre?", "r0 r1"], ["Köthető-e TTL kimenet 5 V-os CMOS bemenetre?", "s0 s1"]], w: 340, h: 370,
+      task: "Tedd egymás mellé az 5 V-os TTL kimenet, a TTL bemenet és az 5 V-os CMOS bemenet szintsávjait! (Egy beosztás 1 V, felül a HIGH, alul a LOW sáv.) Nevezd meg az oszlopokat! Írd a határértékeket a megfelelő magasságba!",
       parts: [bar("to", 0.5, 2.7), bar("ti", 0.8, 2), bar("ci", 1.5, 3.5), bar("co", 0.05, 4.95), bar("xx", 0.8, 3.5), D.label("nto", "TTL kimenet"), D.label("nti", "TTL bemenet"), D.label("nci", "CMOS bemenet"), D.label("nco", "CMOS kimenet")].concat(Object.keys(VAL).map(function (k) { return D.label(k, VAL[k]); }), [
         D.label("r0", "TTL → TTL: jó"), D.label("r1", "TTL → TTL: nem garantált"), D.label("s0", "TTL → CMOS: nem garantált"), D.label("s1", "TTL → CMOS: jó")]),
       check: function (b) {
@@ -598,7 +602,7 @@
         [["voh", "to", "hi"], ["vol", "to", "lo"], ["vih", "ti", "hi"], ["vil", "ti", "lo"], ["cih", "ci", "hi"], ["cil", "ci", "lo"]].forEach(function (x) {
           var l = one(b, x[0], "Hiányzik egy határérték."), p = bars[x[1]]; if (!l || !p) return;
           if (Math.abs(l.x - p.x) > 85) b.issue("label", "Ez az érték nem ehhez az oszlophoz tartozik: " + VAL[x[0]] + ".", l);
-          else if (Math.abs(l.y - (p.y + 100 - 40 * p.def[x[2]])) > 14) b.issue("place", "Nem a jó magasságban van: " + VAL[x[0]] + ".", l);
+          else if (Math.abs(l.y - (p.y + 100 - 40 * p.def[x[2]])) > 20) b.issue("place", "Nem a jó magasságban van: " + VAL[x[0]] + ".", l);
         });
       },
       solution: { p: S([["a", 20, 120, "to"], ["b", 130, 120, "ti"], ["c", 240, 120, "ci"], ["v1", 76, 112, "voh"], ["v2", 76, 200, "vol"], ["v3", 186, 140, "vih"], ["v4", 186, 188, "vil"], ["v5", 296, 80, "cih"], ["v6", 296, 160, "cil"], ["n1", 48, 245, "nto"], ["n2", 150, 245, "nti"], ["n3", 265, 245, "nci"], ["r", 170, 300, "r0"], ["s", 170, 335, "s0"]]), w: [] },
@@ -611,11 +615,13 @@
     function out(on, off, flip) { // on/off: tests on the height above the middle
       var s = 0, p = [], y; sig.forEach(function (q) { var n = s ? (off(-q[1]) ? 0 : 1) : (on(-q[1]) ? 1 : 0); y = function (v) { return (flip ? 1 - v : v) ? -12 : 12; }; if (!p.length) p.push(q[0] + "," + y(s)); if (n !== s) { p.push(q[0] + "," + y(s), q[0] + "," + y(n)); s = n; } }); p.push("120," + y(s)); return p.join(" ");
     }
-    function trace(id, pts) { return { id: id, name: "kimenőjel", g: "part", w: 240, h: 40, rots: [0], solid: true, draw: function () { return L(pts, TX, 2.5); } }; }
+    function trace(id, pts) { return { id: id, name: "kimenőjel", mag: [[0, 0, "col", "x"]], g: "part", w: 240, h: 40, rots: [0], solid: true, draw: function () { return L(pts, TX, 2.5); } }; }
     var schmitt = {
-      id: "schmitt", title: "Schmitt", w: 340, h: 370,
-      task: "Egy lassú, zajos jel megy egy Schmitt-triggerre. Tedd fel a bemenő jelet, nevezd meg a két küszöböt, és rajzold alá időben illesztve a kimenetet! Írd mellé a szabályt és azt, mi a hiszterézis!",
-      parts: [{ id: "in", name: "lassú, zajos bemenő jel két küszöbbel", g: "part", w: 240, h: 100, rots: [0], solid: true, draw: function () { return L("-120,-15 120,-15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L("-120,15 120,15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L(sig.map(function (q) { return q[0] + "," + Math.round(q[1] * 10) / 10; }).join(" "), TX, 2); } },
+      id: "schmitt", title: "Schmitt-trigger",
+      names: {"ok": "egy impulzus, később kezdődik", "early": "egy impulzus, korábban kezdődik", "bounce": "sokszor váltó jel", "inv": "egy impulzus lefelé"},
+      notes: [["Mikor vált a kimenet?", "r0 r1"], ["Mi a hiszterézis?", "h0 h1"]], w: 340, h: 370,
+      task: "Egy lassú, zajos jel megy egy Schmitt-triggerre. Tedd fel a bemenő jelet, és nevezd meg a két küszöböt! Rajzold alá időben illesztve a kimenetet!",
+      parts: [{ id: "in", name: "lassú, zajos bemenő jel két küszöbbel", mag: [[0, 0, "col", "x"]], g: "part", w: 240, h: 100, rots: [0], solid: true, draw: function () { return L("-120,-15 120,-15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L("-120,15 120,15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L(sig.map(function (q) { return q[0] + "," + Math.round(q[1] * 10) / 10; }).join(" "), TX, 2); } },
         trace("ok", out(function (v) { return v > UP; }, function (v) { return v < -UP; })), trace("early", out(function (v) { return v > -UP; }, function (v) { return v < UP && v < 12; })), trace("bounce", out(function (v) { return v > UP; }, function (v) { return v <= UP; })), trace("inv", out(function (v) { return v > UP; }, function (v) { return v < -UP; }, true)),
         D.label("tp", "VT+"), D.label("tm", "VT−"), D.label("vh", "VIH"), D.label("r0", "1-re VT+ fölött, 0-ra VT− alatt vált"), D.label("r1", "1-re VT− fölött, 0-ra VT+ alatt vált"), D.label("h0", "hiszterézis = VT+ − VT−"), D.label("h1", "hiszterézis = a zaj nagysága")],
       check: function (b) {
@@ -627,7 +633,7 @@
         if (i && q) { if (Math.abs(i.x - q.x) > 5) b.issue("place", "A két jel ugyanakkor kezdődjön: a váltás a küszöb átlépése alatt legyen.", q); else if (q.y < i.y) b.issue("place", "A kimenetet a bemenet alá rajzold.", q); }
         ["tp", "tm"].forEach(function (t) {
           var l = one(b, t, "Hiányzik egy küszöb neve."); if (!l || !i) return; var d = l.y - i.y, want = t === "tp" ? -UP : UP;
-          if (Math.abs(d + want) < Math.abs(d - want)) b.issue("label", "A VT+ a felső, a VT− az alsó küszöb.", l); else if (Math.abs(d - want) > 20) b.issue("place", "A név a küszöb vonala mellé kerüljön.", l);
+          if (Math.abs(d + want) < Math.abs(d - want)) b.issue("label", "A VT+ a felső, a VT− az alsó küszöb.", l); else if (Math.abs(d - want) > 26) b.issue("place", "A név a küszöb vonala mellé kerüljön.", l);
         });
       },
       solution: { p: S([["i", 200, 70, "in"], ["o", 200, 170, "ok"], ["a", 45, 50, "tp"], ["c", 45, 90, "tm"], ["l1", 170, 260, "r0"], ["l2", 170, 310, "h0"]]), w: [] },
@@ -640,8 +646,9 @@
     function res(id, s) { return D.two(id, s + " ellenállás", function (r) { return L("-30,0 -18,0") + L("18,0 30,0") + '<rect x="-18" y="-15" width="36" height="30" rx="2" style="' + SF + '"/>' + D.up(r, 0, 0, s, "font-weight:700;font-size:12px"); }); }
     function noFore(b, more) { b.foreign(Object.assign({}, FORE, more)); }
     var divider = {
-      id: "oszto", title: "Osztó", w: 340, h: 370, wires: true,
-      task: "Csinálj 5 V-os jelből 3 V-osat ellenállásokkal! Írd mellé a képletet, és hogy melyik irányban használható!",
+      id: "oszto", title: "Feszültségosztós illesztő",
+      notes: [["Mekkora a kimenő feszültség?", "f0 f1"], ["Melyik irányban használható?", "d0 d1"]], w: 340, h: 370, wires: true,
+      task: "Csinálj 5 V-os jelből 3 V-osat ellenállásokkal!",
       parts: [IN, OUT, res("r10", "10k"), res("r15", "15k"), res("r30", "30k"), P.ground, V5, V3, P.diode].concat(ANY, [D.label("f0", "Uki = Ube · alsó / (felső + alsó)"), D.label("f1", "Uki = Ube · felső / (felső + alsó)"), D.label("d0", "csak nagyobbról kisebbre jó"), D.label("d1", "mindkét irányban jó")]),
       check: function (b) {
         noFore(b, { r30: "10k és 30k mellett 3,75 V vagy 1,25 V lenne; a 15k-val 3 V jön ki.", v5: "Az osztót maga a jel táplálja, külön táp nem kell.", v3: "Az osztót maga a jel táplálja, külön táp nem kell.", diode: "Dióda nem kell az osztóba." });
@@ -658,8 +665,10 @@
       say: ["A kimenet az alsó ellenálláson esik: 5 V · 15 / (10 + 15) = 3 V.", "Csak lefelé jó: a kisebb feszültségből nem csinál nagyobbat.", "Folyamatosan folyik rajta áram, és a bemenet kapacitásával együtt lassítja az éleket."]
     };
     var shifter = {
-      id: "tranzisztoros", title: "Tranzisztoros", w: 340, h: 390, wires: true,
-      task: "Csinálj 3,3 V-os jelből 5 V-osat egyetlen bipoláris tranzisztorral! Írd mellé, mit ad HIGH bemenetre, és mi állítja elő az 5 V-ot a kimeneten!",
+      id: "tranzisztoros", title: "Tranzisztoros illesztő",
+      names: {"npn": "tranzisztor, a nyíl kifelé mutat", "pnp": "tranzisztor, a nyíl befelé mutat"},
+      notes: [["Mit ad HIGH bemenetre?", "a0 a1"], ["Mi állítja elő az 5 V-ot a kimeneten?", "b0 b1"]], w: 340, h: 390, wires: true,
+      task: "Csinálj 3,3 V-os jelből 5 V-osat egyetlen bipoláris tranzisztorral!",
       parts: [IN, OUT, NPN, PNP, P.resistor, P.ground, V5, V3, ZEN].concat(ANY, [D.label("a0", "bemenet HIGH: a kimenet LOW"), D.label("a1", "bemenet HIGH: a kimenet HIGH"), D.label("b0", "az 5 V-ot a felhúzó adja"), D.label("b1", "az 5 V-ot a tranzisztor adja")]),
       check: function (b) {
         noFore(b, { v3: "A kimenetnek 5 V-ig kell felmennie.", zener: "A Zener-dióda lefelé illeszt, itt fölfelé kell." });
@@ -680,8 +689,9 @@
       say: ["HIGH bemenetre a tranzisztor vezet, a kimenet LOW. LOW bemenetre zár, a felhúzó 5 V-ra emel.", "Tehát invertál; egy inverter visszaállítja.", "A bázisellenállás az áramot korlátozza. N-csatornás MOSFET-tel is működik.", "Ugyanez a kapcsolás az open-collector kimenet: csak lehúzni tud."]
     };
     var zener = {
-      id: "zener", title: "Zener", w: 340, h: 350, wires: true,
-      task: "Korlátozz egy 5 V-os jelet 3,3 V-ra Zener-diódával! Írd mellé, hogyan dolgozik a Zener-dióda 5 V-os bemenetnél, és mire való az ellenállás!",
+      id: "zener", title: "Zener-diódás illesztő",
+      notes: [["Hogyan dolgozik a Zener-dióda?", "a0 a1"], ["Mire való az ellenállás?", "b0 b1"]], w: 340, h: 350, wires: true,
+      task: "Korlátozz egy 5 V-os jelet 3,3 V-ra Zener-diódával!",
       parts: [IN, OUT, ZEN, P.diode, P.resistor, P.ground, V5, V3, NPN].concat(ANY, [D.label("a0", "5 V-nál letörésben vezet"), D.label("a1", "5 V-nál nyitó irányban vezet"), D.label("b0", "az ellenállás korlátozza az áramot"), D.label("b1", "az ellenállás felhúz a tápra")]),
       check: function (b) {
         noFore(b, { v5: "Táp nem kell: a jel maga adja az áramot.", v3: "A 3,3 V-ot a Zener-dióda letörése adja, táp nem kell. (A kétdiódás határolóhoz kellene.)", npn: "Tranzisztor nem kell." });
@@ -701,8 +711,10 @@
 
     // ---- 7. two-way MOSFET shifter
     var both = {
-      id: "ketiranyu", title: "Kétirányú", w: 340, h: 390, wires: true,
-      task: "Rajzold fel a kétirányú MOSFET-es szintillesztőt a 3,3 V-os és az 5 V-os oldal között, a FET testdiódájával együtt! Írd mellé, mi van, ha senki sem húz le, és melyik kimenettípushoz való!",
+      id: "ketiranyu", title: "Kétirányú MOSFET-es illesztő",
+      names: {"nfet": "FET, a nyíl a csatorna felé mutat", "pfet": "FET, kis körrel a gate-en"},
+      notes: [["Mi van, ha senki sem húz le?", "a0 a1"], ["Milyen kimenetekhez való?", "b0 b1"]], w: 340, h: 390, wires: true,
+      task: "Rajzold fel a kétirányú MOSFET-es szintillesztőt a 3,3 V-os és az 5 V-os oldal között! A FET testdiódáját is rajzold be!",
       parts: [NF, PF, NPN, P.resistor, P.diode, V3, V5, P.ground, port("s3", "3,3 V-os oldal", 120, 1), port("s5", "5 V-os oldal", 120, -1), P.capacitor, ZEN,
         D.label("a0", "senki sem húz le: a FET nem vezet"), D.label("a1", "senki sem húz le: a FET vezet"), D.label("b0", "open-drain buszhoz (I²C)"), D.label("b1", "totem-pole kimenetekhez")],
       check: function (b) {

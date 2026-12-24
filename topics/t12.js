@@ -410,7 +410,7 @@
       function draw() {
         return L("30,-160 30,160", TX, 2.5) + names.map(function (s, i) { var y = 150 - 30 * i; return L("24," + y + " 36," + y, TX, 2.5) + '<text x="18" y="' + (y + 4.5) + '" style="text-anchor:end;font-weight:600">' + s + "</text>"; }).join("");
       }
-      return { id: id, name: "skála", icon: ["-44 48 88 116", draw()], g: "part", w: 80, h: 320, big: true, rots: [0], solid: true, draw: draw };
+      return { id: id, name: "skála", mag: names.map(function (s, i) { return [30, 150 - 30 * i, "-k", "y"]; }).concat(names.map(function (s, i) { return [30, 135 - 30 * i, "-h", "y"]; })), icon: ["-44 48 88 116", draw()], g: "part", w: 80, h: 320, big: true, rots: [0], solid: true, draw: draw };
     }
     var LOG = scale("log", ["10 nW", "100 nW", "1 µW", "10 µW", "100 µW", "1 mW", "10 mW", "100 mW", "1 W", "10 W", "100 W"]), LIN = scale("lin", ["0 W", "10 W", "20 W", "30 W", "40 W", "50 W", "60 W", "70 W", "80 W", "90 W", "100 W"]);
     var VAL = ["10 nW", "100 nW", "1 µW", "10 µW", "100 µW", "1 mW", "10 mW", "100 mW", "1 W", "10 W", "100 W"];
@@ -419,10 +419,11 @@
 
     var DEV = [["cpu", "processzor, készenlét", 0], ["rtc", "valós idejű óra (RTC)", 1], ["kar", "karóra, számológép", 2], ["rfid", "RFID-címke", 3], ["hal", "hallókészülék, távirányító", 4], ["fm", "vezeték nélküli szenzor", 5], ["bt", "Bluetooth 4 adó-vevő", 6], ["gps", "GPS", 7], ["gsm", "GSM adó-vevő", 8], ["lap", "laptop, tablet", 9], ["szg", "kéziszerszám, kis szerver", 10]];
     var devices = {
-      id: "eszkozok", title: "Eszközök", w: 340, h: 370,
+      id: "eszkozok", title: "Eszközök teljesítményigénye",
+      names: {"log": "skála 10 nW-tól 100 W-ig, tízszeres lépésekkel", "lin": "skála 0-tól 100 W-ig, egyenletes lépésekkel"}, w: 340, h: 370,
       task: "Tedd fel az eszközöket a megfelelő skálára a teljesítményigényük szerint, mindegyiket a maga értéke mellé! Húzd be, meddig elég az energia-betakarítás!",
-      parts: [LOG, LIN].concat(DEV.map(function (d) { return D.label(d[0], d[1]); }), [D.label("bojl", "villanybojler"), D.label("led", "utcai lámpasor"),
-        { id: "lim", name: "határvonal", cap: "határ: eddig elég a betakarítás", icon: ["-60 -10 120 20", L("-55,0 55,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;")], g: "part", w: 230, h: 10, vw: 120, rots: [0], draw: function () { return L("-115,0 115,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;"); } }]),
+      parts: [LOG, LIN].concat(DEV.map(function (d) { return Object.assign(D.label(d[0], d[1]), { mag: [[0, 0, "+k", "y"]] }); }), [D.label("bojl", "villanybojler"), D.label("led", "utcai lámpasor"),
+        { id: "lim", name: "határvonal", mag: [[0, 0, "+h", "y"]], cap: "határ: eddig elég a betakarítás", icon: ["-60 -10 120 20", L("-55,0 55,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;")], g: "part", w: 230, h: 10, vw: 120, rots: [0], draw: function () { return L("-115,0 115,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;"); } }]),
       check: function (b) {
         b.foreign({ bojl: "Egy villanybojler kilowattos fogyasztó, lelóg a skáláról.", led: "Egy lámpasor kilowattos fogyasztó, lelóg a skáláról." });
         var s = mark(b), g = b.one("lim", "Nincs jelölve, meddig elég a betakarítás.");
@@ -437,11 +438,13 @@
       say: ["A skála logaritmikus, minden lépés tízszeres; 10 nW és 100 W között tíz nagyságrend van.", "Készenléti processzor 10 nW, RFID-címke 10 µW, Bluetooth 4 adó-vevő 10 mW, GPS 100 mW, GSM 1 W.", "Betakarítással kb. 100 mW-ig lehet eszközt ellátni."]
     };
 
-    function range(id, n) { return { id: id, name: "tartomány", g: "part", w: 20, h: n * 30, rots: [0], solid: true, draw: function () { var e = n * 15; return L("-6," + -e + " 6," + -e + " 6," + e + " -6," + e, "var(--sig4)", 4); } }; }
+    function range(id, n) { return { id: id, name: "tartomány", mag: [[0, -n * 15, "+k", "y"], [0, n * 15, "+k", "y"], [0, 0, "v", "x"]], g: "part", w: 20, h: n * 30, rots: [0], solid: true, draw: function () { var e = n * 15; return L("-6," + -e + " 6," + -e + " 6," + e + " -6," + e, "var(--sig4)", 4); } }; }
     var SRC = [["rf", "rádiójel, emberi mozgás", 2], ["be", "beltéri fény, testhő", 4], ["ip", "gépmozgás, ipari hő", 6]];
     var sources = {
-      id: "forrasok", title: "Források", w: 340, h: 380,
-      task: "Jelöld a skálán, melyik betakarítható forrás mekkora teljesítményt ad! Tegyél fel három tartományt, nevezd meg őket, írd mellé a határt, és azt, mi kell az energia-betakarításhoz!",
+      id: "forrasok", title: "Betakarítható források",
+      names: {"log": "skála 10 nW-tól 100 W-ig, tízszeres lépésekkel", "lin": "skála 0-tól 100 W-ig, egyenletes lépésekkel", "r1": "tartomány, egy lépés hosszú", "r2": "tartomány, két lépés hosszú", "r4": "tartomány, négy lépés hosszú"},
+      notes: [["Meddig elfogadható a betakarítás?", "h0 h1 h2"], ["Mi kell az energia-betakarításhoz?", "a0 a1"]], w: 340, h: 380,
+      task: "Jelöld a skálán, melyik betakarítható forrás mekkora teljesítményt ad! Tegyél fel három tartományt, és nevezd meg őket!",
       parts: [LOG, LIN, range("r1", 1), range("r2", 2), range("r4", 4)].concat(SRC.map(function (d) { return D.label(d[0], d[1]); }), [D.label("kon", "konnektor"), D.label("gen", "generátor"), D.label("h0", "határ: 100 mW"), D.label("h1", "határ: 10 W"), D.label("h2", "határ: 1 mW"), D.label("a0", "állapotváltozás kell hozzá"), D.label("a1", "akkumulátor kell hozzá")]),
       check: function (b) {
         b.foreign({ kon: "A konnektor klasszikus energiaforrás, nem betakarítás.", gen: "A generátor klasszikus energiaforrás, nem betakarítás.", r1: "Mindhárom tartomány két nagyságrendet fog át.", r4: "Mindhárom tartomány két nagyságrendet fog át." });

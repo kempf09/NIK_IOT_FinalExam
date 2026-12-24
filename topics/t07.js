@@ -597,16 +597,17 @@
     function one(b, t, m) { return b.need(t, 1, m)[0]; }
     function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
     function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
-    function box(id, s) { return { id: id, name: s, cap: s, icon: ["-40 -40 80 80", '<rect x="-24" y="-34" width="48" height="68" rx="8" style="' + SF + '"/>'], g: "part", w: 80, h: 200, rots: [0], solid: true, draw: function () { return '<rect x="-39" y="-99" width="78" height="198" rx="10" style="' + SF + '"/>' + T(0, 5, s, BO); } }; }
+    function box(id, s) { return { id: id, name: s, cap: s, icon: ["-40 -40 80 80", '<rect x="-24" y="-34" width="48" height="68" rx="8" class="dr-blk"/>'], g: "part", w: 80, h: 200, rots: [0], solid: true, draw: function () { return '<rect x="-39" y="-99" width="78" height="198" rx="10" class="dr-blk"/>' + T(0, 5, s, BO); } }; }
 
     // ---- 1. the four signals as arrows between master and slave
     function sigArrow(id) { return D.arrow(id, id, 120, "var(--text)"); }
     var gnd = { id: "GND", name: "vonal: GND", g: "arrow", w: 120, h: 34, rots: [0, 90], r0: 90, arrow: true, draw: function (r) { return D.L("-60,6 60,6", "var(--muted)", 2.5) + D.along(r, -3, "GND", BO); } };
     var four = {
-      id: "negy-vezetek", title: "Négy jel", w: 340, h: 340,
-      task: "Rajzold fel egy master és egy slave SPI-kapcsolatát a közös viszonyítási ponttal együtt! A nyilak a jel irányát mutassák. Írd mellé, melyik szint választ ki, és mehet-e egyszerre adat mindkét irányban!",
+      id: "negy-vezetek", title: "A négy jel",
+      notes: [["Melyik szint választ ki?", "l0 l1"], ["Mehet az adat egyszerre mindkét irányban?", "m0 m1 m2"]], w: 340, h: 340,
+      task: "Rajzold fel egy master és egy slave SPI-kapcsolatát a közös viszonyítási ponttal együtt! A nyilak a jel irányát mutassák.",
       parts: [box("master", "master"), box("slave", "slave"), box("router", "router"), sigArrow("SCK"), sigArrow("MOSI"), sigArrow("MISO"), sigArrow("SS"), sigArrow("SDA"), sigArrow("RX"), sigArrow("ACK"), gnd,
-        D.label("l0", "kiválasztva: SS = LOW"), D.label("l1", "kiválasztva: SS = HIGH"), D.label("m0", "full-duplex"), D.label("m1", "félduplex"), D.label("m2", "szimplex"), D.label("c0", "az órajelet a slave is adhatja")],
+        D.label("l0", "kiválasztva: SS = LOW"), D.label("l1", "kiválasztva: SS = HIGH"), D.label("m0", "full-duplex"), D.label("m1", "félduplex"), D.label("m2", "szimplex")],
       check: function (b) {
         b.foreign({ router: "Az SPI egy lapon belüli kapcsolat, router nincs benne.", SDA: "Az SDA az I²C adatvezetéke.", RX: "Az RX az UART bemenete.", ACK: "Az SPI-ben nincs nyugtázás.", c0: "Az órajelet mindig a master adja." });
         var m = one(b, "master", "Hiányzik, aki az átvitelt indítja."), s = one(b, "slave", "Hiányzik, akit a master kiválaszt.");
@@ -628,8 +629,9 @@
 
     // ---- 2. the two shift registers in a ring
     var ring = {
-      id: "leptetoregiszter", title: "Bájtcsere", w: 340, h: 340, wires: true, flow: true,
-      task: "Rajzold fel nyilakkal, hogyan cserél helyet két bájt az SPI belsejében! Nevezd meg a két adatvezetéket, és írd mellé, hány órajel kell egy bájthoz, és mit küld a master, ha csak olvasni akar!",
+      id: "leptetoregiszter", title: "Bájtcsere",
+      notes: [["Hány órajel kell egy bájthoz?", "n0 n1 n2"], ["Mit küld a master, ha csak olvasni akar?", "r0 r1"]], w: 340, h: 340, wires: true, flow: true,
+      task: "Rajzold fel nyilakkal, hogyan cserél helyet két bájt az SPI belsejében! Nevezd meg a két adatvezetéket!",
       parts: [N("mr", ["master", "léptetőregiszter"], 120), N("sr", ["slave", "léptetőregiszter"], 120), N("gen", ["órajel-", "generátor"], 80), N("sel", ["kiválasztás", "(SS)"], 100), N("sgen", ["slave", "órajele"], 80), N("baud", ["baud rate", "generátor"], 80), N("par", ["paritás-", "képző"], 80), N("adr", "címregiszter", 100),
         D.label("mo", "MOSI"), D.label("mi", "MISO"), D.label("sd", "SDA"), D.label("n0", "egy bájt: 8 órajel"), D.label("n1", "egy bájt: 16 órajel"), D.label("n2", "egy bájt: 10 órajel"), D.label("r0", "olvasáskor közömbös bájtot küld"), D.label("r1", "olvasáskor nem küld semmit")],
       check: function (b) {
@@ -640,23 +642,23 @@
         b.choice("r0", { r1: "Órajel csak küldéskor jár, ezért olvasáshoz is küldeni kell valamit." }, "Hiányzik, mit küld a master olvasáskor.");
         var A = b.arrows(), to = A.filter(function (a) { return a[0] === m && a[1] === s; })[0], back = A.filter(function (a) { return a[0] === s && a[1] === m; })[0], lm = one(b, "mo", "Hiányzik egy adatvezeték neve."), li = one(b, "mi", "Hiányzik egy adatvezeték neve.");
         if (to && back) {
-          var x = lm && b.toWire(lm, to[2]) > b.toWire(lm, back[2]) + 4, y = li && b.toWire(li, back[2]) > b.toWire(li, to[2]) + 4;
+          var x = lm && b.toWire(lm, to[2]) > b.toWire(lm, back[2]) + 9, y = li && b.toWire(li, back[2]) > b.toWire(li, to[2]) + 9;
           if (x || y) b.issue.apply(null, ["label", "MOSI: a mastertől a slave felé. MISO: a slave-től a master felé."].concat(x ? lm : [], y ? li : []));
         }
       },
-      solution: { p: S([["mr", 80, 100], ["sr", 260, 100], ["gen", 80, 210], ["sel", 270, 210], ["a", 170, 60, "mo"], ["b", 170, 125, "mi"], ["l1", 170, 270, "n0"], ["l2", 170, 305, "r0"]]), w: W([["gen", "mr"], ["sel", "sr"], ["sr", "mr"], ["gen", "sr"], ["mr", "sr"]]) },
+      solution: { p: S([["mr", 80, 100], ["sr", 260, 100], ["gen", 80, 210], ["sel", 290, 210], ["a", 170, 60, "mo"], ["b", 170, 125, "mi"], ["l1", 170, 270, "n0"], ["l2", 170, 305, "r0"]]), w: W([["sr", "mr"], ["mr", "sr"], ["gen", "mr"], ["gen", "sr"], ["sel", "sr"]]) },
       say: ["Két 8 bites léptetőregiszter egyetlen 16 bites kört alkot.", "Minden órajelre egy bit megy a MOSI-n és egy a MISO-n; nyolc után a két bájt helyet cserélt.", "Az órajelet csak a master adja, ezért olvasáskor is küldenie kell egy közömbös bájtot."]
     };
 
     // ---- 3–4. two slaves: direct selection and daisy chain share the parts
     function dev(id, s, pins, h, side) {
-      return { id: id, name: s, cap: s, icon: ["-40 -40 80 80", '<rect x="-24" y="' + (s === "master" ? -36 : -24) + '" width="48" height="' + (s === "master" ? 72 : 48) + '" rx="7" style="' + SF + '"/>'], g: "part", w: 100, h: h, rots: [0], solid: true,
+      return { id: id, name: s, cap: s, icon: ["-40 -40 80 80", '<rect x="-24" y="' + (s === "master" ? -36 : -24) + '" width="48" height="' + (s === "master" ? 72 : 48) + '" rx="7" class="dr-blk"/>'], g: "part", w: 100, h: h, rots: [0], solid: true,
         term: pins.map(function (p) { return { id: p[0], x: 50 * side, y: p[1], dx: side, dy: 0 }; }),
-        draw: function () { return '<rect x="-49" y="' + (1 - h / 2) + '" width="98" height="' + (h - 2) + '" rx="9" style="' + SF + '"/>' + pins.map(function (p) { return '<text x="' + 42 * side + '" y="' + (p[1] + 4.5) + '" style="font-weight:600;text-anchor:' + (side > 0 ? "end" : "start") + '">' + p[0] + "</text>"; }).join("") + T(-22 * side, 5, s, "fill:var(--muted)"); } };
+        draw: function () { return '<rect x="-49" y="' + (1 - h / 2) + '" width="98" height="' + (h - 2) + '" rx="9" class="dr-blk"/>' + pins.map(function (p) { return '<text x="' + 42 * side + '" y="' + (p[1] + 4.5) + '" style="font-weight:600;text-anchor:' + (side > 0 ? "end" : "start") + '">' + p[0] + "</text>"; }).join("") + T(-22 * side, 5, s, "fill:var(--muted)"); } };
     }
     var M = dev("m", "master", [["SCK", -80], ["MOSI", -40], ["MISO", 0], ["SS1", 40], ["SS2", 80]], 200, 1), SL = dev("s", "slave", [["SCK", -50], ["MOSI", -20], ["MISO", 10], ["SS", 40]], 130, -1);
     var many = [M, SL, P.resistor, P.capacitor, P.diode, D.label("w0", "N slave: 3 + N vezeték"), D.label("w1", "N slave: 4 vezeték"), D.label("w2", "N slave: 4 · N vezeték"),
-      D.label("t0", "egy slave elérése: 8 órajel"), D.label("t1", "egy slave elérése: N · 8 órajel"), D.label("a0", "a slave-et címbájt választja ki")];
+      D.label("t0", "egy slave elérése: 8 órajel"), D.label("t1", "egy slave elérése: N · 8 órajel")];
     function setup(b) {
       b.foreign({ resistor: "Az SPI-vonalakat mindig hajtja valaki, felhúzó ellenállás nem kell.", capacitor: "Kondenzátor nem kell a vonalakra.", diode: "Dióda nem kell a vonalakra.", a0: "Az SPI-ben nincs címzés, az SS választ." });
       var m = one(b, "m", "Hiányzik, aki az átvitelt vezérli."), s = b.need("s", 2, "Két slave kell."), n = b.nets();
@@ -668,8 +670,9 @@
       return { m: m, s: s, pin: pin, sel: function (p) { return pin(p, "SS") === pin(m, "SS1") ? 1 : pin(p, "SS") === pin(m, "SS2") ? 2 : 0; }, chain: function () { return [[0, 1], [1, 0]].filter(function (o) { return pin(s[o[0]], "MOSI") === pin(m, "MOSI") && pin(s[o[0]], "MISO") === pin(s[o[1]], "MOSI") && pin(s[o[1]], "MISO") === pin(m, "MISO"); }).length > 0; } };
     }
     var direct = {
-      id: "kozvetlen", title: "Közvetlen", w: 340, h: 380, wires: true, colors: true,
-      task: "Kösd be két slave-et közvetlen eszközkiválasztással! Írd mellé, hány vezeték kell N slave-hez (GND nélkül), és hány órajel egy 8 bites slave elérése!",
+      id: "kozvetlen", title: "Közvetlen kiválasztás",
+      notes: [["Hány vezeték kell (GND nélkül)?", "w0 w1 w2"], ["Hány órajel egy 8 bites slave elérése?", "t0 t1"]], w: 340, h: 380, wires: true, colors: true,
+      task: "Kösd be két slave-et közvetlen eszközkiválasztással!",
       parts: many,
       check: function (b) {
         var c = setup(b);
@@ -686,8 +689,9 @@
       say: ["Az SCK, a MOSI és a MISO közös, minden slave-hez külön SS vonal megy: 3 + N vezeték.", "Egyszerre csak egy SS lehet LOW, különben a MISO-n két kimenet ütközik.", "Bármelyik szabad digitális kimenet lehet SS.", "Előny: közvetlen, gyors elérés. Hátrány: sok slave-hez sok láb kell."]
     };
     var daisy = {
-      id: "daisy-chain", title: "Daisy-chain", w: 340, h: 380, wires: true, colors: true,
-      task: "Kösd be két slave-et daisy-chain módon! Írd mellé, hány vezeték kell N slave-hez (GND nélkül), és hány órajel, mire egy bájt az utolsó, N. slave-be ér!",
+      id: "daisy-chain", title: "Daisy-chain",
+      notes: [["Hány vezeték kell (GND nélkül)?", "w1 w0 w2"], ["Hány órajel, mire egy bájt az utolsó slave-be ér?", "t1 t0"]], w: 340, h: 380, wires: true, colors: true,
+      task: "Kösd be két slave-et daisy-chain módon!",
       parts: many,
       check: function (b) {
         var c = setup(b);

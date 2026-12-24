@@ -19,9 +19,9 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 
 - `data/syllabus.js` – the 20 official topics in 4 subjects. `module: true` marks topics whose module exists.
 - `topics/tNN.js` – one module per topic (walkthrough sections, widgets, flashcards, quiz, sources).
-- `assets/tracker.js` – all stats storage (the only file that touches `localStorage`).
+- `assets/tracker.js` – all stats storage, export and import.
 - `assets/common.js` – module loader, shared flashcard and quiz components.
-- `assets/draw.js` – "Rajz" tab: rebuild key drawings from parts.
+- `assets/draw.js` – "Rajz" tab: rebuild key drawings from parts in a full-screen workspace; grading, magnets, autosave, repetition.
 - `assets/dashboard.js`, `assets/topic.js`, `assets/practice.js` – page scripts.
 - `assets/style.css` – styles; colours only via CSS variables (light and dark).
 

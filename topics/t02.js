@@ -1289,13 +1289,13 @@
     // ---- 2. spectrum
     var BANDS = [["radio", "rádióhullám"], ["micro", "mikrohullám"], ["ir", "infravörös"], ["vis", "látható fény"], ["uv", "ultraibolya"], ["xray", "röntgen"], ["gamma", "gamma"]];
     var LIMITS = [["l1", "1 m", 0], ["l2", "1 mm", 1], ["l3", "780 nm", 2], ["l4", "380 nm", 3], ["l5", "10 nm", 4], ["l6", "0,01 nm", 5]];
-    function band(id, s) { return { id: id, name: s, g: "part", w: 112, h: 30, rots: [0], text: true, draw: function () { return '<rect x="-55" y="-14" width="110" height="28" rx="6" style="' + SF + '"/>' + T(0, 4.5, s, "font-weight:700"); } }; }
+    function band(id, s) { return { id: id, name: s, g: "part", w: 112, h: 30, rots: [0], text: true, draw: function () { return '<rect x="-55" y="-14" width="110" height="28" rx="6" class="dr-blk"/>' + T(0, 4.5, s, "font-weight:700"); } }; }
     function limit(id, s) { return { id: id, name: "határ: " + s, g: "label", w: 70, h: 20, rots: [0], text: true, draw: function () { return T(0, 4.5, s, "font-weight:700;fill:" + C1); } }; }
     function grow(id, s, col) { return D.arrow(id, s, 170, col); }
     var eye = { id: "eye", name: "a szem ezt látja", g: "label", w: 80, h: 34, rots: [0], text: true, draw: function () { return T(0, -2, "a szem", "font-weight:700;fill:" + C4) + T(0, 12, "ezt látja", "font-weight:700;fill:" + C4); } };
     var foreignBand = { ultra: "Az ultrahang hanghullám, nem elektromágneses sugárzás.", alpha: "Az alfa-sugárzás részecskékből (héliummagokból) áll, nem elektromágneses hullám.", beta: "A béta-sugárzás elektronokból áll, nem elektromágneses hullám.", cathode: "A katódsugárzás elektronok árama, nem elektromágneses hullám." };
     var spectrum = {
-      id: "spektrum", title: "Spektrum", w: 340, h: 390,
+      id: "spektrum", title: "Elektromágneses spektrum", w: 340, h: 390,
       task: "Állítsd össze az elektromágneses spektrum skáláját függőlegesen! Jelöld a tartományok határait, azt a részt, amelyet a szem lát, és hogy merre nő a hullámhossz, illetve a fotonenergia!",
       parts: BANDS.map(function (x) { return band(x[0], x[1]); }).concat([band("ultra", "ultrahang"), band("alpha", "alfa-sugárzás"), band("beta", "béta-sugárzás"), band("cathode", "katódsugárzás"),
         grow("lambda", "a hullámhossz nő", C2), grow("energy", "a fotonenergia nő", C3), grow("speed", "a sebesség nő", C1), eye],
@@ -1355,8 +1355,9 @@
     var speaker = { id: "speaker", name: "hangszóró", cap: "hangszóró", g: "part", w: 40, h: 50, rots: RED.rots, r0: 90, draw: function () { return '<path d="M-14 -8H-4L10 -20V20L-4 8H-14Z" style="' + SF + '"/>'; } };
     var lens = { id: "lens", name: "lencse", cap: "lencse", g: "part", w: 30, h: 60, rots: [0, 90], draw: function () { return '<path d="M0 -27Q14 0 0 27Q-14 0 0 -27Z" style="' + SF + '"/>'; } };
     var radar = {
-      id: "radar", title: "Radar", w: 340, h: 340,
-      task: "Rajzold fel, hogyan mér a radar távolságot! Jelöld a jel útját, írd mellé a távolság képletét, és add meg, mit jelent benne a t és a c!",
+      id: "radar", title: "Radaros távolságmérés",
+      notes: [["Hogyan számolod a távolságot?", "f0 f1 f2 f3 f4"], ["Mit jelent a t?", "t0 t1 t2"], ["Mit jelent a c?", "c0 c1 c2"]], w: 340, h: 340,
+      task: "Rajzold fel, hogyan mér a radar távolságot! Jelöld a jel útját oda és vissza!",
       parts: [antenna, car, speaker, lens, P.diode,
         D.arrow("out", "kiküldött impulzus", 150, C1), D.arrow("echo", "visszhang", 150, C2), D.arrow("sound", "hanghullám", 150, C3), D.arrow("shift", "frekvenciaeltolódás", 160, C4),
         chip("f0", "D = c · t / 2"), chip("f1", "D = c · t"), chip("f2", "D = 2 · c · t"), chip("f3", "D = v · t / 2"), chip("f4", "Δf ≈ 2 · v · f₀ / c", 140),

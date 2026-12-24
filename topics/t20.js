@@ -851,13 +851,14 @@
       function mine(e) { return pairs.some(function (p) { return (e[0] === p[0] && e[1] === p[1]) || (e[0] === p[1] && e[1] === p[0]); }); }
       var A = b.arrows(); b.need(type, n, missing).forEach(function (l) {
         var a = 1e9, o = 1e9; A.forEach(function (e) { var d = b.toWire(l, e[2]); if (mine(e)) a = Math.min(a, d); else o = Math.min(o, d); });
-        if (a < 1e9 && a > o + 4) b.issue("label", why, l);
+        if (a < 1e9 && a > o + 16) b.issue("label", why, l);
       });
     }
 
     // ---- 1. five points and the moves
     var points = {
-      id: "ot-pont", title: "Öt pont", w: 340, h: 390, wires: true, flow: true,
+      id: "ot-pont", title: "Öt pont és a mozgások",
+      notes: [["Hol van a megközelítési pont?", "z0 z1"]], w: 340, h: 390, wires: true, flow: true,
       task: "Rajzold fel oldalról egy átrakás öt pontját, és nyilakkal a robot útját a Home-ból indulva, egy teljes körön át! Írd az utakhoz a mozgásutasítást (kettő-kettő elég), és jelöld, hol van átsimítás és hol pontos megállás!",
       parts: [N("hom", "Home", 80), N("pa", ["Pick", "Approach"], 80), N("pi", "Pick", 60), N("la", ["Place", "Approach"], 80), N("pl", "Place", 60), N("tcp", "TCP", 60), N("bas", "Base", 60),
         D.label("mj", "MoveJ"), D.label("ml", "MoveL"), D.label("mc", "MoveC"), D.label("bl", "átsimítás"), D.label("st", "pontos megállás"), D.label("z0", "Approach = pont + 100 mm, Base Z+"), D.label("z1", "Approach = pont + 100 mm, Base Z−")],
@@ -870,23 +871,25 @@
         byArrow(b, "ml", 2, [[pa, pi], [la, pl]], "Hiányzik, milyen mozgással megy le és fel.", "MoveL a függőleges szakaszokon kell: ott számít, hogy egyenesen menjen.");
         byArrow(b, "mj", 2, [[h, pa], [pa, la], [la, h]], "Hiányzik, milyen mozgással megy a két hely között.", "MoveJ a szabad térben kell, ahol csak a gyorsaság számít.");
         var box = [h, pa, pi, la, pl].filter(Boolean), s = b.one("bl", "Hiányzik, hol van átsimítás."), t = b.one("st", "Hiányzik, hol van pontos megállás.");
-        if (s && box.length === 5 && [pa, la].indexOf(b.near(s, box)) < 0) b.issue("label", "Átsimítás csak a megközelítési pontoknál van, ott nem kell megállni.", s);
-        if (t && box.length === 5 && [pi, pl].indexOf(b.near(t, box)) < 0) b.issue("label", "Pontosan ott kell megállni, ahol a megfogó kapcsol.", t);
+        if (s && box.length === 5 && !b.at(s, [pa, la], box)) b.issue("label", "Átsimítás csak a megközelítési pontoknál van, ott nem kell megállni.", s);
+        if (t && box.length === 5 && !b.at(t, [pi, pl], box)) b.issue("label", "Pontosan ott kell megállni, ahol a megfogó kapcsol.", t);
         b.choice("z0", { z1: "A Base keret Z tengelye felfelé mutat. A szerszámkeretben volna mínusz, mert ott a Z a tárgy felé néz." }, "Hiányzik, hogyan számolod a megközelítési pontot.");
       },
-      solution: { p: S([["h", 170, 40, "hom"], ["a", 70, 120, "pa"], ["p", 70, 240, "pi"], ["c", 270, 120, "la"], ["q", 270, 240, "pl"], ["m1", 112, 190, "ml"], ["m2", 230, 190, "ml"], ["m3", 72, 62, "mj"], ["m4", 170, 140, "mj"], ["s", 225, 85, "bl"], ["t", 75, 282, "st"], ["z", 170, 350, "z0"]]), w: W([["a", "c"], ["a", "p"], ["c", "q"], ["h", "a"], ["c", "h"], ["p", "a"], ["q", "c"]]) },
+      solution: { p: S([["h", 170, 40, "hom"], ["a", 70, 120, "pa"], ["p", 70, 240, "pi"], ["c", 270, 120, "la"], ["q", 270, 240, "pl"], ["m1", 112, 190, "ml"], ["m2", 230, 190, "ml"], ["m3", 100, 74, "mj"], ["m4", 170, 140, "mj"], ["s", 225, 85, "bl"], ["t", 75, 282, "st"], ["z", 170, 350, "z0"]]), w: W([["a", "c"], ["a", "p"], ["c", "q"], ["h", "a"], ["c", "h"], ["p", "a"], ["q", "c"]]) },
       say: ["Le és fel MoveL: így nem sodorja el a tárgyat, és egyenesen emeli ki.", "A két hely között MoveJ, mert szabad térben ez a leggyorsabb.", "Átsimítás csak a megközelítési pontoknál, a Pick és a Place pontban pontos megállás.", "Szerszámkeretben az eltolás −100 mm, mert ott a Z a tárgy felé mutat. A tévesztés ütközést okoz."]
     };
 
     // ---- 2. signals of the gripper; events: close 40, closed 64, part 72, lift 86, open 146, opened 168, up 188 (of 230)
     var EV = [40, 86, 146, 188];
-    function row(id, name, body, h) { return { id: id, name: name, g: "part", w: 230, h: h || 40, vw: 230, rots: [0], solid: true, draw: function () { return EV.map(function (x) { return L(x - 115 + ",-20 " + (x - 115) + ",20", "var(--border)", 1.5, "stroke-dasharray:3 3;"); }).join("") + body; } }; }
+    function row(id, name, body, h) { return { id: id, name: name, mag: [[0, 0, "col", "x"]], g: "part", w: 230, h: h || 40, vw: 230, rots: [0], solid: true, draw: function () { return EV.map(function (x) { return L(x - 115 + ",-20 " + (x - 115) + ",20", "var(--border)", 1.5, "stroke-dasharray:3 3;"); }).join("") + body; } }; }
     function sig(pts) { return L(pts.map(function (p) { return p[0] - 115 + "," + (p[1] ? -13 : 13); }).join(" "), TX, 2.5); }
     function pulse(a, z) { return sig([[2, 0], [a, 0], [a, 1], [z, 1], [z, 0], [228, 0]]); }
     var ROB = row("rob", "a robot mozgása", [["le", 2, 40], ["áll", 40, 86], ["fel, át, le", 86, 146], ["áll", 146, 188], ["fel", 188, 228]].map(function (s) { return '<rect x="' + (s[1] - 114) + '" y="-13" width="' + (s[2] - s[1] - 2) + '" height="26" rx="3" style="fill:var(--surface);stroke:var(--text);stroke-width:1.500"/>' + T((s[1] + s[2]) / 2 - 115, 4, s[0], "font-size:11px"); }).join(""));
     var gripper = {
-      id: "megfogo-jelek", title: "Megfogó jelei", w: 340, h: 390,
-      task: "Rajzold egymás alá közös időtengelyen a robot mozgását, a kimenetet (magas: zár), a pofákat (magas: nyitva), a tárgyjelet és a beállított terhelést (magas: tárggyal)! Nevezd meg a sorokat, és írd oda, mikor indulhat el a robot felfelé!",
+      id: "megfogo-jelek", title: "A megfogó jelei",
+      names: {"out": "jel: az 1. jelöléstől a 3.-ig magas", "jaw": "jel: ferde élekkel vált le, majd vissza", "det": "jel: az 1. jelölés után nem sokkal lesz magas, a 3.-ig", "pay": "jel: a 2. jelöléstől a 4.-ig magas", "d2": "jel: már az 1. jelölés előtt magas, a 3.-ig", "p2": "jel: a 2. jelölés után lesz magas, a 4. után vált vissza"},
+      notes: [["Mikor indulhat el a robot felfelé?", "r0 r1"], ["Hogyan vár a robot a jelre?", "t0 t1"]], w: 340, h: 390,
+      task: "Rajzold egymás alá közös időtengelyen a robot mozgását, a kimenetet (magas: zár), a pofákat (magas: nyitva), a tárgyjelet és a beállított terhelést (magas: tárggyal)! Nevezd meg a sorokat!",
       parts: [ROB, row("out", "jel", pulse(40, 146)), row("jaw", "jel", sig([[2, 1], [40, 1], [64, 0], [146, 0], [168, 1], [228, 1]])), row("det", "jel", pulse(72, 146)), row("pay", "jel", pulse(86, 188)), row("d2", "jel", pulse(24, 146)), row("p2", "jel", pulse(112, 214)),
         D.label("nr", "robot"), D.label("no", "kimenet"), D.label("nj", "pofák"), D.label("nd", "tárgyjel"), D.label("np", "teher"), D.label("nc", "órajel"), D.label("r0", "indul: tárgyjel és teherváltás után"), D.label("r1", "indul: a zárás parancsával együtt"), D.label("t0", "várakozás jelre, időkorláttal"), D.label("t1", "várakozás jelre, korlát nélkül")],
       check: function (b) {
@@ -903,7 +906,8 @@
 
     // ---- 3. error handling
     var err = {
-      id: "hibakezeles", title: "Hibakezelés", w: 340, h: 390, wires: true, flow: true,
+      id: "hibakezeles", title: "Hibakezelés",
+      notes: [["Hányszor próbálkozhat a program?", "k0 k1"]], w: 340, h: 390, wires: true, flow: true,
       task: "Rajzold fel egy átrakó program folyamatábráját a két ellenőrzéssel! Mi történik, ha nincs tárgy vagy foglalt a lerakóhely, és mi, ha a megfogó zárása után nem jön meg a tárgyjel? Írd a két ellenőrzés kimeneteire az igent és a nemet!",
       parts: [N("q1", ["van tárgy,", "szabad a hely?"], 120), N("do", ["fölé, le,", "a megfogó zár"], 120), N("q2", ["időben jött", "a tárgyjel?"], 100), N("up", ["fel, átviszi", "a tárgyat"], 100), N("wt", ["vár", "(időkorlát)"], 80), N("re", ["nyit, felmegy,", "újra"], 100), N("er", ["megáll,", "hibát jelez"], 80), N("go", ["továbbmegy", "tárgy nélkül"], 100), N("fa", ["nagyobb", "sebesség"], 80),
         D.label("y", "igen"), D.label("n", "nem"), D.label("k0", "az újrapróbálás véges számú"), D.label("k1", "addig próbálja, amíg sikerül")],

@@ -745,13 +745,13 @@
       part("ball", "gömbcsukló", function () { return '<circle r="13" style="fill:' + TX + '"/>' + L("-20,8 -12,18 12,18 20,8", TX, 2.5); }),
       part("base", "bázis", function () { return '<path d="M-10 -12H10L20 8H-20Z" style="fill:var(--muted)"/>' + L("-28,8 28,8", TX, 2.5) + [-22, -10, 2, 14, 26].map(function (x) { return L(x + ",8 " + (x - 7) + ",16", TX, 1.5); }).join(""); }),
       part("tool", "szerszám a TCP-vel", function () { return L("0,-18 0,-6", "var(--sig3)", 3) + L("-10,10 -10,-6 10,-6 10,10", "var(--sig3)", 3) + '<path d="M0 4L6 10L0 16L-6 10Z" style="fill:var(--sig4)"/>'; })];
-    var FORM = { f1: "RTT", f2: "RRT", f3: "RRTR", f4: "RRRRRR", f5: "TTT" }, SPACE = { m1: "munkatér: hengergyűrű", m2: "munkatér: gömbhéj része", m3: "munkatér: vese alakú alap", m4: "munkatér: gömbszerű, üreggel", m5: "munkatér: téglatest" };
+    var FORM = { f1: "RTT", f2: "RRT", f3: "RRTR", f4: "RRRRRR", f5: "TTT" }, SPACE = { m1: "hengergyűrű", m2: "gömbhéj része", m3: "vese alakú alap", m4: "gömbszerű, üreggel", m5: "téglatest" };
     var TRAIT = { t1: "a szerszám iránya a karral fordul", t2: "a szerszám a karral dől", t3: "függőlegesen merev, oldalra enged", t4: "R1–R3: hely, R4–R6: irány", t5: "R1–R3: irány, R4–R6: hely", t6: "a motorok az álló kereten vannak" };
     function labels(o) { return Object.keys(o).map(function (k) { return D.label(k, o[k]); }); }
     function pick(b, set, right, missing, why) { var o = {}; Object.keys(set).forEach(function (k) { if (k !== right) o[k] = why(k); }); b.choice(right, o, missing); }
 
     function robot(d) {
-      return { id: d.id, title: d.title, w: 340, h: 390, wires: true, flow: true, links: true, task: d.task + " Írd mellé a csuklóképletet, a munkatér alakját és a típus egy jellemzőjét!",
+      return { id: d.id, title: d.title, notes: [["Mi a csuklóképlete?", "f1 f2 f3 f4 f5"], ["Milyen a munkatere?", "m1 m2 m3 m4 m5"], ["Melyik állítás igaz rá?", "t1 t2 t3 t4 t5 t6"]], w: 340, h: 390, wires: true, flow: true, links: true, task: d.task,
         parts: JOINTS.concat(labels(FORM), labels(SPACE), labels(TRAIT)), solution: { p: S(d.p.concat([["l1", 170, 305, d.f], ["l2", 170, 335, d.m], ["l3", 170, 365, d.t]])), w: W(d.w) }, say: d.say,
         check: function (b) {
           b.foreign({ ball: "Az itt tárgyalt csuklók egyetlen szabadsági fokot adnak: forgók vagy csúszók." });
@@ -773,22 +773,22 @@
         } };
     }
 
-    var cyl = robot({ id: "hengerkoordinatas", title: "Henger", f: "f1", m: "m1", t: "t1", space: "Egy téglalapot forgat körbe az első csukló, és a kar nem húzható vissza a tengelyig.",
+    var cyl = robot({ id: "hengerkoordinatas", title: "Hengerkoordinátás robot", f: "f1", m: "m1", t: "t1", space: "Egy téglalapot forgat körbe az első csukló, és a kar nem húzható vissza a tengelyig.",
       task: "Rajzold fel oldalról a hengerkoordinátás robotot csuklójelekkel a bázistól a szerszámig!",
       chain: function () { return [["rv", "Az első csukló az oszlop körül forgat."], ["tv", "A második csukló a kart az oszlopon fel-le viszi."], ["th", "A harmadik csukló a kart ki-be tolja."]]; },
       p: [["base", 80, 260], ["rv", 80, 200], ["tv", 80, 100], ["th", 170, 100], ["tool", 270, 100, "tool", 270]], w: [["base", "rv"], ["rv", "tv"], ["tv", "th"], ["th", "tool"]],
       say: ["RTT: forog, fel-le és ki-be csúszik. A TCP helyét szög, magasság és sugár adja meg.", "Munkatere hengergyűrű, középen üres, mert a kar nem húzható vissza a tengelyig.", "Körben eléri a környezetét, de a szerszám iránya a karral együtt fordul. Ma ritka."] });
-    var sph = robot({ id: "gombkoordinatas", title: "Gömb", f: "f2", m: "m2", t: "t2", space: "Egy ívelt sávot forgat körbe az első csukló.",
+    var sph = robot({ id: "gombkoordinatas", title: "Gömbkoordinátás robot", f: "f2", m: "m2", t: "t2", space: "Egy ívelt sávot forgat körbe az első csukló.",
       task: "Rajzold fel oldalról a gömbkoordinátás robotot csuklójelekkel a bázistól a szerszámig!",
       chain: function () { return [["rv", "Az első csukló az egész kart fordítja."], ["rp", "A második csukló a kart emeli, dönti."], ["th", "A harmadik csukló a kart ki-be tolja."]]; },
       p: [["base", 80, 260], ["rv", 80, 200], ["rp", 80, 120], ["th", 170, 90], ["tool", 270, 60, "tool", 270]], w: [["base", "rv"], ["rv", "rp"], ["rp", "th"], ["th", "tool"]],
       say: ["RRT: fordul, a karját emeli vagy dönti, és kinyúl.", "Munkatere gömbhéj része.", "Csúszópálya nélkül emel, de a szerszám a karral együtt dől. Ilyen volt az Unimate."] });
-    var scara = robot({ id: "scara", title: "SCARA", f: "f3", m: "m3", t: "t3", space: "Két vízszintesen forduló tag rajzolja az alapot, a függőleges csúszás adja a magasságot.",
+    var scara = robot({ id: "scara", title: "SCARA robot", f: "f3", m: "m3", t: "t3", space: "Két vízszintesen forduló tag rajzolja az alapot, a függőleges csúszás adja a magasságot.",
       task: "Rajzold fel oldalról a SCARA robotot csuklójelekkel a bázistól a szerszámig úgy, hogy a szerszámot külön csukló forgassa a végén!",
       chain: function () { return [["rv", "Az első forgó csukló tengelye függőleges."], ["rv", "A második forgó csukló tengelye is függőleges: a kar vízszintesen mozog."], ["tv", "A harmadik csukló függőlegesen csúszik."], ["rv", "Az utolsó csukló a szerszámot forgatja a függőleges tengely körül."]]; },
       p: [["base", 60, 260], ["r1", 60, 70, "rv"], ["r2", 170, 70, "rv"], ["tv", 270, 90], ["r4", 270, 160, "rv"], ["tool", 270, 220]], w: [["base", "r1"], ["r1", "r2"], ["r2", "tv"], ["tv", "r4"], ["r4", "tool"]],
       say: ["RRTR (az utolsó két csukló cserélhető: RRRT), négy szabadsági fok: X, Y, Z és forgatás Z körül.", "Oldalirányban engedékeny, mert ott csak a motor tart ellen; függőlegesen a csapágyak tartják, ezért merev.", "Szereléshez jó: a csap a furatban oldalra igazodhat. Dönteni nem tud."] });
-    var six = robot({ id: "antropomorf", title: "Hattengelyes", f: "f4", m: "m4", t: "t4", space: "A hosszú kar gömbszerű teret ér el, a talp körül üreg marad.",
+    var six = robot({ id: "antropomorf", title: "Hattengelyes kar", f: "f4", m: "m4", t: "t4", space: "A hosszú kar gömbszerű teret ér el, a talp körül üreg marad.",
       task: "Rajzold fel oldalról a hattengelyes antropomorf kart csuklójelekkel a bázistól a szerszámig!",
       chain: function () { return [["rv", "R1 a talpon fordít: a tengelye függőleges."], ["rp", "R2 a váll: a kart előre-hátra dönti."], ["rp", "R3 a könyök: az alkart emeli."], [["ra", "rv"], "R4 az alkar hossztengelye körül forgat."], ["rp", "R5 a kézcsuklót hajlítja."], [["rv", "ra"], "R6 a szerszámot a saját tengelye körül forgatja."]]; },
       p: [["base", 60, 270], ["r1", 60, 210, "rv"], ["r2", 60, 130, "rp"], ["r3", 110, 50, "rp"], ["r4", 180, 50, "ra"], ["r5", 250, 50, "rp"], ["r6", 280, 120, "rv"], ["tool", 280, 180]], w: [["base", "r1"], ["r1", "r2"], ["r2", "r3"], ["r3", "r4"], ["r4", "r5"], ["r5", "r6"], ["r6", "tool"]],
