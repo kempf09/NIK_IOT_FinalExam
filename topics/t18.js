@@ -705,8 +705,109 @@
     draw();
   }
   // ---------------------------------------------------------------- content
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var L = D.L, T = D.T, TX = "var(--text)", MU = "var(--muted)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function poly(pts, f) { return '<polygon points="' + pts + '" style="' + f + '"/>'; }
+    // Coordinate frame; the origin is the centre of the part. v: name and direction (1 up, -1 down) of the second axis, n: name of the third, out: towards the viewer
+    function triad(id, v, dir, n, out, col) {
+      function draw() {
+        var y = -40 * dir, e = 7 * dir;
+        return L("0,0 40,0", col, 2.5) + L("34,-5 40,0 34,5", col, 2.5) + L("0,0 0," + y, col, 2.5) + L("-5," + (y + e) + " 0," + y + " 5," + (y + e), col, 2.5) + '<circle r="7" style="fill:var(--surface);stroke:' + col + ';stroke-width:2"/>' + (out ? '<circle r="2.500" style="fill:' + col + '"/>' : L("-4,-4 4,4", col, 2) + L("-4,4 4,-4", col, 2)) +
+          T(38, dir > 0 ? 17 : -9, "X", BO) + T(-13, y + 6 * dir + 4, v, BO) + T(-14, dir > 0 ? 16 : -7, n, BO);
+      }
+      return { id: id, name: "keret", g: "part", w: 60, h: 60, big: true, icon: ["-26 -52 78 104", draw()], rots: [0], draw: draw };
+    }
+
+    // ---- 1. four frames in the cell (side view)
+    var AT = { world: [-148, 115], base: [-60, 82], tool: [95, -5], user: [35, 62] }; // relative to the centre of the cell
+    var CELL = { id: "cell", name: "robotcella oldalról", g: "part", w: 330, h: 240, vw: 330, big: true, rots: [0], back: true, draw: function () {
+      function j(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="9" style="' + SF + '"/>'; }
+      return L("-163,115 163,115", MU, 2) + '<rect x="-88" y="82" width="56" height="33" style="fill:var(--border);stroke:var(--muted)"/>' + L("-60,82 -60,5 -15,-75 95,-67 95,-48", MU, 7, "opacity:.55;") + L("80,-46 110,-46", TX, 4) + L("95,-46 95,-28", "var(--sig3)", 4) + L("87,-6 87,-28 103,-28 103,-6", "var(--sig3)", 3) + j(-60, 40) + j(-60, 5) + j(-15, -75) + j(95, -67) +
+        '<rect x="35" y="62" width="125" height="7" style="fill:var(--border);stroke:var(--muted)"/>' + L("48,69 48,115", MU, 3) + L("148,69 148,115", MU, 3) + '<rect x="118" y="42" width="34" height="20" rx="3" style="' + SF + '"/>'; } };
+    var UP = triad("up", "Z", 1, "Y", false, "var(--fig)"), DOWN = triad("down", "Z", -1, "Y", true, "var(--fig)"), UPL = triad("upl", "Z", 1, "Y", true, "var(--fig)"), DOWNL = triad("downl", "Z", -1, "Y", false, "var(--fig)");
+    var frames = {
+      id: "negy-keret", title: "Négy keret", w: 340, h: 390,
+      task: "Tedd fel a robotcellát, és rajzold bele a négy koordináta-rendszert a helyére! A kereteknek jobbkezesnek kell lenniük (kör ponttal: a tengely feléd mutat, kereszttel: a lapba). Nevezd meg őket, és írd oda, mit kell újramérni, ha az asztal elmozdul!",
+      parts: [CELL, UP, DOWN, UPL, DOWNL, D.label("world", "világ"), D.label("base", "bázis"), D.label("tool", "szerszám"), D.label("user", "felhasználói"), D.label("joint", "csukló"),
+        D.label("a0", "elmozdult asztal: a felhasználóit mérjük újra"), D.label("a1", "elmozdult asztal: a bázist mérjük újra"), D.label("b0", "a szerszám Z tengelye a munkairány"), D.label("b1", "a szerszám Z tengelye mindig felfelé áll")],
+      check: function (b) {
+        b.foreign({ upl: "Ez balkezes keret: X-től Z felé nézve az Y-nak a lapba kell mutatnia.", downl: "Ez balkezes keret: lefelé mutató Z-nél az Y feléd mutat.", joint: "Csuklókoordináták is vannak, de azok szögek, nem egy keret a cellában." });
+        b.choice("a0", { a1: "A bázis a robot talpához rögzített, az asztallal nem mozdul." }, "Hiányzik, mit kell újramérni, ha az asztal elmozdul.");
+        b.choice("b0", { b1: "A szerszámkeret a szerszámmal együtt fordul." }, "Hiányzik, merre mutat a szerszám Z tengelye.");
+        var c = b.one("cell", "Hiányzik maga a cella."), F = b.all("up").concat(b.all("down"), b.all("upl"), b.all("downl")); if (!c) { ["world", "base", "tool", "user"].forEach(function (k) { b.one(k, "Hiányzik egy keret neve."); }); return; }
+        function dist(p, k) { return Math.hypot(p.x - c.x - AT[k][0], p.y - c.y - AT[k][1]); }
+        var used = [], miss = { world: "Hiányzik a cella közös, rögzített kerete a sarokban.", base: "Hiányzik a robot talpához rögzített keret.", tool: "Hiányzik a szerszám munkapontjához rögzített keret.", user: "Hiányzik az asztal sarkához rögzített keret." };
+        Object.keys(AT).forEach(function (k) {
+          var f = F.filter(function (p) { return used.indexOf(p) < 0 && dist(p, k) <= 15; })[0];
+          if (!f) b.issue("missing", miss[k]); else { used.push(f); if (k === "tool" && f.t === "up") b.issue("dir", "A szerszám Z tengelye a munkadarab felé mutat.", f); if (k !== "tool" && f.t === "down") b.issue("dir", "Ennek a keretnek a Z tengelye felfelé mutat.", f); }
+          var l = b.one(k, "Hiányzik egy keret neve."); if (l && Object.keys(AT).sort(function (x, y) { return dist(l, x) - dist(l, y); })[0] !== k) b.issue("label", { world: "A világkeret a cella rögzített sarkában van.", base: "A bázis a robot talpánál van.", tool: "A szerszámkeret origója a TCP.", user: "A felhasználói keret az asztalhoz tartozik." }[k], l);
+        });
+        F.filter(function (p) { return used.indexOf(p) < 0 && p.t.slice(-1) !== "l"; }).forEach(function (p) { b.issue("place", "Itt nincs koordináta-rendszer. A helyük: a cella sarka, a robot talpa, a TCP és az asztal sarka.", p); });
+      },
+      solution: { p: S([["c", 170, 135, "cell"], ["w", 22, 250, "up"], ["b", 110, 217, "up"], ["t", 265, 130, "down"], ["u", 205, 197, "up"], ["n1", 35, 282, "world"], ["n2", 118, 268, "base"], ["n3", 300, 82, "tool"], ["n4", 258, 225, "user"], ["l1", 170, 325, "a0"], ["l2", 170, 360, "b0"]]), w: [] },
+      say: ["Világ: a cella közös, rögzített kerete. Bázis: a robot talpához rögzített, ebben számol a robot.", "Szerszám: az origója a TCP, vele mozog; a Z tengelye a munkairányba mutat.", "Felhasználói: az asztalhoz vagy munkadarabhoz rögzített; ha elmozdul, csak ezt mérjük újra.", "Vigyázat: az asztaltól felfelé a felhasználói keretben +Z, a szerszámkeretben −Z."]
+    };
+
+    // ---- 2. three-point method (top view)
+    var TABLE = { id: "table", name: "asztal felülről", g: "part", w: 260, h: 170, vw: 260, big: true, rots: [0], back: true, draw: function () { return '<rect x="-129" y="-84" width="258" height="168" rx="6" style="fill:var(--border);fill-opacity:.35;stroke:var(--muted);stroke-width:2"/>' + T(80, 72, "asztal", "fill:var(--muted)"); } };
+    function dot(id, s) { return { id: id, name: s + ". bemért pont", g: "part", w: 30, h: 30, rots: [0], solid: true, draw: function () { return '<circle r="11" style="fill:var(--bad)"/>' + T(0, 4.5, s, "font-weight:700;fill:var(--surface)"); } }; }
+    var TOP = triad("top", "Y", 1, "Z", true, "var(--fig)"), TOPX = triad("topx", "Y", 1, "Z", false, "var(--fig)");
+    var three = {
+      id: "harom-pont", title: "Három pont", w: 340, h: 370,
+      task: "Mérj be felhasználói keretet egy asztalon három ponttal! Rajzold fel felülnézetben az asztalt, a kapott keretet és a pontokat a mérés sorrendjében: origó, X tengely, Y oldal! Írd mellé, miből lesz a Z tengely, és hogyan válaszd az első két pontot!",
+      parts: [TABLE, TOP, TOPX, dot("p1", "1"), dot("p2", "2"), dot("p3", "3"), dot("p4", "4"), D.label("z0", "+Z: a jobbkéz-szabályból"), D.label("z1", "+Z: a negyedik pontból"), D.label("d0", "az 1. és a 2. pont legyen távol"), D.label("d1", "az 1. és a 2. pont legyen közel"), D.label("t0", "a TCP-vel érintjük meg a pontokat"), D.label("t1", "a végperemmel érintjük meg a pontokat")],
+      check: function (b) {
+        b.foreign({ topx: "Ez balkezes keret: felülnézetben, ha X jobbra és Y felfelé mutat, a Z feléd néz.", p4: "Három pont elég: hely, irány és oldal." });
+        b.choice("z0", { z1: "A Z tengelyt nem mérjük: X-ből és Y-ból a jobbkéz-szabály adja." }, "Hiányzik, miből lesz a Z tengely.");
+        b.choice("d0", { d1: "Rövid szakaszon ugyanaz az érintési hiba nagyobb szöghibát ad." }, "Hiányzik, milyen messze legyen az első két pont.");
+        b.choice("t0", { t1: "A robot a TCP helyét jegyzi meg, ezért jól beállított TCP kell hozzá." }, "Hiányzik, mivel érintjük meg a pontokat.");
+        var a = b.one("table", "Hiányzik az asztal."), f = b.one("top", "Hiányzik a bemért keret."), p = ["p1", "p2", "p3"].map(function (k) { return b.one(k, "Hiányzik egy bemért pont."); });
+        if (f && a && (Math.abs(f.x - a.x) > 130 || Math.abs(f.y - a.y) > 85)) b.issue("place", "A felhasználói keret az asztalhoz tartozik, az origója rajta van.", f);
+        if (!f) return;
+        if (p[0] && Math.hypot(p[0].x - f.x, p[0].y - f.y) > 14) b.issue("place", "Az 1. pont maga az origó.", p[0]);
+        if (p[1]) { if (Math.abs(p[1].y - f.y) > 10 || p[1].x < f.x + 20) b.issue("place", "A 2. pont az X tengely pozitív felén van.", p[1]); else if (p[1].x < f.x + 80) b.issue("place", "A 2. pont túl közel van az origóhoz.", p[1]); }
+        if (p[2] && p[2].y > f.y - 25) b.issue("place", "A 3. pont az XY síkban, a pozitív Y oldalon van.", p[2]);
+      },
+      solution: { p: S([["a", 170, 105, "table"], ["f", 80, 150, "top"], ["p1", 80, 150], ["p2", 260, 150], ["p3", 150, 60], ["l1", 170, 235, "z0"], ["l2", 170, 280, "d0"], ["l3", 170, 325, "t0"]]), w: [] },
+      say: ["Az origó a helyet, a 2. pont az X irányát, a 3. pont a síkot és az Y oldalát adja.", "A 3. pontnak nem kell az Y tengelyen lennie. Ha a túloldalra kerül, a +Z is megfordul.", "Szöghibánál minél messzebb van egy pont az origótól, annál nagyobb az eltérése."]
+    };
+
+    // ---- 3. TCP and load data on a bent tool
+    var FL = [-40, -80], TIP = [30, 60];
+    var BENT = { id: "bent", name: "hajlított szerszám a végperemen", g: "part", w: 140, h: 180, big: true, rots: [0], back: true, draw: function () { return '<rect x="-47" y="-90" width="14" height="10" style="fill:var(--border);stroke:var(--text)"/>' + L("-66,-80 -14,-80", TX, 5) + L("-40,-78 -40,-10 30,60", "var(--sig3)", 7); } };
+    function mark(id, name, cap, draw) { return { id: id, name: name, cap: cap, g: "part", w: 24, h: 24, rots: [0], solid: true, draw: draw }; }
+    function dim(id, s, len, v) { return { id: id, name: "méret: " + s, g: "arrow", w: v ? 30 : len, h: v ? len : 30, rots: [0], arrow: true, draw: function () { var h = len / 2, a = L(-h + ",0 " + h + ",0", TX, 2) + L(5 - h + ",-4 " + -h + ",0 " + (5 - h) + ",4", TX, 2) + L(h - 5 + ",-4 " + h + ",0 " + (h - 5) + ",4", TX, 2); return (v ? '<g transform="rotate(90)">' + a + "</g>" + T(12, 5, s, BO) : a + T(0, 16, s, BO)); } }; }
+    var DZ = dim("dz", "Z", 140, true), DX = dim("dx", "X", 70, false), WX = dim("wx", "X", 140, true), WZ = dim("wz", "Z", 70, false); WX.name += ", függőleges"; DZ.name += ", függőleges"; DX.name += ", vízszintes"; WZ.name += ", vízszintes";
+    [DZ, DX, WX, WZ].forEach(function (d) { d.g = "part"; d.arrow = false; });
+    var tcp = {
+      id: "tcp-teher", title: "TCP és teher", w: 340, h: 360,
+      task: "Egy hajlított szerszám van a végperemen. Jelöld a TCP-t és a súlypontot, és mérd be a TCP helyét a végperem közepétől! Írd mellé, miből áll a TCP-beállítás és a terhelési adat!",
+      parts: [BENT, mark("tcp", "TCP jele", "TCP", function () { return '<path d="M0 -9L9 0L0 9L-9 0Z" style="fill:var(--sig4)"/>'; }), mark("cog", "súlypont jele", "súlypont", function () { return '<circle r="9" style="fill:var(--surface);stroke:var(--sig2);stroke-width:2"/><path d="M0 0V-9A9 9 0 0 1 9 0ZM0 0V9A9 9 0 0 1 -9 0Z" style="fill:var(--sig2)"/>'; }), mark("org", "origó jele", "világ origó", function () { return '<circle r="8" style="' + SF + '"/>' + L("-4,-4 4,4") + L("-4,4 4,-4"); }), DZ, DX, WX, WZ,
+        D.label("a0", "TCP: X, Y, Z és három szög"), D.label("a1", "TCP: csak X, Y, Z"), D.label("b0", "terhelés: tömeg, súlypont, tehetetlenség"), D.label("b1", "terhelés: csak a tömeg"), D.label("c0", "tárgy megfogásakor a terhelés változik"), D.label("c1", "tárgy megfogásakor a TCP változik")],
+      check: function (b) {
+        b.foreign({ org: "A TCP-t a végperemtől mérjük, nem a világ origójától.", wx: "A Z tengely merőleges a végperemre, tehát a függőleges méret a Z.", wz: "A vízszintes eltolás az X; a Z a végperemre merőleges." });
+        b.choice("a0", { a1: "A szerszám irányát is meg kell adni: hat szám kell." }, "Hiányzik, miből áll a TCP-beállítás.");
+        b.choice("b0", { b1: "A súlypont távolsága ugyanúgy beleszól a nyomatékba, és gyorsításhoz a tehetetlenségi nyomaték is kell." }, "Hiányzik, miből áll a terhelési adat.");
+        b.choice("c0", { c1: "A munkapont ugyanott marad, de a tömeg és a súlypont más lesz: át kell váltani a terhelést." }, "Hiányzik, mi változik a tárgy megfogásakor.");
+        var s = b.one("bent", "Hiányzik a szerszám."), t = b.one("tcp", "Nincs jelölve a munkapont."), g = b.one("cog", "Nincs jelölve, hol hat a teher súlya."), z = b.one("dz", "Hiányzik az egyik méret."), x = b.one("dx", "Hiányzik az egyik méret."); if (!s) return;
+        if (t && Math.hypot(t.x - s.x - TIP[0], t.y - s.y - TIP[1]) > 14) b.issue("place", "A TCP a szerszám munkapontja: a csúcsa.", t);
+        if (g && Math.hypot(g.x - s.x + 30, g.y - s.y) > 45) b.issue("place", "A súlypont a szerszám testének közepe táján van, nem a csúcsán és nem a végperemen.", g);
+        if (z && Math.abs(z.y - s.y - (FL[1] + TIP[1]) / 2) > 10) b.issue("place", "A Z a végperem síkjától a csúcs magasságáig tart.", z);
+        if (x && Math.abs(x.x - s.x - (FL[0] + TIP[0]) / 2) > 10) b.issue("place", "Az X a végperem közepétől a csúcsig tart oldalirányban.", x);
+      },
+      solution: { p: S([["s", 150, 110, "bent"], ["t", 180, 170, "tcp"], ["g", 116, 106, "cog"], ["z", 235, 100, "dz"], ["x", 145, 200, "dx"], ["l1", 170, 250, "a0"], ["l2", 170, 290, "b0"], ["l3", 170, 330, "c0"]]), w: [] },
+      say: ["A TCP-beállítás a munkapont helye és iránya a végperemhez képest: hat szám.", "Lineáris és körmozgásnál a pálya és a sebesség is a TCP-re vonatkozik.", "A terhelési adat tömeg, súlypont és tehetetlenségi nyomaték; ebből számolja a vezérlő a nyomatékot.", "Rossz terhelésnél pontatlan pálya, lengés, hibás ütközésérzékelés vagy védelmi leállás jön."]
+    };
+    return [frames, three, tcp];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["18"] = {
     id: "18",
+    drawings: drawings,
     sections: [
       {
         id: "alap-tanitas", level: "alap", title: "Hogyan tanítjuk meg a robotot?", src: "A1; G3 R18–R24",
