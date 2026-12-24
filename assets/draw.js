@@ -275,7 +275,7 @@
         '<g transform="translate(' + p.x + " " + p.y + ") rotate(" + p.r + ')">' + p.def.draw(p.r) + "</g>" +
         (bad ? '<circle cx="' + (p.x + hw / 2 - 2) + '" cy="' + (p.y - hh / 2 + 2) + '" r="9" style="fill:var(--bad)"/>' + T(p.x + hw / 2 - 2, p.y - hh / 2 + 6.5, bad, "font-weight:700;fill:var(--surface)") : "") + "</g>";
     };
-    b.P.filter((p) => p.def.back).forEach((p) => out.push(piece(p)));
+    b.P.filter((p) => p.def.back).sort((x, y) => y.w * y.h - x.w * x.h).forEach((p) => out.push(piece(p)));
     // Wires of one net: a common colour (def.colors) and a dot wherever three branches meet.
     const net = def.flow || def.rays ? null : b.nets(), hue = {}, arms = {}, T1 = {};
     b.P.forEach((p) => p.term.forEach((t) => { T1[t.key] = t; }));
