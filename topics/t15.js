@@ -400,8 +400,95 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var N = D.node;
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
+    function box(id, s) { var n = N(id, s, 80); return Object.assign({}, n, { term: [], node: false }); }
+
+    // ---- 1. protocol stack, graded by rows
+    var ROWS = [["phy"], ["ll"], ["l2"], ["smp", "att"], ["gap", "gatt"]], NAME = { phy: "LE PHY", ll: "Link Layer", l2: "L2CAP", smp: "SMP", att: "ATT", gap: "GAP", gatt: "GATT" };
+    var WHY = { phy: "A fizikai réteg van legalul.", ll: "A Link Layer közvetlenül a rádió fölött van.", l2: "Az L2CAP a Link Layer fölött, az SMP és az ATT alatt van.", smp: "Az SMP az L2CAP-re épül, az ATT mellett.", att: "Az ATT az L2CAP-re épül, az SMP mellett.", gap: "A GAP a verem tetején van, a GATT mellett.", gatt: "A GATT a verem tetején van, a GAP mellett." };
+    var stack = {
+      id: "protokollverem", title: "Verem", w: 340, h: 370,
+      task: "Építsd fel a BLE protokollvermét alulról fölfelé! Amelyik két elem egy szinten van, az egymás mellé kerüljön. Írd az alsó három réteg mellé a feladatát, és oda, melyik kettő profil!",
+      parts: Object.keys(NAME).map(function (k) { return box(k, NAME[k]); }).concat([box("ip", "IP"), box("tcp", "TCP"), box("mq", "MQTT"),
+        D.label("t1", "rádió, 2,4 GHz"), D.label("t2", "hirdetés, keresés"), D.label("t3", "multiplexelés"), D.label("t4", "útvonalválasztás"), D.label("p0", "profil: GAP, GATT"), D.label("p1", "profil: ATT, SMP"), D.label("r0", "Link Layer: szigorúan valós idejű"), D.label("r1", "L2CAP: szigorúan valós idejű")]),
+      check: function (b) {
+        b.foreign({ ip: "A BLE maga nem beszél IP-t, ezért kell átjáró.", tcp: "A BLE-veremben nincs TCP.", mq: "Az MQTT TCP fölött fut, nem a BLE-veremben.", t4: "Ez nem az alsó három réteg dolga." });
+        var p = {}, all = []; ROWS.forEach(function (r) { r.forEach(function (k) { p[k] = b.one(k, "Hiányzik a verem egyik eleme."); if (p[k]) all.push(p[k]); }); });
+        var rows = []; all.slice().sort(function (x, y) { return y.y - x.y; }).forEach(function (q) { var r = rows[rows.length - 1]; if (r && r[0].y - q.y < 18) r.push(q); else rows.push([q]); });
+        var pos = {}; rows.forEach(function (r, i) { r.forEach(function (q) { pos[q.t] = i; }); });
+        function level(k) { return ROWS.findIndex(function (r) { return r.indexOf(k) >= 0; }); }
+        function clash(q, m) { var d = level(m.t) - level(q.t), e = pos[m.t] - pos[q.t]; return d < 0 ? e >= 0 : d > 0 ? e <= 0 : e !== 0; }
+        // report the element that breaks most relations first; the others may be right once it is moved
+        var left = all.slice(); for (;;) {
+          var worst = null, most = 0;
+          left.forEach(function (q) { var n = left.filter(function (m) { return m !== q && clash(q, m); }).length; if (n > most) { most = n; worst = q; } });
+          if (!worst) break; b.issue("order", WHY[worst.t], worst); left.splice(left.indexOf(worst), 1);
+        }
+        if (left.length === all.length && p.gatt && p.att && p.smp && Math.abs(p.gatt.x - p.att.x) > Math.abs(p.gatt.x - p.smp.x)) b.issue("place", "A GATT az ATT-re épül, ezért fölé kerül.", p.gatt);
+        b.tags([["t1", "phy", "A rádiójelért a fizikai réteg felel."], ["t2", "ll", "A hirdetést, a keresést és a kapcsolatot a Link Layer végzi."], ["t3", "l2", "Több protokoll közös csomagokba terelése (és a darabolás) az L2CAP dolga."]], "Hiányzik az egyik alsó réteg feladata.");
+        b.choice("p0", { p1: "Az ATT és az SMP protokoll, vagyis vízszintes réteg." }, "Hiányzik, melyik kettő profil.");
+        b.choice("r0", { r1: "Az egyetlen szigorúan valós idejű réteg a Link Layer." }, "Hiányzik, melyik réteg szigorúan valós idejű.");
+      },
+      solution: { p: S([["phy", 95, 260], ["ll", 95, 205], ["l2", 95, 150], ["smp", 50, 95], ["att", 140, 95], ["gap", 50, 40], ["gatt", 140, 40], ["a", 255, 260, "t1"], ["b", 255, 205, "t2"], ["c", 255, 150, "t3"], ["d", 255, 40, "p0"], ["e", 170, 330, "r0"]]), w: [] },
+      say: ["Alulról: LE PHY, Link Layer, L2CAP, SMP és ATT, legfelül GAP és GATT.", "A Link Layer hirdet, keres és tartja a kapcsolatot; az L2CAP multiplexel és darabol.", "Az SMP titkosít és azonosít, az ATT attribútumokat kezel kliens–szerver alapon.", "Protokoll: vízszintes réteg. Profil: függőleges szelet, a protokollok használatának módja."]
+    };
+
+    // ---- 2. from advertising to connection
+    var conn = {
+      id: "kapcsolodas", title: "Kapcsolódás", w: 340, h: 370, wires: true, flow: true,
+      task: "Egy karóra-érzékelő hirdet, egy telefon keres. Rajzold fel nyilakkal az üzeneteiket, és azt, milyen Link Layer-szerepbe kerülnek a kapcsolat létrejötte után! Nevezd meg az üzeneteket és a két GAP-szerepet!",
+      parts: [N("adv", ["érzékelő:", "advertiser"], 100), N("scn", ["telefon:", "scanner"], 100), N("sl", "slave", 60), N("ma", "master", 80), N("br", "broker", 80), N("gw", "átjáró", 80),
+        D.label("m1", "hirdetés"), D.label("m2", "csatlakozási kérés"), D.label("m3", "START"), D.label("g1", "peripheral"), D.label("g2", "central"), D.label("g3", "observer"), D.label("k0", "slave is lehet kliens vagy szerver"), D.label("k1", "a slave mindig szerver"), D.label("b0", "broadcast: legfeljebb 31 bájt, válasz nélkül"), D.label("b1", "broadcast: a vevő nyugtázza")],
+      check: function (b) {
+        b.foreign({ br: "Broker az MQTT-ben van.", gw: "Az átjáró a kapcsolatfelépítésben nem szereplő.", m3: "START az UART-ban és az I²C-ben van.", g3: "Az observer csak a broadcast üzeneteket figyeli, nem kapcsolódik." });
+        var a = b.one("adv", "Hiányzik, aki elérhetővé teszi magát."), s = b.one("scn", "Hiányzik, aki eszközt keres."), l = b.one("sl", "Hiányzik az egyik szerep a kapcsolat után."), m = b.one("ma", "Hiányzik az egyik szerep a kapcsolat után.");
+        b.flow([[a, s, "A hirdető eszköz küldi a hirdetési csomagokat."], [s, a, "A kapcsolatot a kereső kezdeményezi."], [a, l, "Aki a kérést elfogadja, abból slave lesz."], [s, m, "Aki a kapcsolatot kezdeményezi, abból master lesz."]]);
+        b.wireTags([["m1", a, s, "A hirdetés az érzékelőtől megy a telefon felé."], ["m2", s, a, "A csatlakozási kérés a telefontól megy az érzékelő felé."]], "Hiányzik egy üzenet neve.");
+        var f = [a, s, l, m].filter(Boolean); [["g1", [a, l], "A peripheral hirdet, és várja a csatlakozási kérést."], ["g2", [s, m], "A central figyeli a hirdetéseket, és kezdeményezi a kapcsolatot."]].forEach(function (x) { var t = b.one(x[0], "Hiányzik egy GAP-szerep."); if (t && f.length === 4 && x[1].indexOf(b.near(t, f)) < 0) b.issue("label", x[2], t); });
+        b.choice("k0", { k1: "A kapcsolati és az attribútumszintű szerepek függetlenek egymástól." }, "Hiányzik, hogyan viszonyul a slave a kliens–szerver szerepekhez.");
+        b.choice("b0", { b1: "A broadcaster nem tudja, veszi-e valaki: nincs visszajelzés." }, "Hiányzik, mit tud a broadcast.");
+      },
+      solution: { p: S([["adv", 70, 80], ["scn", 270, 80], ["sl", 70, 210], ["ma", 270, 210], ["l1", 170, 102, "m1"], ["l2", 170, 22, "m2"], ["l3", 70, 245, "g1"], ["l4", 270, 245, "g2"], ["l5", 170, 290, "k0"], ["l6", 170, 330, "b0"]]), w: W([["adv", "scn"], ["scn", "adv"], ["adv", "sl"], ["scn", "ma"]]) },
+      say: ["A hirdető (advertiser) elérhetővé teszi magát, a kereső (scanner) figyel, és ő kezdeményez.", "Kapcsolat után a kezdeményező a master, az elfogadó a slave.", "GAP-szerepek: central és peripheral, kapcsolat nélkül broadcaster és observer.", "A kliens–szerver szerep ettől független: általában az érzékelő a szerver, nála vannak az adatok."]
+    };
+
+    // ---- 3. GATT hierarchy as nested frames
+    var FR = { fx: [320, 240], fl: [280, 180], fm: [240, 120] };
+    function frame(id) { var w = FR[id][0], h = FR[id][1]; function draw() { return '<rect x="' + (1 - w / 2) + '" y="' + (1 - h / 2) + '" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="10" style="fill:var(--sig1);fill-opacity:.06;stroke:var(--text);stroke-width:2"/>'; } return { id: id, name: "keret", g: "part", w: w, h: h, big: true, vw: 100, icon: ["-165 -125 330 250", draw()], rots: [0], back: true, draw: draw }; }
+    function chip(id, s, w) { var n = N(id, s, w); return Object.assign({}, n, { term: [], node: false }); }
+    var gatt = {
+      id: "gatt", title: "GATT", w: 340, h: 370,
+      task: "Rajzold fel egymásba ágyazott keretekkel, hogyan tárolja egy pulzusmérő a mért értéket a GATT szerint! Nevezd meg a kereteket, tedd a legbelsőbe a három elemét, és írd oda, ki kezdeményezi az olvasást, és mi azonosít egy attribútumot!",
+      parts: [frame("fx"), frame("fl"), frame("fm"), chip("dek", "deklaráció", 90), chip("ert", "mért érték", 90), chip("cccd", "leíró (CCCD)", 100), chip("top", "topic", 60), chip("reg", "keretszám", 80),
+        D.label("n1", "szerver"), D.label("n2", "service"), D.label("n3", "characteristic"), D.label("n4", "kliens"), D.label("o0", "olvasást a kliens kezdeményez"), D.label("o1", "olvasást a szerver kezdeményez"), D.label("u0", "handle: egyedi, UUID: a típus"), D.label("u1", "UUID: egyedi, handle: a típus")],
+      check: function (b) {
+        b.foreign({ top: "Topic az MQTT-ben van.", reg: "Ilyen elem nincs a characteristicben.", n4: "Az adatok a szerveren vannak, a kliens kívülről éri el őket." });
+        var f = {}, ids = ["fm", "fl", "fx"]; ids.forEach(function (k) { f[k] = b.one(k, "Hiányzik egy keret: három szint van egymásban."); });
+        function within(p, q, m) { return p.x - p.w / 2 >= q.x - q.w / 2 - m && p.x + p.w / 2 <= q.x + q.w / 2 + m && p.y - p.h / 2 >= q.y - q.h / 2 - m && p.y + p.h / 2 <= q.y + q.h / 2 + m; }
+        var ok = f.fm && f.fl && f.fx; [["fm", "fl"], ["fl", "fx"]].forEach(function (x) { if (f[x[0]] && f[x[1]] && !within(f[x[0]], f[x[1]], 3)) { ok = false; b.issue("place", "A kisebb keret teljes egészében a nagyobban legyen.", f[x[0]]); } });
+        function home(p) { return ids.filter(function (k) { return f[k] && Math.abs(p.x - f[k].x) <= f[k].w / 2 && Math.abs(p.y - f[k].y) <= f[k].h / 2; })[0]; }
+        [["n1", "fx", "Kívül a szerver van: ő tárolja az attribútumokat."], ["n2", "fl", "A service összetartozó characteristiceket fog össze, a szerveren belül."], ["n3", "fm", "A legbelső keret a characteristic: metaadat és érték."]].forEach(function (x) { var l = b.one(x[0], "Hiányzik egy keret neve."); if (l && ok && home(l) !== x[1]) b.issue("label", x[2], l); });
+        [["dek", "Hiányzik a characteristic metaadata."], ["ert", "Hiányzik maga az adat."], ["cccd", "Hiányzik, amivel az értesítés bekapcsolható."]].forEach(function (x) { var p = b.one(x[0], x[1]); if (p && ok && home(p) !== "fm") b.issue("place", "Ez az elem a characteristic része: " + p.def.name + ".", p); });
+        b.choice("o0", { o1: "A szerver a kérésre válaszol; magától csak értesítést küld." }, "Hiányzik, ki kezdeményezi az olvasást.");
+        b.choice("u0", { u1: "Az UUID a típust adja meg, és többször is előfordulhat; a handle az egyedi azonosító." }, "Hiányzik, mi azonosít egy attribútumot.");
+      },
+      solution: { p: S([["a", 170, 135, "fx"], ["b", 170, 150, "fl"], ["c", 170, 165, "fm"], ["n1", 60, 30], ["n2", 80, 82], ["n3", 120, 118], ["d", 110, 153, "dek"], ["e", 220, 153, "ert"], ["g", 170, 200, "cccd"], ["l1", 170, 300, "o0"], ["l2", 170, 340, "u0"]]), w: [] },
+      say: ["Szerver, azon belül service, abban characteristic: ez a sorrend.", "A characteristic metaadatból (deklaráció) és értékből áll, és lehet benne descriptor.", "A pulzusmérőnél az érték nem olvasható: csak értesítés (notify) viszi el, ezt a CCCD leíró kapcsolja.", "Az attribútum a legkisebb címezhető egység: handle, típus (UUID), jogosultság, érték."]
+    };
+    return [stack, conn, gatt];
+  }
+
+
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["15"] = {
     id: "15",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

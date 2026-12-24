@@ -163,12 +163,13 @@
         const types = boxes || list.map((x) => x[1]), f = P.filter((p) => types.includes(p.t));
         list.forEach(([t, box, why]) => { const l = B.one(t, missing); if (l && f.length > 1 && f.some((p) => p.t === box) && B.near(l, f).t !== box) B.issue("label", why, l); });
       },
-      // Labels that belong to an arrow: [[label, from, to, reason, from2, to2], ...] (direction ignored, second pair optional).
+      // Labels that belong to an arrow: [[label, from, to, reason, from2, to2], ...] (second pair optional).
       wireTags(list, missing) {
         list.forEach(([t, a, z, why, a2, z2]) => {
           const l = B.one(t, missing); if (!l) return;
           const mine = [], rest = [], is = (e, p, q) => p && q && ((e[0] === p && e[1] === q) || (e[0] === q && e[1] === p));
-          B.arrows().forEach((e) => (is(e, a, z) || is(e, a2, z2) ? mine : rest).push(B.toWire(l, e[2])));
+          const both = B.arrows().some((e) => e[0] === a && e[1] === z); // two arrows between the same boxes: the right one counts
+          B.arrows().forEach((e) => ((both ? e[0] === a && e[1] === z : is(e, a, z)) || is(e, a2, z2) ? mine : rest).push(B.toWire(l, e[2])));
           if (mine.length && rest.length && Math.min(...mine) > Math.min(...rest) + 4) B.issue("label", why, l);
         });
       },
