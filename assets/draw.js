@@ -287,12 +287,13 @@
 
   function paint(def, state, opt) {
     const b = Board(def, state), out = [], R = routes(def, b, state);
+    const badge = (x, y, n) => '<g class="dr-badge"><circle cx="' + x + '" cy="' + y + '" r="9.5"/>' + T(x, y + 4.5, n) + "</g>", late = [];
     const piece = (p) => {
       const bad = opt.bad && opt.bad[p.id], sel = opt.sel === p.id, hw = Math.max(p.w, 36), hh = Math.max(p.h, 30);
       return '<g data-p="' + p.id + '" class="dr-piece' + (p.def.g === "label" ? " dr-lbl" : "") + '"' + (opt.ro ? "" : ' tabindex="0" role="button" aria-label="' + p.def.name + '"') + ">" +
         '<rect x="' + (p.x - hw / 2) + '" y="' + (p.y - hh / 2) + '" width="' + hw + '" height="' + hh + '" rx="6" class="dr-hit' + (sel || (opt.from && opt.from.split(".")[0] === p.id) ? " is-sel" : "") + (bad ? " is-bad" : "") + '"/>' +
         '<g transform="translate(' + p.x + " " + p.y + ") rotate(" + p.r + ')">' + p.def.draw(p.r) + "</g>" +
-        (bad ? '<circle cx="' + (p.x + hw / 2 - 2) + '" cy="' + (p.y - hh / 2 + 2) + '" r="9" style="fill:var(--bad)"/>' + T(p.x + hw / 2 - 2, p.y - hh / 2 + 6.5, bad, "font-weight:700;fill:var(--surface)") : "") + "</g>";
+        (bad ? badge(p.x + hw / 2 - 2, p.y - hh / 2 + 2, bad) : "") + "</g>";
     };
     b.P.filter((p) => p.def.back && !p.def.note).sort((x, y) => y.w * y.h - x.w * x.h).forEach((p) => out.push(piece(p)));
     // Wires of one net: a common colour (def.colors) and a dot wherever three branches meet.
@@ -323,12 +324,19 @@
         head = '<path class="dr-head" d="M0 0L-10 -5.500V5.500Z" transform="translate(' + e.x + " " + e.y + ") rotate(" + d + ')"/>';
       }
       const pts = P0.map((p) => p.x + "," + p.y).join(" ");
+      if (opt.bad && opt.bad[w.id]) { // number at the middle of the longest straight stretch
+        let k = 1, far = 0;
+        for (let i = 1; i < P0.length; i++) { const l = dist(P0[i - 1], P0[i]); if (l > far) { far = l; k = i; } }
+        const flat = P0[k - 1].y === P0[k].y, aside = far < 60 ? 16 : 0; // beside a short arrow, so that it stays visible
+        late.push(badge((P0[k - 1].x + P0[k].x) / 2 + (flat ? 0 : aside), (P0[k - 1].y + P0[k].y) / 2 - (flat ? aside : 0), opt.bad[w.id]));
+      }
       out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : def.links ? " is-link" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + '"' : def.flow || def.rays ? "" : ' style="stroke:' + TX + '"') + "/>" + head + "</g>");
     });
     b.P.filter((p) => !p.def.back && !p.def.note).forEach((p) => out.push(piece(p)));
     const own = {}; // a part's own lead counts as a branch
     b.P.forEach((p) => p.term.forEach((t) => { own[(net ? net(t) : "") + "|" + t.x + "|" + t.y] = 1; }));
     Object.keys(arms).forEach((k) => { const [n, x, y] = k.split("|"); if (Object.keys(arms[k]).length + (own[k] || 0) > 2) out.push('<circle cx="' + x + '" cy="' + y + '" r="3.5" style="fill:' + (hue[n] || TX) + '"/>'); });
+    out.push(...late);
     if (def.extra) out.push(def.extra(b)); // drawing that depends on several parts, e.g. signal edges
     if (!def.flow) Object.keys(T0).forEach((k) => {
       const t = T0[k], c = 'cx="' + t.x + '" cy="' + t.y + '"';
@@ -350,11 +358,10 @@
     def.parts = def.parts.map((p) => (ids[p.id] ? Object.assign({}, p, { note: true, g: "note" }) : p));
     // `names: { id: "..." }`: spoken names for parts that share a builder; every part of a drawing needs its own.
     if (def.names) def.parts = def.parts.map((p) => (def.names[p.id] ? Object.assign({}, p, { name: def.names[p.id] }) : p));
-    if (def.notes) { // the statements left the board, so it can be lower and everything on it larger
-      const by = {}; def.parts.forEach((p) => { by[p.id] = p; });
-      const low = Math.max(...def.solution.p.filter((q) => !by[q.t].note).map((q) => q.y + (q.r % 180 === 90 ? by[q.t].w : by[q.t].h) / 2));
-      def.h = Math.min(def.h, Math.max(240, Math.ceil((low + 22) / 20) * 20));
-    }
+    // The board is as high as the drawing needs (plus a row of space), so that everything on it can be large.
+    const by = {}; def.parts.forEach((p) => { by[p.id] = p; });
+    const low = Math.max(...def.solution.p.filter((q) => !by[q.t].note).map((q) => q.y + (q.r % 180 === 90 ? by[q.t].w : by[q.t].h) / 2));
+    def.h = Math.min(def.h, Math.max(240, Math.ceil((low + 18) / 10) * 10));
     def.ready = true;
     return def;
   }
@@ -548,6 +555,7 @@
       const name = def.rays ? "Sugár" : def.links ? "Tag" : def.flow ? "Nyíl" : "Vezeték";
       bWire.replaceChildren(icon(def.flow && !def.links ? "wire" : "line"), el("span", { text: name })); bWire.setAttribute("aria-label", name + " húzása"); bWire.title = name + " húzása"; bWire.hidden = !def.wires;
       bRot.hidden = !def.parts.some((p) => p.rots.length > 1);
+      ws.classList.toggle("is-tall", def.h > 330);
       board = svg("svg", { viewBox: view(def), class: "dr-board", role: "application", "aria-label": "Rajzlap: " + def.title });
       hold.replaceChildren(board); listen();
       task.replaceChildren(el("h3", { text: "Feladat" }), brief(), btn("Újrakezdés üres lapról", "", () => { clear(); }, "dr-text", "Üres lap"));
@@ -780,7 +788,7 @@
         const again = W.seen;
         if (!again) Tracker.recordDrawing(topicId, def.id);
         const last = index === entries.length - 1;
-        openSheet("result", "is-good", [el("h3", { text: "Hibátlan rajz" }), again ? el("p", { text: "A megoldást már láttad, ezért rajzold le még egyszer üres lapról, akkor számít késznek." }) : null, el("p", { class: "dr-say", text: "Most mondd el hozzá hangosan:" }), el("ul", null, ...def.say.map((s) => el("li", { text: s })))].filter(Boolean),
+        openSheet("result", "is-good", [el("h3", { class: "dr-win" }, icon("check"), "Hibátlan rajz"), again ? el("p", { text: "A megoldást már láttad, ezért rajzold le még egyszer üres lapról, akkor számít késznek." }) : null, el("p", { class: "dr-say", text: "Most mondd el hozzá hangosan:" }), el("ul", null, ...def.say.map((s) => el("li", { text: s })))].filter(Boolean),
           [btn("Újra üres lapról", "", clear, again ? "dr-prime" : "dr-second", "Üres lapról újra"), again ? null : last ? btn("Bezárás", "", close, "dr-prime", "Kész") : btn("Következő rajz", "", () => go(index + 1), "dr-prime", "Következő rajz")]);
         W.fin = !again;
       } else {
@@ -798,7 +806,7 @@
       W.s.p.forEach((q) => { if (defOf(q).note) note[q.id] = 1; });
       // Graded with the open questions filled in, so that only real mistakes of the drawing are left.
       const fill = def.solution.p.filter((q) => open.some((n) => n[1].split(" ").includes(q.t))).map((q, k) => Object.assign({}, q, { id: "fill" + k }));
-      return grade(def, { p: W.s.p.concat(fill), w: W.s.w }).map((i) => (i.ids.some((k) => note[k]) ? Object.assign({}, i, { kind: "note" }) : i))
+      return grade(def, { p: W.s.p.concat(fill), w: W.s.w }).map((i) => { const k = i.ids.find((x) => note[x]), n = k && def.notes.find((x) => x[1].split(" ").includes(cur0(k).t)); return n ? Object.assign({}, i, { kind: "note", text: n[0] + " " + i.text }) : i; })
         .concat(open.map((n) => ({ kind: "note", text: "Nincs válasz erre: " + n[0], ids: [] })));
     }
     function spots() {
