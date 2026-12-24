@@ -712,8 +712,110 @@
 
   // ---------------------------------------------------------------- content
   var WARN = '<p style="border:2px solid var(--warn);border-radius:10px;padding:10px 12px">';
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var L = D.L, T = D.T, TX = "var(--text)", MU = "var(--muted)", BO = "font-weight:700";
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    function point(id, s, col, right) { return { id: id, name: s + " pont", g: "part", w: 34, h: 34, rots: [0], solid: true, draw: function () { return '<circle r="7" style="fill:' + (col || TX) + '"/>' + T(right ? 14 : -14, -9, s, "font-weight:700;font-size:15px"); } }; }
+
+    // ---- 1. three paths between A and B; f gives the height above the chord, x runs from -120 to 120
+    function path(id, name, f, dash, col) {
+      var top = 0, p = []; for (var x = -120; x <= 120; x += 4) { var h = f(x); top = Math.max(top, h); p.push([x, h]); }
+      var H = Math.max(24, top + 24), base = H / 2 - 12;
+      return { id: id, name: name, f: f, base: base, g: "part", w: 240, h: H, vw: 200, rots: [0], back: true, draw: function () { return L(p.map(function (q) { return q[0] + "," + Math.round((base - q[1]) * 10) / 10; }).join(" "), col, 3, dash || ""); } };
+    }
+    var R = 120 * 120 / 80 + 20; // circle with a sagitta of 40 over a chord of 240
+    var LIN = path("lin", "vonal", function () { return 0; }, "stroke-dasharray:9 6;", "var(--sig2)"), ARC = path("arc", "vonal", function (x) { return Math.sqrt(R * R - x * x) - (R - 40); }, "stroke-dasharray:3 5;", "var(--sig3)"),
+      PTP = path("ptp", "vonal", function (x) { var u = (x + 120) / 240; return 100 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.85); }, "", "var(--sig1)"), STEP = path("step", "vonal", function (x) { return Math.abs(x) > 118 ? 0 : 60; }, "", MU);
+    var ways = {
+      id: "harom-ut", title: "Három út", w: 340, h: 390,
+      task: "Ugyanaz a két pont, három út: rajzold fel A és B között a csukló-, a lineáris és a körmozgás útját! Nevezd meg őket, tedd a helyére a körmozgás harmadik pontját (S), és írd oda, melyik mit interpolál!",
+      parts: [point("A", "A"), point("B", "B", TX, true), point("S", "S", "var(--sig3)"), LIN, ARC, PTP, STEP, D.label("nl", "lineáris"), D.label("na", "kör"), D.label("np", "csuklómozgás"), D.label("nx", "átsimítás"),
+        D.label("a0", "csuklómozgás: a szögeket interpolálja"), D.label("a1", "csuklómozgás: a TCP helyét interpolálja"), D.label("b0", "lineáris, kör: végig inverz kinematika"), D.label("b1", "lineáris, kör: csak a célnál inverz kinematika"), D.label("c0", "leggyorsabb: a csuklómozgás"), D.label("c1", "leggyorsabb: a lineáris, mert rövidebb")],
+      check: function (b) {
+        b.foreign({ step: "Ilyen útja egyik mozgástípusnak sincs.", nx: "Az átsimítás a pontoknál való viselkedés, nem mozgástípus." });
+        b.choice("a0", { a1: "A csuklómozgás a TCP útjával nem foglalkozik, a szögeket osztja el." }, "Hiányzik, mit interpolál a csuklómozgás.");
+        b.choice("b0", { b1: "A pálya minden pontjára kell csuklószög-megoldás, nem csak a végére." }, "Hiányzik, hol kell inverz kinematika.");
+        b.choice("c0", { c1: "Az egyenes út rövidebb, de a csuklók közben egyenletlenül fordulnak, ezért lassabb lehet." }, "Hiányzik, melyik a leggyorsabb.");
+        var A = b.one("A", "Hiányzik a kezdőpont."), B = b.one("B", "Hiányzik a célpont."), s = b.one("S", "Hiányzik a körmozgás segédpontja."), p = {}; [["lin", "Hiányzik az egyik út."], ["arc", "Hiányzik az egyik út."], ["ptp", "Hiányzik az egyik út."]].forEach(function (x) { p[x[0]] = b.one(x[0], x[1]); });
+        if (!A || !B) return; var ok = {};
+        ["lin", "arc", "ptp"].forEach(function (k) {
+          var q = p[k]; if (!q) return; var y = q.y + q.def.base; ok[k] = false;
+          function at(e, x) { return Math.hypot(e.x - x, e.y - y) <= 15; }
+          if ((at(A, q.x - 120) && at(B, q.x + 120)) || (at(B, q.x - 120) && at(A, q.x + 120))) ok[k] = true; else b.issue("place", "Mindhárom út A-ból indul és B-be érkezik.", q);
+        });
+        function gap(l, k) { var q = p[k], m = 1e9; for (var x = -120; x <= 120; x += 6) m = Math.min(m, Math.hypot(Math.max(0, Math.abs(l.x - q.x - x) - l.w / 2 + 6), l.y - (q.y + q.def.base - q.def.f(x)))); return m; }
+        var all = ["lin", "arc", "ptp"].filter(function (k) { return ok[k]; });
+        [["nl", "lin", "A lineáris mozgás útja egyenes."], ["na", "arc", "A körmozgás útja szabályos körív."], ["np", "ptp", "A csuklómozgás útja általában nem egyenes és nem is szabályos ív."]].forEach(function (x) {
+          var l = b.one(x[0], "Hiányzik egy út neve."); if (!l || !ok[x[1]] || all.length < 2) return;
+          if (gap(l, x[1]) > Math.min.apply(null, all.map(function (k) { return gap(l, k); })) + 4) b.issue("label", x[2], l);
+        });
+        if (s && ok.arc) { var q = p.arc, dx = s.x - q.x; if (Math.abs(dx) > 100 || Math.abs(s.y - (q.y + q.def.base - q.def.f(dx))) > 11) b.issue("place", "A segédpont a köríven van, a kezdő- és a végpont között.", s); }
+      },
+      solution: { p: S([["A", 50, 170], ["B", 290, 170], ["l", 170, 170, "lin"], ["a", 170, 150, "arc"], ["p", 170, 120, "ptp"], ["S", 170, 130], ["n1", 170, 190, "nl"], ["n2", 235, 152, "na"], ["n3", 150, 50, "np"], ["t1", 170, 260, "a0"], ["t2", 170, 300, "b0"], ["t3", 170, 340, "c0"]]), w: [] },
+      say: ["Csuklómozgás (PTP, MoveJ): a szögeket osztja el, az út nem előírt; két pont között ez a leggyorsabb.", "Lineáris (LIN, MoveL): a TCP egyenesen halad, előírt sebességgel.", "Kör (CIRC, MoveC): kezdőpont, segédpont, végpont; a három nem eshet egy egyenesre.", "Lineáris és körmozgásnál szingularitáson vagy csuklóhatáron a robot megakadhat."]
+    };
+
+    // ---- 2. full circle from two arcs, radius 70; dir 1: to the right
+    function arc(id, up, dir) {
+      return { id: id, up: up, dir: dir, name: "félkör nyíllal", g: "part", w: 150, h: 74, vw: 146, rots: [0], back: true, draw: function () {
+        var y = up ? 35 : -35, s = up ? -1 : 1, p = []; for (var i = 0; i <= 40; i++) { var t = Math.PI * i / 40; p.push(Math.round(-70 * Math.cos(t) * 10) / 10 + "," + Math.round((y + s * 70 * Math.sin(t)) * 10) / 10); }
+        var ax = dir * 42, ay = y + s * 56, d = Math.atan2(-s * (ax) / 56 * dir, dir) * 180 / Math.PI;
+        return L(p.join(" "), "var(--sig3)", 3) + '<g transform="translate(' + ax + " " + ay + ") rotate(" + d + ')">' + L("-7,-7 3,0 -7,7", "var(--sig3)", 3) + "</g>"; } };
+    }
+    var circ = {
+      id: "teljes-kor", title: "Teljes kör", w: 340, h: 380,
+      task: "Rajzolj teljes kört körmozgásokkal! A robot a K pontból indul, és oda tér vissza. Válaszd ki a két ívet a haladás irányával, tedd fel a K, F pontokat és a két segédpontot (S1 az első, S2 a második ívé), és írd oda a szabályokat!",
+      parts: [arc("tr", true, 1), arc("tl", true, -1), arc("br", false, 1), arc("bl", false, -1), point("K", "K"), point("F", "F", TX, true), point("S1", "S1", "var(--sig3)"), point("S2", "S2", "var(--sig3)"), point("S3", "S3", "var(--sig3)"),
+        D.label("a0", "egy ív: kezdő-, segéd- és végpont"), D.label("a1", "egy ív: csak kezdő- és végpont"), D.label("b0", "a három pont nem eshet egy egyenesre"), D.label("b1", "a három pont egy egyenesre esik"), D.label("c0", "a kezdőpont nincs az utasításban"), D.label("c1", "a végpont nincs az utasításban")],
+      check: function (b) {
+        b.foreign({ S3: "Két ív van, ívenként egy segédponttal." });
+        b.choice("a0", { a1: "Két ponton át végtelen sok kör rajzolható, a segédpont választja ki az egyiket." }, "Hiányzik, hány pont határoz meg egy ívet.");
+        b.choice("b0", { b1: "Egy egyenes három pontján nem megy át kör." }, "Hiányzik, hogyan nem állhat a három pont.");
+        b.choice("c0", { c1: "A kezdőpont az, ahol a robot éppen áll; a segéd- és a végpontot adjuk meg." }, "Hiányzik, melyik pontot nem kell megadni.");
+        var up = b.all("tr").concat(b.all("tl")), dn = b.all("br").concat(b.all("bl")), K = b.one("K", "Hiányzik a kezdőpont."), F = b.one("F", "Hiányzik az első ív végpontja."), s1 = b.one("S1", "Hiányzik az első ív segédpontja."), s2 = b.one("S2", "Hiányzik a második ív segédpontja.");
+        if (!up.length || !dn.length) { b.issue("missing", "A teljes körhöz két ív kell: egy oda és egy vissza."); if (up.length + dn.length < 2) return; }
+        up.slice(1).concat(dn.slice(1)).forEach(function (p) { b.issue("extra", "Két ív elég a teljes körhöz.", p); });
+        var u = up[0], d = dn[0]; if (!u || !d) return;
+        var cy = u.y + 35; if (Math.abs(u.x - d.x) > 8 || Math.abs(cy - (d.y - 35)) > 8) { b.issue("place", "A két ív a végpontjainál érjen össze, hogy teljes kör legyen.", u, d); return; }
+        if (u.def.dir === d.def.dir) { b.issue("dir", "Mindkét ív ugyanarra visz. A másodiknak vissza kell térnie a kezdőpontba.", u, d); return; }
+        function at(p, x, y, r) { return Math.hypot(p.x - x, p.y - y) <= (r || 14); }
+        var left = u.x - 70, right = u.x + 70; if (!K) return; var kl = at(K, left, cy), kr = at(K, right, cy);
+        if (!kl && !kr) { b.issue("place", "A K pont ott van, ahol az egyik ív kezdődik.", K); return; }
+        if (F && !at(F, kl ? right : left, cy)) b.issue("place", "Az F pont az első ív vége, a K-val szemben.", F);
+        var first = (kl ? 1 : -1) === u.def.dir ? u : d;
+        [[s1, first], [s2, first === u ? d : u]].forEach(function (x) { var p = x[0], a = x[1]; if (!p) return; var on = Math.abs(Math.hypot(p.x - u.x, p.y - cy) - 70) <= 12 && Math.abs(p.x - u.x) < 60 && (a === u ? p.y < cy : p.y > cy); if (!on) b.issue("place", x[1] === first ? "Az S1 az első íven van: azon, amelyik K-ból indul." : "Az S2 a második íven van: azon, amelyik K-ba tér vissza.", p); });
+      },
+      solution: { p: S([["u", 170, 65, "tr"], ["d", 170, 135, "bl"], ["K", 100, 100], ["F", 240, 100], ["S1", 170, 30], ["S2", 170, 170], ["l1", 170, 240, "a0"], ["l2", 170, 285, "b0"], ["l3", 170, 330, "c0"]]), w: [] },
+      say: ["Egyetlen ívnél a kezdő- és a végpont egybeesne, ezért a teljes kör két ívből áll.", "Az első ív K-ból S1-en át F-be visz, a második F-ből S2-n át vissza K-ba.", "A segédpontot az ív közepe tájára érdemes tenni: ha majdnem egy egyenesbe esnek a pontok, kis hiba is más ívet ad."]
+    };
+
+    // ---- 3. speed profile: 80 units per second, 60 units for 250 mm/s
+    function prof(id, w, pts, lim) { return { id: id, name: "sebességprofil", g: "part", w: w, h: 100, vw: w > 150 ? w : 100, big: true, rots: [0], solid: true, draw: function () { var x0 = 12 - w / 2; return '<rect x="' + (1 - w / 2) + '" y="-49" width="' + (w - 2) + '" height="98" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:1.500"/>' + L(x0 + ",-42 " + x0 + ",36 " + (w / 2 - 4) + ",36", MU, 1.5) + (lim ? L(x0 + ",-24 " + (w / 2 - 4) + ",-24", MU, 1.5, "stroke-dasharray:5 4;") : "") + L(pts.map(function (p) { return x0 + p[0] + "," + (36 - p[1]); }).join(" "), "var(--sig2)", 3); } }; }
+    var profile = {
+      id: "sebessegprofil", title: "Sebességprofil", w: 340, h: 380,
+      task: "Egy lineáris mozgás előírt sebessége 250 mm/s, gyorsulása 500 mm/s². Rajzold fel a sebességprofilt egy 500 mm-es és egy 80 mm-es útra (a szaggatott vonal az előírt sebesség)! Írd alájuk, melyik melyik, nevezd meg a hosszabbik három szakaszát, és írd oda az idejét!",
+      parts: [prof("trap", 220, [[0, 0], [40, 60], [160, 60], [200, 0]], true), prof("tri", 100, [[0, 0], [32, 48], [64, 0]], true), prof("box", 180, [[0, 0], [0, 60], [160, 60], [160, 0]], true), prof("over", 100, [[0, 0], [40, 74], [80, 0]], true),
+        D.label("n5", "500 mm"), D.label("n8", "80 mm"), D.label("s1", "gyorsít"), D.label("s2", "állandó"), D.label("s3", "lassít"), D.label("s4", "vár"), D.label("t0", "500 mm-hez összesen 2,5 s"), D.label("t1", "500 mm-hez összesen 2 s"), D.label("v0", "háromszög, ha az út < v² / a"), D.label("v1", "háromszög, ha az út > v² / a")],
+      check: function (b) {
+        b.foreign({ box: "A robot nem ugrik azonnal az előírt sebességre, gyorsulnia és lassítania kell.", over: "A robot soha nem lépi túl az előírt sebességet.", s4: "A mozgás közben nincs várakozás." });
+        b.choice("t0", { t1: "500 / 250 = 2 s csak gyorsítás nélkül lenne; a gyorsítás és a lassítás még v / a = 0,5 s-ot ad hozzá." }, "Hiányzik a hosszabb mozgás ideje.");
+        b.choice("v0", { v1: "Rövid úton nincs idő elérni az előírt sebességet: 250² / 500 = 125 mm a határ." }, "Hiányzik, mikor lesz a profil háromszög.");
+        var t = b.one("trap", "Hiányzik az egyik út profilja."); b.one("tri", "Hiányzik az egyik út profilja.");
+        b.tags([["n5", "trap", "500 mm hosszabb, mint v² / a = 125 mm, ezért a profil trapéz."], ["n8", "tri", "80 mm rövidebb, mint v² / a = 125 mm: az előírt sebességet el sem éri."]], "Hiányzik, melyik út profilja melyik.");
+        [["s1", 0, 40, "Az első szakaszon nő a sebesség."], ["s2", 40, 160, "A középső szakaszon a sebesség nem változik."], ["s3", 160, 200, "Az utolsó szakaszon csökken a sebesség."]].forEach(function (x) { var l = b.one(x[0], "Hiányzik egy szakasz neve."); if (!l || !t) return; var u = l.x - (t.x - 98); if (u < x[1] - 14 || u > x[2] + 14) b.issue("label", x[3], l); });
+      },
+      solution: { p: S([["a", 114, 70, "trap"], ["b", 284, 70, "tri"], ["g1", 36, 135, "s1"], ["g2", 114, 135, "s2"], ["g3", 196, 135, "s3"], ["n1", 114, 165, "n5"], ["n2", 284, 135, "n8"], ["l1", 170, 240, "t0"], ["l2", 170, 290, "v0"]]), w: [] },
+      say: ["Gyorsítás 250 / 500 = 0,5 s, közben 62,5 mm; lassításkor ugyanennyi, a maradék 375 mm-hez 1,5 s kell.", "Trapéznál gyorsan: út / sebesség + sebesség / gyorsulás = 2 + 0,5 = 2,5 s.", "Rövid úton hiába írunk elő nagyobb sebességet: csak a nagyobb gyorsulás segít.", "Megfogásnál pontos megállás, köztes pontnál átsimítás kell."]
+    };
+    return [ways, circ, profile];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["19"] = {
     id: "19",
+    drawings: drawings,
     sections: [
       {
         id: "alap-harom-ut", level: "alap", title: "Két pont, három út: csuklómozgás, lineáris mozgás, körmozgás", src: "A1; A2; G6 R37–R40; G9 U3",
