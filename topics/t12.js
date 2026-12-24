@@ -401,8 +401,68 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var L = D.L, TX = "var(--text)";
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    // Scales: 11 marks, 30 units apart, smallest at the bottom. Mark i of the right one is 10 nW times 10 to the i.
+    function scale(id, names) {
+      function draw() {
+        return L("30,-160 30,160", TX, 2.5) + names.map(function (s, i) { var y = 150 - 30 * i; return L("24," + y + " 36," + y, TX, 2.5) + '<text x="18" y="' + (y + 4.5) + '" style="text-anchor:end;font-weight:600">' + s + "</text>"; }).join("");
+      }
+      return { id: id, name: "skála", icon: ["-44 48 88 116", draw()], g: "part", w: 80, h: 320, big: true, rots: [0], solid: true, draw: draw };
+    }
+    var LOG = scale("log", ["10 nW", "100 nW", "1 µW", "10 µW", "100 µW", "1 mW", "10 mW", "100 mW", "1 W", "10 W", "100 W"]), LIN = scale("lin", ["0 W", "10 W", "20 W", "30 W", "40 W", "50 W", "60 W", "70 W", "80 W", "90 W", "100 W"]);
+    var VAL = ["10 nW", "100 nW", "1 µW", "10 µW", "100 µW", "1 mW", "10 mW", "100 mW", "1 W", "10 W", "100 W"];
+    function mark(b) { return b.choice("log", { lin: "Egyenletes skálán a µW-os és mW-os eszközök mind a nullára esnének. Tíz nagyságrendhez logaritmikus skála kell." }, "Hiányzik a skála."); }
+    function at(s, i) { return s.y + 150 - 30 * i; }
+
+    var DEV = [["cpu", "processzor, készenlét", 0], ["rtc", "valós idejű óra (RTC)", 1], ["kar", "karóra, számológép", 2], ["rfid", "RFID-címke", 3], ["hal", "hallókészülék, távirányító", 4], ["fm", "vezeték nélküli szenzor", 5], ["bt", "Bluetooth 4 adó-vevő", 6], ["gps", "GPS", 7], ["gsm", "GSM adó-vevő", 8], ["lap", "laptop, tablet", 9], ["szg", "kéziszerszám, kis szerver", 10]];
+    var devices = {
+      id: "eszkozok", title: "Eszközök", w: 340, h: 370,
+      task: "Tedd fel az eszközöket a megfelelő skálára a teljesítményigényük szerint, mindegyiket a maga értéke mellé! Húzd be, meddig elég az energia-betakarítás!",
+      parts: [LOG, LIN].concat(DEV.map(function (d) { return D.label(d[0], d[1]); }), [D.label("bojl", "villanybojler"), D.label("led", "utcai lámpasor"),
+        { id: "lim", name: "határvonal", cap: "határ: eddig elég a betakarítás", icon: ["-60 -10 120 20", L("-55,0 55,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;")], g: "part", w: 230, h: 10, vw: 120, rots: [0], draw: function () { return L("-115,0 115,0", "var(--bad)", 2.5, "stroke-dasharray:7 5;"); } }]),
+      check: function (b) {
+        b.foreign({ bojl: "Egy villanybojler kilowattos fogyasztó, lelóg a skáláról.", led: "Egy lámpasor kilowattos fogyasztó, lelóg a skáláról." });
+        var s = mark(b), g = b.one("lim", "Nincs jelölve, meddig elég a betakarítás.");
+        DEV.forEach(function (d) {
+          var l = b.one(d[0], "Hiányzik egy eszköz."); if (!l || !s) return;
+          var i = Math.round((s.y + 150 - l.y) / 30), off = Math.abs(i - d[2]);
+          if (off) b.issue("order", "Rossz helyen: " + d[1] + ". " + (off === 1 ? "Egy nagyságrenddel " : off + " nagyságrenddel ") + (i < d[2] ? "följebb" : "lejjebb") + " van.", l);
+        });
+        if (s && g && !(g.y < at(s, 7) + 8 && g.y > at(s, 8) + 4)) b.issue("place", "A betakarítás kb. 100 mW-ig elfogadható: a GPS még belefér, a GSM már nem.", g);
+      },
+      solution: { p: S([["s", 50, 180, "log"], ["cpu", 190, 330], ["rtc", 190, 300], ["kar", 185, 270], ["rfid", 155, 240], ["hal", 205, 210], ["fm", 190, 180], ["bt", 185, 150], ["gps", 135, 120], ["gsm", 165, 90], ["lap", 160, 60], ["szg", 205, 30], ["g", 215, 105, "lim"]]), w: [] },
+      say: ["A skála logaritmikus, minden lépés tízszeres; 10 nW és 100 W között tíz nagyságrend van.", "Készenléti processzor 10 nW, RFID-címke 10 µW, Bluetooth 4 adó-vevő 10 mW, GPS 100 mW, GSM 1 W.", "Betakarítással kb. 100 mW-ig lehet eszközt ellátni."]
+    };
+
+    function range(id, n) { return { id: id, name: "tartomány", g: "part", w: 20, h: n * 30, rots: [0], solid: true, draw: function () { var e = n * 15; return L("-6," + -e + " 6," + -e + " 6," + e + " -6," + e, "var(--sig4)", 4); } }; }
+    var SRC = [["rf", "rádiójel, emberi mozgás", 2], ["be", "beltéri fény, testhő", 4], ["ip", "gépmozgás, ipari hő", 6]];
+    var sources = {
+      id: "forrasok", title: "Források", w: 340, h: 380,
+      task: "Jelöld a skálán, melyik betakarítható forrás mekkora teljesítményt ad! Tegyél fel három tartományt, nevezd meg őket, írd mellé a határt, és azt, mi kell az energia-betakarításhoz!",
+      parts: [LOG, LIN, range("r1", 1), range("r2", 2), range("r4", 4)].concat(SRC.map(function (d) { return D.label(d[0], d[1]); }), [D.label("kon", "konnektor"), D.label("gen", "generátor"), D.label("h0", "határ: 100 mW"), D.label("h1", "határ: 10 W"), D.label("h2", "határ: 1 mW"), D.label("a0", "állapotváltozás kell hozzá"), D.label("a1", "akkumulátor kell hozzá")]),
+      check: function (b) {
+        b.foreign({ kon: "A konnektor klasszikus energiaforrás, nem betakarítás.", gen: "A generátor klasszikus energiaforrás, nem betakarítás.", r1: "Mindhárom tartomány két nagyságrendet fog át.", r4: "Mindhárom tartomány két nagyságrendet fog át." });
+        var s = mark(b), R = b.need("r2", 3, "Három tartomány van.");
+        b.choice("h0", { h1: "10 W a laptop szintje, ezt egyik forrás sem adja.", h2: "1 mW fölött a gépmozgás és az ipari hő még ad energiát." }, "Hiányzik, meddig elfogadható a betakarítás.");
+        b.choice("a0", { a1: "A tárolás külön kérdés. A betakarítás az állapotváltozás energiáját alakítja elektromos energiává." }, "Hiányzik, mi kell a betakarításhoz.");
+        if (s) R.forEach(function (p) { if (![2, 4, 6].some(function (i) { return Math.abs(at(s, i) - p.y) <= 8; })) b.issue("place", "A tartományok 100 nW-nál kezdődnek és 100 mW-nál érnek véget, hézag nélkül követik egymást.", p); });
+        if (s) [2, 4, 6].forEach(function (i) { var same = R.filter(function (p) { return Math.abs(at(s, i) - p.y) <= 8; }); if (same.length > 1) b.issue("place", "Két tartomány ugyanoda került.", same[1]); });
+        SRC.forEach(function (d) { var l = b.one(d[0], "Hiányzik egy forrás."); if (l && s && Math.abs(at(s, d[2]) - l.y) > 29) b.issue("order", d[1].charAt(0).toUpperCase() + d[1].slice(1) + ": " + VAL[d[2] - 1] + " – " + VAL[d[2] + 1] + ".", l); });
+      },
+      solution: { p: S([["s", 50, 180, "log"], ["a", 110, 270, "r2"], ["b", 110, 210, "r2"], ["c", 110, 150, "r2"], ["rf", 225, 270], ["be", 215, 210], ["ip", 215, 150], ["h", 200, 100, "h0"], ["m", 225, 350, "a0"]]), w: [] },
+      say: ["Rádiójel és emberi mozgás: 100 nW – 10 µW. Beltéri fény és testhő: 10 µW – 1 mW. Gépmozgás és ipari hő: 1–100 mW.", "A forrás állapotváltozásából (például meleg → hideg) lesz elektromos energia.", "A gyengébb forrás csak a skála alját fedi le; kb. 100 mW fölött a betakarítás már nem elfogadható."]
+    };
+    return [devices, sources];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["12"] = {
     id: "12",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {
