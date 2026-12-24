@@ -446,7 +446,7 @@
       parts: [N("adv", ["érzékelő:", "advertiser"], 100), N("scn", ["telefon:", "scanner"], 100), N("sl", "slave", 60), N("ma", "master", 80), N("br", "broker", 80), N("gw", "átjáró", 80),
         D.label("m1", "hirdetés"), D.label("m2", "csatlakozási kérés"), D.label("m3", "START"), D.label("g1", "peripheral"), D.label("g2", "central"), D.label("g3", "observer"), D.label("k0", "slave is lehet kliens vagy szerver"), D.label("k1", "a slave mindig szerver"), D.label("b0", "broadcast: legfeljebb 31 bájt, válasz nélkül"), D.label("b1", "broadcast: a vevő nyugtázza")],
       check: function (b) {
-        b.foreign({ br: "Broker az MQTT-ben van.", gw: "Az átjáró a kapcsolatfelépítésben nem szereplő.", m3: "START az UART-ban és az I²C-ben van.", g3: "Az observer csak a broadcast üzeneteket figyeli, nem kapcsolódik." });
+        b.foreign({ br: "Broker az MQTT-ben van.", gw: "Az átjáró nem szereplője a kapcsolatfelépítésnek.", m3: "START az UART-ban és az I²C-ben van.", g3: "Az observer csak a broadcast üzeneteket figyeli, nem kapcsolódik." });
         var a = b.one("adv", "Hiányzik, aki elérhetővé teszi magát."), s = b.one("scn", "Hiányzik, aki eszközt keres."), l = b.one("sl", "Hiányzik az egyik szerep a kapcsolat után."), m = b.one("ma", "Hiányzik az egyik szerep a kapcsolat után.");
         b.flow([[a, s, "A hirdető eszköz küldi a hirdetési csomagokat."], [s, a, "A kapcsolatot a kereső kezdeményezi."], [a, l, "Aki a kérést elfogadja, abból slave lesz."], [s, m, "Aki a kapcsolatot kezdeményezi, abból master lesz."]]);
         b.wireTags([["m1", a, s, "A hirdetés az érzékelőtől megy a telefon felé."], ["m2", s, a, "A csatlakozási kérés a telefontól megy az érzékelő felé."]], "Hiányzik egy üzenet neve.");

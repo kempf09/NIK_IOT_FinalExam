@@ -1012,7 +1012,7 @@
         d.slice(2).forEach(function (p) { b.issue("extra", "Az UART pont–pont kapcsolat: két eszköz elég.", p); });
         b.choice("m0", { m1: "Két külön adatvezeték van, ezért egyszerre mehet adat mindkét irányban.", m2: "A szimplex csak egy irány." }, "Hiányzik, hogyan mehet az adat a két irányban.");
         b.choice("k0", { k1: "Az UART aszinkron: nincs órajelvezeték.", k2: "A TX-en csak adat megy. A vevő a START éléhez igazítja a saját óráját." }, "Hiányzik, mi adja az ütemet.");
-        b.choice("a0", { a1: "A vevőnek ugyanazt a sebességet kell tudnia, különben rossz helyen olvas.", a2: "Címe az I²C eszközöknek van; itt csak két fél beszél." }, "Hiányzik, mit kell előre egyeztetni.");
+        b.choice("a0", { a1: "A vevőnek ugyanazzal a sebességgel kell olvasnia, különben rossz helyen vesz mintát.", a2: "Címe az I²C eszközöknek van; itt csak két fél beszél." }, "Hiányzik, mit kell előre egyeztetni.");
         if (d.length < 2) return;
         var n = b.nets(), A = {}, B = {};
         d[0].term.forEach(function (t) { A[t.id] = n(t); }); d[1].term.forEach(function (t) { B[t.id] = n(t); });
@@ -1096,7 +1096,7 @@
       parts: units.concat(io, ord),
       check: function (b) {
         b.foreign({ samp: "Mintát a vevő vesz.", adc: "Az UART biteket küld, nincs benne A/D.", q0: "Ez a vevő dolga.", q1: "Ez a vevő dolga.", q2: "Ez a vevő dolga." });
-        var bus = one(b, "bus", "Hiányzik, ahonnan a bájt érkezik."), tr = b.choice("treg", { rreg: "A vevőregiszter a vevőegységben van." }, "Hiányzik, ahová a program a bájtot írja."), sh = one(b, "shift", "Hiányzik, ami a bájtot bitekre bontja."), pg = b.choice("pgen", { pchk: "A paritásbitet az adó képzi; ellenőrizni a vevő szokta." }, "Hiányzik, ami a paritásbitet kiszámolja."), ct = b.choice("tctl", { rctl: "A vételvezérlő a vevőegységben van." }, "Hiányzik, ami beilleszti a START és a STOP bitet."), bd = one(b, "baud", "Hiányzik, ami az ütemet adja."), tx = b.choice("tx", { rx: "Az RX a vevő bemenete." }, "Hiányzik a kimenő láb.");
+        var bus = one(b, "bus", "Hiányzik, ahonnan a bájt érkezik."), tr = b.choice("treg", { rreg: "A vevőregiszter a vevőegységben van." }, "Hiányzik, ahová a program a bájtot írja."), sh = one(b, "shift", "Hiányzik, ami a bájtot bitekre bontja."), pg = b.choice("pgen", { pchk: "A paritásbitet az adó képzi, a vevő csak ellenőrzi." }, "Hiányzik, ami a paritásbitet kiszámolja."), ct = b.choice("tctl", { rctl: "A vételvezérlő a vevőegységben van." }, "Hiányzik, ami beilleszti a START és a STOP bitet."), bd = one(b, "baud", "Hiányzik, ami az ütemet adja."), tx = b.choice("tx", { rx: "Az RX a vevő bemenete." }, "Hiányzik a kimenő láb.");
         b.flow([[bus, tr, "A bájt az adatbuszról az adóregiszterbe kerül."], [tr, sh, "Az adóregiszterből a bájt egyszerre kerül a léptetőregiszterbe."], [tr, pg, "A paritásképző az adatbitekből számol."], [pg, sh, "A paritásbit a léptetőregiszteren át kerül a keretbe."], [bd, ct, "A baud rate generátor üteme az adásvezérlőt hajtja."], [ct, sh, "Az adásvezérlő lépteti a regisztert."], [sh, tx, "A léptetőregiszter bitenként ad a TX-re."]]);
         b.choice("d0", { d1: "Soros be, párhuzamos ki a vevő léptetőregisztere." }, "Hiányzik, mit csinál a léptetőregiszter.");
         b.choice("o0", { o1: "A legkisebb helyi értékű bit, a D0 megy elöl." }, "Hiányzik, melyik bit megy ki elsőként.");

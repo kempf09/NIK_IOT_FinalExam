@@ -706,7 +706,11 @@
           draw();
         }
       });
-      board.addEventListener("pointermove", (e) => {
+      // At most one redraw per frame, however fast the screen reports the finger.
+      let frame = 0, last = null;
+      const flush = () => { if (frame) cancelAnimationFrame(frame); frame = 0; if (last) { const e = last; last = null; move(e); } };
+      board.addEventListener("pointermove", (e) => { if (!drag) return; last = e; if (!frame) frame = requestAnimationFrame(flush); });
+      const move = (e) => {
         if (!drag) return;
         if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
         drag.moved = true;
@@ -717,8 +721,9 @@
         const ox = drag.q.x, oy = drag.q.y;
         drag.q.x = p.x + drag.dx; drag.q.y = p.y + drag.dy; guide = settle(def, drag.q, W.s);
         if (ox !== drag.q.x || oy !== drag.q.y) { bad = null; draw(); }
-      });
+      };
       const up = (e) => {
+        flush();
         const d = drag;
         drag = null; guide = null;
         if (!d) return;
@@ -735,7 +740,7 @@
         draw();
       };
       board.addEventListener("pointerup", up);
-      board.addEventListener("pointercancel", () => { if (drag && drag.q && drag.moved) { W.s = JSON.parse(drag.before); } drag = null; guide = null; draw(); });
+      board.addEventListener("pointercancel", () => { last = null; if (drag && drag.q && drag.moved) { W.s = JSON.parse(drag.before); } drag = null; guide = null; draw(); });
       board.addEventListener("keydown", (e) => {
         const t = e.target.getAttribute("data-t"), k = hitP(e);
         if (showSol) return;
@@ -787,18 +792,14 @@
       }
       draw();
     }
-    // A wrong or missing answer to a question is one kind of mistake, whatever the topic calls it.
+    // Mistakes as the learner sees them: an unanswered question is named by its question, a wrong answer is a mistake of its own kind.
     function issues() {
-      const g = grade(def, W.s), note = {};
+      const answered = (ids) => W.s.p.some((q) => ids.split(" ").includes(q.t)), open = (def.notes || []).filter((n) => !answered(n[1])), note = {};
       W.s.p.forEach((q) => { if (defOf(q).note) note[q.id] = 1; });
-      const texts = new Set(noteless());
-      return g.map((i) => (i.ids.some((k) => note[k]) || (i.kind === "missing" && texts.has(i.text)) ? Object.assign({}, i, { kind: "note" }) : i));
-    }
-    // Messages that appear only because questions are unanswered: graded once with the right answers filled in.
-    function noteless() {
-      const s = { p: W.s.p.concat(def.solution.p.filter((q) => def.parts.find((p) => p.id === q.t).note && !W.s.p.some((x) => x.t === q.t)).map((q, i) => Object.assign({}, q, { id: "note" + i }))), w: W.s.w };
-      const have = grade(def, s).map((i) => i.text);
-      return grade(def, W.s).map((i) => i.text).filter((t) => { const k = have.indexOf(t); if (k < 0) return true; have.splice(k, 1); return false; });
+      // Graded with the open questions filled in, so that only real mistakes of the drawing are left.
+      const fill = def.solution.p.filter((q) => open.some((n) => n[1].split(" ").includes(q.t))).map((q, k) => Object.assign({}, q, { id: "fill" + k }));
+      return grade(def, { p: W.s.p.concat(fill), w: W.s.w }).map((i) => (i.ids.some((k) => note[k]) ? Object.assign({}, i, { kind: "note" }) : i))
+        .concat(open.map((n) => ({ kind: "note", text: "Nincs válasz erre: " + n[0], ids: [] })));
     }
     function spots() {
       const iss = issues();

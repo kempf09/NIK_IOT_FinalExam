@@ -735,7 +735,7 @@
       parts: [CELL, UP, DOWN, UPL, DOWNL, D.label("world", "világ"), D.label("base", "bázis"), D.label("tool", "szerszám"), D.label("user", "felhasználói"), D.label("joint", "csukló"),
         D.label("a0", "elmozdult asztal: a felhasználóit mérjük újra"), D.label("a1", "elmozdult asztal: a bázist mérjük újra"), D.label("b0", "a szerszám Z tengelye a munkairány"), D.label("b1", "a szerszám Z tengelye mindig felfelé áll")],
       check: function (b) {
-        b.foreign({ upl: "Ez balkezes keret: X-től Z felé nézve az Y-nak a lapba kell mutatnia.", downl: "Ez balkezes keret: lefelé mutató Z-nél az Y feléd mutat.", joint: "Csuklókoordináták is vannak, de azok szögek, nem egy keret a cellában." });
+        b.foreign({ upl: "Ez balkezes keret: ha X jobbra és Z felfelé mutat, az Y a lapba mutat.", downl: "Ez balkezes keret: ha X jobbra és Z lefelé mutat, az Y feléd mutat.", joint: "Csuklókoordináták is vannak, de azok szögek, nem egy keret a cellában." });
         b.choice("a0", { a1: "A bázis a robot talpához rögzített, az asztallal nem mozdul." }, "Hiányzik, mit kell újramérni, ha az asztal elmozdul.");
         b.choice("b0", { b1: "A szerszámkeret a szerszámmal együtt fordul." }, "Hiányzik, merre mutat a szerszám Z tengelye.");
         var c = b.one("cell", "Hiányzik maga a cella."), F = b.all("up").concat(b.all("down"), b.all("upl"), b.all("downl")); if (!c) { ["world", "base", "tool", "user"].forEach(function (k) { b.one(k, "Hiányzik egy keret neve."); }); return; }

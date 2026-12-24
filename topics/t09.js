@@ -695,7 +695,7 @@
       parts: [IN, OUT, ZEN, P.diode, P.resistor, P.ground, V5, V3, NPN].concat(ANY, [D.label("a0", "5 V-nál letörésben vezet"), D.label("a1", "5 V-nál nyitó irányban vezet"), D.label("b0", "az ellenállás korlátozza az áramot"), D.label("b1", "az ellenállás felhúz a tápra")]),
       check: function (b) {
         noFore(b, { v5: "Táp nem kell: a jel maga adja az áramot.", v3: "A 3,3 V-ot a Zener-dióda letörése adja, táp nem kell. (A kétdiódás határolóhoz kellene.)", npn: "Tranzisztor nem kell." });
-        var i = one(b, "in", "Hiányzik a bemenő jel."), o = one(b, "out", "Hiányzik a kimenet."), g = one(b, "ground", "Hiányzik a föld."), z = b.choice("zener", { diode: "A sima dióda jele nem ugyanaz: a Zener-dióda katódjánál megtört a vonal." }, "Hiányzik, ami a feszültséget korlátozza."), r = one(b, "resistor", "Hiányzik, ami az áramot korlátozza.");
+        var i = one(b, "in", "Hiányzik a bemenő jel."), o = one(b, "out", "Hiányzik a kimenet."), g = one(b, "ground", "Hiányzik a föld."), z = b.choice("zener", { diode: "Ez sima dióda. A Zener-dióda jelén a katódnál megtört a vonal." }, "Hiányzik, ami a feszültséget korlátozza."), r = one(b, "resistor", "Hiányzik, ami az áramot korlátozza.");
         b.choice("a0", { a1: "Nyitó irányban kb. 0,7 V-ra fogná le a jelet. A Zener-dióda záró irányban, letörésben tart 3,3 V-ot." }, "Hiányzik, hogyan dolgozik a Zener-dióda.");
         b.choice("b0", { b1: "Az ellenállás a jel útjában van, nem a tápra megy." }, "Hiányzik, mire való az ellenállás.");
         var w = wired(b, [i, o, g, z, r]); if (!w) return;
@@ -718,7 +718,7 @@
       parts: [NF, PF, NPN, P.resistor, P.diode, V3, V5, P.ground, port("s3", "3,3 V-os oldal", 120, 1), port("s5", "5 V-os oldal", 120, -1), P.capacitor, ZEN,
         D.label("a0", "senki sem húz le: a FET nem vezet"), D.label("a1", "senki sem húz le: a FET vezet"), D.label("b0", "open-drain buszhoz (I²C)"), D.label("b1", "totem-pole kimenetekhez")],
       check: function (b) {
-        b.foreign({ npn: "Ehhez MOSFET kell: a testdiódája is részt vesz a működésben.", ground: "Itt nincs földre menő elem: lehúzni a két oldal eszközei húznak.", capacitor: "Kondenzátor nem kell.", zener: "A Zener-dióda csak egy irányba illeszt." });
+        b.foreign({ npn: "Ehhez MOSFET kell: a testdiódája is részt vesz a működésben.", ground: "Itt nincs földre menő elem: a vonalat a két oldal eszközei húzzák le.", capacitor: "Kondenzátor nem kell.", zener: "A Zener-dióda csak egy irányba illeszt." });
         var f = b.choice("nfet", { pfet: "N-csatornás FET kell: akkor vezet, ha a source lehúzásakor a gate magasabban van." }, "Hiányzik a két oldalt összekötő kapcsoló."), R = b.need("resistor", 2, "Mindkét oldalt fel kell húzni a saját tápjára."), d = one(b, "diode", "Hiányzik a testdióda."), v3 = one(b, "v3", "Hiányzik az egyik táp."), v5 = one(b, "v5", "Hiányzik az egyik táp."), a = one(b, "s3", "Hiányzik az egyik oldal."), c = one(b, "s5", "Hiányzik az egyik oldal.");
         b.choice("a0", { a1: "Ekkor a gate és a source is 3,3 V-on van: VGS = 0, a FET nem vezet." }, "Hiányzik, mi van, ha senki sem húz le.");
         b.choice("b0", { b1: "A totem-pole kimenet HIGH-ra is hajt; ez a kapcsolás a felhúzókra épít." }, "Hiányzik, milyen kimenethez való.");
@@ -731,7 +731,7 @@
         if (G === Y) b.issue("wire", "5 V-os gate-tel a FET akkor is vezethetne, ha senki sem húz le: VGS = 1,7 V lenne.", f, v5); else if (G !== X) b.issue("wire", "A gate (G) a 3,3 V-os tápra megy.", f, v3);
         if (R.some(function (r) { return w.between(r, X, C); }) || R.some(function (r) { return w.between(r, Y, A); })) b.issue("wire", "Mindkét oldal a saját tápjára húz: a 3,3 V-os a 3,3 V-ra, az 5 V-os az 5 V-ra.", R[0], R[1]);
         else { if (!R.some(function (r) { return w.between(r, X, A); })) b.issue("wire", "A 3,3 V-os oldalhoz felhúzó kell a saját tápjára.", a, v3); if (!R.some(function (r) { return w.between(r, Y, C); })) b.issue("wire", "Az 5 V-os oldalhoz felhúzó kell a saját tápjára.", c, v5); }
-        if (!w.between(d, So, Dr)) b.issue("wire", "A testdióda a source és a drain között van.", d, f); else if (w.N(d, "a") !== So) b.issue("pol", "A testdióda anódja a source-on, katódja a drainen van. Fordítva az 5 V átfolyna a 3,3 V-os oldalra.", d);
+        if (!w.between(d, So, Dr)) b.issue("wire", "A testdióda a source és a drain között van.", d, f); else if (w.N(d, "a") !== So) b.issue("pol", "A testdióda anódja a source-on, katódja a drainen van. Fordítva az 5 V-os oldal áramot hajtana a 3,3 V-os oldalra.", d);
       },
       solution: { p: S([["v3", 80, 30, "v3"], ["v5", 270, 30, "v5"], ["r1", 80, 110, "resistor", 90], ["r2", 270, 110, "resistor", 90], ["f", 170, 150, "nfet", 90], ["d", 170, 220, "diode"], ["a", 70, 270, "s3"], ["c", 270, 270, "s5"], ["l1", 170, 330, "a0"], ["l2", 170, 365, "b0"]]), w: W([["v3.a", "r1.a"], ["v5.a", "r2.a"], ["v3.a", "f.G"], ["r1.b", "f.S"], ["r2.b", "f.D"], ["d.a", "f.S"], ["d.b", "f.D"], ["a.a", "d.a"], ["c.a", "d.b"]]) },
       say: ["Gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon; mindkét oldal a saját tápjára húz.", "Senki sem húz le: VGS = 0, a FET nem vezet, mindkét oldal a saját HIGH szintjén van.", "A 3,3 V-os oldal húz le: VGS megnő, a FET vezet, a másik oldal is LOW.", "Az 5 V-os oldal húz le: előbb a testdióda vezet, ettől VGS megnő, majd a csatorna is vezet."]
