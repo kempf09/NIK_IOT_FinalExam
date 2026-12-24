@@ -140,7 +140,11 @@
       arrows: () => state.w.map((w) => [P.find((p) => p.id === w.a.split(".")[0]), P.find((p) => p.id === w.b.split(".")[0]), w.id]).filter((e) => e[0] && e[1]),
       // Compares the arrows with the expected list [[from, to, text if missing], ...]; null = part missing, skipped.
       // `allowed` = further arrows that are neither required nor wrong.
+      // [from, to, reason, true]: the link works both ways, any direction (or both) is fine.
       flow(list, allowed) {
+        const A0 = B.arrows(), way = (a, b) => A0.some((e) => e[0] === a && e[1] === b);
+        list.forEach((x) => { if (x[3]) (allowed = allowed || []).push([x[0], x[1]], [x[1], x[0]]); });
+        list = list.map((x) => (x[3] && !way(x[0], x[1]) && way(x[1], x[0]) ? [x[1], x[0], x[2]] : x));
         const got = B.arrows(), known = [].concat(...list.map((x) => [x[0], x[1]])).filter(Boolean), used = {};
         if (!got.length) { B.issue("edge", "Nincsenek nyilak: nem látszik, melyik jel hová megy."); return; }
         const has = (a, b) => got.find((e) => e[0] === a && e[1] === b);
@@ -152,6 +156,21 @@
         });
         (allowed || []).forEach(([a, b]) => { const e = a && b && has(a, b); if (e) used[e[2]] = 1; });
         got.forEach((e) => { if (!used[e[2]] && known.includes(e[0]) && known.includes(e[1])) B.issue("xedge", "Ez a nyíl nem kell: " + e[0].def.name + " → " + e[1].def.name + ".", e[2]); });
+      },
+      one: (t, missing) => B.need(t, 1, missing)[0],
+      // Labels that belong to a box: [[label, box type, reason], ...]; the nearest listed box must be the right one.
+      tags(list, missing, boxes) {
+        const types = boxes || list.map((x) => x[1]), f = P.filter((p) => types.includes(p.t));
+        list.forEach(([t, box, why]) => { const l = B.one(t, missing); if (l && f.length > 1 && f.some((p) => p.t === box) && B.near(l, f).t !== box) B.issue("label", why, l); });
+      },
+      // Labels that belong to an arrow: [[label, from, to, reason, from2, to2], ...] (direction ignored, second pair optional).
+      wireTags(list, missing) {
+        list.forEach(([t, a, z, why, a2, z2]) => {
+          const l = B.one(t, missing); if (!l) return;
+          const mine = [], rest = [], is = (e, p, q) => p && q && ((e[0] === p && e[1] === q) || (e[0] === q && e[1] === p));
+          B.arrows().forEach((e) => (is(e, a, z) || is(e, a2, z2) ? mine : rest).push(B.toWire(l, e[2])));
+          if (mine.length && rest.length && Math.min(...mine) > Math.min(...rest) + 4) B.issue("label", why, l);
+        });
       },
       // Distance of a piece from a drawn arrow or wire (by its real route).
       toWire(p, id) {

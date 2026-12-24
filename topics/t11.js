@@ -430,8 +430,52 @@
   }
 
   // ---------------------------------------------------------------- content
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var N = D.node;
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
+
+    var loop = {
+      id: "alapkor", title: "Alapkör", w: 340, h: 370, wires: true, flow: true,
+      task: "Rajzold fel nyilakkal az IoT-rendszer „nulladik közelítését”: a kört, amely a világból indul és oda tér vissza! Kösd a központhoz, amit tárol, és aki használja! Írd a két átalakítás mellé, miből mi lesz!",
+      parts: [N("vil", "világ", 60), N("mer", "mérés", 80), N("koz", ["központ:", "kiértékelés"], 100), N("bea", "beavatkozás", 100), N("cfg", ["Config,", "History"], 80), N("fel", "felhasználó", 100), N("gw", "átjáró", 80), N("plc", "PLC", 60), N("tr", "trigger", 80),
+        D.label("be", "fizikai jel → adat"), D.label("ki", "adat → fizikai jel"), D.label("aa", "adat → adat"), D.label("m0", "a központ a világ modelljével dolgozik"), D.label("m1", "a központ a teljes világot leképezi")],
+      check: function (b) {
+        b.foreign({ gw: "Az átjáró a részletes, négyelemű felépítés része; a nulladik közelítésben nincs.", plc: "A PLC a SCADA-rendszerekre jellemző.", tr: "Külön ilyen elem nincs a körben.", aa: "A kör két végén mindig fizikai jel és adat alakul egymásba." });
+        var v = b.one("vil", "Hiányzik, ahonnan a mért jel érkezik."), m = b.one("mer", "Hiányzik, ami a fizikai jelet adattá alakítja."), k = b.one("koz", "Hiányzik, ahol a döntés születik."), a = b.one("bea", "Hiányzik, ami visszahat a világra."), c = b.one("cfg", "Hiányzik, amit a központ a beállításokról és a múltról tárol."), f = b.one("fel", "Hiányzik, aki a rendszert használja.");
+        b.flow([[v, m, "A mérés a világból indul."], [m, k, "A mért adat a központba megy."], [k, a, "A központ indítja az akciót."], [a, v, "A beavatkozás a világra hat vissza: így zárul a kör."], [k, c, "A központ írja és olvassa a beállításokat és a korábbi adatokat.", true], [k, f, "A központ kétirányú kapcsolatban áll a felhasználóval.", true]]);
+        b.tags([["be", "mer", "A mérés fizikai jelből csinál adatot."], ["ki", "bea", "A beavatkozás adatból csinál fizikai jelet."]], "Hiányzik, miből mi lesz az egyik átalakításnál.");
+        b.choice("m0", { m1: "A modell a világ egy nézete, csak a feladathoz szükséges részt tartalmazza." }, "Hiányzik, hogyan látja a központ a világot.");
+      },
+      solution: { p: S([["vil", 40, 130], ["mer", 140, 50], ["koz", 260, 130], ["bea", 140, 210], ["fel", 260, 40], ["cfg", 260, 230], ["l1", 122, 95, "be"], ["l2", 110, 250, "ki"], ["l3", 170, 330, "m0"]]), w: W([["vil", "mer"], ["mer", "koz"], ["koz", "bea"], ["bea", "vil"], ["koz", "cfg"], ["koz", "fel"]]) },
+      say: ["Mérés: a fizikai jelből adat lesz. Beavatkozás: az adatból újra fizikai jel.", "Közben a központ kiértékel, elemez, következtet, és akciót indít.", "A világ egy modelljével dolgozik; ehhez domain tudás kell.", "A beállításokat (Config) és a korábbi adatokat (History) tárolja, és kapcsolatban áll a felhasználóval és más rendszerekkel."]
+    };
+
+    var arch = {
+      id: "negy-elem", title: "Négy elem", w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel az IoT referenciaarchitektúra négy elemét sorban, és mellé egy olyan eszközt, amely maga is tud IP-t! Nevezd meg a két összeköttetés technológiáját, írd mindegyik elem mellé a feladatát, és azt, mikor kell az átjáró!",
+      parts: [N("dev", "végberendezés", 120), N("gw", "átjáró", 100), N("plat", "IoT-platform", 120), N("app", "alkalmazás", 100), N("ipd", ["IP-képes", "eszköz"], 80), N("plc", "PLC", 60), N("reg", "regiszter", 100),
+        D.label("w1", "BLE, ZigBee, LoRa"), D.label("w2", "IP"), D.label("w3", "infravörös"), D.label("r1", "fizikai jel ↔ adat"), D.label("r2", "protokollok közti átjárás"), D.label("r3", "adatgyűjtés, eszközmenedzsment"), D.label("r4", "üzleti logika, felület"), D.label("r5", "órajel előállítása"),
+        D.label("k0", "átjáró: ha az eszköz nem tud IP-t"), D.label("k1", "átjáró: minden eszközhöz kell")],
+      check: function (b) {
+        b.foreign({ plc: "A PLC a SCADA-rendszerekre jellemző, nem a négy elem egyike.", reg: "Ez egy áramkör része, nem az architektúráé.", w3: "Erről a kapcsolatról itt nincs szó.", r5: "Ez egyik elemnek sem feladata." });
+        var d = b.one("dev", "Hiányzik, ami a fizikai világgal kapcsolatban van."), g = b.one("gw", "Hiányzik, ami a kis eszközöket az internethez köti."), p = b.one("plat", "Hiányzik, ami az egész megoldást irányítja."), a = b.one("app", "Hiányzik, amit a felhasználó lát."), i = b.one("ipd", "Hiányzik az eszköz, amelyik maga is tud IP-t.");
+        b.flow([[d, g, "A végberendezés az átjáróval beszél.", true], [g, p, "Az átjáró a platformhoz kapcsolódik.", true], [p, a, "Az alkalmazás a platformtól kapja az adatokat.", true], [i, p, "Az IP-képes eszköz átjáró nélkül, közvetlenül a platformhoz kapcsolódhat.", true]]);
+        b.wireTags([["w1", d, g, "A kis fogyasztású rádiós technológiák az eszköz és az átjáró között vannak."], ["w2", g, p, "Az IP az átjárónál kezdődik: a platform felé már ez megy.", i, p]], "Hiányzik egy összeköttetés technológiája.");
+        b.tags([["r1", "dev", "A fizikai világgal a végberendezés tart kapcsolatot."], ["r2", "gw", "Az átjáró jár át az eszköz-kommunikáció és az IP között."], ["r3", "plat", "Az adatokat és az eszközöket a platform kezeli."], ["r4", "app", "Az üzleti logika és a felület az alkalmazás dolga."]], "Hiányzik egy elem feladata.");
+        b.choice("k0", { k1: "A WiFi-s vagy GSM-es eszköz önmagában is képes IP-kommunikációra." }, "Hiányzik, mikor kell az átjáró.");
+      },
+      solution: { p: S([["dev", 70, 40], ["gw", 70, 130], ["plat", 70, 230], ["app", 70, 330], ["ipd", 280, 180], ["l1", 155, 85, "w1"], ["l2", 95, 182, "w2"], ["l3", 220, 40, "r1"], ["l4", 235, 130, "r2"], ["l5", 225, 268, "r3"], ["l6", 225, 330, "r4"], ["l7", 170, 380, "k0"]]), w: W([["dev", "gw"], ["gw", "plat"], ["plat", "app"], ["ipd", "plat"]]) },
+      say: ["A végberendezés adja a kapcsolatot a fizikai világgal.", "Az átjáró akkor kell, ha az eszköznek kevés a processzora, a memóriája vagy az energiája az IP-hez; edge computingot is végezhet.", "A platform irányít, adatot gyűjt és eszközöket kezel; az alkalmazás az üzleti logika és a felület.", "A platform mindenkivel kétirányú kapcsolatban áll."]
+    };
+    return [loop, arch];
+  }
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["11"] = {
     id: "11",
+    drawings: drawings,
     sections: [
       // ===================================================== ALAP
       {
