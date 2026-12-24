@@ -59,7 +59,7 @@ Computer science BSc final exam level. Cover every point the official prompt ask
 
 Each topic agent also writes `claims-tNN.md` **outside the repo** (path given in its task) listing every checkable technical statement in the module, numbered: `C1: <statement> — (section id)`. Judges vote on each claim; a claim stays only with 2 of 3 votes.
 
-## Drawings (optional, pilot: topic 02)
+## Drawings (every topic has them)
 
 `drawings: function (D) { return [ … ]; }` adds a "Rajz" tab: the learner rebuilds the topic's key drawings from parts on an empty grid (`assets/draw.js`, passed in as `D`). Each drawing:
 
