@@ -678,8 +678,169 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, L = D.L;
+    function unwired(b, list) { // pieces with a loose terminal; reported as one mistake
+      var n = b.nets(), all = [].concat.apply([], b.P.map(function (p) { return p.term; }));
+      return list.filter(function (p) { return p.term.some(function (t) { return !all.some(function (u) { return u !== t && n(u) === n(t); }); }); });
+    }
+
+    // ---- 1. Wheatstone bridge
+    var F = { f1: ["r1", "Rₓ = R₂ · R₃ / R₁"], f2: ["r2", "Rₓ = R₁ · R₃ / R₂"], f3: ["r3", "Rₓ = R₁ · R₂ / R₃"] }; // valid when Rx is opposite to that resistor
+    var bridge = {
+      id: "mero-hid", title: "Mérőhíd", w: 340, h: 370, wires: true,
+      task: "Rajzold fel a mérőhidat, amely az Rₓ ellenállást méri! Írd mellé, mennyi Rₓ egyensúlyban, és hogy mit mutat ekkor a műszer!",
+      parts: [D.named("r1", "R₁"), D.named("r2", "R₂"), D.named("r3", "R₃"), D.named("rx", "Rₓ"), P.battery, P.galvanometer, P.voltmeter, P.ohmmeter, P.capacitor, P.coil, P.diode,
+        D.label("f1", F.f1[1]), D.label("f2", F.f2[1]), D.label("f3", F.f3[1]), D.label("f4", "Rₓ = R₁ + R₂ − R₃"), D.label("f5", "Rₓ = U / I"),
+        D.label("z0", "egyensúly: a műszer 0-t mutat"), D.label("z1", "egyensúly: a műszer a tápot mutatja"), D.label("z2", "egyensúly: csak ha mind a 4 egyenlő")],
+      check: function (b) {
+        b.foreign({ capacitor: "A kondenzátor nem engedi át az egyenáramot; a hídágakban ellenállások vannak.", coil: "A híd négy ága ellenállás, tekercs nem kell.", diode: "A híd négy ága ellenállás, dióda nem kell." });
+        var R = ["r1", "r2", "r3", "rx"].map(function (t) { return b.need(t, 1, "Hiányzik egy hídág.")[0]; });
+        var bat = b.need("battery", 1, "A híd passzív: valaminek áramot kell hajtania rajta.")[0];
+        var g = b.all("galvanometer")[0] || b.all("voltmeter")[0];
+        if (g) b.all("galvanometer").concat(b.all("voltmeter")).slice(1).forEach(function (p) { b.issue("extra", "Egyetlen műszer kell.", p); });
+        if (g) b.foreign({ ohmmeter: "Az ellenállást itt nem műszer méri, hanem az összehasonlítás adja." });
+        else b.choice("galvanometer", { ohmmeter: "Nem ellenállásmérő kell: a két közös pont feszültségét hasonlítjuk össze." }, "Hiányzik, ami jelzi, hogy kiegyenlített-e a híd.");
+        b.choice("z0", { z1: "Egyensúlyban a két közös pont feszültsége egyenlő, ezért a műszer nullát mutat.", z2: "Nem kell mind a négynek egyenlőnek lennie, elég, ha a két osztó aránya megegyezik." }, "Nincs megadva, mit mutat a műszer egyensúlyban.");
+        var fs = ["f1", "f2", "f3"].map(function (t) { return b.all(t)[0]; }).filter(Boolean), formula = fs[0];
+        fs.slice(1).forEach(function (p) { b.issue("extra", "Csak egy képlet illik a rajzodhoz.", p); });
+        var bf = { f4: "A híd arányokat hasonlít össze, nem összegeket.", f5: "Ez az Ohm-törvény. A híd éppen azért jó, mert nem kell pontos feszültség és áram." };
+        if (formula) b.foreign(bf); else b.choice("f1", bf, "Hiányzik az Rₓ képlete.");
+
+        var opp = null; // the resistor opposite to Rx, once the ring is right
+        if (R.every(Boolean) && bat && g) (function () {
+          var el = R.concat([bat, g]), n = b.nets(), loose = unwired(b, el);
+          function ends(p) { return [n(p.term[0]), n(p.term[1])]; }
+          if (!b.wires.length && loose.length === el.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return; }
+          if (loose.length) { b.issue.apply(null, ["wire", "Van bekötetlen kivezetés."].concat(loose)); return; }
+          var short = el.filter(function (p) { var e = ends(p); return e[0] === e[1]; });
+          if (short.length) { b.issue.apply(null, ["wire", "Rövidre zárt elem: a két vége össze van kötve."].concat(short)); return; }
+          var nb = {};
+          R.forEach(function (p) { var e = ends(p); (nb[e[0]] = nb[e[0]] || []).push(e[1]); (nb[e[1]] = nb[e[1]] || []).push(e[0]); });
+          var K = Object.keys(nb);
+          if (K.length !== 4 || K.some(function (k) { return nb[k].length !== 2 || nb[k][0] === nb[k][1]; })) { b.issue("wire", "A négy ellenállásnak zárt gyűrűt kell alkotnia: két osztó egymás mellett, közös végekkel."); return; }
+          function diag(p) { var e = ends(p); return nb[e[0]] && nb[e[1]] ? nb[e[0]].indexOf(e[1]) < 0 : false; }
+          var x = ends(R[3]);
+          opp = R.slice(0, 3).filter(function (p) { var e = ends(p); return x.indexOf(e[0]) < 0 && x.indexOf(e[1]) < 0; })[0];
+          var bd = diag(bat), gd = diag(g), be = ends(bat);
+          if (bd && gd && be.indexOf(ends(g)[0]) >= 0) b.issue("wire", "A műszer ugyanarra a két pontra kerül, mint a táp, így csak a tápfeszültséget mutatja. A másik átlóba kell.", g);
+          else {
+            if (!bd) b.issue("wire", "A táp a gyűrű két szemközti pontjára kerül, nem egyetlen ellenállásra.", bat);
+            if (!gd) b.issue("wire", "A műszer a két osztó közös pontjai közé kerül, nem egyetlen ellenállásra.", g);
+          }
+        })();
+        if (opp && formula && F[formula.t][0] !== opp.t) b.issue("wrong", "Ez a képlet nem illik a rajzodhoz. Az osztóba az kerül, amelyik Rₓ-szel szemben van: nálad " + F[Object.keys(F).filter(function (k) { return F[k][0] === opp.t; })[0]][1] + ".", formula);
+      },
+      solution: {
+        p: [{ id: "b", t: "battery", x: 50, y: 160, r: 270 }, { id: "r1", t: "r1", x: 130, y: 120, r: 90 }, { id: "r2", t: "r2", x: 130, y: 220, r: 90 }, { id: "r3", t: "r3", x: 270, y: 120, r: 90 }, { id: "rx", t: "rx", x: 270, y: 220, r: 90 },
+          { id: "g", t: "galvanometer", x: 200, y: 150, r: 0 }, { id: "f", t: "f1", x: 170, y: 310, r: 0 }, { id: "z", t: "z0", x: 170, y: 340, r: 0 }],
+        w: [{ id: "w1", a: "b.b", b: "r1.a" }, { id: "w2", a: "r1.a", b: "r3.a" }, { id: "w3", a: "r1.b", b: "r2.a" }, { id: "w4", a: "r3.b", b: "rx.a" }, { id: "w5", a: "g.a", b: "r1.b" }, { id: "w6", a: "g.b", b: "r3.b" }, { id: "w7", a: "r2.b", b: "b.a" }, { id: "w8", a: "rx.b", b: "r2.b" }]
+      },
+      say: ["A híd két feszültségosztó közös tápon; a műszer a két közös pontot hasonlítja össze.", "Egyensúlyban a két osztó aránya azonos, a műszeren nem folyik áram.", "Nullmódszernél a táp pontos értéke nem számít, csak az ellenállások aránya.", "Kitéréses üzemben a híd feszültsége a jel, ehhez stabil táp és mérőerősítő kell."]
+    };
+
+    // ---- 2. thermocouple
+    function metal(id, s, col) {
+      return { id: id, name: s, g: "part", w: 100, h: 40, rots: [0, 90], solid: true, term: [{ id: "a", x: -50, y: 0, dx: -1, dy: 0 }, { id: "b", x: 50, y: 0, dx: 1, dy: 0 }],
+        draw: function (r) { return L("-47,0 47,0", col, 7) + D.up(r, 0, r ? -15 : -13, s, "font-weight:700;fill:" + col); } };
+    }
+    var thermo = {
+      id: "termoelem", title: "Termoelem", w: 340, h: 340, wires: true,
+      task: "Rajzold fel a termoelemet a jelét mérő műszerrel! Jelöld a mérőhelyet és azt a helyet, amelynek a hőmérsékletét ismerni kell, és írd mellé, mitől függ a feszültség!",
+      parts: [metal("ma", "A fém", "var(--sig2)"), metal("mb", "B fém", "var(--sig1)"), P.voltmeter, P.ammeter, P.ohmmeter, P.battery, P.resistor, P.diode, P.thermistor,
+        D.label("hot", "melegpont"), D.label("cold", "hidegpont"), D.label("pn", "pn-átmenet"), D.label("zero", "abszolút nulla"),
+        D.label("u0", "U függ: T(meleg) − T(hideg)"), D.label("u1", "U függ: csak T(meleg)"), D.label("u2", "U függ: T(meleg) + T(hideg)"), D.label("u3", "U függ: a szálak hosszától")],
+      check: function (b) {
+        b.foreign({ battery: "Nem kell táp: a termoelem aktív szenzor, maga ad feszültséget.", resistor: "Ellenállás nem kell, a feszültséget közvetlenül mérjük.", diode: "A termoelem két fém, nem félvezető.", thermistor: "A termisztor egy másik, passzív hőmérő.", pn: "A pn-átmenet a félvezetőkben van, itt két fém érintkezik.", zero: "A viszonyítási hely nem abszolút nulla, csak ismert hőmérsékletű." });
+        var a = b.all("ma"), c = b.all("mb"), A = a[0], C = c[0];
+        if (!A && !C) b.issue("missing", "Hiányzik, ami a feszültséget kelti.");
+        else if (!A || !C) {
+          if (a.concat(c).length > 1) b.issue("wrong", "Két egyforma fém nem ad feszültséget, két különböző kell.", (a.concat(c))[1]);
+          else b.issue("missing", "Egyetlen fém nem elég.");
+        } else a.slice(1).concat(c.slice(1)).forEach(function (p) { b.issue("extra", "Fémszálból kettő elég.", p); });
+        var m = b.choice("voltmeter", { ammeter: "Feszültséget mérünk, nem áramot.", ohmmeter: "Az ellenállás a Pt100-nál a jel; a termoelem feszültséget ad." }, "Hiányzik a műszer.");
+        b.choice("u0", { u1: "A hidegpont hőmérsékletét is ismerni kell, mert a különbség számít.", u2: "Nem az összeg, hanem a különbség számít.", u3: "A szálak hossza nem számít, csak a két pont hőmérséklet-különbsége (és a fémpár)." }, "Nincs megadva, mitől függ a feszültség.");
+        var h = b.need("hot", 1, "Nincs megnevezve a két különböző hőmérsékletű hely egyike.")[0], k = b.need("cold", 1, "Nincs megnevezve a két különböző hőmérsékletű hely egyike.")[0];
+        if (!A || !C) return;
+        var th = b.all("battery").concat(b.all("resistor")), n = b.nets(th), i, j, joined = [];
+        for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) if (n(A.term[i]) === n(C.term[j])) joined.push([i, j]);
+        if (!joined.length) { b.issue("wire", b.wires.length ? "A két fémnek az egyik végén össze kell érnie." : "Az elemek nincsenek összekötve.", A, C); return; }
+        if (joined.length > 1) { b.issue("wire", "A két fém mindkét vége össze van kötve, így nincs hol mérni.", A, C); return; }
+        var fa = A.term[1 - joined[0][0]], fc = C.term[1 - joined[0][1]], ja = A.term[joined[0][0]], jc = C.term[joined[0][1]];
+        if (m) {
+          var v = [n(m.term[0]), n(m.term[1])];
+          if (!((v[0] === n(fa) && v[1] === n(fc)) || (v[1] === n(fa) && v[0] === n(fc)))) b.issue("wire", v[0] === v[1] ? "A műszer két kivezetése össze van kötve." : "A műszer a két fémszál szabad vége közé kerül.", m);
+        }
+        var H = { x: (ja.x + jc.x) / 2, y: (ja.y + jc.y) / 2 }, K = { x: (fa.x + fc.x) / 2, y: (fa.y + fc.y) / 2 };
+        var hw = h && b.dist(h, H) > b.dist(h, K), kw = k && b.dist(k, K) > b.dist(k, H);
+        if (hw && kw) b.issue("label", "A melegpont és a hidegpont fel van cserélve.", h, k);
+        else if (hw) b.issue("label", "A melegpont ott van, ahol a két fém összeér.", h);
+        else if (kw) b.issue("label", "A hidegpont a szálak szabad végénél van, ahol a mérővezetékhez csatlakoznak.", k);
+      },
+      solution: {
+        p: [{ id: "a", t: "ma", x: 120, y: 90, r: 0 }, { id: "c", t: "mb", x: 120, y: 190, r: 0 }, { id: "m", t: "voltmeter", x: 270, y: 140, r: 90 }, { id: "h", t: "hot", x: 50, y: 230, r: 0 }, { id: "k", t: "cold", x: 200, y: 230, r: 0 }, { id: "u", t: "u0", x: 170, y: 290, r: 0 }],
+        w: [{ id: "w1", a: "a.a", b: "c.a" }, { id: "w2", a: "a.b", b: "m.a" }, { id: "w3", a: "c.b", b: "m.b" }]
+      },
+      say: ["Két különböző fém illesztését melegítve feszültség keletkezik (Seebeck-hatás).", "A jel a melegpont és a hidegpont hőmérséklet-különbségétől függ, ezért a hidegpontét ismerni kell.", "Aktív szenzor: nem kell hozzá táp.", "A jel nagyon kicsi (K típusnál kb. 42 µV/°C), ezért mérőerősítő kell."]
+    };
+
+    // ---- 3. thermistor in a voltage divider
+    var IN = [{ id: "a", x: -30, y: 0, dx: -1, dy: 0 }], turn = { rots: [0, 90, 180, 270], h: 40 };
+    function conv(id, s) { return D.block(id, s, 60, IN, turn); }
+    var follower = D.two("follower", "feszültségkövető", function () { return L("-30,0 -16,0") + L("18,0 30,0") + '<path d="M-16 -18V18L18 0Z" style="fill:var(--surface);stroke:var(--text);stroke-width:2"/>'; }, { cap: "követő" });
+    var divider = {
+      id: "termisztor", title: "Termisztor", w: 340, h: 370, wires: true,
+      task: "Rajzold fel, hogyan jut a termisztor jele a számítógépbe úgy, hogy a mérés ne terhelje a kapcsolást! Írd mellé a közös pont feszültségének képletét, és hogy merre változik, ha az NTC melegszik!",
+      parts: [P.supply, P.ground, P.resistor, P.thermistor, follower, conv("ad", "A/D"), conv("da", "D/A"), P.capacitor, P.coil, P.diode, P.ammeter,
+        D.label("e0", "U = Uₜ · alsó / (felső + alsó)"), D.label("e1", "U = Uₜ · felső / (felső + alsó)"), D.label("e2", "U = Uₜ · (felső + alsó) / alsó"),
+        D.label("dn", "az NTC melegszik: U csökken"), D.label("upp", "az NTC melegszik: U nő"), D.label("same", "az NTC melegszik: U nem változik")],
+      check: function (b) {
+        b.foreign({ capacitor: "Kondenzátor nem kell az osztóba.", coil: "Tekercs nem kell az osztóba.", diode: "A dióda egy másik félvezetős hőmérő.", ammeter: "A közös pont feszültségét mérjük, nem az áramot." });
+        var s = b.need("supply", 1, "A termisztor passzív: valami még kell a működéséhez.")[0], g = b.need("ground", 1, "Az áramkör nem záródik: hiányzik az egyik vége.")[0];
+        var r = b.need("resistor", 1, "Egyetlen ellenállás-hőmérőből nem lesz osztó.")[0], t = b.need("thermistor", 1, "Hiányzik maga az érzékelő.")[0];
+        var f = b.need("follower", 1, "Hiányzik, ami megvédi az osztót a terheléstől.")[0];
+        var ad = b.choice("ad", { da: "Analóg jelből kell számot csinálni, a D/A fordítva működik." }, "Hiányzik, ami a feszültségből számot csinál.");
+        b.choice("e0", { e1: "A közös pont feszültsége az alsó elemen esik.", e2: "Ez nagyobb volna a tápfeszültségnél, ami egy osztónál lehetetlen." }, "Hiányzik a közös pont feszültségének képlete.");
+        var says = ["dn", "upp", "same"].map(function (x) { return b.all(x)[0]; }).filter(Boolean), low = null;
+        if (!says.length) b.issue("missing", "Nincs megadva, merre változik a feszültség.");
+        says.slice(1).forEach(function (p) { b.issue("extra", "Csak az egyik lehet igaz.", p); });
+        if (s && g && r && t) (function () {
+          if (!b.wires.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return; }
+          var n = b.nets(), S = n(s.term[0]), Z = n(g.term[0]);
+          if (S === Z) { b.issue("wire", "A táp rövidre van zárva.", s, g); return; }
+          function other(p, net) { var a = n(p.term[0]), c = n(p.term[1]); return a === net && c !== net ? c : c === net && a !== net ? a : null; }
+          var mid = other(r, S) && other(r, S) === other(t, Z) ? other(r, S) : null;
+          low = mid !== null && mid !== Z;
+          if (!low) { mid = other(t, S) && other(t, S) === other(r, Z) ? other(t, S) : null; if (mid === null || mid === Z) { low = null; b.issue("wire", "Az osztó nem teljes: a táp és a föld között egymás után kell állnia a két ellenállásnak.", r, t); return; } }
+          if (!ad) return;
+          var x = n(ad.term[0]);
+          if (!f) { if (x !== mid) b.issue("wire", "Nem a két ellenállás közös pontjának feszültségét méred.", ad); return; }
+          var i = n(f.term[0]), o = n(f.term[1]);
+          if (i === o) b.issue("wire", "A követő bemenete és kimenete össze van kötve, így nem véd.", f);
+          else if (i === mid && o === x) return;
+          else if (o === mid && i === x) b.issue("dir", "A követő fordítva van: a hegye mutat a kimenet felé.", f);
+          else if (x === mid) b.issue("wire", "Az átalakító közvetlenül az osztóra csatlakozik, a követő kimarad az útból.", ad, f);
+          else if (i !== mid) b.issue("wire", "Nem a két ellenállás közös pontjának feszültségét méred.", f);
+          else b.issue("wire", "A követő kimenete nem jut el az átalakítóhoz.", f, ad);
+        })();
+        var y = says[0];
+        if (y && y.t === "same") b.issue("wrong", "Az NTC ellenállása melegedve csökken, ezért az osztás aránya, vele a feszültség is változik.", y);
+        else if (y && low !== null && (y.t === "dn") !== low) b.issue("wrong", low ? "Nálad az NTC alul van: melegedve csökken az ellenállása, ezért a rajta eső feszültség is csökken." : "Nálad az NTC fölül van: melegedve csökken az ellenállása, ezért az alsó ellenállásra több feszültség jut.", y);
+      },
+      solution: {
+        p: [{ id: "s", t: "supply", x: 70, y: 40, r: 0 }, { id: "r", t: "resistor", x: 70, y: 100, r: 90 }, { id: "t", t: "thermistor", x: 70, y: 200, r: 90 }, { id: "g", t: "ground", x: 70, y: 260, r: 0 },
+          { id: "f", t: "follower", x: 170, y: 130, r: 0 }, { id: "ad", t: "ad", x: 270, y: 130, r: 0 }, { id: "e", t: "e0", x: 200, y: 310, r: 0 }, { id: "d", t: "dn", x: 200, y: 340, r: 0 }],
+        w: [{ id: "w1", a: "s.a", b: "r.a" }, { id: "w2", a: "r.b", b: "t.a" }, { id: "w3", a: "t.b", b: "g.a" }, { id: "w4", a: "r.b", b: "f.a" }, { id: "w5", a: "f.b", b: "ad.a" }]
+      },
+      say: ["A termisztor passzív: az ellenállása változik, ezért feszültségosztóban olvassuk ki.", "NTC alul: melegedve csökken az ellenállása, csökken a közös pont feszültsége. PTC-nél vagy fölcserélve fordítva.", "A feszültségkövető nem terheli az osztót, az A/D átalakító ad számot a gépnek."]
+    };
+    return [bridge, thermo, divider];
+  }
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["01"] = {
     id: "01",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

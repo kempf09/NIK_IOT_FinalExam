@@ -282,7 +282,7 @@ summary { list-style: none; }
 .dr-pick button[aria-pressed="true"], .dr-tools button[aria-pressed="true"], .dr-tools .dr-main { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .dr-tools button:disabled { opacity: .45; cursor: default; }
 .dr-task { margin: 0 0 10px; font-weight: 600; }
-.dr-board { --accent: var(--fig); display: block; width: 100%; max-width: 560px; margin: 0 auto; background: var(--surface); border: 1px solid var(--muted); border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dr-board { --accent: var(--fig); display: block; width: 100%; margin: 0 auto; background: var(--surface); border: 1px solid var(--muted); border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .dr-board.is-hand { cursor: copy; border-color: var(--good); }
 .dr-board text, .dr-chip svg text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--text); text-anchor: middle; pointer-events: none; }
 .dr-dots { stroke: var(--border); stroke-width: 2; stroke-linecap: round; }
@@ -300,6 +300,8 @@ summary { list-style: none; }
 .dr-status { margin: 6px 0 8px; min-height: 1.5em; font-size: .85rem; color: var(--muted); text-align: center; }
 /* While drawing, the page header scrolls away and the board stays in view above the palette. */
 body:has(.dr-layout:not([hidden] *)) > header { position: static; }
+@media (min-width: 900px) { main:has(.dr-layout:not([hidden] *)) { max-width: 1120px; } }
+@media (max-width: 699px) { .dr-stage { margin: 0 -13px; } .dr-edit { margin: 0 8px; } }
 .dr-stage { background: var(--bg); padding: 6px 0; }
 @media (min-height: 620px) { .dr-stage { position: sticky; top: 0; z-index: 3; } }
 .dr-edit { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }

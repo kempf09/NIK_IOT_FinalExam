@@ -27,11 +27,16 @@
   const ends = [{ id: "a", x: -30, y: 0, dx: -1, dy: 0 }, { id: "b", x: 30, y: 0, dx: 1, dy: 0 }];
   const two = (id, name, draw, extra) => Object.assign({ id, name, g: "part", w: 60, h: 40, rots: [0, 90, 180, 270], solid: true, term: ends, draw }, extra);
   const circle = (s) => (r) => L("-30,0 -15,0") + L("15,0 30,0") + '<circle r="15" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + up(r, 0, 0, s, "font-weight:700;font-size:15px");
-  const label = (id, s) => ({ id, name: "felirat: " + s, g: "label", w: Math.max(40, s.length * 7.4 + 14), h: 24, rots: [0], text: true, draw: () => T(0, 4.5, s, "font-weight:700") });
+  const label = (id, s, w) => ({ id, name: "felirat: " + s, g: "label", w: w || Math.max(40, s.length * 7.4 + 14), h: 24, rots: [0], text: true, draw: () => T(0, 4.5, s, "font-weight:700") });
   const arrow = (id, s, len, col, extra) => Object.assign({
     id, name: "nyíl: " + s, g: "arrow", w: len, h: 34, rots: [0, 90, 180, 270], r0: 90, arrow: true,
     draw: (r) => L(-len / 2 + ",6 " + (len / 2 - 2) + ",6", col, 2.5) + HEAD(len / 2 - 2, 6, col) + along(r, -3, s, "font-weight:700;fill:" + col),
   }, extra);
+
+  // Rectangular block with a text; its terminals are given by the topic.
+  const block = (id, s, w, term, extra) => Object.assign({ id, name: s, g: "part", w, h: 40, rots: [0], solid: true, term, draw: (r) => '<rect x="' + -w / 2 + '" y="-20" width="' + w + '" height="40" rx="6" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + up(r, 0, 0, s, "font-weight:700") }, extra);
+  const BOX = '<rect x="-20" y="-10" width="40" height="20" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>';
+  const named = (id, s) => two(id, s + " ellenállás", (r) => L("-30,0 -20,0") + L("20,0 30,0") + BOX + up(r, 0, 0, s, "font-weight:700"));
 
   // Standard circuit symbols. Shown without a name on purpose: knowing the symbol is part of the task.
   const PARTS = {
@@ -43,6 +48,11 @@
     capacitor: two("capacitor", "kondenzátor", () => L("-30,0 -5,0") + L("5,0 30,0") + L("-5,-15 -5,15", TX, 3) + L("5,-15 5,15", TX, 3)),
     diode: two("diode", "dióda", () => L("-30,0 -11,0") + L("11,0 30,0") + '<path d="M-11 -12V12L11 0Z" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + L("11,-12 11,12")),
     coil: two("coil", "tekercs", () => L("-30,0 -20,0") + L("20,0 30,0") + '<path d="M-20 0a5 6 0 0 1 10 0a5 6 0 0 1 10 0a5 6 0 0 1 10 0a5 6 0 0 1 10 0" style="fill:none;stroke:' + TX + ';stroke-width:2"/>'),
+    galvanometer: two("galvanometer", "galvanométer", circle("G")),
+    ohmmeter: two("ohmmeter", "ellenállásmérő", circle("Ω")),
+    thermistor: two("thermistor", "termisztor", () => L("-30,0 -20,0") + L("20,0 30,0") + BOX + L("-22,17 -14,17 16,-17")),
+    ground: { id: "ground", name: "föld", g: "part", w: 40, h: 40, rots: [0], solid: true, term: [{ id: "a", x: 0, y: -20, dx: 0, dy: -1 }], draw: () => L("0,-20 0,2") + L("-15,2 15,2", TX, 3) + L("-9,9 9,9") + L("-4,16 4,16") },
+    supply: { id: "supply", name: "tápfeszültség", g: "part", w: 40, h: 40, rots: [0], solid: true, term: [{ id: "a", x: 0, y: 20, dx: 0, dy: 1 }], draw: () => L("0,20 0,2") + '<circle cy="-2" r="4" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + T(0, -10, "+Uₜ", "font-weight:700") },
   };
 
   // ---------- board model used by the engine and by the topics' check functions ----------
@@ -85,13 +95,19 @@
       off(p, a, b) { const d = dist(a, b) || 1; return Math.acos(Math.max(-1, Math.min(1, (p.dir.x * (b.x - a.x) + p.dir.y * (b.y - a.y)) / d))) * 180 / Math.PI; },
       // Position of p along the line a→b (0 at a, 1 at b).
       frac(p, a, b) { const d = dist(a, b) || 1; return ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (d * d); },
-      // Is there a connection between two terminals? `through` = pieces treated as a plain wire.
-      linked(a, b, through) {
+      // Which terminals are connected? Returns a function terminal -> net name. Terminals that touch
+      // count as connected; `through` = pieces treated as a plain wire.
+      nets(through) {
         for (const k of Object.keys(nets)) delete nets[k];
         state.w.forEach((w) => join(w.a, w.b));
+        const all = [].concat(...P.map((p) => p.term));
+        all.forEach((t, i) => all.slice(i + 1).forEach((u) => { if (dist(t, u) < 1) join(t.key, u.key); }));
         (through || []).forEach((p) => join(p.term[0].key, p.term[1].key));
-        return find(a.key) === find(b.key);
+        const r = {};
+        all.forEach((t) => { r[t.key] = find(t.key); });
+        return (t) => r[t.key];
       },
+      linked(a, b, through) { const n = B.nets(through); return n(a) === n(b); },
       wired: (p) => p.term.some((t) => state.w.some((w) => w.a === t.key || w.b === t.key)),
       dist,
     };
@@ -113,12 +129,12 @@
     if (sx < 0 || sy < 0 || ex < 0 || ey < 0 || sx > W || ex > W || sy > H || ey > H) return [a, z];
     const Q = [];
     const push = (k, v) => { (Q[Math.round(v)] = Q[Math.round(v)] || []).push(k); };
-    D.forEach((d, i) => { const k = (sy * (W + 1) + sx) * 4 + i, v = d[0] === a.dx && d[1] === a.dy ? 0 : 8; best[k] = v; push(k, v); });
+    D.forEach((d, i) => { const k = (sy * (W + 1) + sx) * 4 + i, v = d[0] === a.dx && d[1] === a.dy ? 0 : 4; best[k] = v; push(k, v); });
     let end = -1, ev = Infinity;
     for (let v = 0; v < Q.length && v < ev; v++) for (let i = 0; Q[v] && i < Q[v].length; i++) {
       const k = Q[v][i], dir = k % 4, n = (k - dir) / 4, x = n % (W + 1), y = (n - x) / (W + 1);
       if (Math.round(best[k]) !== v) continue;
-      if (x === ex && y === ey) { const t = v + (D[dir][0] === -z.dx && D[dir][1] === -z.dy ? 0 : 8); if (t < ev) { ev = t; end = k; } continue; }
+      if (x === ex && y === ey) { const t = v + (D[dir][0] === -z.dx && D[dir][1] === -z.dy ? 0 : 4); if (t < ev) { ev = t; end = k; } continue; }
       for (let j = 0; j < 4; j++) {
         if ((j + 2) % 4 === dir && !(x === sx && y === sy)) continue;
         const nx = x + D[j][0], ny = y + D[j][1];
@@ -189,6 +205,7 @@
   function exercise(root, topicId, def, W, onDone) {
     let sel = null, hand = null, wire = false, from = null, bad = null, showSol = false, drag = null;
     const board = svg("svg", { viewBox: "0 0 " + def.w + " " + def.h, class: "dr-board", role: "application", "aria-label": "Rajzlap: " + def.title });
+    board.style.maxWidth = "max(300px, calc((100vh - 150px) * " + (def.w / def.h).toFixed(3) + "))"; // as large as the window allows
     const status = el("p", { class: "dr-status", role: "status" });
     const B = (text, on, cls) => el("button", { type: "button", text, class: cls || "", onclick: () => { Tracker.activity(); on(); } });
     const bWire = B("Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
@@ -407,5 +424,5 @@
   }
   function grid(def) { let d = ""; for (let x = 20; x < def.w; x += 20) for (let y = 20; y < def.h; y += 20) d += "M" + x + " " + y + "h.01"; return d; }
 
-  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, label, arrow };
+  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, label, arrow, block, named, two };
 })();
