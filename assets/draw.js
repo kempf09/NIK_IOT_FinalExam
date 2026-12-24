@@ -38,7 +38,7 @@
   // Node of a block diagram (`flow: true` drawings). Arrows join whole nodes; the engine picks the sides.
   const node = (id, text, w, extra) => {
     const lines = [].concat(text), h = (extra && extra.h) || 40;
-    return Object.assign({ id, name: lines.join(" "), g: "part", w, h, rots: [0], solid: true, node: true, words: lines.join(" "),
+    return Object.assign({ id, name: lines.join(" ").replace("- ", ""), g: "part", w, h, rots: [0], solid: true, node: true, words: lines.join(" ").replace("- ", "\u00ad"),
       draw: () => '<rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" rx="7" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + lines.map((s, i) => T(0, 4.5 + (i - (lines.length - 1) / 2) * 15, s, "font-weight:600")).join("") }, extra);
   };
   const BOX = '<rect x="-20" y="-10" width="40" height="20" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>';
@@ -117,7 +117,8 @@
       // Arrows of a block diagram as [from, to, id].
       arrows: () => state.w.map((w) => [P.find((p) => p.id === w.a.split(".")[0]), P.find((p) => p.id === w.b.split(".")[0]), w.id]).filter((e) => e[0] && e[1]),
       // Compares the arrows with the expected list [[from, to, text if missing], ...]; null = part missing, skipped.
-      flow(list) {
+      // `allowed` = further arrows that are neither required nor wrong.
+      flow(list, allowed) {
         const got = B.arrows(), known = [].concat(...list.map((x) => [x[0], x[1]])).filter(Boolean), used = {};
         if (!got.length) { B.issue("edge", "Nincsenek nyilak: nem látszik, melyik jel hová megy."); return; }
         const has = (a, b) => got.find((e) => e[0] === a && e[1] === b);
@@ -127,6 +128,7 @@
           const r = has(b, a);
           if (r && !used[r[2]]) { used[r[2]] = 1; B.issue("dir", "Fordított nyíl. " + text, r[2]); } else B.issue("edge", text, a, b);
         });
+        (allowed || []).forEach(([a, b]) => { const e = a && b && has(a, b); if (e) used[e[2]] = 1; });
         got.forEach((e) => { if (!used[e[2]] && known.includes(e[0]) && known.includes(e[1])) B.issue("xedge", "Ez a nyíl nem kell: " + e[0].def.name + " → " + e[1].def.name + ".", e[2]); });
       },
       // Distance of a piece from a drawn arrow or wire (by its real route).
@@ -153,7 +155,7 @@
 
   // ---------- wire routing: shortest path on the grid, avoiding parts and other wires ----------
   // S, E: possible start and end terminals, each with an extra cost `pen`; the cheapest pair wins.
-  function route(b, def, S, E, used, src) {
+  function route(b, def, S, E, used, src, dst) {
     const W = def.w / G, H = def.h / G, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], flow = !!def.flow, wrong = flow ? 60 : 4, bend = flow ? 5 : 3;
     const at = (t) => { const x = Math.round(t.x / G), y = Math.round(t.y / G); return x < 0 || y < 0 || x > W || y > H ? -1 : y * (W + 1) + x; };
     const cost = new Float32Array((W + 1) * (H + 1));
@@ -162,11 +164,12 @@
         for (let y = Math.max(0, Math.ceil((p.y - p.h / 2 - m) / G)); y <= Math.min(H, (p.y + p.h / 2 + m) / G); y++) cost[y * (W + 1) + x] += c;
     };
     b.P.forEach((p) => {
-      if (flow && p.def.node) { area(p, 0, 60); area(p, 10, 2); } // keep a little distance from blocks
+      if (flow && p.def.node) { area(p, 0, 60); area(p, 10, 1); } // keep a little distance from blocks
       else if (p.def.solid) area(p, -1, 60);
       else if (p.def.text || p.def.arrow) area(p, -1, flow ? 8 : 5);
       else if (p.def.back) area(p, -1, 1);
     });
+    if (flow) for (let k = 0; k < cost.length; k++) { const x = k % (W + 1); if (!x || x === W || k < W || k >= cost.length - W - 1) cost[k] += 4; } // not along the edge
     const N = (W + 1) * (H + 1), best = new Float32Array(N * 4).fill(Infinity), from = new Int32Array(N * 4).fill(-1), start = {}, goal = {};
     const Q = [];
     const push = (k, v) => { const r = Math.round(v); (Q[r] = Q[r] || []).push(k); };
@@ -187,7 +190,7 @@
         const nx = x + D[j][0], ny = y + D[j][1];
         if (nx < 0 || ny < 0 || nx > W || ny > H) continue;
         const m = ny * (W + 1) + nx, u = used[m];
-        const c = best[k] + 1 + (j === dir ? 0 : bend) + (goal[m] ? 0 : cost[m]) + (u && !(src && u.src === src) ? (u.bits & (1 << (j % 2)) ? 14 : 3) : 0);
+        const c = best[k] + 1 + (j === dir ? 0 : bend) + (goal[m] ? 0 : cost[m]) + (u && !(src && u.src === src) ? (dst && u.dst === dst ? 2 : u.bits & (1 << (j % 2)) ? 14 : 3) : 0);
         const q = m * 4 + j;
         if (c < best[q]) { best[q] = c; from[q] = k; push(q, c); }
       }
@@ -195,7 +198,7 @@
     if (end < 0) return null;
     const pts = [], z = goal[(end - end % 4) / 4];
     let a = null;
-    for (let k = end; k >= 0; k = from[k]) { const n = (k - k % 4) / 4, x = n % (W + 1); a = start[n]; pts.unshift({ x: x * G, y: (n - x) / (W + 1) * G }); used[n] = { bits: (used[n] ? used[n].bits : 0) | 1 << (k % 2), src }; }
+    for (let k = end; k >= 0; k = from[k]) { const n = (k - k % 4) / 4, x = n % (W + 1); a = start[n]; pts.unshift({ x: x * G, y: (n - x) / (W + 1) * G }); used[n] = { bits: (used[n] ? used[n].bits : 0) | 1 << (k % 2), src, dst }; }
     const line = pts.filter((p, i) => !i || i === pts.length - 1 || !((pts[i - 1].x === p.x && p.x === pts[i + 1].x) || (pts[i - 1].y === p.y && p.y === pts[i + 1].y)));
     line.a = a; line.z = z;
     return line;
@@ -205,10 +208,10 @@
   function routes(def, b, state) {
     const T0 = {}, used = {}, out = {}, taken = {};
     b.P.forEach((p) => p.term.forEach((t) => { T0[t.key] = t; }));
-    const sides = (k, side) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return (p ? p.term : []).map((t) => Object.assign({}, t, { pen: taken[t.key] && !(side === "out" && taken[t.key] === "out") ? 30 : 0 })); };
+    const sides = (k, side) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return (p ? p.term : []).map((t) => Object.assign({}, t, { pen: !taken[t.key] || (side === "out" && taken[t.key] === "out") ? 0 : side === "in" && taken[t.key] === "in" ? 9 : 30 })); };
     state.w.forEach((w) => {
       if (def.flow) {
-        const r = route(b, def, sides(w.a, "out"), sides(w.b, "in"), used, w.a);
+        const r = route(b, def, sides(w.a, "out"), sides(w.b, "in"), used, w.a, w.b);
         if (r) { taken[r.a.key] = "out"; taken[r.z.key] = "in"; out[w.id] = r; }
         return;
       }

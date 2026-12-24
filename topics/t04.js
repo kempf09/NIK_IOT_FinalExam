@@ -669,7 +669,7 @@
         [["e", id(A, [P, I, Dd]), "A hiba a különbségképző kimenete, ez megy a három tagba."], ["u", id(Z, [act]), "A beavatkozó jel a három tag összege, a beavatkozó szerv kapja."], ["y", id(sens, [A]), "Az ellenőrző jel az érzékelőtől a különbségképzőhöz tér vissza."]].forEach(function (x) {
           var p = b.need(x[0], 1, "Hiányzik egy jel neve.")[0];
           if (!p || !x[1].length) return;
-          var own = Math.min.apply(null, x[1].map(function (w) { return b.toWire(p, w); })), any = Math.min.apply(null, arr.map(function (e) { return b.toWire(p, e[2]); }));
+          var own = Math.min.apply(null, x[1].map(function (w) { return b.toWire(p, w); })), any = Math.min.apply(null, arr.filter(function (e) { return !b.issues.some(function (q) { return q.ids.indexOf(e[2]) >= 0; }); }).map(function (e) { return b.toWire(p, e[2]); }));
           if (own > any + 14) b.issue("label", x[2], p);
         });
         var m = b.need("minus", 1, "Hiányzik egy előjel: a visszacsatolás negatív.")[0], pl = b.all("plus");
