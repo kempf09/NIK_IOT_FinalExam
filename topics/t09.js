@@ -507,8 +507,231 @@
   function FIG_BI() { return fig(drawBi("idle", false, false), "G: gate, S: source, D: drain. A testdióda anódja a source-on, katódja a drainen van. A két alsó kapcsoló a két oldal eszközeit jelképezi."); }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function one(b, t, m) { return b.need(t, 1, m)[0]; }
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0], b: e[1] }; }); }
+    function lines(a) { return a.map(function (p) { return L(p); }).join(""); }
+
+    // ---- parts
+    var ROT = [0, 90, 180, 270];
+    function three(id, name, ids, draw) { // control on the left, first pin on top, second at the bottom
+      return { id: id, name: name, g: "part", w: 80, h: 80, big: true, rots: ROT, solid: true, term: [{ id: ids[0], x: -40, y: 0, dx: -1, dy: 0 }, { id: ids[1], x: 20, y: -40, dx: 0, dy: -1 }, { id: ids[2], x: 20, y: 40, dx: 0, dy: 1 }],
+        draw: function (r) { return draw() + D.up(r, -28, -12, ids[0], BO) + D.up(r, 33, -28, ids[1], BO) + D.up(r, 33, 28, ids[2], BO); } };
+    }
+    function fet(p) {
+      return three(p ? "pfet" : "nfet", "térvezérlésű tranzisztor", p ? ["G", "S", "D"] : ["G", "D", "S"], function () {
+        return (p ? L("-40,0 -18,0") + '<circle cx="-13" r="4.500" style="' + SF + '"/>' : L("-40,0 -8,0")) + L("-8,-16 -8,16", TX, 3) + L("0,-20 0,-8", TX, 3) + L("0,-5 0,5", TX, 3) + L("0,8 0,20", TX, 3) + lines(["0,-14 20,-14 20,-40", "0,14 20,14 20,40"]) +
+          (p ? L("20,-14 20,0 0,0") + '<path d="M17 0L8 -4.500V4.500Z" style="fill:var(--text)"/>' : L("20,14 20,0 4,0") + '<path d="M2 0L11 -4.500V4.500Z" style="fill:var(--text)"/>'); });
+    }
+    function bjt(pnp) {
+      return three(pnp ? "pnp" : "npn", "bipoláris tranzisztor", pnp ? ["B", "E", "C"] : ["B", "C", "E"], function () {
+        return L("-40,0 -4,0") + L("-4,-18 -4,18", TX, 3) + lines(["-4,-7 20,-22 20,-40", "-4,7 20,22 20,40"]) + (pnp ? '<path d="M3 -11.500L13.500 -12L8 -20.500Z" style="fill:var(--text)"/>' : '<path d="M17 20L6.500 19.500L12 11Z" style="fill:var(--text)"/>'); });
+    }
+    function port(id, s, w, side) { // side 1: terminal on the right
+      return { id: id, name: s, cap: s, icon: ["-20 -14 40 28", '<circle r="5" style="' + SF + '"/>' + L(side > 0 ? "5,0 20,0" : "-20,0 -5,0")], g: "part", w: w, h: 40, rots: [0], solid: true, term: [{ id: "a", x: side * w / 2, y: 0, dx: side, dy: 0 }],
+        draw: function () { return '<circle cx="' + side * (w / 2 - 5) + '" cy="0" r="4" style="' + SF + '"/>' + T(-5 * side, 4.5, s, BO); } };
+    }
+    function rail(id, s) { return { id: id, name: "táp " + s, g: "part", w: 60, h: 40, rots: [0], solid: true, term: [{ id: "a", x: 0, y: 20, dx: 0, dy: 1 }], draw: function () { return L("0,20 0,4") + L("-20,4 20,4", TX, 3) + T(0, -6, s, BO); } }; }
+    var V5 = rail("v5", "+5 V"), V3 = rail("v3", "+3,3 V"), NF = fet(false), PF = fet(true), NPN = bjt(false), PNP = bjt(true), IN = port("in", "bemenet", 80, 1), OUT = port("out", "kimenet", 80, -1);
+    var ZEN = Object.assign({}, P.diode, { id: "zener", name: "dióda, letörésre tervezett", draw: function () { return L("-30,0 -11,0") + L("11,0 30,0") + '<path d="M-11 -12V12L11 0Z" style="fill:var(--surface);stroke:var(--text);stroke-width:2"/>' + L("16,-16 11,-12 11,12 6,16"); } });
+
+    // Net list of the board: N(part, "pin") and tests on two-terminal parts.
+    function wired(b, parts) {
+      if (parts.some(function (p) { return !p; })) return null;
+      if (!b.wires.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return null; }
+      var n = b.nets();
+      function N(p, id) { return n(p.term.filter(function (t) { return t.id === (id || "a"); })[0]); }
+      return { N: N, between: function (r, x, y) { var a = N(r, "a"), c = N(r, "b"); return x !== y && ((a === x && c === y) || (a === y && c === x)); } };
+    }
+
+    // ---- 1. totem-pole
+    var totem = {
+      id: "totem-pole", title: "Totem-pole", w: 340, h: 390, wires: true,
+      task: "Rajzold fel egy totem-pole kimenet belsejét! Írd mellé, mit ad LOW vezérlőjelre, mi történik, ha két ilyen kimenetet összekötsz, és mivel tud többet a tri-state!",
+      parts: [NF, PF, NPN, P.resistor, P.diode, P.capacitor, P.supply, P.ground, port("gate", "vezérlőjel", 100, 1), OUT,
+        D.label("a0", "vezérlőjel LOW: a kimenet HIGH"), D.label("a1", "vezérlőjel LOW: a kimenet LOW"), D.label("b0", "két kimenet összekötve: rövidzár"), D.label("b1", "két kimenet összekötve: huzalozott ÉS"), D.label("c0", "tri-state: mindkettő kikapcsolható"), D.label("c1", "tri-state: a felső helyett ellenállás")],
+      check: function (b) {
+        b.foreign({ resistor: "Itt a HIGH szintet is tranzisztor adja. Felhúzó ellenállás az open-collector és az open-drain kimenethez kell.", npn: "A két FET elég; a harmadik tranzisztor fölösleges.", diode: "Dióda nem kell.", capacitor: "Kondenzátor nem kell." });
+        var p = one(b, "pfet", "Hiányzik, ami a kimenetet a tápra kapcsolja."), n = one(b, "nfet", "Hiányzik, ami a kimenetet a földre kapcsolja."), v = one(b, "supply", "Hiányzik a táp."), g = one(b, "ground", "Hiányzik a föld."), i = one(b, "gate", "Hiányzik, ami a kapcsolókat vezérli."), o = one(b, "out", "Hiányzik a kimenet.");
+        b.choice("a0", { a1: "LOW vezérlőjelre a felső, P-csatornás FET vezet: a tápra kapcsol." }, "Hiányzik, mit ad LOW vezérlőjelre.");
+        b.choice("b0", { b1: "Huzalozott ÉS csak open-collector vagy open-drain kimenettel van: itt az egyik a tápra, a másik a földre kapcsolhat." }, "Hiányzik, mi történik, ha két kimenetet összekötsz.");
+        b.choice("c0", { c1: "Ez az open-drain. A tri-state-nél megvan mindkét tranzisztor, de az OE mindkettőt kikapcsolhatja." }, "Hiányzik, mivel tud többet a tri-state.");
+        var c = wired(b, [p, n, v, g, i, o]); if (!c) return;
+        var N = c.N, V = N(v), G = N(g), O = N(o), I = N(i);
+        if (V === G) { b.issue("wire", "A táp rövidre van zárva a földdel.", v, g); return; }
+        if (N(p, "G") !== I || N(n, "G") !== I || I === O) b.issue("wire", "Ugyanaz a vezérlőjel megy mindkét gate-re.", i);
+        if ((N(p, "S") === G || N(p, "D") === G) && (N(n, "S") === V || N(n, "D") === V)) { b.issue("wire", "A két FET helyet cserélt: a P-csatornás a tápra, az N-csatornás a földre kapcsol.", p, n); return; }
+        if (N(p, "D") === V && N(p, "S") === O) b.issue("wire", "A felső FET fordítva van: a source (S) megy a tápra.", p); else { if (N(p, "S") !== V) b.issue("wire", "A P-csatornás FET source-a a tápra megy.", p); if (N(p, "D") !== O) b.issue("wire", "A kimenet a két FET közös pontja: a felső drainje ide megy.", p, o); }
+        if (N(n, "D") === G && N(n, "S") === O) b.issue("wire", "Az alsó FET fordítva van: a source (S) megy a földre.", n); else { if (N(n, "S") !== G) b.issue("wire", "Az N-csatornás FET source-a a földre megy.", n); if (N(n, "D") !== O) b.issue("wire", "A kimenet a két FET közös pontja: az alsó drainje ide megy.", n, o); }
+      },
+      solution: { p: S([["v", 200, 30, "supply"], ["p", 180, 90, "pfet"], ["n", 180, 190, "nfet"], ["g", 200, 260, "ground"], ["i", 50, 140, "gate"], ["o", 300, 140, "out"], ["l1", 170, 305, "a0"], ["l2", 170, 335, "b0"], ["l3", 170, 365, "c0"]]), w: W([["v.a", "p.S"], ["p.D", "n.D"], ["n.S", "g.a"], ["p.D", "o.a"], ["i.a", "p.G"], ["i.a", "n.G"]]) },
+      say: ["Felül P-, alul N-csatornás FET: az egyik a tápra, a másik a földre kapcsol, ezért mindkét él gyors.", "Két ilyen kimenetet tilos összekötni, mert rövidzár lehet.", "Tri-state: az OE = 0 mindkettőt kikapcsolja, a kimenet nagyimpedanciás.", "Open-collector és open-drain: csak alsó kapcsoló van, a HIGH-t felhúzó adja, ezért összeköthetők."]
+    };
+
+    // ---- 2. level bands, 40 units per volt
+    function bar(id, lo, hi) {
+      return { id: id, lo: lo, hi: hi, name: "szintsávok", g: "part", w: 30, h: 200, big: true, rots: [0], solid: true, draw: function () {
+        function r(a, z, f) { return '<rect x="-15" y="' + (100 - z * 40) + '" width="30" height="' + (z - a) * 40 + '" style="' + f + '"/>'; }
+        return r(0, 5, "fill:var(--surface)") + r(0, lo, "fill:var(--sig3);fill-opacity:.5") + r(hi, 5, "fill:var(--sig4);fill-opacity:.45") + r(0, 5, "fill:none;stroke:var(--text);stroke-width:1.500") + [1, 2, 3, 4].map(function (v) { return L("-15," + (100 - 40 * v) + " -8," + (100 - 40 * v), TX, 1.5); }).join(""); } };
+    }
+    var VAL = { voh: "VOH 2,7 V", vol: "VOL 0,5 V", vih: "VIH 2,0 V", vil: "VIL 0,8 V", cih: "VIH 3,5 V", cil: "VIL 1,5 V" };
+    var levels = {
+      id: "szintek", title: "Szintek", w: 340, h: 370,
+      task: "Tedd egymás mellé az 5 V-os TTL kimenet, a TTL bemenet és az 5 V-os CMOS bemenet szintsávjait! Nevezd meg őket, írd a határértékeket a megfelelő magasságba, és döntsd el, mi köthető össze közvetlenül! (Egy beosztás 1 V, felül a HIGH, alul a LOW sáv.)",
+      parts: [bar("to", 0.5, 2.7), bar("ti", 0.8, 2), bar("ci", 1.5, 3.5), bar("co", 0.05, 4.95), bar("xx", 0.8, 3.5), D.label("nto", "TTL kimenet"), D.label("nti", "TTL bemenet"), D.label("nci", "CMOS bemenet"), D.label("nco", "CMOS kimenet")].concat(Object.keys(VAL).map(function (k) { return D.label(k, VAL[k]); }), [
+        D.label("r0", "TTL → TTL: jó"), D.label("r1", "TTL → TTL: nem garantált"), D.label("s0", "TTL → CMOS: nem garantált"), D.label("s1", "TTL → CMOS: jó")]),
+      check: function (b) {
+        b.foreign({ co: "Ez a CMOS kimenet: 0,05 és 4,95 V-nál vannak a határok.", xx: "Ilyen szintsáv nincs a feladatban: keverednek benne a TTL és a CMOS bemenet határai.", nco: "A CMOS kimenet nem része a feladatnak." });
+        b.choice("r0", { r1: "2,7 V több, mint 2,0 V, és 0,5 V kevesebb, mint 0,8 V: mindkét feltétel teljesül." }, "Hiányzik a döntés a TTL kimenet és a TTL bemenet párosáról.");
+        b.choice("s0", { s1: "A HIGH feltétel nem teljesül: 2,7 V kevesebb, mint 3,5 V." }, "Hiányzik a döntés a TTL kimenet és a CMOS bemenet párosáról.");
+        var bars = {}, all = [];
+        ["to", "ti", "ci"].forEach(function (t) { bars[t] = one(b, t, "Hiányzik egy oszlop."); if (bars[t]) all.push(bars[t]); });
+        if (all.length && all.some(function (p) { return Math.abs(p.y - all[0].y) > 5; })) b.issue("place", "Az oszlopok alja, a 0 V egy magasságban legyen, különben a szintek nem hasonlíthatók össze.");
+        var why = { nto: "A TTL kimenet határai: 0,5 és 2,7 V.", nti: "A TTL bemenet határai: 0,8 és 2,0 V.", nci: "Az 5 V-os CMOS bemenet határai: 0,3 és 0,7 · VDD, azaz 1,5 és 3,5 V." };
+        ["to", "ti", "ci"].forEach(function (t) {
+          var n = one(b, "n" + t, "Hiányzik egy oszlop neve."); if (!n || !bars[t] || all.length < 2) return;
+          var dx = all.map(function (p) { return Math.abs(p.x - n.x); }), i = dx.indexOf(Math.min.apply(null, dx)); if (all[i] !== bars[t]) b.issue("label", why["n" + t], n);
+        });
+        [["voh", "to", "hi"], ["vol", "to", "lo"], ["vih", "ti", "hi"], ["vil", "ti", "lo"], ["cih", "ci", "hi"], ["cil", "ci", "lo"]].forEach(function (x) {
+          var l = one(b, x[0], "Hiányzik egy határérték."), p = bars[x[1]]; if (!l || !p) return;
+          if (Math.abs(l.x - p.x) > 85) b.issue("label", "Ez az érték nem ehhez az oszlophoz tartozik: " + VAL[x[0]] + ".", l);
+          else if (Math.abs(l.y - (p.y + 100 - 40 * p.def[x[2]])) > 14) b.issue("place", "Nem a jó magasságban van: " + VAL[x[0]] + ".", l);
+        });
+      },
+      solution: { p: S([["a", 20, 120, "to"], ["b", 130, 120, "ti"], ["c", 240, 120, "ci"], ["v1", 76, 112, "voh"], ["v2", 76, 200, "vol"], ["v3", 186, 140, "vih"], ["v4", 186, 188, "vil"], ["v5", 296, 80, "cih"], ["v6", 296, 160, "cil"], ["n1", 48, 245, "nto"], ["n2", 150, 245, "nti"], ["n3", 265, 245, "nci"], ["r", 170, 300, "r0"], ["s", 170, 335, "s0"]]), w: [] },
+      say: ["VOH: a kimenet HIGH-ja legalább ennyi. VIH: a bemenet ettől fölfelé biztosan HIGH-nak veszi.", "Két feltétel: VOH ≥ VIH és VOL ≤ VIL; a bemenet közben nem kaphat túl nagy feszültséget.", "TTL-nél a zajtávolság 0,7 V fent és 0,3 V lent.", "A két sáv között tiltott tartomány van, ott a bemenet értéke bizonytalan."]
+    };
+
+    // ---- 3. Schmitt trigger: outputs are computed from the drawn signal
+    var sig = [], UP = 15; // thresholds at ±15 around the middle, noise peak to peak 16
+    (function () { var j = [3, -8, 6, -3, 8, -6, 2, -7, 7, -4, 5, -8, 8, -2]; for (var i = 0; i <= 120; i++) { var x = i * 2 - 120, s = Math.max(0, Math.min(1, (105 - Math.abs(x)) / 95)); sig.push([x, 40 - 80 * s + j[i % 14] * (i % 3 ? 1 : 0.6)]); } })();
+    function out(on, off, flip) { // on/off: tests on the height above the middle
+      var s = 0, p = [], y; sig.forEach(function (q) { var n = s ? (off(-q[1]) ? 0 : 1) : (on(-q[1]) ? 1 : 0); y = function (v) { return (flip ? 1 - v : v) ? -12 : 12; }; if (!p.length) p.push(q[0] + "," + y(s)); if (n !== s) { p.push(q[0] + "," + y(s), q[0] + "," + y(n)); s = n; } }); p.push("120," + y(s)); return p.join(" ");
+    }
+    function trace(id, pts) { return { id: id, name: "kimenőjel", g: "part", w: 240, h: 40, rots: [0], solid: true, draw: function () { return L(pts, TX, 2.5); } }; }
+    var schmitt = {
+      id: "schmitt", title: "Schmitt", w: 340, h: 370,
+      task: "Egy lassú, zajos jel megy egy Schmitt-triggerre. Tedd fel a bemenő jelet, nevezd meg a két küszöböt, és rajzold alá időben illesztve a kimenetet! Írd mellé a szabályt és azt, mi a hiszterézis!",
+      parts: [{ id: "in", name: "lassú, zajos bemenő jel két küszöbbel", g: "part", w: 240, h: 100, rots: [0], solid: true, draw: function () { return L("-120,-15 120,-15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L("-120,15 120,15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L(sig.map(function (q) { return q[0] + "," + Math.round(q[1] * 10) / 10; }).join(" "), TX, 2); } },
+        trace("ok", out(function (v) { return v > UP; }, function (v) { return v < -UP; })), trace("early", out(function (v) { return v > -UP; }, function (v) { return v < UP && v < 12; })), trace("bounce", out(function (v) { return v > UP; }, function (v) { return v <= UP; })), trace("inv", out(function (v) { return v > UP; }, function (v) { return v < -UP; }, true)),
+        D.label("tp", "VT+"), D.label("tm", "VT−"), D.label("vh", "VIH"), D.label("r0", "1-re VT+ fölött, 0-ra VT− alatt vált"), D.label("r1", "1-re VT− fölött, 0-ra VT+ alatt vált"), D.label("h0", "hiszterézis = VT+ − VT−"), D.label("h1", "hiszterézis = a zaj nagysága")],
+      check: function (b) {
+        b.foreign({ vh: "A két vonal a Schmitt-trigger két küszöbe." });
+        var i = one(b, "in", "Hiányzik a bemenő jel."), o = b.choice("ok", { early: "Felfelé menet az alsó küszöb még nem elég, lefelé menet a felső még nem számít.", bounce: "Ez egyetlen küszöbbel váltana így, sokszor. A Schmitt-trigger a két küszöb között megtartja az értékét.", inv: "Ez az invertált kimenet; itt a magas bemenetre 1 a válasz." }, "Hiányzik a kimenet.");
+        b.choice("r0", { r1: "Fordítva: a kimenet 1-re csak a felső küszöb fölött, 0-ra csak az alsó alatt vált." }, "Hiányzik a szabály.");
+        b.choice("h0", { h1: "A hiszterézis a két küszöb különbsége. Akkor jó, ha a zaj teljes ingadozásánál nagyobb." }, "Hiányzik, mi a hiszterézis.");
+        var q = o || b.all("early")[0] || b.all("bounce")[0] || b.all("inv")[0];
+        if (i && q) { if (Math.abs(i.x - q.x) > 5) b.issue("place", "A két jel ugyanakkor kezdődjön: a váltás a küszöb átlépése alatt legyen.", q); else if (q.y < i.y) b.issue("place", "A kimenetet a bemenet alá rajzold.", q); }
+        ["tp", "tm"].forEach(function (t) {
+          var l = one(b, t, "Hiányzik egy küszöb neve."); if (!l || !i) return; var d = l.y - i.y, want = t === "tp" ? -UP : UP;
+          if (Math.abs(d + want) < Math.abs(d - want)) b.issue("label", "A VT+ a felső, a VT− az alsó küszöb.", l); else if (Math.abs(d - want) > 20) b.issue("place", "A név a küszöb vonala mellé kerüljön.", l);
+        });
+      },
+      solution: { p: S([["i", 200, 70, "in"], ["o", 200, 170, "ok"], ["a", 45, 50, "tp"], ["c", 45, 90, "tm"], ["l1", 170, 260, "r0"], ["l2", 170, 310, "h0"]]), w: [] },
+      say: ["Két küszöb van; a köztük lévő sávban a kimenet megtartja a korábbi értékét.", "A különbségük a hiszterézis. Ha a zaj ingadozása ennél kisebb, élenként egyetlen váltás van.", "Lassú jelhez kell: nyomógomb, lassú szenzor. TTL-nél az élek 50 ns-nál rövidebbek legyenek."]
+    };
+
+    // ---- 4–6. one-way level shifters
+    var ANY = [P.capacitor, P.coil, P.battery];
+    var FORE = { capacitor: "Kondenzátor nem kell, csak lassítaná az éleket.", coil: "Tekercs nem kell a jelszintillesztéshez.", battery: "Külön forrás nem kell." };
+    function res(id, s) { return D.two(id, s + " ellenállás", function (r) { return L("-30,0 -18,0") + L("18,0 30,0") + '<rect x="-18" y="-15" width="36" height="30" rx="2" style="' + SF + '"/>' + D.up(r, 0, 0, s, "font-weight:700;font-size:12px"); }); }
+    function noFore(b, more) { b.foreign(Object.assign({}, FORE, more)); }
+    var divider = {
+      id: "oszto", title: "Osztó", w: 340, h: 370, wires: true,
+      task: "Csinálj 5 V-os jelből 3 V-osat ellenállásokkal! Írd mellé a képletet, és hogy melyik irányban használható!",
+      parts: [IN, OUT, res("r10", "10k"), res("r15", "15k"), res("r30", "30k"), P.ground, V5, V3, P.diode].concat(ANY, [D.label("f0", "Uki = Ube · alsó / (felső + alsó)"), D.label("f1", "Uki = Ube · felső / (felső + alsó)"), D.label("d0", "csak nagyobbról kisebbre jó"), D.label("d1", "mindkét irányban jó")]),
+      check: function (b) {
+        noFore(b, { r30: "10k és 30k mellett 3,75 V vagy 1,25 V lenne; a 15k-val 3 V jön ki.", v5: "Az osztót maga a jel táplálja, külön táp nem kell.", v3: "Az osztót maga a jel táplálja, külön táp nem kell.", diode: "Dióda nem kell az osztóba." });
+        var i = one(b, "in", "Hiányzik a bemenő jel."), o = one(b, "out", "Hiányzik a kimenet."), g = one(b, "ground", "Hiányzik a föld."), a = one(b, "r10", "Két ellenállás kell, 2 : 3 arányban."), c = one(b, "r15", "Két ellenállás kell, 2 : 3 arányban.");
+        b.choice("f0", { f1: "A kimenet az alsó ellenállás feszültsége, ezért az kerül a számlálóba." }, "Hiányzik a képlet.");
+        b.choice("d0", { d1: "Az ellenállások csak leosztani tudnak: 3,3 V-ból nem lesz 5 V." }, "Hiányzik, melyik irányban használható.");
+        var w = wired(b, [i, o, g, a, c]); if (!w) return;
+        var I = w.N(i), O = w.N(o), G = w.N(g);
+        if (I === O) { b.issue("wire", "A kimenet közvetlenül a bemenetre van kötve: ott a teljes 5 V megjelenik.", i, o); return; }
+        if (w.between(a, O, G) && w.between(c, I, O)) b.issue("order", "Így 5 V · 10 / 25 = 2 V jön ki. A nagyobb ellenállás legyen alul.", a, c);
+        else { if (!w.between(a, I, O)) b.issue("wire", "Az egyik ellenállás a bemenet és a kimenet közé kerül.", a); if (!w.between(c, O, G)) b.issue("wire", "A másik ellenállás a kimenet és a föld közé kerül.", c); }
+      },
+      solution: { p: S([["i", 50, 50, "in"], ["a", 160, 90, "r10", 90], ["c", 160, 190, "r15", 90], ["g", 160, 260, "ground"], ["o", 280, 140, "out"], ["l1", 170, 310, "f0"], ["l2", 170, 345, "d0"]]), w: W([["i.a", "a.a"], ["a.b", "c.a"], ["a.b", "o.a"], ["c.b", "g.a"]]) },
+      say: ["A kimenet az alsó ellenálláson esik: 5 V · 15 / (10 + 15) = 3 V.", "Csak lefelé jó: a kisebb feszültségből nem csinál nagyobbat.", "Folyamatosan folyik rajta áram, és a bemenet kapacitásával együtt lassítja az éleket."]
+    };
+    var shifter = {
+      id: "tranzisztoros", title: "Tranzisztoros", w: 340, h: 390, wires: true,
+      task: "Csinálj 3,3 V-os jelből 5 V-osat egyetlen bipoláris tranzisztorral! Írd mellé, mit ad HIGH bemenetre, és mi állítja elő az 5 V-ot a kimeneten!",
+      parts: [IN, OUT, NPN, PNP, P.resistor, P.ground, V5, V3, ZEN].concat(ANY, [D.label("a0", "bemenet HIGH: a kimenet LOW"), D.label("a1", "bemenet HIGH: a kimenet HIGH"), D.label("b0", "az 5 V-ot a felhúzó adja"), D.label("b1", "az 5 V-ot a tranzisztor adja")]),
+      check: function (b) {
+        noFore(b, { v3: "A kimenetnek 5 V-ig kell felmennie.", zener: "A Zener-dióda lefelé illeszt, itt fölfelé kell." });
+        var i = one(b, "in", "Hiányzik a bemenő jel."), o = one(b, "out", "Hiányzik a kimenet."), g = one(b, "ground", "Hiányzik a föld."), v = one(b, "v5", "Hiányzik, ahonnan a nagyobb szint jön."), q = b.choice("npn", { pnp: "A kimenetet a földre kell lehúzni, ehhez NPN való." }, "Hiányzik a kapcsoló."), R = b.need("resistor", 2, "Két ellenállás kell: egy korlátoz, egy felhúz.");
+        b.choice("a0", { a1: "HIGH bemenetre a tranzisztor vezet, és a földre húzza a kimenetet: az áramkör invertál." }, "Hiányzik, mit ad HIGH bemenetre.");
+        b.choice("b0", { b1: "A tranzisztor csak lehúzni tud." }, "Hiányzik, mi adja az 5 V-ot.");
+        var w = wired(b, [i, o, g, v, q].concat(R.length < 2 ? [null] : R)); if (!w) return;
+        var I = w.N(i), O = w.N(o), G = w.N(g), V = w.N(v), B = w.N(q, "B"), C = w.N(q, "C"), E = w.N(q, "E");
+        if (V === G) { b.issue("wire", "A táp rövidre van zárva a földdel.", v, g); return; }
+        if (C === G && E === O) b.issue("wire", "A tranzisztor fordítva van: az emitter (E) megy a földre, a kollektor (C) a kimenetre.", q);
+        else { if (E !== G) b.issue("wire", "Az emitter (E) a földre megy.", q); if (C !== O) b.issue("wire", "A kimenet a kollektoron (C) van.", q, o); }
+        if (I === B) b.issue("wire", "A bemenet közvetlenül a bázisra megy: a bázisáramot korlátozni kell.", i, q);
+        else if (!R.some(function (r) { return w.between(r, I, B); })) b.issue("wire", "A bemenet és a bázis (B) közé ellenállás kerül.", i, q);
+        if (O === V) b.issue("wire", "A kimenet közvetlenül a tápon van: a tranzisztor rövidre zárná.", o, v);
+        else if (!R.some(function (r) { return w.between(r, V, O); })) b.issue("wire", "A táp és a kimenet közé felhúzó ellenállás kell.", v, o);
+      },
+      solution: { p: S([["v", 210, 40, "v5"], ["u", 210, 100, "resistor", 90], ["q", 190, 200, "npn"], ["g", 210, 270, "ground"], ["i", 40, 200, "in"], ["r", 120, 200, "resistor"], ["o", 290, 150, "out"], ["l1", 170, 325, "a0"], ["l2", 170, 360, "b0"]]), w: W([["v.a", "u.a"], ["u.b", "q.C"], ["u.b", "o.a"], ["q.E", "g.a"], ["i.a", "r.a"], ["r.b", "q.B"]]) },
+      say: ["HIGH bemenetre a tranzisztor vezet, a kimenet LOW. LOW bemenetre zár, a felhúzó 5 V-ra emel.", "Tehát invertál; egy inverter visszaállítja.", "A bázisellenállás az áramot korlátozza. N-csatornás MOSFET-tel is működik.", "Ugyanez a kapcsolás az open-collector kimenet: csak lehúzni tud."]
+    };
+    var zener = {
+      id: "zener", title: "Zener", w: 340, h: 350, wires: true,
+      task: "Korlátozz egy 5 V-os jelet 3,3 V-ra Zener-diódával! Írd mellé, hogyan dolgozik a Zener-dióda 5 V-os bemenetnél, és mire való az ellenállás!",
+      parts: [IN, OUT, ZEN, P.diode, P.resistor, P.ground, V5, V3, NPN].concat(ANY, [D.label("a0", "5 V-nál letörésben vezet"), D.label("a1", "5 V-nál nyitó irányban vezet"), D.label("b0", "az ellenállás korlátozza az áramot"), D.label("b1", "az ellenállás felhúz a tápra")]),
+      check: function (b) {
+        noFore(b, { v5: "Táp nem kell: a jel maga adja az áramot.", v3: "A 3,3 V-ot a Zener-dióda letörése adja, táp nem kell. (A kétdiódás határolóhoz kellene.)", npn: "Tranzisztor nem kell." });
+        var i = one(b, "in", "Hiányzik a bemenő jel."), o = one(b, "out", "Hiányzik a kimenet."), g = one(b, "ground", "Hiányzik a föld."), z = b.choice("zener", { diode: "A sima dióda jele nem ugyanaz: a Zener-dióda katódjánál megtört a vonal." }, "Hiányzik, ami a feszültséget korlátozza."), r = one(b, "resistor", "Hiányzik, ami az áramot korlátozza.");
+        b.choice("a0", { a1: "Nyitó irányban kb. 0,7 V-ra fogná le a jelet. A Zener-dióda záró irányban, letörésben tart 3,3 V-ot." }, "Hiányzik, hogyan dolgozik a Zener-dióda.");
+        b.choice("b0", { b1: "Az ellenállás a jel útjában van, nem a tápra megy." }, "Hiányzik, mire való az ellenállás.");
+        var w = wired(b, [i, o, g, z, r]); if (!w) return;
+        var I = w.N(i), O = w.N(o), G = w.N(g);
+        if (I === O) b.issue("wire", "A bemenet és a kimenet közvetlenül össze van kötve, az áramot semmi nem korlátozza.", i, o);
+        else if (!w.between(r, I, O)) b.issue("wire", "Az ellenállás a bemenet és a kimenet közé kerül.", r);
+        if (!w.between(z, O, G)) b.issue("wire", "A Zener-dióda a kimenet és a föld közé kerül.", z);
+        else if (w.N(z, "a") === O) b.issue("pol", "Fordítva van: így nyitó irányban kb. 0,7 V-ra húzná le a jelet. A katód a jelvezetékre, az anód a földre megy.", z);
+      },
+      solution: { p: S([["i", 50, 80, "in"], ["r", 130, 80, "resistor"], ["z", 200, 140, "zener", 270], ["g", 200, 210, "ground"], ["o", 290, 80, "out"], ["l1", 170, 280, "a0"], ["l2", 170, 315, "b0"]]), w: W([["i.a", "r.a"], ["r.b", "o.a"], ["r.b", "z.b"], ["z.a", "g.a"]]) },
+      say: ["A Zener-dióda katódja a jelvezetéken, anódja a földön van.", "5 V-nál letörésben vezet, és kb. 3,3 V-on tartja a kimenetet; LOW-nál nem vezet.", "Az ellenálláson esik a maradék: 1,7 V / 10 kΩ = 0,17 mA.", "Csak lefelé illeszt, egy irányban."]
+    };
+
+    // ---- 7. two-way MOSFET shifter
+    var both = {
+      id: "ketiranyu", title: "Kétirányú", w: 340, h: 390, wires: true,
+      task: "Rajzold fel a kétirányú MOSFET-es szintillesztőt a 3,3 V-os és az 5 V-os oldal között, a FET testdiódájával együtt! Írd mellé, mi van, ha senki sem húz le, és melyik kimenettípushoz való!",
+      parts: [NF, PF, NPN, P.resistor, P.diode, V3, V5, P.ground, port("s3", "3,3 V-os oldal", 120, 1), port("s5", "5 V-os oldal", 120, -1), P.capacitor, ZEN,
+        D.label("a0", "senki sem húz le: a FET nem vezet"), D.label("a1", "senki sem húz le: a FET vezet"), D.label("b0", "open-drain buszhoz (I²C)"), D.label("b1", "totem-pole kimenetekhez")],
+      check: function (b) {
+        b.foreign({ npn: "Ehhez MOSFET kell: a testdiódája is részt vesz a működésben.", ground: "Itt nincs földre menő elem: lehúzni a két oldal eszközei húznak.", capacitor: "Kondenzátor nem kell.", zener: "A Zener-dióda csak egy irányba illeszt." });
+        var f = b.choice("nfet", { pfet: "N-csatornás FET kell: akkor vezet, ha a source lehúzásakor a gate magasabban van." }, "Hiányzik a két oldalt összekötő kapcsoló."), R = b.need("resistor", 2, "Mindkét oldalt fel kell húzni a saját tápjára."), d = one(b, "diode", "Hiányzik a testdióda."), v3 = one(b, "v3", "Hiányzik az egyik táp."), v5 = one(b, "v5", "Hiányzik az egyik táp."), a = one(b, "s3", "Hiányzik az egyik oldal."), c = one(b, "s5", "Hiányzik az egyik oldal.");
+        b.choice("a0", { a1: "Ekkor a gate és a source is 3,3 V-on van: VGS = 0, a FET nem vezet." }, "Hiányzik, mi van, ha senki sem húz le.");
+        b.choice("b0", { b1: "A totem-pole kimenet HIGH-ra is hajt; ez a kapcsolás a felhúzókra épít." }, "Hiányzik, milyen kimenethez való.");
+        var w = wired(b, [f, d, v3, v5, a, c].concat(R.length < 2 ? [null] : R)); if (!w) return;
+        var A = w.N(a), C = w.N(c), X = w.N(v3), Y = w.N(v5), G = w.N(f, "G"), So = w.N(f, "S"), Dr = w.N(f, "D");
+        if (X === Y) { b.issue("wire", "A két táp össze van kötve.", v3, v5); return; }
+        if (A === C) { b.issue("wire", "A két oldal közvetlenül össze van kötve: az 5 V átjut a 3,3 V-os oldalra.", a, c); return; }
+        if (So === C && Dr === A) b.issue("wire", "A FET fordítva van: a source (S) a 3,3 V-os, a drain (D) az 5 V-os oldalon van.", f);
+        else { if (So !== A) b.issue("wire", "A source (S) a 3,3 V-os oldalra megy.", f, a); if (Dr !== C) b.issue("wire", "A drain (D) az 5 V-os oldalra megy.", f, c); }
+        if (G === Y) b.issue("wire", "5 V-os gate-tel a FET akkor is vezethetne, ha senki sem húz le: VGS = 1,7 V lenne.", f, v5); else if (G !== X) b.issue("wire", "A gate (G) a 3,3 V-os tápra megy.", f, v3);
+        if (R.some(function (r) { return w.between(r, X, C); }) || R.some(function (r) { return w.between(r, Y, A); })) b.issue("wire", "Mindkét oldal a saját tápjára húz: a 3,3 V-os a 3,3 V-ra, az 5 V-os az 5 V-ra.", R[0], R[1]);
+        else { if (!R.some(function (r) { return w.between(r, X, A); })) b.issue("wire", "A 3,3 V-os oldalhoz felhúzó kell a saját tápjára.", a, v3); if (!R.some(function (r) { return w.between(r, Y, C); })) b.issue("wire", "Az 5 V-os oldalhoz felhúzó kell a saját tápjára.", c, v5); }
+        if (!w.between(d, So, Dr)) b.issue("wire", "A testdióda a source és a drain között van.", d, f); else if (w.N(d, "a") !== So) b.issue("pol", "A testdióda anódja a source-on, katódja a drainen van. Fordítva az 5 V átfolyna a 3,3 V-os oldalra.", d);
+      },
+      solution: { p: S([["v3", 80, 30, "v3"], ["v5", 270, 30, "v5"], ["r1", 80, 110, "resistor", 90], ["r2", 270, 110, "resistor", 90], ["f", 170, 150, "nfet", 90], ["d", 170, 220, "diode"], ["a", 70, 270, "s3"], ["c", 270, 270, "s5"], ["l1", 170, 330, "a0"], ["l2", 170, 365, "b0"]]), w: W([["v3.a", "r1.a"], ["v5.a", "r2.a"], ["v3.a", "f.G"], ["r1.b", "f.S"], ["r2.b", "f.D"], ["d.a", "f.S"], ["d.b", "f.D"], ["a.a", "d.a"], ["c.a", "d.b"]]) },
+      say: ["Gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon; mindkét oldal a saját tápjára húz.", "Senki sem húz le: VGS = 0, a FET nem vezet, mindkét oldal a saját HIGH szintjén van.", "A 3,3 V-os oldal húz le: VGS megnő, a FET vezet, a másik oldal is LOW.", "Az 5 V-os oldal húz le: előbb a testdióda vezet, ettől VGS megnő, majd a csatorna is vezet."]
+    };
+    return [totem, levels, schmitt, divider, shifter, zener, both];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["09"] = {
     id: "09",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

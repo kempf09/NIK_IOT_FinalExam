@@ -351,9 +351,9 @@
       groupBar.append(groupBtns[g]);
       palette.append(groupBox[g] = el("div", { class: "dr-chips dr-" + g + (list.some((p) => p.text || p.words) ? " dr-words" : "") }, ...list.map((p) => {
         const c = el("button", { type: "button", class: "dr-chip", "aria-label": p.name, "aria-pressed": "false" });
-        // Optional: `vw` = thumbnail width in board units (keeps relative lengths visible), `icon` = [viewBox, drawing] without the text.
+        // Optional: `vw` = thumbnail width in board units (keeps relative lengths visible), `icon` = [viewBox, drawing] without the text, `big` = tall thumbnail.
         const pad = 6, vw = p.vw || p.w, vb = p.icon ? [p.icon[0]] : [-(vw / 2) - pad, -(p.h / 2) - pad, vw + 2 * pad, p.h + 2 * pad];
-        if (vw > 110 && !p.text && !p.words && !p.arrow) { c.classList.add("dr-wide"); if (p.h > 60 && !p.icon) c.classList.add("dr-tall"); }
+        if (vw > 110 && !p.text && !p.words && !p.arrow) { c.classList.add("dr-wide"); if (p.h > 60 && !p.icon) c.classList.add("dr-tall"); } else if (p.big) c.classList.add("dr-tall");
         if (p.text) c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") }));
         else if (p.words) c.append(el("span", { text: p.words }));
         else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^nyíl: /, "") }));

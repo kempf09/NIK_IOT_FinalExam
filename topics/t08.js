@@ -633,7 +633,7 @@
     };
 
     // ---- 2. open-drain output
-    var fet = { id: "fet", name: "N-csatornás FET", g: "part", w: 80, h: 80, rots: [0], solid: true, term: [{ id: "G", x: -40, y: 0, dx: -1, dy: 0 }, { id: "D", x: 20, y: -40, dx: 0, dy: -1 }, { id: "S", x: 20, y: 40, dx: 0, dy: 1 }],
+    var fet = { id: "fet", name: "N-csatornás FET", g: "part", w: 80, h: 80, big: true, rots: [0], solid: true, term: [{ id: "G", x: -40, y: 0, dx: -1, dy: 0 }, { id: "D", x: 20, y: -40, dx: 0, dy: -1 }, { id: "S", x: 20, y: 40, dx: 0, dy: 1 }],
       draw: function () { return L("-40,0 -8,0") + L("-8,-16 -8,16", TX, 3) + L("0,-20 0,-8", TX, 3) + L("0,-5 0,5", TX, 3) + L("0,8 0,20", TX, 3) + L("0,-14 20,-14 20,-40") + L("0,14 20,14 20,40") + L("20,14 20,0 4,0") + '<path d="M2 0L11 -4.500V4.500Z" style="fill:var(--text)"/>' + T(-28, -6, "G", BO) + T(32, -24, "D", BO) + T(32, 33, "S", BO); } };
     function port(id, s, w) { return { id: id, name: s, cap: s, icon: ["-20 -16 40 32", '<circle r="5" style="' + SF + '"/>'], g: "part", w: w, h: 40, rots: [0], solid: true, term: [{ id: "a", x: w / 2, y: 0, dx: 1, dy: 0 }], draw: function () { return '<circle cx="' + (w / 2 - 5) + '" cy="0" r="4" style="' + SF + '"/>' + T(-5, 4.5, s, BO); } }; }
     function portL(id, s, w) { var p = port(id, s, w); p.term = [{ id: "a", x: -w / 2, y: 0, dx: -1, dy: 0 }]; p.draw = function () { return '<circle cx="' + (5 - w / 2) + '" cy="0" r="4" style="' + SF + '"/>' + T(5, 4.5, s, BO); }; return p; }
@@ -740,6 +740,7 @@
     };
     return [bus, od, marks, read, arb];
   }
+
 
 
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["08"] = {
