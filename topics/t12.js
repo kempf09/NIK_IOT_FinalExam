@@ -438,7 +438,7 @@
       say: ["A skála logaritmikus, minden lépés tízszeres; 10 nW és 100 W között tíz nagyságrend van.", "Készenléti processzor 10 nW, RFID-címke 10 µW, Bluetooth 4 adó-vevő 10 mW, GPS 100 mW, GSM 1 W.", "Betakarítással kb. 100 mW-ig lehet eszközt ellátni."]
     };
 
-    function range(id, n) { return { id: id, name: "tartomány", mag: [[0, -n * 15, "+k", "y"], [0, n * 15, "+k", "y"], [0, 0, "v", "x"]], g: "part", w: 20, h: n * 30, rots: [0], solid: true, draw: function () { var e = n * 15; return L("-6," + -e + " 6," + -e + " 6," + e + " -6," + e, "var(--sig4)", 4); } }; }
+    function range(id, n) { return { id: id, name: "tartomány", mag: [[0, -n * 15, "+k", "y"], [0, n * 15, "+k", "y"], [0, 0, "v", "x"]], g: "part", w: 20, h: n * 30, big: true, icon: ["-25 -66 50 132", br()], rots: [0], solid: true, draw: br }; function br() { var e = n * 15; return L("-6," + -e + " 6," + -e + " 6," + e + " -6," + e, "var(--sig4)", 4); } }
     var SRC = [["rf", "rádiójel, emberi mozgás", 2], ["be", "beltéri fény, testhő", 4], ["ip", "gépmozgás, ipari hő", 6]];
     var sources = {
       id: "forrasok", title: "Betakarítható források",

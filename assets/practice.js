@@ -1,9 +1,10 @@
-// Gyakorlás: flashcards (#cards) and quiz (#quiz) across all loaded topics, filterable by subject/topic.
+// Gyakorlás: flashcards (#cards), quiz (#quiz) and drawings (#draw) across all loaded topics, filterable by subject/topic.
 (function () {
   "use strict";
   const { SY, el, moduleOf, loadModules, itemsFor, flashcards, quiz } = Study;
   const $ = (id) => document.getElementById(id);
-  const mode = () => (location.hash === "#quiz" ? "quiz" : "cards");
+  const NAMES = { cards: "Kártyák", quiz: "Kvíz", draw: "Rajzok" };
+  const mode = () => (NAMES[location.hash.slice(1)] ? location.hash.slice(1) : "cards");
 
   Tracker.startSession("general");
   Study.storageNotice();
@@ -33,16 +34,14 @@
 
   function run() {
     const m = mode();
-    $("nav-cards").removeAttribute("aria-current");
-    $("nav-quiz").removeAttribute("aria-current");
-    $(m === "quiz" ? "nav-quiz" : "nav-cards").setAttribute("aria-current", "page");
-    $("page-title").textContent = m === "quiz" ? "Kvíz" : "Kártyák";
-    document.title = (m === "quiz" ? "Kvíz" : "Kártyák") + " – IoT záróvizsga";
+    Object.keys(NAMES).forEach((k) => { if (k === m) $("nav-" + k).setAttribute("aria-current", "page"); else $("nav-" + k).removeAttribute("aria-current"); });
+    $("page-title").textContent = NAMES[m];
+    document.title = NAMES[m] + " – IoT záróvizsga";
     $("f-count-wrap").hidden = m !== "quiz";
     const ids = selectedIds();
     const lvl = $("f-level").value;
     const anyLevel = ["cards", "quiz"].some((k) => itemsFor(ids, k).some((x) => Study.levelRank(x.level) >= 0));
-    $("f-level-wrap").hidden = !anyLevel;
+    $("f-level-wrap").hidden = !anyLevel || m === "draw";
     const byLevel = (items) => (anyLevel && lvl ? items.filter((x) => x.level === lvl) : items);
     const root = $("practice");
     if (!loadedTopics().length) {
@@ -50,7 +49,11 @@
       root.replaceChildren(el("p", { class: "hint", text: "Még egyik tételhez sincs feltöltött tananyag. Amint elkészül, itt gyakorolhatsz." }));
       return;
     }
-    if (m === "cards") {
+    if (m === "draw") {
+      const entries = [].concat(...ids.map((id) => { const mod = moduleOf(id), t = SY.topics.find((x) => x.id === id); return typeof mod.drawings === "function" ? mod.drawings(StudyDraw).map((def) => ({ topicId: id, def, topic: ids.length > 1 ? t.n + ". tétel" : "" })) : []; }));
+      $("pool").textContent = entries.length + " rajz, " + ids.length + " tételből. Amit régen rajzoltál le, az előre kerül.";
+      StudyDraw.mountAll(root, entries);
+    } else if (m === "cards") {
       const items = byLevel(itemsFor(ids, "cards"));
       $("pool").textContent = items.length + " kártya, " + ids.length + " tételből. A gyengébb kártyák előre kerülnek.";
       flashcards(root, items, { showTopic: ids.length > 1 });

@@ -722,7 +722,7 @@
     function path(id, name, f, dash, col) {
       var top = 0, p = []; for (var x = -120; x <= 120; x += 4) { var h = f(x); top = Math.max(top, h); p.push([x, h]); }
       var H = Math.max(24, top + 24), base = H / 2 - 12;
-      return { id: id, name: name, f: f, base: base, mag: [[-120, base, "+p"], [120, base, "+p"]].concat(p.filter(function (q, i) { return i % 3 === 0 && Math.abs(q[0]) < 104; }).map(function (q) { return [q[0], base - q[1], "-q"]; })), g: "part", w: 240, h: H, vw: 200, rots: [0], back: true, draw: function () { return L(p.map(function (q) { return q[0] + "," + Math.round((base - q[1]) * 10) / 10; }).join(" "), col, 3, dash || ""); } };
+      return { id: id, name: name, f: f, base: base, mag: [[-120, base, "+p"], [120, base, "+p"]].concat(p.filter(function (q, i) { return i % 3 === 0 && Math.abs(q[0]) < 104; }).map(function (q) { return [q[0], base - q[1], "-q"]; })), g: "part", w: 240, h: H, vw: 250, rots: [0], back: true, draw: function () { return L(p.map(function (q) { return q[0] + "," + Math.round((base - q[1]) * 10) / 10; }).join(" "), col, 3, dash || ""); } };
     }
     var R = 120 * 120 / 80 + 20; // circle with a sagitta of 40 over a chord of 240
     var LIN = path("lin", "vonal", function () { return 0; }, "stroke-dasharray:9 6;", "var(--sig2)"), ARC = path("arc", "vonal", function (x) { return Math.sqrt(R * R - x * x) - (R - 40); }, "stroke-dasharray:3 5;", "var(--sig3)"),

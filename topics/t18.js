@@ -784,7 +784,7 @@
     function mark(id, name, cap, draw) { return { id: id, name: name, cap: cap, mag: [[0, 0, "+t"]], g: "part", w: 24, h: 24, rots: [0], solid: true, draw: draw }; }
     function dim(id, s, len, v) { return { id: id, name: "méret: " + s, mag: v ? [[0, -len / 2, "+v", "y"], [0, len / 2, "+v", "y"]] : [[-len / 2, 0, "+u", "x"], [len / 2, 0, "+u", "x"]], g: "arrow", w: v ? 30 : len, h: v ? len : 30, rots: [0], arrow: true, draw: function () { var h = len / 2, a = L(-h + ",0 " + h + ",0", TX, 2) + L(5 - h + ",-4 " + -h + ",0 " + (5 - h) + ",4", TX, 2) + L(h - 5 + ",-4 " + h + ",0 " + (h - 5) + ",4", TX, 2); return (v ? '<g transform="rotate(90)">' + a + "</g>" + T(12, 5, s, BO) : a + T(0, 16, s, BO)); } }; }
     var DZ = dim("dz", "Z", 140, true), DX = dim("dx", "X", 70, false), WX = dim("wx", "X", 140, true), WZ = dim("wz", "Z", 70, false); WX.name += ", függőleges"; DZ.name += ", függőleges"; DX.name += ", vízszintes"; WZ.name += ", vízszintes";
-    [DZ, DX, WX, WZ].forEach(function (d) { d.g = "part"; d.arrow = false; });
+    [DZ, DX, WX, WZ].forEach(function (d) { d.g = "part"; d.arrow = false; if (d.h > 60) { d.big = true; d.icon = ["-22 -42 54 84", L("0,-38 0,38", TX, 2) + L("-4,-33 0,-38 4,-33", TX, 2) + L("-4,33 0,38 4,33", TX, 2) + T(14, 6, d.name.charAt(7), "font-weight:700;font-size:17px")]; } });
     var tcp = {
       id: "tcp-teher", title: "TCP és terhelés",
       notes: [["Miből áll a TCP-beállítás?", "a0 a1"], ["Miből áll a terhelési adat?", "b0 b1"], ["Mi változik a tárgy megfogásakor?", "c0 c1"]], w: 340, h: 360,

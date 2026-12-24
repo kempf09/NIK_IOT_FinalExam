@@ -613,16 +613,16 @@
     var sig = [], UP = 15; // thresholds at ±15 around the middle, noise peak to peak 16
     (function () { var j = [3, -8, 6, -3, 8, -6, 2, -7, 7, -4, 5, -8, 8, -2]; for (var i = 0; i <= 120; i++) { var x = i * 2 - 120, s = Math.max(0, Math.min(1, (105 - Math.abs(x)) / 95)); sig.push([x, 40 - 80 * s + j[i % 14] * (i % 3 ? 1 : 0.6)]); } })();
     function out(on, off, flip) { // on/off: tests on the height above the middle
-      var s = 0, p = [], y; sig.forEach(function (q) { var n = s ? (off(-q[1]) ? 0 : 1) : (on(-q[1]) ? 1 : 0); y = function (v) { return (flip ? 1 - v : v) ? -12 : 12; }; if (!p.length) p.push(q[0] + "," + y(s)); if (n !== s) { p.push(q[0] + "," + y(s), q[0] + "," + y(n)); s = n; } }); p.push("120," + y(s)); return p.join(" ");
+      var s = 0, p = [], y; sig.forEach(function (q) { var n = s ? (off(-q[1], q[0]) ? 0 : 1) : (on(-q[1], q[0]) ? 1 : 0); y = function (v) { return (flip ? 1 - v : v) ? -12 : 12; }; if (!p.length) p.push(q[0] + "," + y(s)); if (n !== s) { p.push(q[0] + "," + y(s), q[0] + "," + y(n)); s = n; } }); p.push("120," + y(s)); return p.join(" ");
     }
-    function trace(id, pts) { return { id: id, name: "kimenőjel", mag: [[0, 0, "col", "x"]], g: "part", w: 240, h: 40, rots: [0], solid: true, draw: function () { return L(pts, TX, 2.5); } }; }
+    function trace(id, pts, w) { return { id: id, name: "kimenőjel", mag: [[0, 0, "col", "x"]], g: "part", w: 240, h: 40, rots: [0], solid: true, draw: function () { return L(pts, TX, w || 2.5); } }; }
     var schmitt = {
       id: "schmitt", title: "Schmitt-trigger",
       names: {"ok": "egy impulzus, később kezdődik", "early": "egy impulzus, korábban kezdődik", "bounce": "sokszor váltó jel", "inv": "egy impulzus lefelé"},
       notes: [["Mikor vált a kimenet?", "r0 r1"], ["Mi a hiszterézis?", "h0 h1"]], w: 340, h: 370,
       task: "Egy lassú, zajos jel megy egy Schmitt-triggerre. Tedd fel a bemenő jelet, és nevezd meg a két küszöböt! Rajzold alá időben illesztve a kimenetet!",
       parts: [{ id: "in", name: "lassú, zajos bemenő jel két küszöbbel", mag: [[0, 0, "col", "x"]], g: "part", w: 240, h: 100, rots: [0], solid: true, draw: function () { return L("-120,-15 120,-15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L("-120,15 120,15", "var(--muted)", 1.5, "stroke-dasharray:6 4;") + L(sig.map(function (q) { return q[0] + "," + Math.round(q[1] * 10) / 10; }).join(" "), TX, 2); } },
-        trace("ok", out(function (v) { return v > UP; }, function (v) { return v < -UP; })), trace("early", out(function (v) { return v > -UP; }, function (v) { return v < UP && v < 12; })), trace("bounce", out(function (v) { return v > UP; }, function (v) { return v <= UP; })), trace("inv", out(function (v) { return v > UP; }, function (v) { return v < -UP; }, true)),
+        trace("ok", out(function (v) { return v > UP; }, function (v) { return v < -UP; })), trace("early", out(function (v, x) { return v > -UP && x < 0; }, function (v, x) { return v < UP && x > 0; })), trace("bounce", out(function (v) { return v > UP; }, function (v) { return v <= UP; }), 1.25), trace("inv", out(function (v) { return v > UP; }, function (v) { return v < -UP; }, true)),
         D.label("tp", "VT+"), D.label("tm", "VT−"), D.label("vh", "VIH"), D.label("r0", "1-re VT+ fölött, 0-ra VT− alatt vált"), D.label("r1", "1-re VT− fölött, 0-ra VT+ alatt vált"), D.label("h0", "hiszterézis = VT+ − VT−"), D.label("h1", "hiszterézis = a zaj nagysága")],
       check: function (b) {
         b.foreign({ vh: "A két vonal a Schmitt-trigger két küszöbe." });

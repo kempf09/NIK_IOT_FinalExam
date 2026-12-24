@@ -431,33 +431,55 @@
   };
   const icon = (n) => svg("svg", { viewBox: "0 0 24 24", class: "dr-ico", "aria-hidden": "true" }, '<path d="' + ICON[n] + '"/>');
 
-  // ---------- list of the topic's drawings ----------
+  // ---------- lists of drawings ----------
+  // An entry is { topicId, def, topic }; `topic` is shown on the card when drawings of several topics are mixed.
+  const STATE = { "new": "Még nem kezdted el", open: "Folyamatban", done: "Kész", again: "Kész, ideje ismételni" };
+  function card(entries, i, after) {
+    const { topicId, def: d, topic } = entries[i], s = stateOf(topicId, d);
+    const b = el("button", { type: "button", class: "dr-card is-" + s, onclick: () => { Tracker.activity(); workspace(entries, i, after); } }), pic = el("span", { class: "dr-pic" });
+    if (s === "done") pic.append(svg("svg", { viewBox: view(d), class: "dr-board", "aria-hidden": "true" }, paint(d, d.solution, { ro: true })));
+    else pic.append(icon(s === "again" ? "again" : "open"));
+    b.append(pic, el("span", { class: "dr-name" }, el("strong", { text: d.title }), el("span", { text: (topic ? topic + " · " : "") + (topic && s === "new" ? "Új" : STATE[s]) })), icon("next"));
+    return b;
+  }
   function mount(root, topicId, defs) {
-    defs.forEach(prep);
-    const list = el("div", { class: "dr-cards" }), head = el("p", { class: "hint" });
+    const list = el("div", { class: "dr-cards" }), head = el("p", { class: "hint" }), entries = defs.map((d) => ({ topicId, def: prep(d) }));
     root.replaceChildren(head, list);
+    function draw(at) {
+      const st = defs.map((d) => stateOf(topicId, d)), done = st.filter((s) => s === "done" || s === "again").length, tab = document.getElementById("tab-draw");
+      head.textContent = done === defs.length ? (st.includes("again") ? "Van rajz, amelyet ideje újra lerajzolni." : "Minden rajz kész. Szólok, ha valamelyiket ideje ismételni.") : "Rakd össze az ábrákat fejből, mintha a vizsgán rajzolnád! Fölösleges elemek is vannak." + (done ? " Kész: " + done + " / " + defs.length + "." : "");
+      if (tab) tab.textContent = "Rajz (" + (done ? done + "/" : "") + defs.length + ")";
+      list.replaceChildren(...entries.map((e, i) => card(entries, i, draw)));
+      if (at !== undefined && list.children[at]) list.children[at].focus();
+    }
+    draw();
+  }
+  // Practice across topics: what is due comes first, finished ones are folded away.
+  function mountAll(root, entries) {
+    entries.forEach((e) => prep(e.def));
+    let all = false;
     function draw() {
-      const st = defs.map((d) => stateOf(topicId, d)), done = st.filter((s) => s === "done" || s === "again").length;
-      head.textContent = done === defs.length ? (st.includes("again") ? "Van rajz, amelyet ideje újra lerajzolni." : "Minden rajz kész. Szólok, ha valamelyiket ideje ismételni.") : "Rakd össze az ábrákat fejből, mintha a vizsgán rajzolnád! Fölösleges elemek is vannak. " + (done ? "Kész: " + done + " / " + defs.length + "." : "");
-      const tab = document.getElementById("tab-draw"); if (tab) tab.textContent = "Rajz (" + (done ? done + "/" : "") + defs.length + ")";
-      list.replaceChildren(...defs.map((d, i) => {
-        const s = st[i], txt = { "new": "Még nem kezdted el", open: "Folyamatban", done: "Kész", again: "Kész, ideje ismételni" }[s];
-        const b = el("button", { type: "button", class: "dr-card is-" + s, onclick: () => { Tracker.activity(); workspace(topicId, defs, i, () => { draw(); const c = list.children[i]; if (c) c.focus(); }); } });
-        const pic = el("span", { class: "dr-pic" });
-        if (s === "done") pic.append(svg("svg", { viewBox: view(d), class: "dr-board", "aria-hidden": "true" }, paint(d, d.solution, { ro: true })));
-        else pic.append(icon(s === "again" ? "again" : "open"));
-        b.append(pic, el("span", { class: "dr-name" }, el("strong", { text: d.title }), el("span", { text: txt })), icon("next"));
-        return b;
-      }));
+      const by = { again: [], open: [], "new": [], done: [] };
+      entries.forEach((e) => by[stateOf(e.topicId, e.def)].push(e));
+      const order = [].concat(by.again, by.open, by["new"], by.done), at = (e) => order.indexOf(e), pool = by.again.length ? by.again : by["new"].length ? by["new"] : order;
+      const cards = (l) => el("div", { class: "dr-cards" }, ...l.map((e) => card(order, at(e), draw)));
+      const part = (name, l) => (l.length ? [el("h3", { text: name + " (" + l.length + ")" }), cards(l)] : []);
+      const few = all || by["new"].length <= 8 ? by["new"] : by["new"].slice(0, 6), out = [];
+      if (order.length) out.push(btn("Véletlen rajz", "again", () => workspace(order, at(pool[Math.floor(Math.random() * pool.length)]), draw), "dr-prime dr-random", "Véletlen rajz"));
+      out.push(...part("Ideje ismételni", by.again), ...part("Folyamatban", by.open));
+      if (by["new"].length) out.push(el("h3", { text: "Új (" + by["new"].length + ")" }), cards(few));
+      if (few.length < by["new"].length) out.push(btn("Az összes új rajz", "", () => { all = true; draw(); }, "dr-second dr-more", "Mind a " + by["new"].length + " új rajz"));
+      if (by.done.length) out.push(el("details", { class: "dr-done" }, el("summary", { text: "Kész (" + by.done.length + ")" }), cards(by.done)));
+      root.replaceChildren(...out);
     }
     draw();
   }
 
   // ---------- full-screen workspace ----------
-  function workspace(topicId, defs, index, onClose) {
-    let def, id, W, sel, hand, wire, from, bad, showSol, drag, guide, group, sheetMode;
+  const btn = (label, ic, on, cls, text) => { const b = el("button", { type: "button", class: "dr-btn " + (cls || ""), "aria-label": label, title: label, onclick: () => { Tracker.activity(); on(); } }); if (ic) b.append(icon(ic)); if (text) b.append(el("span", { text })); return b; };
+  function workspace(entries, index, onClose) {
+    let topicId, def, id, W, sel, hand, wire, from, bad, showSol, drag, guide, group, sheetMode;
     const outside = [...document.body.children];
-    const btn = (label, ic, on, cls, text) => { const b = el("button", { type: "button", class: "dr-btn " + (cls || ""), "aria-label": label, title: label, onclick: () => { Tracker.activity(); on(); } }); if (ic) b.append(icon(ic)); if (text) b.append(el("span", { text })); return b; };
     const title = el("h2", { class: "dr-title", id: "dr-title" }), count = el("span", { class: "dr-count" });
     const bPrev = btn("Előző rajz", "prev", () => go(index - 1)), bNext = btn("Következő rajz", "next", () => go(index + 1));
     const bClose = btn("Bezárás", "close", () => close());
@@ -496,10 +518,10 @@
       outside.forEach((n) => { n.inert = false; });
       document.documentElement.classList.remove("dr-lock");
       window.removeEventListener("popstate", shut); document.removeEventListener("keydown", keys);
-      onClose();
+      onClose(index);
     }
     function close() { if (history.state && history.state.dr) history.back(); else shut(); setTimeout(shut, 120); }
-    function go(i) { if (i < 0 || i >= defs.length) return; keep(); start(i); }
+    function go(i) { if (i < 0 || i >= entries.length) return; keep(); start(i); }
     function keys(e) {
       if (e.key === "Escape") { e.preventDefault(); if (hand || wire) { hand = null; wire = false; from = null; draw(); } else if (sheetMode && sheetMode !== "sol") hideSheet(); else close(); return; }
       if ((e.ctrlKey || e.metaKey) && !showSol && (e.key === "z" || e.key === "Z")) { e.preventDefault(); if (e.shiftKey) step(W.redo, W.hist); else step(W.hist, W.redo); }
@@ -519,10 +541,10 @@
     const later = () => { if (!timer) timer = setTimeout(keep, 400); };
 
     function start(i) {
-      index = i; def = prep(defs[i]); id = topicId + "/" + def.id; W = load(id, def);
+      index = i; topicId = entries[i].topicId; def = prep(entries[i].def); id = topicId + "/" + def.id; W = load(id, def);
       sel = hand = from = bad = drag = guide = null; wire = showSol = false; sheetMode = ""; group = "";
-      title.textContent = def.title; count.textContent = defs.length > 1 ? (i + 1) + " / " + defs.length : "";
-      bPrev.disabled = i === 0; bNext.disabled = i === defs.length - 1; bPrev.hidden = bNext.hidden = defs.length < 2;
+      title.textContent = def.title; count.textContent = entries.length > 1 ? (i + 1) + " / " + entries.length : "";
+      bPrev.disabled = i === 0; bNext.disabled = i === entries.length - 1; bPrev.hidden = bNext.hidden = entries.length < 2;
       const name = def.rays ? "Sugár" : def.links ? "Tag" : def.flow ? "Nyíl" : "Vezeték";
       bWire.replaceChildren(icon(def.flow && !def.links ? "wire" : "line"), el("span", { text: name })); bWire.setAttribute("aria-label", name + " húzása"); bWire.title = name + " húzása"; bWire.hidden = !def.wires;
       bRot.hidden = !def.parts.some((p) => p.rots.length > 1);
@@ -544,14 +566,15 @@
     function palette() {
       chips = {}; noteBtns = {}; tabs = {};
       const bar = el("div", { class: "dr-tabs", role: "group", "aria-label": "Elemcsoportok" }), boxes = {};
-      const show = (g) => { group = g; Object.keys(boxes).forEach((k) => { boxes[k].hidden = k !== g; tabs[k].setAttribute("aria-pressed", String(k === g)); }); ws.classList.toggle("is-notes", g === "note"); if (g === "note") { hand = null; wire = false; from = null; } };
+      const show = (g) => { group = g; Object.keys(boxes).forEach((k) => { boxes[k].hidden = k !== g; tabs[k].setAttribute("aria-pressed", String(k === g)); }); if (g !== "note") requestAnimationFrame(() => boxes[g].dispatchEvent(new Event("scroll"))); ws.classList.toggle("is-notes", g === "note"); if (g === "note") { hand = null; wire = false; from = null; } };
       tray.replaceChildren(bar);
       [["part", "Elemek"], ["arrow", "Nyilak"], ["label", "Feliratok"], ["note", "Kérdések"]].forEach(([g, name]) => {
         const all = def.parts.filter((p) => p.g === g);
         if (!all.length) return;
+        const scroll = (e) => e.target.classList.toggle("is-end", e.target.scrollLeft + e.target.clientWidth > e.target.scrollWidth - 12);
         tabs[g] = el("button", { type: "button", onclick: () => { show(g); draw(); } }, el("span", { text: name }));
         bar.append(tabs[g]);
-        tray.append(boxes[g] = g === "note" ? questions() : el("div", { class: "dr-chips dr-" + g }, ...shuffle(all).map(chip)));
+        tray.append(boxes[g] = g === "note" ? questions() : el("div", { class: "dr-chips dr-" + g, onscroll: scroll }, ...shuffle(all).map(chip)));
       });
       bar.hidden = Object.keys(boxes).length < 2;
       show(Object.keys(boxes)[0]);
@@ -560,11 +583,11 @@
       const c = el("button", { type: "button", class: "dr-chip", "data-part": p.id, "aria-label": p.name, "aria-pressed": "false" });
       // Optional: `vw` = thumbnail width in board units, `icon` = [viewBox, drawing] without the text, `big` = tall thumbnail.
       const pad = 5, vw = p.vw || p.w, vb = p.icon ? [p.icon[0]] : [-(vw / 2) - pad, -(p.h / 2) - pad, vw + 2 * pad, p.h + 2 * pad];
-      if (p.text) c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") }));
+      if (p.text) { if (p.g === "part") c.classList.add("dr-word"); c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") })); }
       else if (p.words) { c.classList.add("dr-word"); c.append(el("span", { text: p.words })); }
-      else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^nyíl: /, "") }));
+      else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^(nyíl|vonal): /, "") }));
       else {
-        const B = vb.join(" ").split(" ").map(Number), tall = p.big || (p.h > 60 && !p.icon), k = Math.min((tall ? 92 : 40) / B[3], (B[2] > 140 ? 150 : 84) / B[2]);
+        const B = vb.join(" ").split(" ").map(Number), tall = p.big || (p.h > 60 && !p.icon), k = Math.min((tall ? 92 : 40) / B[3], (B[2] > 220 ? 210 : B[2] > 125 ? 150 : 84) / B[2]);
         if (tall) c.classList.add("dr-tall");
         c.append(svg("svg", { viewBox: vb.join(" "), "aria-hidden": "true", width: Math.round(B[2] * k), height: Math.round(B[3] * k) }, p.icon ? p.icon[1] : p.draw(0)));
         if (p.cap) c.append(el("span", { text: p.cap }));
@@ -751,7 +774,7 @@
       if (!iss.length) {
         const again = W.seen;
         if (!again) Tracker.recordDrawing(topicId, def.id);
-        const last = index === defs.length - 1;
+        const last = index === entries.length - 1;
         openSheet("result", "is-good", [el("h3", { text: "Hibátlan rajz" }), again ? el("p", { text: "A megoldást már láttad, ezért rajzold le még egyszer üres lapról, akkor számít késznek." }) : null, el("p", { class: "dr-say", text: "Most mondd el hozzá hangosan:" }), el("ul", null, ...def.say.map((s) => el("li", { text: s })))].filter(Boolean),
           [btn("Újra üres lapról", "", clear, again ? "dr-prime" : "dr-second", "Üres lapról újra"), again ? null : last ? btn("Bezárás", "", close, "dr-prime", "Kész") : btn("Következő rajz", "", () => go(index + 1), "dr-prime", "Következő rajz")]);
         W.fin = !again;
@@ -826,5 +849,5 @@
   }
   function grid(def) { let d = ""; for (let x = 20; x < def.w; x += 20) for (let y = 20; y < def.h; y += 20) d += "M" + x + " " + y + "h.01"; return d; }
 
-  window.StudyDraw = { mount, view, grade: (d, st) => grade(prep(d), st), settle, prep, preview: (d) => paint(prep(d), d.solution, { ro: true }), PARTS, L, T, HEAD, up, along, label, arrow, block, node, named, two };
+  window.StudyDraw = { mount, mountAll, view, grade: (d, st) => grade(prep(d), st), settle, prep, preview: (d) => paint(prep(d), d.solution, { ro: true }), PARTS, L, T, HEAD, up, along, label, arrow, block, node, named, two };
 })();
