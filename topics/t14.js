@@ -453,8 +453,74 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var N = D.node;
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); }
+
+    var pubsub = {
+      id: "publish-subscribe", title: "Publish/subscribe", w: 340, h: 380, wires: true, flow: true,
+      task: "Egy szenzor a temp topicra küld mérést. A kijelző erre a topicra, az öntöző viszont a moisture topicra iratkozott fel. Rajzold fel az összes üzenetet nyíllal, nevezd meg a szerepeket és a nyilakat, és írd oda a két alapszabályt!",
+      parts: [N("sz", ["szenzor", "(temp)"], 80), N("br", "broker", 80), N("ki", ["kijelző", "(temp)"], 80), N("on", ["öntöző", "(moisture)"], 100), N("dns", "DNS-kiszolgáló", 120), N("web", "webböngésző", 100),
+        D.label("np", "publisher"), D.label("ns", "subscriber"), D.label("nm", "master"), D.label("w1", "publikál"), D.label("w2", "továbbküld"), D.label("w3", "lekérdez"),
+        D.label("k0", "a küldő csak a brokert ismeri"), D.label("k1", "a küldő ismeri a fogadókat"), D.label("e0", "feliratkozó nélkül az üzenet elvész"), D.label("e1", "a broker minden üzenetet eltárol")],
+      check: function (b) {
+        b.foreign({ dns: "Névfeloldó nem szereplője az MQTT-nek.", web: "Böngésző nem kell a körbe.", nm: "Az MQTT-ben nincs master és slave.", w3: "A fogadó nem kérdez le: feliratkozik, és a broker küldi neki az üzenetet." });
+        var s = b.one("sz", "Hiányzik, aki a mérést küldi."), r = b.one("br", "Hiányzik, aki a feleket összeköti."), k = b.one("ki", "Hiányzik, aki a mérést várja."), o = b.one("on", "Hiányzik, aki másra iratkozott fel.");
+        b.flow([[s, r, "A küldő a brokernek publikál."], [k, r, "A kijelzőnek előbb fel kell iratkoznia a brokernél."], [r, k, "A broker továbbküldi az üzenetet a feliratkozottnak."], [o, r, "Az öntöző is a brokernél iratkozik fel, csak más topicra."]]);
+        b.wireTags([["w1", s, r, "A szenzor publikál a brokernek."], ["w2", r, k, "A broker a kijelzőnek küldi tovább az üzenetet."]], "Hiányzik egy nyíl neve.");
+        var np = b.one("np", "Hiányzik egy szerep neve."), ns = b.one("ns", "Hiányzik egy szerep neve."), box = [s, r, k, o].filter(Boolean);
+        if (np && s && box.length > 1 && b.near(np, box) !== s) b.issue("label", "A publisher az a kliens, amelyik üzenetet küld.", np);
+        if (ns && (k || o) && box.length > 1 && [k, o].indexOf(b.near(ns, box)) < 0) b.issue("label", "A subscriber az a kliens, amelyik feliratkozik és üzenetet kap.", ns);
+        b.choice("k0", { k1: "A felek nem ismerik egymást, ez a lényeg: a broker leválasztja őket." }, "Hiányzik, kit ismer a küldő.");
+        b.choice("e0", { e1: "Alapesetben nem tárol. Kivétel a retained üzenet és a tartós munkamenet." }, "Hiányzik, mi lesz az üzenettel feliratkozó nélkül.");
+      },
+      solution: { p: S([["sz", 170, 40], ["br", 170, 140], ["ki", 60, 240], ["on", 280, 240], ["l1", 265, 40, "np"], ["l2", 60, 275, "ns"], ["l3", 212, 90, "w1"], ["l4", 115, 190, "w2"], ["l5", 170, 315, "k0"], ["l6", 170, 350, "e0"]]), w: W([["sz", "br"], ["br", "ki"], ["ki", "br"], ["on", "br"]]) },
+      say: ["A küldő topicra publikál, a fogadó topicra iratkozik fel; egymást nem ismerik, csak a brokert.", "A broker téma szerint szűr: az öntöző nem kap hőmérsékletet.", "Feliratkozó nélkül az üzenet elvész; a retained üzenetet viszont az új feliratkozó azonnal megkapja.", "QoS 0: legfeljebb egyszer, 1: legalább egyszer, 2: pontosan egyszer."]
+    };
+
+    var tree = {
+      id: "topicfa", title: "Topicfa", w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel a kerti mérőrendszer topicfáját a gyökértől! Két mérés legyen benne: a levegő hőmérséklete 2 m magasan és a talaj nedvessége 10 cm mélyen. A másik két fő ágat is tedd fel, és írd melléjük, mire valók!",
+      parts: [N("v1", "v1", 40), N("sen", "sensors", 80), N("sta", "status", 60), N("met", "meta", 60), N("gar", "garden", 80), N("gre", "greenhouse", 100), N("air", "air", 40), N("soi", "soil", 60), N("h2m", "h2m", 60), N("d10", "d10cm", 60), N("tem", "temp", 60), N("moi", "moisture", 80), N("rh", "rh", 40), N("bro", "broker", 80),
+        D.label("ts", "eszközök állapota"), D.label("tm", "mérések leírása"), D.label("tx", "jelszavak"), D.label("k0", "ágra is fel lehet iratkozni"), D.label("k1", "csak teljes topicra lehet feliratkozni")],
+      check: function (b) {
+        b.foreign({ gre: "A feladat kerti méréseket kér, nem üvegháziakat.", rh: "A páratartalom nincs a feladatban.", bro: "A broker kezeli a topicokat, de nem része a fának.", tx: "Jelszó nem kerül topicba." });
+        var p = {}; [["v1", "Hiányzik a fa gyökere."], ["sen", "Hiányzik a mérések fő ága."], ["sta", "Hiányzik egy fő ág."], ["met", "Hiányzik egy fő ág."], ["gar", "Hiányzik a helyszín."], ["air", "Hiányzik az egyik közeg."], ["soi", "Hiányzik az egyik közeg."], ["h2m", "Hiányzik a mérési magasság."], ["d10", "Hiányzik a mérési mélység."], ["tem", "Hiányzik az egyik mért mennyiség."], ["moi", "Hiányzik az egyik mért mennyiség."]].forEach(function (x) { p[x[0]] = b.one(x[0], x[1]); });
+        b.flow([["v1", "sen", "A mérések ága a gyökérből indul."], ["v1", "sta", "Az állapotok ága a gyökérből indul, nem a méréseké alól."], ["v1", "met", "A leíró adatok ága a gyökérből indul, nem a méréseké alól."], ["sen", "gar", "A mérések ága alatt a helyszín jön."], ["gar", "air", "A helyszín után a közeg jön."], ["gar", "soi", "A helyszín után a közeg jön."], ["air", "h2m", "A levegőnél a magasság következik."], ["soi", "d10", "A talajnál a mélység következik."], ["h2m", "tem", "A végén a mért mennyiség áll."], ["d10", "moi", "A végén a mért mennyiség áll."]].map(function (e) { return [p[e[0]], p[e[1]], e[2]]; }));
+        b.tags([["ts", "sta", "Az eszközök állapota a status ágon van."], ["tm", "met", "A mérések leírása (helyszín, mértékegység, kalibráció) a meta ágon van."]], "Hiányzik, mire való az egyik fő ág.");
+        b.choice("k0", { k1: "Topic-ágra is fel lehet iratkozni, így egyszerre kapod meg például az összes talajadatot." }, "Hiányzik, mire lehet feliratkozni.");
+      },
+      solution: { p: S([["v1", 170, 30], ["sen", 170, 90], ["sta", 50, 90], ["met", 290, 90], ["gar", 170, 150], ["air", 90, 210], ["soi", 250, 210], ["h2m", 90, 270], ["d10", 250, 270], ["tem", 90, 330], ["moi", 250, 330], ["l1", 72, 124, "ts"], ["l2", 275, 124, "tm"], ["l3", 170, 375, "k0"]]), w: W([["v1", "sen"], ["v1", "sta"], ["v1", "met"], ["sen", "gar"], ["gar", "air"], ["gar", "soi"], ["air", "h2m"], ["soi", "d10"], ["h2m", "tem"], ["d10", "moi"]]) },
+      say: ["A topic perjelekkel tagolt fa, például v1/sensors/garden/air/h2m/temp.", "Az általánostól a konkrét felé halad: gyökér, ág, helyszín, közeg, magasság vagy mélység, mennyiség.", "Feliratkozni egy topicra vagy egész ágra lehet; a wildcard rugalmas szűrést ad."]
+    };
+
+    var life = {
+      id: "kapcsolat", title: "Kapcsolat", w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel egy MQTT-kliens kapcsolatának menetét a csatlakozástól! Mutasd meg mindkét befejezést: amikor szabályosan lép ki, és amikor szó nélkül eltűnik! Írd oda, melyik melyik, és a két szabályt is!",
+      parts: [N("con", "Connect", 80), N("ps", ["Publish,", "Subscribe"], 80), N("dis", "Disconnect", 100), N("ka", ["keep-alive", "lejár"], 80), N("lw", ["a broker elküldi:", "Last Will"], 120), N("cl", "többi kliens", 100), N("ack", "START bit", 80), N("dlq", "DLQ", 60), N("adv", "hirdetés", 80),
+        D.label("t0", "szabályos"), D.label("t1", "nem szabályos"), D.label("m0", "Last Will: csatlakozáskor adja meg"), D.label("m1", "Last Will: kiesés után írja meg"), D.label("c0", "cleanStart = false: folytatja"), D.label("c1", "cleanStart = true: folytatja")],
+      check: function (b) {
+        b.foreign({ ack: "START bit az UART-ban van.", dlq: "A kézbesíthetetlen üzenetek sora a klasszikus üzenetsoré.", adv: "Hirdetés a BLE-ben van." });
+        var c = b.one("con", "Hiányzik a kezdet."), p = b.one("ps", "Hiányzik, amit a kliens a kapcsolat alatt csinál."), d = b.one("dis", "Hiányzik a szabályos kilépés."), k = b.one("ka", "Hiányzik, amiből kiderül, hogy a kliens eltűnt."), l = b.one("lw", "Hiányzik, amit a broker a kiesés után tesz."), o = b.one("cl", "Hiányzik, akik a kiesésről értesülnek.");
+        b.flow([[c, p, "Csatlakozás után lehet publikálni és feliratkozni."], [p, d, "Az egyik befejezés a szabályos lekapcsolódás."], [p, k, "A másik befejezés: az életjel elmarad, és lejár az időkorlát."], [k, l, "Nem szabályos lekapcsolódáskor a broker lép."], [l, o, "Az üzenetet a topicra feliratkozott többi kliens kapja."]]);
+        b.tags([["t0", "dis", "A Disconnect a szabályos lekapcsolódás; ilyenkor nincs Last Will."], ["t1", "ka", "A keep-alive időkorlát lejárta nem szabályos lekapcsolódás."]], "Hiányzik, melyik befejezés szabályos.");
+        b.choice("m0", { m1: "A kiesett kliens már nem tud írni: az üzenetet előre, a csatlakozáskor adja meg." }, "Hiányzik, mikor adja meg a kliens a Last Will üzenetet.");
+        b.choice("c0", { c1: "cleanStart = true új munkamenetet kezd, a régi megszűnik." }, "Hiányzik, hogyan folytatható a munkamenet.");
+      },
+      solution: { p: S([["con", 170, 30], ["ps", 170, 100], ["dis", 70, 190], ["ka", 260, 180], ["lw", 260, 240], ["cl", 110, 270], ["l1", 60, 155, "t0"], ["l2", 278, 145, "t1"], ["l3", 170, 330, "m0"], ["l4", 170, 365, "c0"]]), w: W([["con", "ps"], ["ps", "dis"], ["ps", "ka"], ["ka", "lw"], ["lw", "cl"]]) },
+      say: ["Connect, majd Publish és Subscribe, végül Disconnect.", "Ha a kliens eltűnik, a keep-alive időkorlátja lejár, és a broker elküldi a Last Will üzenetet.", "Tartós munkamenet: cleanStart = false esetén folytatódik, a broker válasza SessionPresent = true.", "Biztonság: TLS, hitelesítés, ACL."]
+    };
+    return [pubsub, tree, life];
+  }
+
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["14"] = {
     id: "14",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {
