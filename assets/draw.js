@@ -114,6 +114,27 @@
         return (t) => r[t.key];
       },
       linked(a, b, through) { const n = B.nets(through); return n(a) === n(b); },
+      // Pieces read like text (rows top to bottom, left to right), compared with [[type, reason], ...].
+      // One wrong field is one mistake: replaced, missing, superfluous or misplaced.
+      sequence(want) {
+        const types = new Set(want.map((w) => w[0])), rows = [];
+        P.filter((p) => types.has(p.t)).sort((a, b) => a.y - b.y).forEach((p) => { const r = rows[rows.length - 1]; if (r && p.y - r[0].y < 22) r.push(p); else rows.push([p]); });
+        const got = [].concat(...rows.map((r) => r.sort((a, b) => a.x - b.x))), n = want.length, m = got.length;
+        const d = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (i && j ? 0 : i + j)));
+        for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j - 1] + (want[i - 1][0] === got[j - 1].t ? 0 : 1), d[i - 1][j] + 1, d[i][j - 1] + 1);
+        const miss = [], extra = [];
+        for (let i = n, j = m; i || j;) {
+          const same = i && j && want[i - 1][0] === got[j - 1].t;
+          if (i && j && d[i][j] === d[i - 1][j - 1] + (same ? 0 : 1)) { if (!same) { miss.unshift(i - 1); extra.unshift([got[j - 1], i - 1]); } i--; j--; }
+          else if (i && d[i][j] === d[i - 1][j] + 1) miss.unshift(--i);
+          else extra.unshift([got[--j], -1]);
+        }
+        extra.forEach(([p, at]) => {
+          const k = miss.findIndex((i) => want[i][0] === p.t); // the same field is missing elsewhere: it is only in the wrong place
+          if (k >= 0) { B.issue("order", "Rossz helyen: " + p.def.name + ". " + want[miss[k]][1], p); miss.splice(k, 1); } else if (at >= 0 && miss.includes(at)) { B.issue("wrong", want[at][1], p); miss.splice(miss.indexOf(at), 1); } else B.issue("extra", "Ez a mező itt nem kell: " + p.def.name + ".", p);
+        });
+        miss.forEach((i) => B.issue("missing", want[i][1]));
+      },
       // Arrows of a block diagram as [from, to, id].
       arrows: () => state.w.map((w) => [P.find((p) => p.id === w.a.split(".")[0]), P.find((p) => p.id === w.b.split(".")[0]), w.id]).filter((e) => e[0] && e[1]),
       // Compares the arrows with the expected list [[from, to, text if missing], ...]; null = part missing, skipped.
@@ -332,7 +353,7 @@
         const c = el("button", { type: "button", class: "dr-chip", "aria-label": p.name, "aria-pressed": "false" });
         // Optional: `vw` = thumbnail width in board units (keeps relative lengths visible), `icon` = [viewBox, drawing] without the text.
         const pad = 6, vw = p.vw || p.w, vb = p.icon ? [p.icon[0]] : [-(vw / 2) - pad, -(p.h / 2) - pad, vw + 2 * pad, p.h + 2 * pad];
-        if (vw > 110 && !p.text && !p.words && !p.arrow) c.classList.add("dr-wide");
+        if (vw > 110 && !p.text && !p.words && !p.arrow) { c.classList.add("dr-wide"); if (p.h > 60 && !p.icon) c.classList.add("dr-tall"); }
         if (p.text) c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") }));
         else if (p.words) c.append(el("span", { text: p.words }));
         else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^nyíl: /, "") }));

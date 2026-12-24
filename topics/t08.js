@@ -584,8 +584,167 @@
   var FIG_STRIPS = fig(drawStrips(), "S: START, Sr: REPEATED START, P: STOP, A: ACK, N: NACK, W: írás, R: olvasás. Zárójelben a bitek száma.");
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function one(b, t, m) { return b.need(t, 1, m)[0]; }
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function W(list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0], b: e[1] }; }); }
+    function pin(p, id) { return p.term.filter(function (t) { return t.id === id; })[0]; }
+
+    // ---- 1. the bus with its pull-ups
+    function chip(id, s) {
+      return { id: id, name: s, cap: s, icon: ["-40 -34 80 68", '<rect x="-30" y="-22" width="60" height="44" rx="7" style="' + SF + '"/>'], g: "part", w: 80, h: 80, rots: [0], solid: true,
+        term: [{ id: "SDA", x: -20, y: -40, dx: 0, dy: -1 }, { id: "SCL", x: 20, y: -40, dx: 0, dy: -1 }, { id: "GND", x: 0, y: 40, dx: 0, dy: 1 }],
+        draw: function () { return '<rect x="-39" y="-39" width="78" height="78" rx="8" style="' + SF + '"/>' + T(-20, -24, "SDA", "font-weight:600;font-size:11.5px") + T(19, -24, "SCL", "font-weight:600;font-size:11.5px") + T(0, 6, s, BO) + T(0, 33, "GND", "font-weight:600;font-size:11.5px"); } };
+    }
+    var bus = {
+      id: "busz", title: "Busz", w: 340, h: 400, wires: true, colors: true,
+      task: "Rajzold fel az I²C buszt egy masterrel és két slave-vel, minden szükséges alkatrésszel! Írd mellé, milyen a kimenetek típusa, és mi a vonal szintje, ha senki sem hajtja!",
+      parts: [chip("ma", "master"), chip("sl", "slave"), P.resistor, P.supply, P.ground, P.capacitor, P.diode, P.coil,
+        D.label("o0", "kimenet: open-drain"), D.label("o1", "kimenet: HIGH-ra is hajt"), D.label("h0", "szabad vonal: HIGH"), D.label("h1", "szabad vonal: LOW"), D.label("ss", "slave-enként egy SS vonal")],
+      check: function (b) {
+        b.foreign({ capacitor: "Kondenzátort nem teszünk a buszra: a kapacitása lassítaná a felfutó élt.", diode: "Dióda nem kell a buszra.", coil: "Tekercs nem kell a buszra.", ss: "Az I²C címmel választ, SS vonal nincs." });
+        var m = one(b, "ma", "Hiányzik, aki az átvitelt indítja és az órajelet adja."), s = b.need("sl", 2, "Két slave kell."), R = b.all("resistor"), V = b.all("supply")[0], g = b.all("ground")[0];
+        for (var i = R.length; i < 2; i++) b.issue("missing", "Mindkét vonalat valaminek HIGH-ra kell húznia.");
+        R.slice(2).forEach(function (p) { b.issue("extra", "Vonalanként egy felhúzó elég.", p); }); R = R.slice(0, 2);
+        if (!V) b.issue("missing", "Hiányzik, ahová a vonalakat felhúzzuk.");
+        if (!g) b.issue("missing", "Hiányzik a közös viszonyítási pont jele.");
+        b.choice("o0", { o1: "HIGH-ra senki sem hajt, különben két eszköz rövidre zárná egymást." }, "Hiányzik a kimenetek típusa.");
+        b.choice("h0", { h1: "A felhúzó ellenállás miatt a szabad vonal HIGH." }, "Hiányzik a szabad vonal szintje.");
+        var dev = [m].concat(s).filter(Boolean);
+        if (dev.length < 2) return;
+        if (!b.wires.length) { b.issue("wire", "Nincsenek bekötve az eszközök."); return; }
+        var n = b.nets(), D0 = n(pin(dev[0], "SDA")), C0 = n(pin(dev[0], "SCL"));
+        if (D0 === C0) { b.issue("wire", "Az SDA és az SCL össze van kötve: ez két külön vonal.", dev[0]); return; }
+        var crossed = dev.slice(1).filter(function (p) { return n(pin(p, "SDA")) === C0 && n(pin(p, "SCL")) === D0; });
+        if (crossed.length) b.issue.apply(null, ["wire", "Az I²C-nél nem kell keresztezni: az SDA az SDA-hoz, az SCL az SCL-hez megy."].concat(crossed));
+        else { if (dev.some(function (p) { return n(pin(p, "SDA")) !== D0; })) b.issue("wire", "Az adatvonal minden eszközön közös."); if (dev.some(function (p) { return n(pin(p, "SCL")) !== C0; })) b.issue("wire", "Az órajelvonal minden eszközön közös."); }
+        var Gn = g ? n(pin(g, "a")) : n(pin(dev[0], "GND"));
+        if (dev.some(function (p) { return n(pin(p, "GND")) !== Gn; })) b.issue("wire", "Minden eszköznek közös GND kell.");
+        if (R.length < 2 || !V) return;
+        var Vn = n(pin(V, "a")), up = {}, bad = [];
+        R.forEach(function (r) { var e = [n(r.term[0]), n(r.term[1])], o = e[0] === Vn ? e[1] : e[1] === Vn ? e[0] : null; if ((o === D0 || o === C0) && !up[o] && e[0] !== e[1]) up[o] = 1; else bad.push(r); });
+        if (bad.length) b.issue.apply(null, ["wire", bad.some(function (r) { return n(r.term[0]) === Gn || n(r.term[1]) === Gn; }) ? "Az ellenállás a tápra húz, nem a földre." : "Az egyik felhúzó az SDA és a táp, a másik az SCL és a táp közé kerül."].concat(bad));
+      },
+      solution: { p: S([["v", 40, 40, "supply"], ["r1", 40, 110, "resistor", 90], ["r2", 90, 110, "resistor", 90], ["m", 80, 230, "ma"], ["s1", 180, 230, "sl"], ["s2", 280, 230, "sl"], ["g", 180, 310, "ground"], ["l1", 90, 370, "o0"], ["l2", 255, 370, "h0"]]),
+        w: W([["v.a", "r1.a"], ["r1.a", "r2.a"], ["r1.b", "m.SDA"], ["m.SDA", "s1.SDA"], ["s1.SDA", "s2.SDA"], ["r2.b", "m.SCL"], ["m.SCL", "s1.SCL"], ["s1.SCL", "s2.SCL"], ["s1.GND", "g.a"], ["m.GND", "s1.GND"], ["s2.GND", "s1.GND"]]) },
+      say: ["Szinkron, soros, félduplex, master–slave elvű busz: SDA az adat, SCL az órajel, és közös GND.", "Minden eszköz ugyanarra a két vonalra csatlakozik, a slave-et 7 bites cím választja ki.", "Mindkét vonalon egy-egy felhúzó ellenállás van (tipikusan 4,7 kΩ).", "Nem keresztezünk, mint az UART-nál, és nincs SS vonal, mint az SPI-nál."]
+    };
+
+    // ---- 2. open-drain output
+    var fet = { id: "fet", name: "N-csatornás FET", g: "part", w: 80, h: 80, rots: [0], solid: true, term: [{ id: "G", x: -40, y: 0, dx: -1, dy: 0 }, { id: "D", x: 20, y: -40, dx: 0, dy: -1 }, { id: "S", x: 20, y: 40, dx: 0, dy: 1 }],
+      draw: function () { return L("-40,0 -8,0") + L("-8,-16 -8,16", TX, 3) + L("0,-20 0,-8", TX, 3) + L("0,-5 0,5", TX, 3) + L("0,8 0,20", TX, 3) + L("0,-14 20,-14 20,-40") + L("0,14 20,14 20,40") + L("20,14 20,0 4,0") + '<path d="M2 0L11 -4.500V4.500Z" style="fill:var(--text)"/>' + T(-28, -6, "G", BO) + T(32, -24, "D", BO) + T(32, 33, "S", BO); } };
+    function port(id, s, w) { return { id: id, name: s, cap: s, icon: ["-20 -16 40 32", '<circle r="5" style="' + SF + '"/>'], g: "part", w: w, h: 40, rots: [0], solid: true, term: [{ id: "a", x: w / 2, y: 0, dx: 1, dy: 0 }], draw: function () { return '<circle cx="' + (w / 2 - 5) + '" cy="0" r="4" style="' + SF + '"/>' + T(-5, 4.5, s, BO); } }; }
+    function portL(id, s, w) { var p = port(id, s, w); p.term = [{ id: "a", x: -w / 2, y: 0, dx: -1, dy: 0 }]; p.draw = function () { return '<circle cx="' + (5 - w / 2) + '" cy="0" r="4" style="' + SF + '"/>' + T(5, 4.5, s, BO); }; return p; }
+    var od = {
+      id: "open-drain", title: "Open-drain", w: 340, h: 370, wires: true,
+      task: "Rajzold fel egy I²C kimenet belsejét és a hozzá tartozó külső alkatrészt! Írd mellé, mit csinál a vonal, ha a vezérlőjel HIGH, és mi történik, ha LOW!",
+      parts: [fet, P.resistor, P.supply, P.ground, portL("line", "SDA vonal", 100), port("sig", "belső jel", 80), P.capacitor, P.diode, P.battery, P.coil,
+        D.label("a0", "vezérlőjel HIGH: a vonal LOW"), D.label("a1", "vezérlőjel HIGH: a vonal HIGH"), D.label("b0", "vezérlőjel LOW: az ellenállás húz fel"), D.label("b1", "vezérlőjel LOW: a FET hajt HIGH-ra")],
+      check: function (b) {
+        b.foreign({ capacitor: "Kondenzátor nem kell; a vonal saját kapacitása is csak lassít.", diode: "Dióda nincs a kapcsolásban.", battery: "A táp jele elég, külön forrás nem kell.", coil: "Tekercs nincs a kapcsolásban." });
+        var f = one(b, "fet", "Hiányzik a kapcsoló, amely a vonalat lehúzza."), r = one(b, "resistor", "Hiányzik, ami a vonalat HIGH-ra húzza."), v = one(b, "supply", "Hiányzik, ahová felhúzunk."), g = one(b, "ground", "Hiányzik, ahová lehúzunk."), l = one(b, "line", "Hiányzik maga a vonal."), s = one(b, "sig", "Hiányzik, ami a kapcsolót vezérli.");
+        b.choice("a0", { a1: "HIGH vezérlőjelre a FET vezet, és a vonalat a földre húzza." }, "Hiányzik, mi történik HIGH vezérlőjelnél.");
+        b.choice("b0", { b1: "A FET ilyenkor zár. HIGH-ra senki sem hajt, csak az ellenállás húz fel." }, "Hiányzik, mi történik LOW vezérlőjelnél.");
+        if (!f || !r || !v || !g || !l || !s) return;
+        if (!b.wires.length) { b.issue("wire", "Az elemek nincsenek összekötve."); return; }
+        var n = b.nets(), G = n(pin(f, "G")), Dn = n(pin(f, "D")), Sn = n(pin(f, "S")), V = n(v.term[0]), Z = n(g.term[0]), X = n(l.term[0]), Q = n(s.term[0]), e = [n(r.term[0]), n(r.term[1])];
+        if (V === Z) { b.issue("wire", "A táp rövidre van zárva a földdel.", v, g); return; }
+        if (G !== Q || G === Dn || G === Sn) b.issue("wire", "A belső jel a gate-et (G) vezérli.", f, s);
+        if (Dn === Z && Sn === X) b.issue("wire", "A FET fordítva van: a source (S) megy a földre, a drain (D) a vonalra.", f);
+        else { if (Sn !== Z) b.issue("wire", "A source (S) a földre megy.", f, g); if (Dn !== X) b.issue("wire", "A drain (D) a vonalra megy, innen jön a kimenet neve is.", f, l); }
+        if (e.indexOf(V) < 0 || e.indexOf(X) < 0 || V === X) b.issue("wire", V === X ? "A vonal közvetlenül a tápon van: a FET rövidre zárná." : "A felhúzó ellenállás a táp és a vonal közé kerül.", r);
+      },
+      solution: { p: S([["v", 160, 40, "supply"], ["r", 160, 100, "resistor", 90], ["f", 140, 200, "fet"], ["g", 160, 270, "ground"], ["l", 280, 150, "line"], ["s", 50, 200, "sig"], ["l1", 170, 315, "a0"], ["l2", 170, 345, "b0"]]),
+        w: W([["v.a", "r.a"], ["r.b", "f.D"], ["r.b", "l.a"], ["f.S", "g.a"], ["s.a", "f.G"]]) },
+      say: ["A FET csak lehúzni tud: HIGH vezérlőjelre vezet, a vonal LOW.", "LOW vezérlőjelre zár, a vonalat a felhúzó viszi HIGH-ra.", "Mivel HIGH-ra senki sem hajt, két eszköz soha nem zárja rövidre egymást.", "A vonal huzalozott ÉS: egyetlen lehúzó is elég a LOW-hoz. Ezen alapul az arbitráció és az órajelnyújtás."]
+    };
+
+    // ---- 3. START, STOP, REPEATED START as unnamed wave tiles
+    function tile(id, name, scl, sda) {
+      return { id: id, name: name, g: "part", w: 130, h: 80, vw: 130, rots: [0], solid: true,
+        draw: function () { return '<rect x="-64" y="-39" width="128" height="78" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:1.500"/>' + T(-46, -17, "SCL", "font-size:12px") + T(-46, 23, "SDA", "font-size:12px") + L(scl, TX, 2.5) + L(sda, TX, 2.5); } };
+    }
+    var H1 = -30, L1 = -12, H2 = 10, L2 = 28;
+    var marks = {
+      id: "start-stop", title: "START, STOP", w: 340, h: 390,
+      task: "Keresd meg a START, a STOP és a REPEATED START jelzést, tedd őket a lapra, és nevezd meg mindet! Írd mindegyik mellé, mi lesz utána a busszal!",
+      parts: [tile("s", "jelalak", "-26," + H1 + " 40," + H1 + " 40," + L1 + " 58," + L1, "-26," + H2 + " 10," + H2 + " 10," + L2 + " 58," + L2), tile("p", "jelalak", "-26," + L1 + " -8," + L1 + " -8," + H1 + " 58," + H1, "-26," + L2 + " 22," + L2 + " 22," + H2 + " 58," + H2),
+        tile("r", "jelalak", "-26," + L1 + " 0," + L1 + " 0," + H1 + " 44," + H1 + " 44," + L1 + " 58," + L1, "-26," + L2 + " -14," + L2 + " -14," + H2 + " 22," + H2 + " 22," + L2 + " 58," + L2),
+        tile("d", "jelalak", "-26," + H1 + " -10," + H1 + " -10," + L1 + " 34," + L1 + " 34," + H1 + " 58," + H1, "-26," + H2 + " 12," + H2 + " 12," + L2 + " 58," + L2), tile("b", "jelalak", "-26," + L1 + " 0," + L1 + " 0," + H1 + " 30," + H1 + " 30," + L1 + " 58," + L1, "-26," + H2 + " 58," + H2), tile("i", "jelalak", "-26," + H1 + " 58," + H1, "-26," + H2 + " 58," + H2),
+        D.label("ns", "START"), D.label("np", "STOP"), D.label("nr", "REPEATED START"), D.label("na", "ACK"), D.label("es", "a busz foglalt lesz"), D.label("ep", "a busz szabad lesz"), D.label("er", "a busz a masternél marad"), D.label("ea", "a slave lép közbe")],
+      check: function (b) {
+        b.foreign({ d: "Itt az SDA az SCL LOW szintje alatt vált: ez szabályos adatváltás, nem jelzés.", b: "Itt az SDA áll, amíg az SCL HIGH: ez egy kiolvasott adatbit.", i: "Itt semmi nem változik: a busz nyugalomban van.", na: "Az ACK a 9. órajel alatti LOW, nem ebben a rajzban van.", ea: "Mindhárom jelzést a master adja." });
+        var want = { s: "START: SCL HIGH mellett az SDA lefut; utána a busz foglalt.", p: "STOP: SCL HIGH mellett az SDA felfut; utána a busz szabad.", r: "REPEATED START: STOP nélkül új START; a busz a masternél marad." }, tiles = [];
+        ["s", "p", "r"].forEach(function (x) { var p = one(b, x, "Hiányzik egy jelzés hullámformája."); if (p) tiles.push(p); });
+        ["n", "e"].forEach(function (k) {
+          ["s", "p", "r"].forEach(function (x) {
+            var l = one(b, k + x, k === "n" ? "Hiányzik egy jelzés neve." : "Hiányzik, mi lesz a busszal egy jelzés után.");
+            if (l && tiles.length > 1 && tiles.some(function (p) { return p.t === x; }) && b.near(l, tiles).t !== x) b.issue("label", want[x], l);
+          });
+        });
+      },
+      solution: { p: S([["a", 90, 60, "s"], ["b", 90, 185, "p"], ["c", 90, 310, "r"], ["n1", 220, 45, "ns"], ["n2", 220, 170, "np"], ["n3", 235, 295, "nr"], ["e1", 240, 75, "es"], ["e2", 240, 200, "ep"], ["e3", 245, 325, "er"]]), w: [] },
+      say: ["A döntő SDA-él mindhárom esetben az SCL HIGH szintje alatt van.", "START: az SDA lefut. STOP: az SDA felfut. REPEATED START: STOP nélkül új START.", "Adatnál az SDA csak az SCL LOW szintje alatt válthat, így a kettő nem keverhető össze."]
+    };
+
+    // ---- 4. register read, field by field
+    function field(id, s, w) { return { id: id, name: s, g: "part", w: w, h: 34, rots: [0], text: true, draw: function () { return '<rect x="' + (1 - w / 2) + '" y="-15" width="' + (w - 2) + '" height="30" rx="5" style="' + SF + '"/>' + T(0, 4.5, s, "font-weight:600"); } }; }
+    var read = {
+      id: "olvasas", title: "Olvasás", w: 340, h: 360,
+      task: "Rakd sorba egy szenzor egyik regiszterének kiolvasását START-tól STOP-ig! Balról jobbra haladj, több sorban is folytathatod. Írd mellé, hány órajel egy bájt, és ki adja a záró nyugtabitet!",
+      parts: [field("S", "S", 30), field("Sr", "Sr", 34), field("P", "P", 30), field("W", "W", 30), field("R", "R", 30), field("A", "ACK", 44), field("N", "NACK", 54), field("C", "cím", 50), field("G", "regisztercím", 100), field("D", "adat", 60), field("K", "CRC", 50), field("U", "START bit", 80),
+        D.label("n0", "egy bájt: 9 órajel"), D.label("n1", "egy bájt: 8 órajel"), D.label("m0", "a NACK-ot a master adja"), D.label("m1", "a NACK-ot a slave adja")],
+      check: function (b) {
+        b.foreign({ K: "Az I²C-ben nincs beépített CRC.", U: "START bit bájtonként az UART-ban van." });
+        b.choice("n0", { n1: "A 8 bit után a 9. órajel alatt jön a nyugta." }, "Hiányzik, hány órajel egy bájt.");
+        b.choice("m0", { m1: "Az utolsó adatbájt vevője a master: ő jelzi, hogy nem kér többet." }, "Hiányzik, ki adja a záró nyugtabitet.");
+        b.sequence([["S", "Az átvitel START-tal kezdődik."], ["C", "A START után a slave címe jön."], ["W", "Először írni kell: meg kell mondani, melyik regiszter érdekel."], ["A", "A cím után a slave nyugtáz."], ["G", "A regiszter címét kell elküldeni."], ["A", "A regisztercímet is nyugtázza a slave."], ["Sr", "Irányváltáshoz REPEATED START kell, STOP nélkül."], ["C", "Az új START után ismét a slave címe jön."], ["R", "Most már olvasás a cél."], ["A", "A második címet is nyugtázza a slave."], ["D", "A slave küldi az adatot."], ["N", "A master NACK-kel jelzi, hogy nem kér többet."], ["P", "Az átvitelt STOP zárja."]]);
+      },
+      solution: { p: S([["f1", 30, 60, "S"], ["f2", 75, 60, "C"], ["f3", 120, 60, "W"], ["f4", 162, 60, "A"], ["f5", 240, 60, "G"], ["f6", 40, 120, "A"], ["f7", 85, 120, "Sr"], ["f8", 135, 120, "C"], ["f9", 180, 120, "R"], ["f10", 225, 120, "A"], ["f11", 40, 180, "D"], ["f12", 105, 180, "N"], ["f13", 155, 180, "P"], ["l1", 170, 260, "n0"], ["l2", 170, 300, "m0"]]), w: [] },
+      say: ["Előbb írás: cím + W, majd a regiszter címe, mindkettőre a slave nyugtáz.", "REPEATED START után cím + R, innen a slave adja az adatot.", "A master NACK-kel jelzi, hogy nem kér több bájtot, majd STOP-ot ad.", "Egy bájt 9 órajel: 8 bit és a nyugta. LOW: ACK, HIGH: NACK."]
+    };
+
+    // ---- 5. arbitration
+    function bits(id, s) {
+      var p = [], g = "", dash = "";
+      s.split("").forEach(function (c, i) { var x = -80 + i * 40, y = c === "0" ? 14 : -14; if (c === "-") dash = L(x + ",-14 " + (x + 40) + ",-14", TX, 2.5, "stroke-dasharray:5 4;"); else p.push(x + "," + y, x + 40 + "," + y); if (i) g += L(x + ",-20 " + x + ",20", "var(--border)", 1); });
+      return { id: id, name: "négy bit", g: "part", w: 160, h: 44, rots: [0], solid: true, draw: function () { return g + L(p.join(" "), TX, 3) + dash; } };
+    }
+    var arb = {
+      id: "arbitracio", title: "Arbitráció", w: 340, h: 390,
+      task: "Két master egyszerre kezd: az M1 az 1010, az M2 az 1001 bitekkel. Rajzold fel egymás alá a két master jelét és a közös SDA-t, nevezd meg a sorokat, jelöld, hol dől el, ki nyer, és írd oda a szabályt!",
+      parts: [bits("a", "101-"), bits("ax", "1010"), bits("m", "1001"), bits("o", "1011"), bits("n", "1000"), bits("z", "0110"),
+        D.label("n1", "M1"), D.label("n2", "M2"), D.label("n3", "SDA"), D.label("n4", "SS"), D.label("mk", "↑ itt dől el"), D.label("w1", "az M1 nyer"), D.label("w2", "az M2 nyer"), D.label("w3", "mindkettő újrakezdi"),
+        D.label("r0", "1-et küld, de 0-t lát: abbahagyja"), D.label("r1", "0-t küld, de 1-et lát: abbahagyja"), D.label("r2", "aki később kezdett, abbahagyja")],
+      check: function (b) {
+        b.foreign({ o: "Ez VAGY kapcsolat volna. Az open-drain vonal huzalozott ÉS: egyetlen 0 is lehúzza.", z: "Ilyen jel nincs a feladatban.", n4: "Az I²C-ben nincs SS vonal." });
+        var m = b.all("m"), a = b.choice("a", { ax: "Az M1 a 3. bitnél veszít, utána már nem ad 0-t, hanem elengedi a vonalat." }, "Hiányzik az egyik master jele.") || b.all("ax")[0];
+        if (m.length < 2 && b.all("n").length) b.issue("wrong", "A 4. bitnél az M1 már nem ad, ezért a vonalon az M2 bitje látszik: 1.", b.all("n")[0]);
+        else { b.foreign({ n: "Ez a jel fölösleges." }); for (var i = m.length; i < 2; i++) b.issue("missing", i ? "Hiányzik a közös vonal vagy az egyik master jele." : "Hiányzik az egyik master jele."); }
+        m.slice(2).forEach(function (p) { b.issue("extra", "Csak három sor kell.", p); });
+        b.choice("w2", { w1: "Az M1 a 3. bitnél 1-et küld, de a vonal 0, tehát ő veszít.", w3: "Az arbitráció éppen azért jó, mert a nyertes üzenete sértetlen marad." }, "Hiányzik, ki nyer.");
+        b.choice("r0", { r1: "0-t küldve a vonal biztosan 0, ez az eset nem fordulhat elő.", r2: "Egyszerre kezdtek; a bitek döntenek." }, "Hiányzik a szabály.");
+        var rows = [a].concat(m.slice(0, 2)).filter(Boolean), nm = {}; ["n1", "n2", "n3"].forEach(function (x) { nm[x] = one(b, x, "Hiányzik egy sor neve."); });
+        var mk = one(b, "mk", "Nincs jelölve, hol dől el.");
+        if (rows.length < 2 || !a) return;
+        if (rows.some(function (p) { return Math.abs(p.x - a.x) > 5; })) { b.issue("place", "A sorok pontosan egymás alatt legyenek, különben nem hasonlíthatók össze a bitek."); return; }
+        function row(l) { return rows.slice().sort(function (p, q) { return Math.abs(p.y - l.y) - Math.abs(q.y - l.y); })[0]; }
+        if (nm.n1 && row(nm.n1) !== a) b.issue("label", "Az M1 az, amelyik az 101 után elengedi a vonalat.", nm.n1);
+        if (rows.length === 3) { if (nm.n2 && row(nm.n2) === a) b.issue("label", "Az M2 az 1001 bitekkel kezd.", nm.n2); if (nm.n3 && row(nm.n3) === a) b.issue("label", "A közös SDA-n végig a nyertes bitjei látszanak.", nm.n3); if (nm.n2 && nm.n3 && row(nm.n2) !== a && row(nm.n2) === row(nm.n3)) b.issue("label", "Az M2 és az SDA külön sor.", nm.n3); }
+        if (mk && Math.abs(mk.x - (a.x + 20)) > 24) b.issue("place", "Az első eltérés a 3. bitnél van: addig mindketten 1, 0 bitet adtak.", mk);
+      },
+      solution: { p: S([["a", 200, 50, "a"], ["b", 200, 115, "m"], ["c", 200, 180, "m"], ["n1", 60, 50], ["n2", 60, 115], ["n3", 60, 180], ["k", 220, 225, "mk"], ["w", 170, 280, "w2"], ["r", 170, 330, "r0"]]), w: [] },
+      say: ["Mindkét master küldés közben vissza is olvassa az SDA-t.", "Aki 1-et küld, de 0-t lát, az veszít és abbahagyja; a vonal huzalozott ÉS.", "A nyertes üzenete sértetlen, nem kell újraküldeni. A vesztes a STOP után próbálkozik újra."]
+    };
+    return [bus, od, marks, read, arb];
+  }
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["08"] = {
     id: "08",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

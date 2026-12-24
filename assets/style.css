@@ -325,6 +325,7 @@ body:has(.dr-layout:not([hidden] *)) > header { position: static; }
 .dr-chip svg { --accent: var(--fig); display: block; width: 100%; max-width: 76px; height: 40px; pointer-events: none; }
 .dr-chip.dr-wide { grid-column: span 2; }
 .dr-chip.dr-wide svg { max-width: 190px; height: 44px; }
+.dr-chip.dr-tall svg { height: 84px; }
 .dr-chip[aria-pressed="true"] { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
 .dr-chip:disabled { opacity: .45; cursor: default; }
 .dr-check { margin: 18px 0 12px; }
