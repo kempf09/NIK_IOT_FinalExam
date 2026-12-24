@@ -632,8 +632,136 @@
   var KP = "k<sub>p</sub>", KI = "k<sub>i</sub>", KD = "k<sub>d</sub>";
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var T = D.T, BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    var motor = { id: "motor", name: "motor", g: "part", w: 40, h: 40, rots: [0], solid: true, node: true, draw: function () { return '<circle r="20" style="' + SF + '"/>' + T(0, 5, "M", BO + ";font-size:15px"); } };
+    function hits(b, list) { return list.filter(function (e) { return e[0] && e[1] && b.arrows().some(function (a) { return a[0] === e[0] && a[1] === e[1]; }); }).length; }
+    // Two identical parts with different roles: take the assignment that fits the arrows better.
+    function roles(b, list, make) { if (list.length < 2) return list; return hits(b, make(list[1], list[0])) > hits(b, make(list[0], list[1])) ? [list[1], list[0]] : list; }
+
+    // ---- 1. PID block diagram
+    var circle = { id: "sum", name: "különbségképző vagy összegző kör", g: "part", w: 40, h: 40, rots: [0], solid: true, node: true, draw: function () { return '<circle r="20" style="' + SF + '"/>'; } };
+    var pid = {
+      id: "pid", title: "PID", w: 340, h: 390, wires: true, flow: true,
+      task: "Rajzold fel a PID-szabályozó teljes blokkvázlatát nyilakkal, a külső hatással együtt! Írd oda a hiba, a beavatkozó jel és az ellenőrző jel nevét, az előjeleket a visszacsatolásnál, és hogy melyik tag melyik időre figyel!",
+      parts: [D.node("ref", "célérték", 80), circle, D.node("P", "P", 60), D.node("I", "I", 60), D.node("D", "D", 60), D.node("act", ["beavatkozó", "szerv"], 100), D.node("plant", ["szabályozott", "szakasz"], 100), D.node("sens", "érzékelő", 80), D.node("dist", "zavarás", 80),
+        D.node("comp", "komparátor", 100), D.node("cnt", "számláló", 80), D.node("psu", "tápegység", 80), D.node("mem", "memória", 80),
+        D.label("plus", "+"), D.label("minus", "−"), D.label("e", "hiba"), D.label("u", "beavatkozó jel"), D.label("y", "ellenőrző jel"), D.label("clk", "órajel"), D.label("nul", "nullimpulzus"),
+        D.label("now", "jelen"), D.label("past", "múlt"), D.label("fut", "jövő")],
+      check: function (b) {
+        b.foreign({ comp: "A komparátor csak azt mondja meg, melyik a nagyobb. A PID a hiba nagyságával is számol.", cnt: "A számláló a digitális szervo helyzetmérésének része.", psu: "A tápegység nem jelet visz, a blokkvázlatban nincs helye.", mem: "A múltat az I tag összegzi, külön memória nem kell a vázlatba.", clk: "Órajel nincs a vázlaton.", nul: "A nullimpulzus az inkrementális jeladóé." });
+        function one(t, m) { return b.need(t, 1, m)[0]; }
+        var ref = one("ref", "Hiányzik, amihez a mért értéket hasonlítjuk."), P = one("P", "Hiányzik egy tag."), I = one("I", "Hiányzik egy tag."), Dd = one("D", "Hiányzik egy tag."),
+          act = one("act", "Hiányzik, ami a jelből teljesítményt ad."), plant = one("plant", "Hiányzik, amit irányítunk."), sens = one("sens", "Hiányzik, ami a visszacsatolt értéket méri."), dist = one("dist", "Hiányzik a külső hatás.");
+        var J = b.need("sum", 2, "Két kör kell: ahol a hiba keletkezik, és ahol a tagok összeadódnak.");
+        function edges(a, z) {
+          return [[ref, a, "A célérték a különbségképzőbe megy."], [sens, a, "Az érzékelő jele a különbségképzőbe tér vissza: ez a visszacsatolás."],
+            [a, P, "Mindhárom tag ugyanazt a hibát kapja."], [a, I, "Mindhárom tag ugyanazt a hibát kapja."], [a, Dd, "Mindhárom tag ugyanazt a hibát kapja."],
+            [P, z, "A tagok kimenete összeadódik."], [I, z, "A tagok kimenete összeadódik."], [Dd, z, "A tagok kimenete összeadódik."],
+            [z, act, "Az összeg a beavatkozó szervbe megy."], [act, plant, "A beavatkozó szerv hajtja a szabályozott szakaszt."], [plant, sens, "Az érzékelő a szabályozott szakasz kimenetét méri."], [dist, plant, "A zavarás a szabályozott szakaszra hat."]];
+        }
+        J = roles(b, J, edges);
+        var A = J[0], Z = J[1];
+        if (A || Z) b.flow(edges(A || null, Z || null));
+        var arr = b.arrows();
+        function id(from, to) { return arr.filter(function (e) { return e[0] === from && to.indexOf(e[1]) >= 0; }).map(function (e) { return e[2]; }); }
+        [["e", id(A, [P, I, Dd]), "A hiba a különbségképző kimenete, ez megy a három tagba."], ["u", id(Z, [act]), "A beavatkozó jel a három tag összege, a beavatkozó szerv kapja."], ["y", id(sens, [A]), "Az ellenőrző jel az érzékelőtől a különbségképzőhöz tér vissza."]].forEach(function (x) {
+          var p = b.need(x[0], 1, "Hiányzik egy jel neve.")[0];
+          if (!p || !x[1].length) return;
+          var own = Math.min.apply(null, x[1].map(function (w) { return b.toWire(p, w); })), any = Math.min.apply(null, arr.map(function (e) { return b.toWire(p, e[2]); }));
+          if (own > any + 14) b.issue("label", x[2], p);
+        });
+        var m = b.need("minus", 1, "Hiányzik egy előjel: a visszacsatolás negatív.")[0], pl = b.all("plus");
+        if (!pl.length) b.issue("missing", "Hiányzik a célérték előjele.");
+        var fb = id(sens, [A])[0], rf = id(ref, [A])[0];
+        if (fb && rf) {
+          var F = b.endOf(fb), Rf = b.endOf(rf);
+          var mw = m && b.dist(m, F) > b.dist(m, Rf), pw = pl.length && !pl.some(function (p) { return b.dist(p, Rf) < b.dist(p, F); });
+          if (mw || pw) b.issue.apply(null, ["label", "A célértékből vonjuk ki a mértet: a célérték +, a visszatérő jel −."].concat(mw ? m : [], pw ? pl[0] : []));
+        }
+        var tags = [P, I, Dd].filter(Boolean);
+        [["now", P, "A P a jelenlegi hibára hat."], ["past", I, "Az I a múltbeli hibák összegére hat."], ["fut", Dd, "A D a hiba változásából a várható jövőre reagál."]].forEach(function (x) {
+          var p = b.need(x[0], 1, "Hiányzik, hogy egy tag melyik időre figyel.")[0];
+          if (p && x[1] && tags.length > 1 && b.near(p, tags) !== x[1]) b.issue("label", x[2], p);
+        });
+      },
+      solution: {
+        p: [{ id: "r", t: "ref", x: 290, y: 40, r: 0 }, { id: "a", t: "sum", x: 200, y: 40, r: 0 }, { id: "P", t: "P", x: 110, y: 120, r: 0 }, { id: "I", t: "I", x: 200, y: 120, r: 0 }, { id: "D", t: "D", x: 290, y: 120, r: 0 },
+          { id: "z", t: "sum", x: 200, y: 200, r: 0 }, { id: "c", t: "act", x: 200, y: 270, r: 0 }, { id: "s", t: "plant", x: 200, y: 340, r: 0 }, { id: "m", t: "sens", x: 40, y: 270, r: 0 }, { id: "d", t: "dist", x: 300, y: 290, r: 0 },
+          { id: "l1", t: "plus", x: 230, y: 20, r: 0 }, { id: "l2", t: "minus", x: 170, y: 20, r: 0 }, { id: "l3", t: "e", x: 230, y: 70, r: 0 }, { id: "l4", t: "u", x: 270, y: 230, r: 0 }, { id: "l5", t: "y", x: 100, y: 60, r: 0 },
+          { id: "l6", t: "now", x: 80, y: 160, r: 0 }, { id: "l7", t: "past", x: 170, y: 160, r: 0 }, { id: "l8", t: "fut", x: 310, y: 160, r: 0 }],
+        w: [["r", "a"], ["m", "a"], ["a", "I"], ["a", "P"], ["a", "D"], ["I", "z"], ["P", "z"], ["D", "z"], ["z", "c"], ["c", "s"], ["d", "s"], ["s", "m"]].map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; })
+      },
+      say: ["Negatív visszacsatolás: e = célérték − mért érték, és a kör folyamatosan ismétlődik.", "P a jelenlegi hibával arányos, marad utána hiba. I összegzi a hibát, és megszünteti a maradót.", "D a változás sebességére hat: csillapít, de a zajt erősíti.", "A kimenet: U = kp · e + ki · ∫e dt + kd · de/dt."]
+    };
+
+    // ---- 2–3. digital and analog position servo; both share one set of parts, so each is a distractor for the other
+    var servo = [D.node("enc", ["inkrementális", "jeladó"], 100), D.node("cnt", "számláló", 80), D.node("zero", "referenciapont", 110, { w: 120 }), D.node("dcmp", ["digitális", "összehasonlító"], 120), D.node("acmp", "komparátor", 100), D.node("pot", "potenciométer", 120), D.node("goal", "célpozíció", 100), D.node("drv", "motorvezérlő", 120), motor, D.node("ad", "A/D átalakító", 100), D.node("cam", "kamera", 80)];
+    var dir = [D.label("d0", "tényleges < cél: előre"), D.label("d1", "tényleges < cél: hátra"), D.label("d2", "tényleges < cél: stop")];
+    var form = [D.label("k0", "a pozíció alakja: n bites szám"), D.label("k1", "a pozíció alakja: feszültség")];
+    var on = [D.label("s0", "bekapcsolva ismeri a helyzetét"), D.label("s1", "bekapcsolva nem tudja, hol áll")];
+    var dirWhy = { d1: "A motornak addig kell mennie a cél felé, amíg el nem éri: ha kisebb a tényleges, előre.", d2: "Megállni akkor kell, amikor a kettő egyenlő." };
+    var digital = {
+      id: "digitalis-szervo", title: "Digitális szervo", w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel a pozíciószabályozott szervomotor digitális megvalósítását nyilakkal! Írd mellé, merre indul a motor, ha még nem érte el a célt, milyen alakú a pozíció, és mit tud bekapcsoláskor!",
+      parts: servo.concat(dir, form, on),
+      check: function (b) {
+        b.foreign({ ad: "A jeladó impulzusokat ad, ezeket számolni kell, nem átalakítani.", cam: "A helyzetet a tengelyen lévő jeladó méri." });
+        function one(t, m) { return b.need(t, 1, m)[0]; }
+        var enc = b.choice("enc", { pot: "A potenciométer az analóg szervo helyzetérzékelője." }, "Hiányzik, ami a tengely forgását érzékeli.");
+        var cnt = one("cnt", "Hiányzik, ami az impulzusokból pozíciót csinál."), zero = one("zero", "Az inkrementális jeladó csak elmozdulást mér: valami még hiányzik."), cmp = b.choice("dcmp", { acmp: "A komparátor feszültségeket hasonlít össze, itt számokat kell." }, "Hiányzik, ami a célt és a tényleges értéket összeveti.");
+        var goal = one("goal", "Hiányzik, hová kell állnia."), drv = one("drv", "Hiányzik, ami a motornak teljesítményt ad."), m = one("motor", "Hiányzik, ami forgatja a tengelyt.");
+        b.flow([[enc, cnt, "A jeladó impulzusait a számláló számolja."], [cnt, cmp, "A számláló értéke (a tényleges pozíció) az összehasonlítóba megy."], [goal, cmp, "A célpozíció az összehasonlítóba megy."], [cmp, drv, "Az összehasonlító mondja meg a motorvezérlőnek: előre, stop vagy hátra."], [drv, m, "A motorvezérlő hajtja a motort."], [m, enc, "A motor tengelye forgatja a jeladót: így záródik a kör."], [zero, cnt, "A referenciapont a számlálót nullázza."]]);
+        b.choice("d0", dirWhy, "Hiányzik, merre indul a motor.");
+        b.choice("k0", { k1: "Feszültség az analóg szervónál van; a számláló számot ad." }, "Hiányzik, milyen alakú a pozíció.");
+        b.choice("s1", { s0: "Az inkrementális jeladó csak elmozdulást mér, ezért előbb meg kell keresni a referenciapontot." }, "Hiányzik, mit tud bekapcsoláskor.");
+      },
+      solution: {
+        p: [{ id: "z", t: "zero", x: 170, y: 40, r: 0 }, { id: "c", t: "cnt", x: 170, y: 110, r: 0 }, { id: "e", t: "enc", x: 60, y: 110, r: 0 }, { id: "q", t: "dcmp", x: 170, y: 180, r: 0 }, { id: "g", t: "goal", x: 280, y: 110, r: 0 }, { id: "d", t: "drv", x: 170, y: 250, r: 0 }, { id: "m", t: "motor", x: 60, y: 250, r: 0 },
+          { id: "l1", t: "d0", x: 170, y: 310, r: 0 }, { id: "l2", t: "k0", x: 170, y: 340, r: 0 }, { id: "l3", t: "s1", x: 170, y: 370, r: 0 }],
+        w: [["z", "c"], ["e", "c"], ["c", "q"], ["g", "q"], ["q", "d"], ["d", "m"], ["m", "e"]].map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; })
+      },
+      say: ["A jeladó impulzusait a számláló számolja, az értéke a tényleges pozíció.", "A digitális összehasonlító a célszámmal veti össze: előre, stop vagy hátra.", "Bekapcsolás után meg kell keresni a referenciapontot, mert a jeladó csak elmozdulást mér.", "Olcsóbb, megbízhatóbb és rugalmasan módosítható; a számlálót és az összehasonlítót rendszerint mikrovezérlő valósítja meg."]
+    };
+    var analog = {
+      id: "analog-szervo", title: "Analóg szervo", w: 340, h: 400, wires: true, flow: true,
+      task: "Rajzold fel a pozíciószabályozott szervomotor analóg megvalósítását nyilakkal! Jelöld, hol van a kívánt és hol a mért helyzet, és írd mellé, merre indul a motor, milyen alakú a pozíció, és mit tud bekapcsoláskor!",
+      parts: servo.filter(function (p) { return p.id !== "goal"; }).concat([D.label("want", "célpozíció"), D.label("real", "tényleges pozíció")], dir, form, on),
+      check: function (b) {
+        b.foreign({ cnt: "Számláló a digitális szervóban van, itt nincs mit számolni.", zero: "A potenciométer azonnal megmutatja a helyzetet, referenciapont nem kell.", ad: "Az analóg szervo végig feszültséggel dolgozik, átalakító nem kell.", cam: "A helyzetet a tengelyre szerelt érzékelő méri." });
+        function one(t, m) { return b.need(t, 1, m)[0]; }
+        var pots;
+        if (b.all("enc").length) { pots = b.all("pot").slice(0, 2); b.issue(pots.length < 2 ? "wrong" : "extra", "Az inkrementális jeladó a digitális szervo érzékelője.", b.all("enc")[0]); if (!pots.length) b.issue("missing", "A kívánt helyzetet is be kell állítani valamivel."); }
+        else pots = b.need("pot", 2, "Két feszültséget kell összehasonlítani: az egyiknek hiányzik a forrása.");
+        var cmp = b.choice("acmp", { dcmp: "A digitális összehasonlító számokat vet össze, itt feszültségek vannak." }, "Hiányzik, ami a két feszültséget összeveti."), drv = one("drv", "Hiányzik, ami a motornak teljesítményt ad."), m = one("motor", "Hiányzik, ami forgatja a tengelyt.");
+        function edges(g, r) { return [[g, cmp, "A célpozíció feszültsége a komparátorba megy."], [r, cmp, "A tényleges pozíció feszültsége a komparátorba megy."], [cmp, drv, "A komparátor mondja meg a motorvezérlőnek: előre, stop vagy hátra."], [drv, m, "A motorvezérlő hajtja a motort."], [m, r, "A motor tengelye forgatja az egyik potenciométert: így záródik a kör."]]; }
+        pots = roles(b, pots, edges);
+        b.flow(edges(pots[0] || null, pots[1] || null));
+        var w = b.need("want", 1, "Nincs jelölve a kívánt helyzet.")[0], r = b.need("real", 1, "Nincs jelölve a mért helyzet.")[0];
+        if (pots.length === 2 && b.arrows().some(function (e) { return e[0] === m && e[1] === pots[1]; })) {
+          var ww = w && b.near(w, pots) !== pots[0], rw = r && b.near(r, pots) !== pots[1];
+          if (ww && rw) b.issue("label", "A kívánt és a tényleges helyzet fel van cserélve: a ténylegest a motor forgatja.", w, r);
+          else if (ww) b.issue("label", "A célpozíciót a szabadon állítható potenciométer adja.", w);
+          else if (rw) b.issue("label", "A tényleges pozíciót a motor tengelyén lévő potenciométer adja.", r);
+        }
+        b.choice("d0", dirWhy, "Hiányzik, merre indul a motor.");
+        b.choice("k1", { k0: "Szám a digitális szervónál van; a potenciométer feszültséget ad." }, "Hiányzik, milyen alakú a pozíció.");
+        b.choice("s0", { s1: "A potenciométer feszültsége bekapcsoláskor azonnal mutatja a helyzetet." }, "Hiányzik, mit tud bekapcsoláskor.");
+      },
+      solution: {
+        p: [{ id: "g", t: "pot", x: 80, y: 40, r: 0 }, { id: "r", t: "pot", x: 80, y: 160, r: 0 }, { id: "q", t: "acmp", x: 250, y: 90, r: 0 }, { id: "d", t: "drv", x: 250, y: 160, r: 0 }, { id: "m", t: "motor", x: 250, y: 230, r: 0 },
+          { id: "w", t: "want", x: 60, y: 80, r: 0 }, { id: "y", t: "real", x: 80, y: 260, r: 0 }, { id: "l1", t: "d0", x: 170, y: 310, r: 0 }, { id: "l2", t: "k1", x: 170, y: 340, r: 0 }, { id: "l3", t: "s0", x: 170, y: 370, r: 0 }],
+        w: [["g", "q"], ["r", "q"], ["q", "d"], ["d", "m"], ["m", "r"]].map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; })
+      },
+      say: ["Két potenciométer: az egyik a célt adja, a másikat a motor tengelye forgatja.", "A komparátor (műveleti erősítő) a két feszültséget veti össze, a motor addig forog, amíg egyenlők nem lesznek.", "Bekapcsoláskor azonnal ismeri a helyzetét, nem kell referenciapont.", "Egyszerű, de a zaj közvetlenül rontja a feszültséget."]
+    };
+    return [pid, digital, analog];
+  }
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["04"] = {
     id: "04",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

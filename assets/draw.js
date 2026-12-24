@@ -35,6 +35,12 @@
 
   // Rectangular block with a text; its terminals are given by the topic.
   const block = (id, s, w, term, extra) => Object.assign({ id, name: s, g: "part", w, h: 40, rots: [0], solid: true, term, draw: (r) => '<rect x="' + -w / 2 + '" y="-20" width="' + w + '" height="40" rx="6" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + up(r, 0, 0, s, "font-weight:700") }, extra);
+  // Node of a block diagram (`flow: true` drawings). Arrows join whole nodes; the engine picks the sides.
+  const node = (id, text, w, extra) => {
+    const lines = [].concat(text), h = (extra && extra.h) || 40;
+    return Object.assign({ id, name: lines.join(" "), g: "part", w, h, rots: [0], solid: true, node: true, words: lines.join(" "),
+      draw: () => '<rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" rx="7" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + lines.map((s, i) => T(0, 4.5 + (i - (lines.length - 1) / 2) * 15, s, "font-weight:600")).join("") }, extra);
+  };
   const BOX = '<rect x="-20" y="-10" width="40" height="20" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>';
   const named = (id, s) => two(id, s + " ellenállás", (r) => L("-30,0 -20,0") + L("20,0 30,0") + BOX + up(r, 0, 0, s, "font-weight:700"));
 
@@ -65,7 +71,7 @@
       const side = Math.abs(s) > 0.9;
       return { id: q.id, t: q.t, x: q.x, y: q.y, r: q.r, def: d, at, dir: { x: c, y: s }, w: side ? d.h : d.w, h: side ? d.w : d.h,
         tip: at(d.w / 2, 0), tail: at(-d.w / 2, 0),
-        term: (d.term || []).map((t) => Object.assign(at(t.x, t.y), { key: q.id + "." + t.id, id: t.id, piece: q.id, dx: Math.round(t.dx * c - t.dy * s), dy: Math.round(t.dx * s + t.dy * c) })) };
+        term: (d.node ? [["n", 0, -d.h / 2], ["e", d.w / 2, 0], ["s", 0, d.h / 2], ["w", -d.w / 2, 0]].map((t) => ({ id: t[0], x: t[1], y: t[2], dx: Math.sign(t[1]), dy: Math.sign(t[2]) })) : d.term || []).map((t) => Object.assign(at(t.x, t.y), { key: q.id + "." + t.id, id: t.id, piece: q.id, dx: Math.round(t.dx * c - t.dy * s), dy: Math.round(t.dx * s + t.dy * c) })) };
     });
     const issues = [], nets = {};
     const find = (k) => { while (nets[k] !== undefined && nets[k] !== k) k = nets[k]; return k; };
@@ -108,6 +114,36 @@
         return (t) => r[t.key];
       },
       linked(a, b, through) { const n = B.nets(through); return n(a) === n(b); },
+      // Arrows of a block diagram as [from, to, id].
+      arrows: () => state.w.map((w) => [P.find((p) => p.id === w.a.split(".")[0]), P.find((p) => p.id === w.b.split(".")[0]), w.id]).filter((e) => e[0] && e[1]),
+      // Compares the arrows with the expected list [[from, to, text if missing], ...]; null = part missing, skipped.
+      flow(list) {
+        const got = B.arrows(), known = [].concat(...list.map((x) => [x[0], x[1]])).filter(Boolean), used = {};
+        if (!got.length) { B.issue("edge", "Nincsenek nyilak: nem látszik, melyik jel hová megy."); return; }
+        const has = (a, b) => got.find((e) => e[0] === a && e[1] === b);
+        list.forEach(([a, b]) => { const e = a && b && has(a, b); if (e) used[e[2]] = 1; });
+        list.forEach(([a, b, text]) => {
+          if (!a || !b || has(a, b)) return;
+          const r = has(b, a);
+          if (r && !used[r[2]]) { used[r[2]] = 1; B.issue("dir", "Fordított nyíl. " + text, r[2]); } else B.issue("edge", text, a, b);
+        });
+        got.forEach((e) => { if (!used[e[2]] && known.includes(e[0]) && known.includes(e[1])) B.issue("xedge", "Ez a nyíl nem kell: " + e[0].def.name + " → " + e[1].def.name + ".", e[2]); });
+      },
+      // Distance of a piece from a drawn arrow or wire (by its real route).
+      toWire(p, id) {
+        const pts = (B.routes = B.routes || routes(def, B, state))[id];
+        if (!pts) return Infinity;
+        let m = Infinity;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], l = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+          for (let x = p.x - p.w / 2 + 6; x <= p.x + p.w / 2 - 6; x += 6) { // measured from the whole text, not only its centre
+            const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l));
+            m = Math.min(m, Math.hypot(x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t));
+          }
+        }
+        return m;
+      },
+      endOf: (id) => { const pts = (B.routes = B.routes || routes(def, B, state))[id]; return pts && pts[pts.length - 1]; },
       wired: (p) => p.term.some((t) => state.w.some((w) => w.a === t.key || w.b === t.key)),
       dist,
     };
@@ -116,47 +152,78 @@
   const grade = (def, state) => { const b = Board(def, state); def.check(b); return b.issues; };
 
   // ---------- wire routing: shortest path on the grid, avoiding parts and other wires ----------
-  function route(b, def, a, z, used) {
-    const W = def.w / G, H = def.h / G, D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  // S, E: possible start and end terminals, each with an extra cost `pen`; the cheapest pair wins.
+  function route(b, def, S, E, used, src) {
+    const W = def.w / G, H = def.h / G, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], flow = !!def.flow, wrong = flow ? 60 : 4, bend = flow ? 5 : 3;
+    const at = (t) => { const x = Math.round(t.x / G), y = Math.round(t.y / G); return x < 0 || y < 0 || x > W || y > H ? -1 : y * (W + 1) + x; };
     const cost = new Float32Array((W + 1) * (H + 1));
+    const area = (p, m, c) => {
+      for (let x = Math.max(0, Math.ceil((p.x - p.w / 2 - m) / G)); x <= Math.min(W, (p.x + p.w / 2 + m) / G); x++)
+        for (let y = Math.max(0, Math.ceil((p.y - p.h / 2 - m) / G)); y <= Math.min(H, (p.y + p.h / 2 + m) / G); y++) cost[y * (W + 1) + x] += c;
+    };
     b.P.forEach((p) => {
-      const c = p.def.solid ? 60 : p.def.text || p.def.arrow ? 5 : p.def.back ? 1 : 0;
-      if (!c) return;
-      for (let x = Math.ceil((p.x - p.w / 2 + 1) / G); x <= (p.x + p.w / 2 - 1) / G; x++) for (let y = Math.ceil((p.y - p.h / 2 + 1) / G); y <= (p.y + p.h / 2 - 1) / G; y++) if (x >= 0 && y >= 0 && x <= W && y <= H) cost[y * (W + 1) + x] += c;
+      if (flow && p.def.node) { area(p, 0, 60); area(p, 10, 2); } // keep a little distance from blocks
+      else if (p.def.solid) area(p, -1, 60);
+      else if (p.def.text || p.def.arrow) area(p, -1, flow ? 8 : 5);
+      else if (p.def.back) area(p, -1, 1);
     });
-    const N = (W + 1) * (H + 1), best = new Float32Array(N * 4).fill(Infinity), from = new Int32Array(N * 4).fill(-1);
-    const sx = Math.round(a.x / G), sy = Math.round(a.y / G), ex = Math.round(z.x / G), ey = Math.round(z.y / G);
-    if (sx < 0 || sy < 0 || ex < 0 || ey < 0 || sx > W || ex > W || sy > H || ey > H) return [a, z];
+    const N = (W + 1) * (H + 1), best = new Float32Array(N * 4).fill(Infinity), from = new Int32Array(N * 4).fill(-1), start = {}, goal = {};
     const Q = [];
-    const push = (k, v) => { (Q[Math.round(v)] = Q[Math.round(v)] || []).push(k); };
-    D.forEach((d, i) => { const k = (sy * (W + 1) + sx) * 4 + i, v = d[0] === a.dx && d[1] === a.dy ? 0 : 4; best[k] = v; push(k, v); });
+    const push = (k, v) => { const r = Math.round(v); (Q[r] = Q[r] || []).push(k); };
+    S.forEach((a) => {
+      const n = at(a);
+      if (n < 0) return;
+      start[n] = a;
+      D.forEach((d, i) => { const k = n * 4 + i, v = (a.pen || 0) + (d[0] === a.dx && d[1] === a.dy ? 0 : wrong); if (v < best[k]) { best[k] = v; push(k, v); } });
+    });
+    E.forEach((z) => { const n = at(z); if (n >= 0) goal[n] = z; });
     let end = -1, ev = Infinity;
     for (let v = 0; v < Q.length && v < ev; v++) for (let i = 0; Q[v] && i < Q[v].length; i++) {
-      const k = Q[v][i], dir = k % 4, n = (k - dir) / 4, x = n % (W + 1), y = (n - x) / (W + 1);
+      const k = Q[v][i], dir = k % 4, n = (k - dir) / 4, x = n % (W + 1), y = (n - x) / (W + 1), z = goal[n];
       if (Math.round(best[k]) !== v) continue;
-      if (x === ex && y === ey) { const t = v + (D[dir][0] === -z.dx && D[dir][1] === -z.dy ? 0 : 4); if (t < ev) { ev = t; end = k; } continue; }
+      if (z) { const t = v + (z.pen || 0) + (D[dir][0] === -z.dx && D[dir][1] === -z.dy ? 0 : wrong); if (t < ev) { ev = t; end = k; } continue; }
       for (let j = 0; j < 4; j++) {
-        if ((j + 2) % 4 === dir && !(x === sx && y === sy)) continue;
+        if ((j + 2) % 4 === dir && from[k] >= 0) continue;
         const nx = x + D[j][0], ny = y + D[j][1];
         if (nx < 0 || ny < 0 || nx > W || ny > H) continue;
-        const m = ny * (W + 1) + nx, last = nx === ex && ny === ey;
-        const c = best[k] + 1 + (j === dir ? 0 : 3) + (last ? 0 : cost[m]) + (used[m] ? (used[m] & (1 << (j % 2)) ? 14 : 3) : 0);
+        const m = ny * (W + 1) + nx, u = used[m];
+        const c = best[k] + 1 + (j === dir ? 0 : bend) + (goal[m] ? 0 : cost[m]) + (u && !(src && u.src === src) ? (u.bits & (1 << (j % 2)) ? 14 : 3) : 0);
         const q = m * 4 + j;
         if (c < best[q]) { best[q] = c; from[q] = k; push(q, c); }
       }
     }
-    if (end < 0) return [a, z];
-    const pts = [];
-    for (let k = end; k >= 0; k = from[k]) { const n = (k - k % 4) / 4, x = n % (W + 1); pts.unshift({ x: x * G, y: (n - x) / (W + 1) * G }); used[n] |= 1 << (k % 2); }
-    return pts.filter((p, i) => !i || i === pts.length - 1 || !((pts[i - 1].x === p.x && p.x === pts[i + 1].x) || (pts[i - 1].y === p.y && p.y === pts[i + 1].y)));
+    if (end < 0) return null;
+    const pts = [], z = goal[(end - end % 4) / 4];
+    let a = null;
+    for (let k = end; k >= 0; k = from[k]) { const n = (k - k % 4) / 4, x = n % (W + 1); a = start[n]; pts.unshift({ x: x * G, y: (n - x) / (W + 1) * G }); used[n] = { bits: (used[n] ? used[n].bits : 0) | 1 << (k % 2), src }; }
+    const line = pts.filter((p, i) => !i || i === pts.length - 1 || !((pts[i - 1].x === p.x && p.x === pts[i + 1].x) || (pts[i - 1].y === p.y && p.y === pts[i + 1].y)));
+    line.a = a; line.z = z;
+    return line;
+  }
+
+  // All wires of a drawing: id -> list of points. In block diagrams the router also picks the sides.
+  function routes(def, b, state) {
+    const T0 = {}, used = {}, out = {}, taken = {};
+    b.P.forEach((p) => p.term.forEach((t) => { T0[t.key] = t; }));
+    const sides = (k, side) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return (p ? p.term : []).map((t) => Object.assign({}, t, { pen: taken[t.key] && !(side === "out" && taken[t.key] === "out") ? 30 : 0 })); };
+    state.w.forEach((w) => {
+      if (def.flow) {
+        const r = route(b, def, sides(w.a, "out"), sides(w.b, "in"), used, w.a);
+        if (r) { taken[r.a.key] = "out"; taken[r.z.key] = "in"; out[w.id] = r; }
+        return;
+      }
+      const a = T0[w.a], z = T0[w.b];
+      if (a && z) out[w.id] = (!def.rays && route(b, def, [a], [z], used)) || [a, z];
+    });
+    return out;
   }
 
   function paint(def, state, opt) {
-    const b = Board(def, state), out = [], used = {};
+    const b = Board(def, state), out = [], R = routes(def, b, state);
     const piece = (p) => {
       const bad = opt.bad && opt.bad[p.id], sel = opt.sel === p.id, hw = Math.max(p.w, 36), hh = Math.max(p.h, 30);
       return '<g data-p="' + p.id + '" class="dr-piece"' + (opt.ro ? "" : ' tabindex="0" role="button" aria-label="' + p.def.name + '"') + ">" +
-        '<rect x="' + (p.x - hw / 2) + '" y="' + (p.y - hh / 2) + '" width="' + hw + '" height="' + hh + '" rx="6" class="dr-hit' + (sel ? " is-sel" : "") + (bad ? " is-bad" : "") + '"/>' +
+        '<rect x="' + (p.x - hw / 2) + '" y="' + (p.y - hh / 2) + '" width="' + hw + '" height="' + hh + '" rx="6" class="dr-hit' + (sel || (opt.from && opt.from.split(".")[0] === p.id) ? " is-sel" : "") + (bad ? " is-bad" : "") + '"/>' +
         '<g transform="translate(' + p.x + " " + p.y + ") rotate(" + p.r + ')">' + p.def.draw(p.r) + "</g>" +
         (bad ? '<circle cx="' + (p.x + hw / 2 - 2) + '" cy="' + (p.y - hh / 2 + 2) + '" r="9" style="fill:var(--bad)"/>' + T(p.x + hw / 2 - 2, p.y - hh / 2 + 6.5, bad, "font-weight:700;fill:var(--surface)") : "") + "</g>";
     };
@@ -164,14 +231,19 @@
     const T0 = {}, deg = {};
     b.P.forEach((p) => p.term.forEach((t) => { T0[t.key] = t; }));
     state.w.forEach((w) => {
-      const a = T0[w.a], z = T0[w.b];
-      if (!a || !z) return;
+      const P0 = R[w.id];
+      if (!P0) return;
       deg[w.a] = (deg[w.a] || 0) + 1; deg[w.b] = (deg[w.b] || 0) + 1;
-      const pts = (def.rays ? [a, z] : route(b, def, a, z, used)).map((p) => p.x + "," + p.y).join(" ");
-      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/></g>');
+      let head = "";
+      if (def.flow) {
+        const e = P0[P0.length - 1], q = P0[P0.length - 2], d = Math.atan2(e.y - q.y, e.x - q.x) * 180 / Math.PI;
+        head = '<path class="dr-head" d="M0 0L-10 -5.500V5.500Z" transform="translate(' + e.x + " " + e.y + ") rotate(" + d + ')"/>';
+      }
+      const pts = P0.map((p) => p.x + "," + p.y).join(" ");
+      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/>' + head + "</g>");
     });
     b.P.filter((p) => !p.def.back).forEach((p) => out.push(piece(p)));
-    Object.keys(T0).forEach((k) => {
+    if (!def.flow) Object.keys(T0).forEach((k) => {
       const t = T0[k], c = 'cx="' + t.x + '" cy="' + t.y + '"';
       if (opt.wire) out.push("<circle " + c + ' r="7" data-t="' + k + '" class="dr-term' + (opt.from === k ? " is-from" : "") + '" tabindex="0" role="button" aria-label="kivezetés: ' + b.P.find((p) => p.id === t.piece).def.name + '"/>');
       else if (deg[k] > 1) out.push("<circle " + c + ' r="3.5" style="fill:' + TX + '"/>');
@@ -180,7 +252,7 @@
     return out.join("");
   }
 
-  const KIND = { missing: "hiányzó elem", extra: "fölösleges elem", wrong: "rossz elem", place: "rossz helyen lévő elem", dir: "rossz irány", pol: "fordított polaritás", wire: "hibás bekötés", label: "rossz felirat", order: "rossz sorrend" };
+  const KIND = { missing: "hiányzó elem", extra: "fölösleges elem", wrong: "rossz elem", place: "rossz helyen lévő elem", dir: "rossz irány", edge: "hiányzó nyíl", xedge: "fölösleges nyíl", pol: "fordított polaritás", wire: "hibás bekötés", label: "rossz felirat", order: "rossz sorrend" };
   const KEY = "nikiot.draw";
   const doneMap = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const setDone = (id) => { try { const m = Object.assign({}, doneMap()); m[id] = 1; localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { /* storage blocked */ } };
@@ -208,7 +280,7 @@
     board.style.maxWidth = "max(300px, calc((100vh - 150px) * " + (def.w / def.h).toFixed(3) + "))"; // as large as the window allows
     const status = el("p", { class: "dr-status", role: "status" });
     const B = (text, on, cls) => el("button", { type: "button", text, class: cls || "", onclick: () => { Tracker.activity(); on(); } });
-    const bWire = B(def.rays ? "Sugár" : "Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
+    const bWire = B(def.rays ? "Sugár" : def.flow ? "Nyíl" : "Vezeték", () => { wire = !wire; from = null; hand = null; sel = null; draw(); });
     const bRot = B("Forgatás", () => rotate());
     const bDel = B("Törlés", () => remove());
     const bUndo = B("Vissza", () => { if (W.hist.length) { W.s = JSON.parse(W.hist.pop()); sel = null; from = null; bad = null; draw(); } });
@@ -229,12 +301,13 @@
       if (!list.length) return;
       groupBtns[g] = el("button", { type: "button", text: name, onclick: () => showGroup(g) });
       groupBar.append(groupBtns[g]);
-      palette.append(groupBox[g] = el("div", { class: "dr-chips dr-" + g + (list.every((p) => p.text) ? " dr-words" : "") }, ...list.map((p) => {
+      palette.append(groupBox[g] = el("div", { class: "dr-chips dr-" + g + (list.some((p) => p.text || p.words) ? " dr-words" : "") }, ...list.map((p) => {
         const c = el("button", { type: "button", class: "dr-chip", "aria-label": p.name, "aria-pressed": "false" });
         // Optional: `vw` = thumbnail width in board units (keeps relative lengths visible), `icon` = [viewBox, drawing] without the text.
         const pad = 6, vw = p.vw || p.w, vb = p.icon ? [p.icon[0]] : [-(vw / 2) - pad, -(p.h / 2) - pad, vw + 2 * pad, p.h + 2 * pad];
-        if (vw > 110 && !p.text && !p.arrow) c.classList.add("dr-wide");
+        if (vw > 110 && !p.text && !p.words && !p.arrow) c.classList.add("dr-wide");
         if (p.text) c.append(el("span", { text: p.name.replace(/^(felirat|határ): /, "") }));
+        else if (p.words) c.append(el("span", { text: p.words }));
         else if (p.arrow) c.append(el("span", { text: "→ " + p.name.replace(/^nyíl: /, "") }));
         else { c.append(svg("svg", { viewBox: vb.join(" "), "aria-hidden": "true" }, p.icon ? p.icon[1] : p.draw(0))); if (p.cap) c.append(el("span", { text: p.cap })); }
         c.addEventListener("click", (e) => {
@@ -284,7 +357,7 @@
       const q = { id: "p" + (++W.n), t: p.id, x: at.x, y: at.y, r: p.r0 || 0 };
       clampTo(q); W.s.p.push(q); sel = q.id; hand = null; draw();
     }
-    const cur = () => W.s.p.find((q) => q.id === sel);
+    const cur0 = (id) => W.s.p.find((q) => q.id === id), cur = () => cur0(sel);
     function rotate() {
       const q = cur();
       if (!q) return;
@@ -308,12 +381,22 @@
     }
     function termAt(p, max) {
       let best = null, bd = max;
+      if (def.flow) { // the whole block is the target
+        Board(def, W.s).P.forEach((q) => { const d = Math.max(Math.abs(p.x - q.x) - q.w / 2, Math.abs(p.y - q.y) - q.h / 2); if (q.def.node && d < Math.min(bd, 10)) { bd = d; best = q.id + ".*"; } });
+        return best;
+      }
       Board(def, W.s).P.forEach((q) => q.term.forEach((t) => { const d = dist(p, t); if (d < bd) { bd = d; best = t.key; } }));
       return best;
     }
 
     // Pointer: tap places / selects, dragging a piece moves it, in wire mode terminals are joined.
-    const hitP = (e) => { const g = e.target.closest && e.target.closest("[data-p]"); return g ? g.getAttribute("data-p") : null; };
+    // Browsers move a tap to the nearest focusable element; the exact finger position decides here.
+    const under = (e, sel) => {
+      const q = (e.touches && e.touches[0]) || e;
+      const t = (q.clientX || q.clientY) && !e.key ? document.elementFromPoint(q.clientX, q.clientY) : e.target;
+      return t && t.closest && board.contains(t) ? t.closest(sel) : null;
+    };
+    const hitP = (e) => { const g = under(e, "[data-p]"); return g ? g.getAttribute("data-p") : null; };
     board.addEventListener("touchstart", (e) => { if (!showSol && ((hitP(e) && !hand) || wire)) e.preventDefault(); }, { passive: false });
     board.addEventListener("pointerdown", (e) => {
       if (showSol || (e.button && e.pointerType === "mouse")) return;
@@ -349,7 +432,7 @@
         if (d.term) { connect(d.term); return; }
       } else if (hand) { if (!d.moved) place(hand, p); return; }
       if (d.q) { if (d.moved && d.before !== JSON.stringify(W.s)) { W.hist.push(d.before); draw(); } return; }
-      const w = e.target.closest && e.target.closest("[data-w]");
+      const w = under(e, "[data-w]");
       sel = w ? w.getAttribute("data-w") : null; from = null;
       draw();
     });
@@ -358,6 +441,7 @@
       const t = e.target.getAttribute("data-t"), id = hitP(e);
       if (showSol) return;
       if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); connect(t); refocus('[data-t="' + t + '"]'); return; }
+      if (id && wire && def.flow && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (termAt(cur0(id), 5)) connect(id + ".*"); refocus('[data-p="' + id + '"]'); return; }
       if (!id) return;
       const mv = { ArrowLeft: [-G, 0], ArrowRight: [G, 0], ArrowUp: [0, -G], ArrowDown: [0, G] }[e.key];
       sel = id;
@@ -418,13 +502,14 @@
       bSol.textContent = showSol ? "Vissza a rajzomhoz" : "Megoldás";
       status.textContent = showSol ? "Egy jó megoldás; más elrendezés is helyes lehet."
         : hand ? "Koppints a lapra, ahová teszed."
+        : wire && def.flow ? (from ? "Koppints arra, ahová a jel érkezik!" : "Koppints arra, ahonnan a jel indul!")
         : wire ? (from ? "Koppints a másik karikára!" : "Koppints az egyik karikára, onnan indul!")
         : q ? "Húzd a helyére" + (defOf(q).rots.length > 1 ? ", vagy forgasd el." : ".")
-        : wsel ? (def.rays ? "Sugár" : "Vezeték") + " kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
+        : wsel ? (def.rays ? "Sugár" : def.flow ? "Nyíl" : "Vezeték") + " kijelölve." : W.s.p.length ? "Koppints egy elemre a mozgatáshoz." : "Válassz egy elemet!";
     }
     draw();
   }
   function grid(def) { let d = ""; for (let x = 20; x < def.w; x += 20) for (let y = 20; y < def.h; y += 20) d += "M" + x + " " + y + "h.01"; return d; }
 
-  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, label, arrow, block, named, two };
+  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, label, arrow, block, node, named, two };
 })();

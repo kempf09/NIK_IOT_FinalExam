@@ -292,6 +292,9 @@ summary { list-style: none; }
 .dr-hit.is-bad { stroke: var(--bad); stroke-width: 2; }
 .dr-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 .dr-whit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.dr-head { fill: var(--text); pointer-events: none; }
+.dr-wire.is-sel .dr-head { fill: var(--fig); }
+.dr-wire.is-bad .dr-head { fill: var(--bad); }
 .dr-wire.is-ray .dr-line { stroke: var(--sig2); stroke-width: 2.5; }
 .dr-wire.is-sel .dr-line { stroke: var(--fig); stroke-width: 4; }
 .dr-wire.is-bad .dr-line { stroke: var(--bad); }
@@ -313,7 +316,8 @@ body:has(.dr-layout:not([hidden] *)) > header { position: static; }
 @media (min-width: 700px) { .dr-layout { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; } }
 .dr-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
 .dr-chips.dr-arrow, .dr-chips.dr-label { display: flex; flex-wrap: wrap; }
-.dr-chips.dr-words:not(.dr-label) { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
+.dr-chips.dr-words:not(.dr-label) { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); font-size: .8rem; }
+.dr-words:not(.dr-label) .dr-chip { font-size: .8rem; }
 .dr-words .dr-chip { padding: 6px 4px; }
 .dr-label .dr-chip { padding: 6px 10px; }
 .dr-chips[hidden] { display: none; }
