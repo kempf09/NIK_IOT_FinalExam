@@ -134,6 +134,7 @@
           if (k >= 0) { B.issue("order", "Rossz helyen: " + p.def.name + ". " + want[miss[k]][1], p); miss.splice(k, 1); } else if (at >= 0 && miss.includes(at)) { B.issue("wrong", want[at][1], p); miss.splice(miss.indexOf(at), 1); } else B.issue("extra", "Ez a mező itt nem kell: " + p.def.name + ".", p);
         });
         miss.forEach((i) => B.issue("missing", want[i][1]));
+        return !extra.length; // false: some field is wrong, so labels under the fields should not be judged yet
       },
       // Arrows of a block diagram as [from, to, id].
       arrows: () => state.w.map((w) => [P.find((p) => p.id === w.a.split(".")[0]), P.find((p) => p.id === w.b.split(".")[0]), w.id]).filter((e) => e[0] && e[1]),

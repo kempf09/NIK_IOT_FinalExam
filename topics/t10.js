@@ -600,8 +600,173 @@
   function FIG_BUS(len) { return fig(drawBus({ l: true, r: true, len: len }), "Két vezeték, mindkét végén 120 Ω a CAN-H és a CAN-L között. A csomópontok rövid leágazással csatlakoznak. A pont jelöli az összekötést."); }
   function FIG_EF() { return fig(drawEF(false), "A hibakeret a buszon. Felső vonal: recesszív, alsó: domináns. A szaggatott rész csak akkor van, ha a többiek később válaszolnak."); }
 
+  // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
+  function drawings(D) {
+    var P = D.PARTS, N = D.node, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    function one(b, t, m) { return b.need(t, 1, m)[0]; }
+    function S(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: q[4] || 0 }; }); }
+    function W(list, any) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + (any || ""), b: e[1] + (any || "") }; }); }
+
+    // ---- 1. node
+    var node = {
+      id: "csomopont", title: "Csomópont", w: 340, h: 370, wires: true, flow: true,
+      task: "Rajzold fel egy CAN csomópont blokkvázlatát nyilakkal a programtól a két buszvezetékig! Nevezd meg a két belső jelet, és írd mindkét CAN-egység mellé, mi a dolga!",
+      parts: [N("prog", "program", 100), N("ctl", "CAN controller", 120), N("trx", "CAN transceiver", 120), N("h", "CAN-H", 60), N("l", "CAN-L", 60), N("clk", "órajelvezeték", 100), N("mst", "busz-master", 100), N("baud", ["paritás-", "képző"], 80),
+        D.label("tx", "TXD"), D.label("rx", "RXD"), D.label("ss", "SS"), D.label("sc", "SCL"), D.label("rc", "keret, arbitráció, CRC"), D.label("rt", "logikai jel ↔ feszültség"), D.label("rn", "címek kiosztása")],
+      check: function (b) {
+        b.foreign({ clk: "A CAN-nek nincs külön órajelvezetéke, a csomópontok az élekhez igazodnak.", mst: "A CAN-nek nincs központja, minden csomópont egyenrangú.", baud: "A CAN CRC-t használ, nem paritást.", ss: "Az SS az SPI jele.", sc: "Az SCL az I²C órajele.", rn: "A csomópontoknak nincs címük, az üzenetnek van azonosítója." });
+        var p = one(b, "prog", "Hiányzik, ami az üzenetet adja."), c = one(b, "ctl", "Hiányzik, ami a protokollt kezeli."), t = one(b, "trx", "Hiányzik, ami a vezetékeket meghajtja."), h = one(b, "h", "Hiányzik az egyik buszvezeték."), l = one(b, "l", "Hiányzik az egyik buszvezeték.");
+        var A = b.arrows(), either = []; // these links work both ways: one arrow in any direction is enough
+        function link(x, y, text) { either.push([x, y], [y, x]); return x && y && A.some(function (a) { return a[0] === y && a[1] === x; }) && !A.some(function (a) { return a[0] === x && a[1] === y; }) ? [y, x, text] : [x, y, text]; }
+        b.flow([link(p, c, "A program a controllernek adja át az üzenetet."), [c, t, "Adáskor a controller logikai jele a transceiverbe megy."], [t, c, "A transceiver a busz állapotát visszaadja a controllernek, adás közben is."], link(t, h, "A transceiver mindkét buszvezetékre csatlakozik."), link(t, l, "A transceiver mindkét buszvezetékre csatlakozik.")], either);
+        var down = A.filter(function (a) { return a[0] === c && a[1] === t; })[0], up = A.filter(function (a) { return a[0] === t && a[1] === c; })[0], n1 = one(b, "tx", "Hiányzik egy belső jel neve."), n2 = one(b, "rx", "Hiányzik egy belső jel neve.");
+        if (down && up) {
+          var x = n1 && b.toWire(n1, down[2]) > b.toWire(n1, up[2]) + 4, y = n2 && b.toWire(n2, up[2]) > b.toWire(n2, down[2]) + 4;
+          if (x || y) b.issue.apply(null, ["label", "TXD-n megy az adás a transceiver felé, RXD-n jön vissza a busz állapota."].concat(x ? n1 : [], y ? n2 : []));
+        }
+        [["rc", "ctl", "A keretet, az arbitrációt és a CRC-t a controller kezeli."], ["rt", "trx", "A logikai jelet a transceiver alakítja két feszültséggé és vissza."]].forEach(function (q) { var r = one(b, q[0], "Hiányzik az egyik CAN-egység feladata."); if (r && c && t && b.near(r, [c, t]).t !== q[1]) b.issue("label", q[2], r); });
+      },
+      solution: { p: S([["p", 90, 40, "prog"], ["c", 90, 110, "ctl"], ["t", 90, 210, "trx"], ["h", 40, 310], ["l", 150, 310], ["n1", 60, 160, "tx"], ["n2", 200, 160, "rx"], ["r1", 250, 85, "rc"], ["r2", 250, 240, "rt"]]), w: W([["p", "c"], ["c", "t"], ["t", "c"], ["t", "h"], ["t", "l"]], ".*") },
+      say: ["A controller a protokollt kezeli (adatkapcsolati réteg): keret, arbitráció, CRC, nyugta, hibák.", "A transceiver a fizikai réteg: a logikai jelből két feszültséget csinál, és vissza.", "TXD-n megy az adás, RXD-n visszajön a busz állapota, adás közben is; ez kell az arbitrációhoz.", "Nincs központ, és az üzenetnek van azonosítója, nem a csomópontnak."]
+    };
+
+    // ---- 2. waveforms for the bits 1 0 1 1 0
+    function wave(bits, hi, lo) { var p = []; bits.split("").forEach(function (c, i) { var x = -100 + i * 40, y = c === "1" ? hi : lo; p.push(x + "," + y, x + 40 + "," + y); }); return p.join(" "); }
+    function grid(h) { return [1, 2, 3, 4].map(function (i) { return L(-100 + i * 40 + "," + -h + " " + (-100 + i * 40) + "," + h, "var(--border)", 1); }).join(""); }
+    function tile(id, name, h, body) { return { id: id, name: name, g: "part", w: 200, h: h, vw: 200, rots: [0], solid: true, draw: function () { return grid(h / 2 - 4) + body; } }; }
+    function pair(id, a, c) { return tile(id, "két vezeték jele", 80, L(a, "var(--sig1)", 3) + L(c, "var(--sig2)", 3, "stroke-dasharray:7 4;")); }
+    var B1 = "10110", BI = "01001";
+    var waves = {
+      id: "jelalak", title: "Jelalakok", w: 340, h: 390,
+      task: "Rajzold egymás alá az 1 0 1 1 0 bitsorozat logikai jelét, a két buszvezeték jelét, majd a kettő különbségét! Nevezd meg a jeleket, és írd oda, mit jelent a domináns és a recesszív állapot!",
+      parts: [tile("lg", "jelalak", 44, L(wave(B1, -14, 14), TX, 3)), tile("df", "jelalak", 44, L(wave(BI, -14, 14), TX, 3)), tile("lx", "jelalak", 44, L(wave("10010", -14, 14), TX, 3)), pair("ok", wave(B1, 0, -26), wave(B1, 0, 26)), pair("inv", wave(BI, 0, -26), wave(BI, 0, 26)), pair("same", wave(B1, -4, -26), wave(B1, 26, 4)),
+        D.label("nl", "logikai jel"), D.label("nh", "CAN-H"), D.label("nm", "CAN-L"), D.label("nd", "H − L"), D.label("ns", "H + L"),
+        D.label("d0", "domináns = 0: H 3,5 V, L 1,5 V"), D.label("d1", "domináns = 1: H 3,5 V, L 1,5 V"), D.label("d2", "domináns = 0: H 1,5 V, L 3,5 V"), D.label("r0", "recesszív: mindkettő 2,5 V"), D.label("r1", "recesszív: mindkettő 0 V")],
+      check: function (b) {
+        b.foreign({ lx: "Ez nem a feladat bitsorozata.", ns: "A vevő a különbséget nézi: ebből esik ki a zaj." });
+        b.choice("d0", { d1: "A domináns bit a logikai 0.", d2: "Domináns bitnél a CAN-H megy fel és a CAN-L megy le." }, "Hiányzik, mit jelent a domináns állapot.");
+        b.choice("r0", { r1: "Recesszívnél senki sem hajtja a buszt, mindkét vezeték 2,5 V-on áll." }, "Hiányzik, mit jelent a recesszív állapot.");
+        var lg = one(b, "lg", "Hiányzik maga a bitsorozat."), df = one(b, "df", "Hiányzik, amit a vevő kiértékel."), k = b.choice("ok", { inv: "Fordítva: a két vezeték a 0 (domináns) bitnél válik szét, 1-nél együtt fut.", same: "Itt a két vezeték együtt mozog, a különbség mindig ugyanakkora volna." }, "Hiányzik a két buszvezeték jele."), q = k || b.all("inv")[0] || b.all("same")[0], rows = [lg, q, df].filter(Boolean);
+        if (rows.some(function (p) { return Math.abs(p.x - rows[0].x) > 5; })) b.issue("place", "A jelek közös időtengelyen vannak: a bitek pontosan egymás alatt legyenek.");
+        function row(l) { return rows.slice().sort(function (x, y) { return Math.max(0, Math.abs(x.y - l.y) - x.h / 2) - Math.max(0, Math.abs(y.y - l.y) - y.h / 2); })[0]; }
+        [["nl", lg, "A logikai jel 1-nél magas, 0-nál alacsony."], ["nd", df, "A különbség domináns bitnél 2 V, recesszívnél 0 V: éppen a logikai jel fordítottja."], ["nh", q, "A CAN-H név a vezetékpár jele mellé kerül."], ["nm", q, "A CAN-L név a vezetékpár jele mellé kerül."]].forEach(function (x) { var l = one(b, x[0], "Hiányzik egy jel neve."); if (l && x[1] && rows.length > 1 && row(l) !== x[1]) b.issue("label", x[2], l); });
+        var h = b.all("nh")[0], m = b.all("nm")[0]; if (h && m && q && row(h) === q && row(m) === q && h.y >= m.y) b.issue("label", "A CAN-H (High) megy fel, a CAN-L (Low) megy le.", h, m);
+      },
+      solution: { p: S([["a", 220, 50, "lg"], ["b", 220, 140, "ok"], ["c", 220, 230, "df"], ["n1", 60, 50, "nl"], ["n2", 60, 120, "nh"], ["n3", 60, 160, "nm"], ["n4", 60, 230, "nd"], ["l1", 170, 310, "d0"], ["l2", 170, 350, "r0"]]), w: [] },
+      say: ["Recesszív, 1: mindkét vezeték 2,5 V, a különbség 0 V, senki sem hajtja a buszt.", "Domináns, 0: CAN-H 3,5 V, CAN-L 1,5 V, a különbség 2 V.", "A zaj a két érre egyformán hat, a különbségből ezért kiesik.", "Huzalozott ÉS: egyetlen domináns bit elég, hogy a busz domináns legyen."]
+    };
+
+    // ---- 3. the bus with its terminators
+    var chip = { id: "cs", name: "csomópont", cap: "csomópont", icon: ["-40 -34 80 68", '<rect x="-30" y="-22" width="60" height="44" rx="7" style="' + SF + '"/>'], g: "part", w: 80, h: 60, rots: [0], solid: true, term: [{ id: "H", x: -20, y: 30, dx: 0, dy: 1 }, { id: "L", x: 20, y: 30, dx: 0, dy: 1 }],
+      draw: function () { return '<rect x="-39" y="-29" width="78" height="58" rx="8" style="' + SF + '"/>' + T(0, -8, "csomópont", "font-weight:600;font-size:12px") + T(-20, 22, "H", BO) + T(20, 22, "L", BO); } };
+    function res(id, s) { return D.two(id, s + " ellenállás", function (r) { return L("-30,0 -18,0") + L("18,0 30,0") + '<rect x="-18" y="-17" width="36" height="34" rx="2" style="' + SF + '"/>' + D.up(r, 0, 0, s, "font-weight:700;font-size:11px"); }); }
+    var bus = {
+      id: "busz", title: "Busz", w: 340, h: 380, wires: true, colors: true,
+      task: "Köss három csomópontot egy CAN buszra a szükséges ellenállásokkal együtt, a helyükre! Írd mellé, milyen a topológia, mekkora lehet a hossz a legnagyobb sebességnél, és mit mérsz a két vezeték között!",
+      parts: [chip, res("r120", "120"), res("r60", "60"), res("r4k", "4,7k"), P.supply, P.ground, P.capacitor, P.diode,
+        D.label("t0", "vonalas busz, rövid leágazások"), D.label("t1", "csillag, hosszú leágazások"), D.label("h0", "1 Mbit/s: kb. 40 m"), D.label("h1", "1 Mbit/s: kb. 1000 m"), D.label("m0", "H és L között mérve: 60 Ω"), D.label("m1", "H és L között mérve: 240 Ω"), D.label("m2", "H és L között mérve: 120 Ω")],
+      check: function (b) {
+        b.foreign({ r60: "A két lezárás együtt ad 60 Ω-ot, egyenként ennél nagyobbak.", r4k: "A 4,7 kΩ az I²C felhúzó ellenállása.", supply: "A buszvezetékeket nem húzzuk tápra, a szinteket a transceiver adja.", ground: "A két buszvezeték egyike sem föld.", capacitor: "Kondenzátor nem kell.", diode: "Dióda nem kell." });
+        b.choice("t0", { t1: "A hosszú leágazások végéről a jel visszaverődik." }, "Hiányzik a topológia.");
+        b.choice("h0", { h1: "1000 m csak kb. 50 kbit/s mellett megy." }, "Hiányzik a hossz.");
+        b.choice("m0", { m1: "A két ellenállás párhuzamosan van, nem sorosan.", m2: "Két ellenállás van párhuzamosan, így a fele mérhető." }, "Hiányzik, mit mérsz a két vezeték között.");
+        var c = b.need("cs", 3, "Három csomópont kell."), R = b.need("r120", 2, "Hiányzik, ami a jel visszaverődését megakadályozza a busz végén.");
+        if (c.length < 2) return;
+        if (!b.wires.length) { b.issue("wire", "Nincsenek bekötve a csomópontok."); return; }
+        var n = b.nets(), H = n(c[0].term[0]), Z = n(c[0].term[1]);
+        if (H === Z) { b.issue("wire", "A CAN-H és a CAN-L össze van kötve: ez rövidzár.", c[0]); return; }
+        var sw = c.filter(function (p) { return n(p.term[0]) === Z && n(p.term[1]) === H; }), off = c.filter(function (p) { return sw.indexOf(p) < 0 && (n(p.term[0]) !== H || n(p.term[1]) !== Z); });
+        if (sw.length) b.issue.apply(null, ["wire", "Fel van cserélve a két vezeték: a H a H-hoz, az L az L-hez megy."].concat(sw));
+        if (off.length) b.issue.apply(null, ["wire", "Minden csomópont mindkét közös vezetékre csatlakozik."].concat(off));
+        var bad = R.filter(function (r) { var x = n(r.term[0]), y = n(r.term[1]); return !((x === H && y === Z) || (x === Z && y === H)); });
+        if (bad.length) b.issue.apply(null, ["wire", "A lezárás a CAN-H és a CAN-L közé kerül."].concat(bad));
+        else if (R.length === 2) {
+          var ends = ["x", "y"].some(function (k) { var v = R.map(function (r) { return r[k]; }).sort(function (p, q) { return p - q; }); return c.every(function (p) { return p[k] > v[0] && p[k] < v[1]; }); });
+          if (!ends) b.issue("place", "A lezárás a busz két végén van, a csomópontok a kettő között.", R[0], R[1]);
+        }
+      },
+      solution: { p: S([["r1", 30, 170, "r120", 90], ["r2", 310, 170, "r120", 90], ["a", 80, 60, "cs"], ["b", 170, 60, "cs"], ["c", 260, 60, "cs"], ["l1", 170, 270, "t0"], ["l2", 170, 305, "h0"], ["l3", 170, 340, "m0"]]), w: W([["r1.a", "r2.a"], ["a.H", "r1.a"], ["b.H", "r2.a"], ["c.H", "r2.a"], ["r1.b", "r2.b"], ["a.L", "r2.b"], ["b.L", "r2.b"], ["c.L", "r2.b"]]) },
+      say: ["Minden csomópont ugyanarra a sodrott érpárra csatlakozik, rövid leágazással.", "Mindkét végén 120 Ω, hogy a jel ne verődjön vissza; párhuzamosan 60 Ω mérhető.", "1 Mbit/s kb. 40 m, 125 kbit/s 500 m, 50 kbit/s 1000 m.", "Egy bit ideje alatt a jelnek a legtávolabbi csomópontig és vissza is el kell érnie."]
+    };
+
+    // ---- 4 and 6. frames: fields in reading order, with the number of bits under each
+    function field(id, s, w) { return { id: id, name: s, g: "part", w: w, h: 34, rots: [0], text: true, draw: function () { return '<rect x="' + (1 - w / 2) + '" y="-15" width="' + (w - 2) + '" height="30" rx="5" style="' + SF + '"/>' + T(0, 4.5, s, "font-weight:600"); } }; }
+    function counts(b, list, ok) { // list: [label, field, reason]
+      var f = b.P.filter(function (p) { return list.some(function (x) { return x[1] === p.t; }); });
+      list.forEach(function (x) {
+        var l = one(b, x[0], "Hiányzik egy mező hossza."); if (!l || !f.some(function (p) { return p.t === x[1]; })) return;
+        if (ok && b.near(l, f).t !== x[1]) b.issue("label", x[2], l);
+      });
+    }
+    var frame = {
+      id: "adatkeret", title: "Adatkeret", w: 340, h: 370,
+      task: "Rakd sorba a szabványos CAN adatkeret mezőit az elejétől, a két keret közötti kötelező szünettel együtt! Írd mindegyik alá, hány bites! Balról jobbra haladj, több sorban is folytathatod. Írd mellé, mennyi az azonosító, és mit jelent a nyugta!",
+      parts: [field("sof", "SOF", 46), field("arb", "arbitráció", 86), field("ctl", "vezérlő", 68), field("dat", "adat", 60), field("crc", "CRC", 50), field("ack", "ACK", 50), field("eof", "EOF", 50), field("ifs", "IFS", 46), field("adr", "címzett", 66), field("par", "paritás", 64), field("sto", "STOP", 54),
+        D.label("n1", "1 bit"), D.label("n12", "12 bit"), D.label("n11", "11 bit"), D.label("n6", "6 bit"), D.label("n64", "0–64 bit"), D.label("n15", "15 + 1 bit"), D.label("n2", "1 + 1 bit"), D.label("n7", "7 bit"), D.label("n3", "3 bit"), D.label("n8", "8 bit"),
+        D.label("i0", "azonosító: 11 bit, kiterjesztve 29"), D.label("i1", "azonosító: 8 bit, kiterjesztve 16"), D.label("k0", "ACK: legalább egy csomópont jól vette"), D.label("k1", "ACK: a címzett jól vette")],
+      check: function (b) {
+        b.foreign({ adr: "A CAN üzenetnek nincs címzettje; az azonosító a tartalmat jelöli.", par: "A CAN CRC-vel ellenőriz, nem paritással.", sto: "STOP az UART-ban és az I²C-ben van; a CAN keretet 7 recesszív bit zárja.", n8: "Ilyen hosszú mező nincs a keretben." });
+        b.choice("n12", { n11: "Az azonosító 11 bit, de az arbitrációs mezőben az RTR bit is benne van." }, "Hiányzik egy mező hossza.");
+        b.choice("i0", { i1: "A szabványos azonosító 11 bit, a kiterjesztett 11 + 18." }, "Hiányzik, mennyi az azonosító.");
+        b.choice("k0", { k1: "Nincs címzett: bárki nyugtázhat, aki hibátlanul vette a keretet." }, "Hiányzik, mit jelent a nyugta.");
+        var ok = b.sequence([["sof", "A keretet egy domináns bit kezdi, ez szinkronizál is."], ["arb", "A keret elején dől el, ki adhat: itt van az azonosító."], ["ctl", "Az adat előtt meg kell mondani, hány bájt jön."], ["dat", "Hiányzik maga az üzenet tartalma."], ["crc", "Az adat után jön az ellenőrző összeg."], ["ack", "Az ellenőrző összeg után jön a nyugta."], ["eof", "A keretet recesszív bitek zárják."], ["ifs", "Két keret között kötelező szünet van."]]);
+        var K = [["n1", "sof", "Egyetlen bit a SOF."], ["n6", "ctl", "A vezérlőmező 6 bit: IDE, r0 és a 4 bites DLC."], ["n64", "dat", "Az adatmező 0–8 bájt, azaz 0–64 bit."], ["n15", "crc", "A CRC 15 bit és egy elválasztó."], ["n2", "ack", "Az ACK egy nyugtázó bit és egy elválasztó."], ["n7", "eof", "Az EOF 7 recesszív bit."], ["n3", "ifs", "Az IFS legalább 3 bit."]];
+        if (b.all("n12").length) K.push(["n12", "arb", "Az arbitrációs mező 12 bit: 11 bit azonosító és az RTR."]);
+        counts(b, K, ok);
+      },
+      solution: { p: S([["f1", 40, 50, "sof"], ["f2", 120, 50, "arb"], ["f3", 210, 50, "ctl"], ["f4", 290, 50, "dat"], ["f5", 50, 150, "crc"], ["f6", 140, 150, "ack"], ["f7", 220, 150, "eof"], ["f8", 290, 150, "ifs"], ["a1", 40, 85, "n1"], ["a2", 120, 85, "n12"], ["a3", 210, 85, "n6"], ["a4", 290, 85, "n64"], ["a5", 50, 185, "n15"], ["a6", 140, 185, "n2"], ["a7", 220, 185, "n7"], ["a8", 290, 185, "n3"], ["l1", 170, 270, "i0"], ["l2", 170, 310, "k0"]]), w: [] },
+      say: ["Az arbitrációs mező az azonosító és az RTR; a kisebb azonosító nyer.", "A vezérlőmezőben a DLC mondja meg az adatbájtok számát (0–8).", "A CRC-t a vevők újraszámolják; aki hibátlanul vette a keretet, dominánsra húzza az ACK bitet.", "Bitbeszúrás: 5 azonos bit után egy ellentétes jön, hogy legyen él a szinkronizáláshoz."]
+    };
+
+    // ---- 5. arbitration
+    function bits(id, s) { return tile(id, "öt bit", 44, L(wave(s.replace(/-/g, ""), -14, 14), TX, 3) + (s.indexOf("-") < 0 ? "" : L(-100 + 40 * s.indexOf("-") + ",-14 100,-14", TX, 2.5, "stroke-dasharray:5 4;"))); }
+    var arb = {
+      id: "arbitracio", title: "Arbitráció", w: 340, h: 400,
+      task: "Három csomópont egyszerre kezd adni: az A azonosítója 10110, a B-é 10011, a C-é 10010 (rövidítve). Rajzold egymás alá a három adó jelét és a buszt, nevezd meg a sorokat, jelöld, hol esik ki az A és hol a B, és írd oda a szabályt!",
+      parts: [bits("a", "101--"), bits("ax", "10110"), bits("bb", "10011"), bits("c", "10010"), bits("o", "10111"), bits("z", "10000"), D.label("n1", "A"), D.label("n2", "B"), D.label("n3", "C"), D.label("n4", "busz"), D.label("n5", "SCL"), D.label("ka", "↑ A kiesik"), D.label("kb", "↑ B kiesik"), D.label("kc", "↑ C kiesik"),
+        D.label("r0", "a kisebb azonosító nyer"), D.label("r1", "a nagyobb azonosító nyer"), D.label("s0", "a nyertes kerete sértetlen"), D.label("s1", "ütközés után mindenki újrakezdi")],
+      check: function (b) {
+        b.foreign({ o: "Ez VAGY kapcsolat volna. A busz huzalozott ÉS: egyetlen domináns 0 is elég.", z: "Ilyen jel nincs: a 4. bitnél minden adó, amelyik még bent van, 1-et küld.", n5: "A CAN-nek nincs órajelvezetéke.", kc: "A C végig azt látja a buszon, amit küld: ő nyer." });
+        b.choice("r0", { r1: "A 0 a domináns, ezért a kisebb szám marad bent." }, "Hiányzik, ki nyer.");
+        b.choice("s0", { s1: "Az arbitráció nem roncsoló: a nyertes folytatja, a vesztesek később próbálják újra." }, "Hiányzik, mi lesz a nyertes keretével.");
+        var a = b.choice("a", { ax: "Az A a 3. bitnél veszít, utána elengedi a buszt, és vevő lesz." }, "Hiányzik az egyik adó jele.") || b.all("ax")[0], x = one(b, "bb", "Hiányzik az egyik adó jele."), c = b.need("c", 2, "Hiányzik egy sor: három adó és a busz kell."), rows = [a, x].concat(c).filter(Boolean);
+        if (rows.length > 1 && rows.some(function (p) { return Math.abs(p.x - rows[0].x) > 5; })) { b.issue("place", "A sorok pontosan egymás alatt legyenek, különben nem hasonlíthatók össze a bitek."); return; }
+        function row(l) { return rows.slice().sort(function (p, q) { return Math.abs(p.y - l.y) - Math.abs(q.y - l.y); })[0]; }
+        var nm = {}; [["n1", a, "Az A az 101 után elengedi a buszt."], ["n2", x, "A B jele 10011."], ["n3", 0, "A C jele 10010."], ["n4", 0, "A buszon a nyertes bitjei látszanak: 10010."]].forEach(function (q) { var l = nm[q[0]] = one(b, q[0], "Hiányzik egy sor neve."); if (!l || rows.length < 2) return; var r = row(l); if (q[1] ? r !== q[1] : q[1] === 0 && c.length && c.indexOf(r) < 0) b.issue("label", q[2], l); });
+        if (nm.n3 && nm.n4 && c.length > 1 && row(nm.n3) === row(nm.n4) && c.indexOf(row(nm.n3)) >= 0) b.issue("label", "A C és a busz külön sor.", nm.n4);
+        [["ka", 0, "Az A a 3. bitnél 1-et küld, de a busz 0."], ["kb", 80, "A B az 5. bitnél 1-et küld, de a busz 0."]].forEach(function (q) { var l = one(b, q[0], "Nincs jelölve, hol esik ki az egyik vesztes."); if (l && rows[0] && Math.abs(l.x - rows[0].x - q[1]) > 24) b.issue("place", q[2], l); });
+      },
+      solution: { p: S([["a", 200, 40, "a"], ["b", 200, 100, "bb"], ["c", 200, 160, "c"], ["d", 200, 220, "c"], ["n1", 50, 40], ["n2", 50, 100], ["n3", 50, 160], ["n4", 50, 220], ["k1", 200, 260, "ka"], ["k2", 280, 285, "kb"], ["l1", 170, 330, "r0"], ["l2", 170, 365, "s0"]]), w: [] },
+      say: ["Mindenki az azonosítóját küldi, a legnagyobb helyi értékű bittel kezdve, és közben figyeli a buszt.", "Aki 1-et (recesszívet) küld, de 0-t (dominánsat) lát, kiesik és vevő lesz.", "A kisebb azonosító nyer, a kerete sértetlen marad; a vesztesek később újra próbálják."]
+    };
+
+    // ---- 6. error frame
+    var err = {
+      id: "hibakeret", title: "Hibakeret", w: 340, h: 360,
+      task: "Egy hibaaktív csomópont hibát talál adás közben. Rakd sorba, mi történik a buszon a megszakadt kerettől az újraküldésig, és írd a hibakeret részei és a szünet alá a biteket! Írd mellé, miért veszi észre mindenki, és ki küldi újra az üzenetet!",
+      parts: [field("cut", "megszakadt keret", 124), field("flg", "hibajelző", 80), field("ans", "válasz", 64), field("del", "elválasztó", 86), field("ifs", "IFS", 46), field("rep", "a keret újra", 100), field("ack", "ACK", 50), field("ovl", "túlterhelési jelző", 126),
+        D.label("n6", "6 domináns"), D.label("nx", "6 recesszív"), D.label("n0", "0–6 domináns"), D.label("n8", "8 recesszív"), D.label("n3", "3 recesszív"), D.label("n7", "7 recesszív"), D.label("w0", "6 azonos bit sérti a bitbeszúrást"), D.label("w1", "6 azonos bit szabályos adat"), D.label("s0", "az adó magától újraküldi"), D.label("s1", "a vevő külön üzenetben kéri újra")],
+      check: function (b) {
+        b.foreign({ ack: "Hiba után a keret azonnal megszakad, nyugta már nincs.", ovl: "A túlterhelési keret időt kér két keret között, nem hibát jelez.", n7: "7 recesszív bit az EOF; a hibakeret elválasztója 8." });
+        b.choice("n6", { nx: "Ez a hibapasszív csomópont jelzője; a hibaaktívé domináns, ezért rontja el a keretet." }, "Hiányzik egy rész hossza.");
+        b.choice("w0", { w1: "Bitbeszúrás miatt 5 azonos bit után ellentétesnek kellene jönnie." }, "Hiányzik, miért veszi észre mindenki.");
+        b.choice("s0", { s1: "Külön kérés nem kell: az adó is látja a hibajelzést." }, "Hiányzik, ki küldi újra az üzenetet.");
+        var ok = b.sequence([["cut", "A rajz a hibás kerettel kezdődik."], ["flg", "A hibát találó csomópont azonnal jelez."], ["ans", "A többi csomópont is jelezhet, kicsit később."], ["del", "A hibakeretet recesszív bitek zárják."], ["ifs", "Az új keret előtt kötelező szünet van."], ["rep", "Az elrontott üzenetet újra el kell küldeni."]]);
+        var K = [["n0", "ans", "A többiek válasza 0–6 domináns bit."], ["n8", "del", "Az elválasztó 8 recesszív bit."], ["n3", "ifs", "Az IFS legalább 3 recesszív bit."]];
+        if (b.all("n6").length) K.push(["n6", "flg", "A hibajelző 6 domináns bit."]);
+        counts(b, K, ok);
+      },
+      solution: { p: S([["f1", 80, 50, "cut"], ["f2", 200, 50, "flg"], ["f3", 290, 50, "ans"], ["f4", 60, 150, "del"], ["f5", 160, 150, "ifs"], ["f6", 260, 150, "rep"], ["a2", 185, 85, "n6"], ["a3", 285, 85, "n0"], ["a4", 60, 185, "n8"], ["a5", 160, 185, "n3"], ["l1", 170, 260, "w0"], ["l2", 170, 300, "s0"]]), w: [] },
+      say: ["Öt hiba van: bithiba, bitbeszúrási, CRC-, ACK- és formai hiba.", "A 6 domináns bit sérti a bitbeszúrást, ezért mindenki eldobja a keretet; az adó újraküldi.", "CRC-hibánál a jelzés az ACK-elválasztó után, a többinél a következő bitben indul.", "Hibaaktív 127-ig, fölötte hibapasszív, TEC 255 fölött bus-off."]
+    };
+    return [node, waves, bus, frame, arb, err];
+  }
+
+
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["10"] = {
     id: "10",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {

@@ -319,7 +319,7 @@ body:has(.dr-layout:not([hidden] *)) > header { position: static; }
 .dr-chips.dr-words:not(.dr-label) { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); font-size: .8rem; }
 .dr-words:not(.dr-label) .dr-chip { font-size: .8rem; }
 .dr-words .dr-chip { padding: 6px 4px; }
-.dr-label .dr-chip { padding: 6px 10px; }
+.dr-label .dr-chip { padding: 6px 10px; min-width: 48px; }
 .dr-chips[hidden] { display: none; }
 .dr-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .dr-chip svg { --accent: var(--fig); display: block; width: 100%; max-width: 76px; height: 40px; pointer-events: none; }
