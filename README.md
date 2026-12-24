@@ -21,6 +21,7 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 - `topics/tNN.js` – one module per topic (walkthrough sections, widgets, flashcards, quiz, sources).
 - `assets/tracker.js` – all stats storage (the only file that touches `localStorage`).
 - `assets/common.js` – module loader, shared flashcard and quiz components.
+- `assets/draw.js` – "Rajz" tab: rebuild key drawings from parts.
 - `assets/dashboard.js`, `assets/topic.js`, `assets/practice.js` – page scripts.
 - `assets/style.css` – styles; colours only via CSS variables (light and dark).
 

@@ -269,3 +269,58 @@ summary { list-style: none; }
 .level-note { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--good); border-radius: 8px; color: var(--good); font-weight: 600; background: var(--soft); }
 .level-limit { display: flex; align-items: center; gap: 12px; max-width: 420px; }
 .level-limit select { flex: 1; width: auto; min-width: 0; margin: 0; }
+
+.tabs.is-4 button { flex: 1 1 auto; font-size: .84rem; white-space: nowrap; padding: 10px 1px; }
+
+/* ---------- Rajz: rebuild key drawings from parts (assets/draw.js) ---------- */
+.dr-pick, .dr-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.dr-pick { margin-bottom: 14px; }
+.dr-pick button, .dr-tools button {
+  flex: 1 1 auto; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer;
+}
+.dr-pick button[aria-pressed="true"], .dr-tools button[aria-pressed="true"], .dr-tools .dr-main { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.dr-tools button:disabled { opacity: .45; cursor: default; }
+.dr-task { margin: 0 0 10px; font-weight: 600; }
+.dr-board { --accent: var(--fig); display: block; width: 100%; max-width: 560px; margin: 0 auto; background: var(--surface); border: 1px solid var(--muted); border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dr-board.is-hand { cursor: copy; border-color: var(--good); }
+.dr-board text, .dr-chip svg text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--text); text-anchor: middle; pointer-events: none; }
+.dr-dots { stroke: var(--border); stroke-width: 2; stroke-linecap: round; }
+.dr-piece { cursor: grab; touch-action: none; outline: none; }
+.dr-hit { fill: transparent; stroke: none; }
+.dr-hit.is-sel, .dr-piece:focus-visible .dr-hit { stroke: var(--fig); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.dr-hit.is-bad { stroke: var(--bad); stroke-width: 2; }
+.dr-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.dr-whit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.dr-wire.is-sel .dr-line { stroke: var(--fig); stroke-width: 4; }
+.dr-wire.is-bad .dr-line { stroke: var(--bad); }
+.dr-term { fill: var(--surface); stroke: var(--fig); stroke-width: 2.5; cursor: pointer; }
+.dr-term.is-from { fill: var(--fig); }
+.dr-term:focus-visible { outline: none; stroke-width: 5; }
+.dr-status { margin: 6px 0 8px; min-height: 1.5em; font-size: .85rem; color: var(--muted); text-align: center; }
+/* While drawing, the page header scrolls away and the board stays in view above the palette. */
+body:has(.dr-layout:not([hidden] *)) > header { position: static; }
+.dr-stage { background: var(--bg); padding: 6px 0; }
+@media (min-height: 620px) { .dr-stage { position: sticky; top: 0; z-index: 3; } }
+.dr-edit { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.dr-edit button { padding: 4px 2px; font-size: .8rem; min-width: 0; }
+.dr-groups { display: flex; gap: 4px; margin: 6px 0 10px; border-bottom: 1px solid var(--border); }
+.dr-groups button { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+.dr-groups button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+@media (min-width: 700px) { .dr-layout { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; } }
+.dr-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.dr-chips.dr-arrow, .dr-chips.dr-label { display: flex; flex-wrap: wrap; }
+.dr-chips.dr-words:not(.dr-label) { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
+.dr-words .dr-chip { padding: 6px 4px; }
+.dr-label .dr-chip { padding: 6px 10px; }
+.dr-chips[hidden] { display: none; }
+.dr-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: .85rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.dr-chip svg { --accent: var(--fig); display: block; width: 100%; max-width: 76px; height: 40px; pointer-events: none; }
+.dr-chip[aria-pressed="true"] { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
+.dr-chip:disabled { opacity: .45; cursor: default; }
+.dr-check { margin: 18px 0 12px; }
+.dr-check .dr-main { flex-basis: 100%; }
+.dr-result ul, .dr-result ol { margin: 6px 0; padding-left: 22px; }
+.dr-result li { margin-bottom: 4px; }
+.dr-result .feedback p { margin: 6px 0 0; }
+.dr-say { margin: 12px 0 4px; font-weight: 700; }

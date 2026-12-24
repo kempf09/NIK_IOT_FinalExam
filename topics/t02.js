@@ -742,6 +742,7 @@
   // ---------------------------------------------------------------- module
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["02"] = {
     id: "02",
+    drawings: drawings,
     sections: [
       // ============================== ALAP
       {
@@ -1196,5 +1197,197 @@
       "docs/forras/NKXBE1HBNF.md: G4 (K21–K33, K35), G5 (K36–K40), G6 (K41–K45) – jóváhagyott tankönyvi pótlás"
     ]
   };
+  // ---------------------------------------------------------------- "Rajz" tab: the three drawings to know by heart
+  // Called with window.StudyDraw (assets/draw.js); parts, distractors, grading rules and one solution per drawing.
+  function drawings(D) {
+    var P = D.PARTS, L = D.L, T = D.T, SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
+    var ALL8 = [0, 45, 90, 135, 180, 225, 270, 315];
+
+    // ---- 1. photocell
+    var tube = { id: "tube", name: "üvegcső", cap: "üvegcső", g: "part", w: 240, h: 100, rots: [0, 90], back: true, draw: function () { return '<rect x="-119" y="-49" width="238" height="98" rx="46" style="' + SF + '"/>'; } };
+    var plate = { id: "plate", name: "elektróda", cap: "elektróda", g: "part", w: 20, h: 80, rots: [0, 90, 180, 270], term: [{ id: "a", x: 0, y: 40, dx: 0, dy: 1 }], solid: true, draw: function () { return L("0,-38 0,12", "var(--text)", 7) + L("0,12 0,40"); } };
+    var cell = {
+      id: "fotocella", title: "Fotocella", w: 340, h: 300, wires: true,
+      task: "Rajzold fel a fotocella felépítését és áramkörét, amellyel a fény mérhető! Nevezd meg az elektródákat, és jelöld a fény, valamint a töltéshordozók útját!",
+      parts: [tube, plate, P.battery, P.ac, P.ammeter, P.voltmeter, P.resistor, P.capacitor, P.diode, P.coil,
+        D.arrow("light", "fény", 90, "var(--warn)", { rots: ALL8 }), D.arrow("electrons", "elektronok", 110, C1, { rots: ALL8 }), D.arrow("holes", "lyukak", 110, C2, { rots: ALL8 }), D.arrow("ions", "protonok", 110, C3, { rots: ALL8 }),
+        D.label("cat", "katód"), D.label("an", "anód"), D.label("base", "bázis"), D.label("col", "kollektor"), D.label("em", "emitter"), D.label("pl", "p-réteg"), D.label("nl", "n-réteg")],
+      check: function (b) {
+        var notHere = "A fotocella alapkapcsolásában nincs rá szükség: ";
+        b.foreign({
+          resistor: notHere + "ellenállás.", coil: notHere + "tekercs.",
+          capacitor: "A kondenzátor nem engedi át az egyenáramot, így a kör megszakadna.",
+          diode: "A dióda félvezető, a fotocella viszont légüres cső két elektródával.",
+          base: "Bázisa a tranzisztornak van.", col: "Kollektora a tranzisztornak van.", em: "Emittere a tranzisztornak van.",
+          pl: "Réteg a félvezetőkben van, a fotocellában nincs.", nl: "Réteg a félvezetőkben van, a fotocellában nincs."
+        });
+        var cyl = b.need("tube", 1, "Hiányzik, ami a légüres teret körülveszi.")[0];
+        var pl = b.need("plate", 2, "Hiányzik egy elektróda.");
+        var bat = b.choice("battery", { ac: "Egyenfeszültség kell: váltakozó feszültségnél az anód fél periódusig negatív volna." }, "Hiányzik, ami az elektronokat az anódhoz húzza.");
+        var am = b.choice("ammeter", { voltmeter: "Nem feszültségmérő kell: a fény erősségét itt az áram mutatja." }, "Hiányzik a műszer, amelyen a fény erőssége leolvasható.");
+        var cat = b.need("cat", 1, "Hiányzik az egyik elektróda neve.")[0], an = b.need("an", 1, "Hiányzik az egyik elektróda neve.")[0];
+        var li = b.all("light"), el = b.all("electrons");
+        if (!li.length) b.issue("missing", "Hiányzik, ami az elektronokat kiüti.");
+        b.choice("electrons", { holes: "A légüres csőben nincsenek lyukak, csak a kilépő elektronok mozognak.", ions: "A fény elektronokat üt ki a katódból, nem protonokat." }, "Hiányzik a töltéshordozók útja.", true);
+        if (pl.length < 2) return;
+        if (cyl) pl.forEach(function (p) { if (Math.abs(p.x - cyl.x) > cyl.w / 2 || Math.abs(p.y - cyl.y) > cyl.h / 2) b.issue("place", "Ez az elektróda az üvegcsövön kívül van.", p); });
+
+        // Everything below depends on which plate is the cathode. If swapping the two names explains the
+        // drawing better, only the names are wrong (one mistake), not all directions.
+        function rest(K, A) {
+          var out = [];
+          function add(kind, text) { out.push([kind, text].concat([].slice.call(arguments, 2))); }
+          li.forEach(function (p) {
+            if (b.off(p, p.tail, K) > 50) add(b.off(p, p.tail, A) <= 50 ? "place" : "dir", "A fénynek a katódra kell esnie, onnan üti ki az elektronokat.", p);
+            else if (b.dist(p.tip, K) > 55) add("place", "A fény nyila nem ér el a katódig.", p);
+          });
+          el.forEach(function (p) {
+            var f = b.frac(p, K, A);
+            if (b.off(p, K, A) > 50) add("dir", "Az elektronok a katódból lépnek ki, és az anód felé haladnak.", p);
+            else if (f < 0.1 || f > 0.9 || b.dist(p, { x: K.x + (A.x - K.x) * f, y: K.y + (A.y - K.y) * f }) > 50) add("place", "Az elektronok útja a két elektróda között, a csőben van.", p);
+          });
+          if (bat && am) circuit(K, A, add);
+          return out;
+        }
+        function circuit(K, A, add) {
+          var k = K.term[0], a = A.term[0], m = bat.term[0], q = bat.term[1], th = [am].concat(b.all("resistor"));
+          if (!b.wires.length) { add("wire", "Az elemek nincsenek összekötve."); return; }
+          if (b.linked(am.term[0], am.term[1])) { add("wire", "Az árammérő két kivezetése össze van kötve, így nem mér.", am); return; }
+          if (b.linked(m, q)) { add("wire", "A feszültségforrás rövidre van zárva.", bat); return; }
+          if (b.linked(k, a)) { add("wire", "A két elektróda össze van kötve, ezért nincs köztük feszültség.", K, A); return; }
+          if (b.linked(m, q, [am])) { add("wire", "Az árammérő párhuzamosan van kötve a forrással. Sorosan kell bekötni.", am); return; }
+          if (b.linked(k, a, [am])) { add("wire", "Az árammérő párhuzamosan van kötve a csővel. Sorosan kell bekötni.", am); return; }
+          var good = b.linked(k, m, th) && b.linked(a, q, th), rev = b.linked(k, q, th) && b.linked(a, m, th);
+          if (!good && !rev) { add("wire", "Nem zárt az áramkör: végig kell járni a forrás egyik sarkától a csövön át a másikig."); return; }
+          if (rev) add("pol", "Fordított a feszültség: az anódnak kell pozitívnak lennie, hogy vonzza az elektronokat.", bat);
+          var plain = good ? b.linked(k, m, th.slice(1)) && b.linked(a, q, th.slice(1)) : b.linked(k, q, th.slice(1)) && b.linked(a, m, th.slice(1));
+          if (plain) add("wire", "Az árammérő nincs benne a körben: sorosan kell bekötni.", am);
+        }
+        function push(list) { list.forEach(function (x) { b.issue.apply(null, x); }); }
+        if (cat && an) {
+          var K = b.near(cat, pl), A = b.near(an, pl);
+          if (K === A) { b.issue("label", "Mindkét név ugyanahhoz az elektródához van közelebb.", cat, an); return; }
+          var r1 = rest(K, A), r2 = rest(A, K);
+          if (r2.length + 1 < r1.length) { b.issue("label", "A katód és az anód neve fel van cserélve.", cat, an); push(r2); } else push(r1);
+        } else {
+          var one = cat ? b.near(cat, pl) : an ? pl.filter(function (p) { return p !== b.near(an, pl); })[0] : null;
+          var other = function (x) { return pl[0] === x ? pl[1] : pl[0]; };
+          if (one) push(rest(one, other(one)));
+          else { var q1 = rest(pl[0], pl[1]), q2 = rest(pl[1], pl[0]); push(q1.length <= q2.length ? q1 : q2); }
+        }
+      },
+      solution: {
+        p: [{ id: "t", t: "tube", x: 170, y: 90, r: 0 }, { id: "k", t: "plate", x: 90, y: 100, r: 0 }, { id: "a", t: "plate", x: 250, y: 100, r: 0 },
+          { id: "l", t: "light", x: 140, y: 60, r: 135 }, { id: "e", t: "electrons", x: 170, y: 110, r: 0 },
+          { id: "n1", t: "cat", x: 50, y: 160, r: 0 }, { id: "n2", t: "an", x: 290, y: 160, r: 0 },
+          { id: "b", t: "battery", x: 130, y: 230, r: 0 }, { id: "m", t: "ammeter", x: 210, y: 230, r: 0 }],
+        w: [{ id: "w1", a: "k.a", b: "b.a" }, { id: "w2", a: "b.b", b: "m.a" }, { id: "w3", a: "m.b", b: "a.a" }]
+      },
+      say: ["A fény a katódból elektronokat üt ki, ha a foton energiája eléri a kilépési munkát.", "A pozitív anód magához húzza az elektronokat, a körben áram folyik.", "Adott hullámhosszon az áram arányos a fény erősségével, ezt méri az árammérő."]
+    };
+
+    // ---- 2. spectrum
+    var BANDS = [["radio", "rádióhullám"], ["micro", "mikrohullám"], ["ir", "infravörös"], ["vis", "látható fény"], ["uv", "ultraibolya"], ["xray", "röntgen"], ["gamma", "gamma"]];
+    var LIMITS = [["l1", "1 m", 0], ["l2", "1 mm", 1], ["l3", "780 nm", 2], ["l4", "380 nm", 3], ["l5", "10 nm", 4], ["l6", "0,01 nm", 5]];
+    function band(id, s) { return { id: id, name: s, g: "part", w: 112, h: 30, rots: [0], text: true, draw: function () { return '<rect x="-55" y="-14" width="110" height="28" rx="6" style="' + SF + '"/>' + T(0, 4.5, s, "font-weight:700"); } }; }
+    function limit(id, s) { return { id: id, name: "határ: " + s, g: "label", w: 70, h: 20, rots: [0], text: true, draw: function () { return T(0, 4.5, s, "font-weight:700;fill:" + C1); } }; }
+    function grow(id, s, col) { return D.arrow(id, s, 170, col); }
+    var eye = { id: "eye", name: "a szem ezt látja", g: "label", w: 80, h: 34, rots: [0], text: true, draw: function () { return T(0, -2, "a szem", "font-weight:700;fill:" + C4) + T(0, 12, "ezt látja", "font-weight:700;fill:" + C4); } };
+    var foreignBand = { ultra: "Az ultrahang hanghullám, nem elektromágneses sugárzás.", alpha: "Az alfa-sugárzás részecskékből (héliummagokból) áll, nem elektromágneses hullám.", beta: "A béta-sugárzás elektronokból áll, nem elektromágneses hullám.", cathode: "A katódsugárzás elektronok árama, nem elektromágneses hullám." };
+    var spectrum = {
+      id: "spektrum", title: "Spektrum", w: 340, h: 360,
+      task: "Állítsd össze az elektromágneses spektrum skáláját függőlegesen! Jelöld a tartományok határait, azt a részt, amelyet a szem lát, és hogy merre nő a hullámhossz, illetve a fotonenergia!",
+      parts: BANDS.map(function (x) { return band(x[0], x[1]); }).concat([band("ultra", "ultrahang"), band("alpha", "alfa-sugárzás"), band("beta", "béta-sugárzás"), band("cathode", "katódsugárzás"),
+        grow("lambda", "a hullámhossz nő", C2), grow("energy", "a fotonenergia nő", C3), grow("speed", "a sebesség nő", C1), eye],
+        LIMITS.map(function (x) { return limit(x[0], x[1]); }), [limit("x1", "1 km"), limit("x2", "1 cm"), limit("x3", "1 µm"), limit("x4", "555 nm"), limit("x5", "100 nm")]),
+      check: function (b) {
+        b.foreign(foreignBand);
+        b.foreign({ speed: "A terjedési sebesség vákuumban minden tartományban ugyanaz: c.", x1: "Az 1 km nem határ két tartomány között.", x2: "Az 1 cm a mikrohullámon belül van, nem határ.", x3: "Az 1 µm az infravörösön belül van, nem határ.", x4: "Az 555 nm a szem érzékenységi csúcsa, nem határ.", x5: "A 100 nm az ultraibolyán belül van, nem határ." });
+        var got = [];
+        BANDS.forEach(function (x, i) { var p = b.need(x[0], 1, "Hiányzik egy tartomány.")[0]; if (p) got.push({ p: p, i: i }); });
+        var lim = LIMITS.map(function (x) { return { p: b.need(x[0], 1, "Hiányzik egy határérték.")[0], g: x[2] }; }).filter(function (x) { return x.p; });
+        var ey = b.need("eye", 1, "Nincs jelölve, melyik részt látja a szem.")[0];
+        var arr = { lambda: b.need("lambda", 1, "Nincs jelölve, merre nő a hullámhossz.")[0], energy: b.need("energy", 1, "Nincs jelölve, merre nő a fotonenergia.")[0] };
+        if (got.length < 2) return;
+        got.sort(function (a, c) { return a.p.y - c.p.y; });
+        got.forEach(function (a, i) { if (i && a.p.y - got[i - 1].p.y < 12) b.issue("place", "Két tartomány egymás mellett vagy egymáson van. A skála egy oszlop legyen.", a.p, got[i - 1].p); });
+        // Longest run in the right order (either direction); whatever is outside it is misplaced.
+        function longest(seq) {
+          var runs = [], best = [];
+          seq.forEach(function (v, i) {
+            var pre = [];
+            for (var j = 0; j < i; j++) if (seq[j] < v && runs[j].length > pre.length) pre = runs[j];
+            runs.push(pre.concat([i]));
+            if (runs[i].length > best.length) best = runs[i];
+          });
+          return best;
+        }
+        var down = longest(got.map(function (x) { return x.i; })), upw = longest(got.map(function (x) { return -x.i; }));
+        var radioTop = down.length >= upw.length, keep = radioTop ? down : upw;
+        got.forEach(function (x, i) { if (keep.indexOf(i) < 0) b.issue("order", "Ez a tartomány nem jó helyen van a sorban.", x.p); });
+        if (keep.length === got.length) lim.forEach(function (x) { // limits are judged once the order is right: no double penalty
+          var i = got.findIndex(function (q) { return q.i === x.g; }), j = got.findIndex(function (q) { return q.i === x.g + 1; });
+          if (i < 0 || j < 0 || Math.abs(i - j) !== 1) return;
+          var gap = -1, bd = 1e9;
+          for (var k = 1; k < got.length; k++) { var d = Math.abs((got[k - 1].p.y + got[k].p.y) / 2 - x.p.y); if (d < bd) { bd = d; gap = k; } }
+          if (gap !== Math.max(i, j)) b.issue("place", "Ez a határ nem e két tartomány közé tartozik.", x.p);
+        });
+        if (ey) {
+          var v = got.filter(function (x) { return x.i === 3; })[0], n = got.slice().sort(function (a, c) { return Math.abs(a.p.y - ey.y) - Math.abs(c.p.y - ey.y); })[0];
+          if (v && n !== v) b.issue("place", "Nem ezt a tartományt látja a szem.", ey);
+        }
+        [["lambda", radioTop ? -1 : 1, "A hullámhossz a rádióhullám felé nő."], ["energy", radioTop ? 1 : -1, "A fotonenergia a gammasugárzás felé nő."]].forEach(function (x) { var p = arr[x[0]]; if (p && p.dir.y * x[1] < 0.5) b.issue("dir", x[2], p); });
+      },
+      solution: {
+        p: BANDS.map(function (x, i) { return { id: "b" + i, t: x[0], x: 140, y: 40 + i * 45 - (i % 2 ? 5 : 0), r: 0 }; })
+          .concat(LIMITS.map(function (x, i) { return { id: "l" + i, t: x[0], x: 40, y: 60 + i * 45 + (i % 2 ? 5 : 0), r: 0 }; }))
+          .concat([{ id: "e", t: "eye", x: 240, y: 170, r: 0 }, { id: "a1", t: "lambda", x: 290, y: 180, r: 270 }, { id: "a2", t: "energy", x: 320, y: 180, r: 90 }]),
+        w: []
+      },
+      say: ["Mindegyik elektromágneses hullám, vákuumban fénysebességgel terjed; csak a hullámhosszuk más.", "Rövidebb hullám: nagyobb frekvencia és nagyobb fotonenergia (E = h · c / λ).", "A szem kb. 380–780 nm között lát, ez a skála igen keskeny része.", "A röntgen és a gamma átfed; a gamma az atommagból ered."]
+    };
+
+    // ---- 3. radar
+    var RED = { rots: [0, 90, 180, 270], g: "part" };
+    function chip(id, s, w) { return { id: id, name: "felirat: " + s, g: "label", w: w || Math.max(60, s.length * 7.2 + 14), h: 26, rots: [0], text: true, draw: function () { return T(0, 4.5, s, "font-weight:700"); } }; }
+    var antenna = { id: "antenna", name: "antenna", cap: "antenna", g: "part", w: 40, h: 60, rots: RED.rots, r0: 90, draw: function () { return '<path d="M8 -26A30 30 0 0 0 8 26" style="fill:none;stroke:var(--text);stroke-width:4;stroke-linecap:round"/>' + L("-7,0 12,0", "var(--text)", 3); } };
+    var car = { id: "car", name: "tárgy", cap: "tárgy", g: "part", w: 70, h: 40, rots: [0], draw: function () { return '<path d="M-31 9V-3L-18 -5L-11 -15H9L17 -5L31 -3V9Z" style="' + SF + '"/><circle cx="-16" cy="10" r="6" style="fill:var(--text)"/><circle cx="16" cy="10" r="6" style="fill:var(--text)"/>'; } };
+    var speaker = { id: "speaker", name: "hangszóró", cap: "hangszóró", g: "part", w: 40, h: 50, rots: RED.rots, r0: 90, draw: function () { return '<path d="M-14 -8H-4L10 -20V20L-4 8H-14Z" style="' + SF + '"/>'; } };
+    var lens = { id: "lens", name: "lencse", cap: "lencse", g: "part", w: 30, h: 60, rots: [0, 90], draw: function () { return '<path d="M0 -27Q14 0 0 27Q-14 0 0 -27Z" style="' + SF + '"/>'; } };
+    var radar = {
+      id: "radar", title: "Radar", w: 340, h: 300,
+      task: "Rajzold fel, hogyan mér a radar távolságot! Jelöld a jel útját, írd mellé a távolság képletét, és add meg, mit jelent benne a t és a c!",
+      parts: [antenna, car, speaker, lens, P.diode,
+        D.arrow("out", "kiküldött impulzus", 150, C1), D.arrow("echo", "visszhang", 150, C2), D.arrow("sound", "hanghullám", 150, C3), D.arrow("shift", "frekvenciaeltolódás", 160, C4),
+        chip("f0", "D = c · t / 2"), chip("f1", "D = c · t"), chip("f2", "D = 2 · c · t"), chip("f3", "D = v · t / 2"), chip("f4", "Δf ≈ 2 · v · f₀ / c", 140),
+        chip("t0", "t: oda-vissza út ideje"), chip("t1", "t: csak az odaút ideje"), chip("t2", "t: az impulzus hossza"),
+        chip("c0", "c: fénysebesség"), chip("c1", "c: hangsebesség"), chip("c2", "c: a tárgy sebessége")],
+      check: function (b) {
+        b.foreign({ speaker: "A radar rádióhullámot küld, nem hangot.", lens: "A radarhoz nem kell lencse, a rádióhullámot az antenna irányítja.", diode: "Ebben a rajzban nincs áramköri elem.", sound: "A radar jele rádióhullám, nem hang.", shift: "A frekvenciaeltolódás a sebességméréshez kell, a távolságméréshez a futásidő." });
+        var a = b.need("antenna", 1, "Hiányzik, ami a jelet kisugározza és veszi.")[0], c = b.need("car", 1, "Hiányzik, amiről a jel visszaverődik.")[0];
+        var o = b.need("out", 1, "Hiányzik a jel útja a tárgyig.")[0], e = b.need("echo", 1, "Hiányzik a visszavert jel.")[0];
+        b.choice("f0", { f1: "A t alatt a jel oda és vissza is megteszi az utat, ezért felezni kell.", f2: "Nem szorozni, hanem osztani kell 2-vel: a jel az utat kétszer teszi meg.", f3: "A képletben a jel sebessége, c áll, nem a tárgyé.", f4: "Ez a sebességmérés (Doppler) képlete." }, "Hiányzik a távolság képlete.");
+        b.choice("t0", { t1: "A radar a visszhang megérkezéséig mér: ez az oda-vissza út ideje.", t2: "Az impulzus hossza a legkisebb mérhető távolságot szabja meg, nem ez a t." }, "Nincs megadva, mit jelent a t.");
+        b.choice("c0", { c1: "A rádióhullám fénysebességgel terjed.", c2: "A c a jel terjedési sebessége, nem a tárgyé." }, "Nincs megadva, mit jelent a c.");
+        if (!a || !c) return;
+        if (b.dist(a, c) < 90) b.issue("place", "Az antenna és a tárgy között legyen hely a jel útjának.", a, c);
+        else if (b.off(a, a, c) > 50) b.issue("dir", "Az antenna nem a tárgy felé néz.", a);
+        [[o, a, c, "A kiküldött impulzus az antennától a tárgy felé halad."], [e, c, a, "A visszhang a tárgytól az antenna felé halad."]].forEach(function (x) {
+          if (!x[0]) return;
+          var f = b.frac(x[0], x[1], x[2]);
+          if (b.off(x[0], x[1], x[2]) > 50) b.issue("dir", x[3], x[0]);
+          else if (f < 0.1 || f > 0.9 || b.dist(x[0], { x: x[1].x + (x[2].x - x[1].x) * f, y: x[1].y + (x[2].y - x[1].y) * f }) > 90) b.issue("place", "A jel útja az antenna és a tárgy között van.", x[0]);
+        });
+      },
+      solution: {
+        p: [{ id: "a", t: "antenna", x: 40, y: 80, r: 0 }, { id: "c", t: "car", x: 290, y: 80, r: 0 }, { id: "o", t: "out", x: 160, y: 50, r: 0 }, { id: "e", t: "echo", x: 160, y: 110, r: 180 },
+          { id: "f", t: "f0", x: 170, y: 180, r: 0 }, { id: "t", t: "t0", x: 170, y: 220, r: 0 }, { id: "s", t: "c0", x: 170, y: 250, r: 0 }],
+        w: []
+      },
+      say: ["Az antenna rövid rádióimpulzust küld, a tárgy visszaveri.", "A vevő a visszhangig eltelt t időt méri. Ez az oda-vissza út ideje, ezért kell a 2-vel osztás.", "1 µs futásidő 150 m távolságot jelent.", "A sebesség nem ebből, hanem a visszhang frekvenciájának eltolódásából adódik (Doppler-hatás)."]
+    };
+    return [cell, spectrum, radar];
+  }
+
   window.STUDY_TOPICS["02"].sections.forEach(function (s) { s.html = nb(s.html); });
 })();

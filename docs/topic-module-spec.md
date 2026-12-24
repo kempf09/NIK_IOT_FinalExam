@@ -59,6 +59,15 @@ Computer science BSc final exam level. Cover every point the official prompt ask
 
 Each topic agent also writes `claims-tNN.md` **outside the repo** (path given in its task) listing every checkable technical statement in the module, numbered: `C1: <statement> — (section id)`. Judges vote on each claim; a claim stays only with 2 of 3 votes.
 
+## Drawings (optional, pilot: topic 02)
+
+`drawings: function (D) { return [ … ]; }` adds a "Rajz" tab: the learner rebuilds the topic's key drawings from parts on an empty grid (`assets/draw.js`, passed in as `D`). Each drawing:
+
+- `id`, `title`, `task` (says what to show, never lists the parts), `w`, `h` (board size, w about 340), `wires: true` if terminals can be joined.
+- `parts`: right parts and distractors together. Use `D.PARTS` (circuit symbols), `D.arrow`, `D.label`, or own `{ id, name, cap, g: "part"|"arrow"|"label", w, h, rots, term, solid, back, draw(r) }`. Terminals must land on the 10-unit grid. Distractors must be definitely wrong here and each needs a reason.
+- `check(b)`: grades by meaning (connections, order, direction, nearest label), never by position; mirrored layouts must pass; one mistake is reported once. Use `b.need`, `b.choice`, `b.foreign`, `b.linked`, `b.off`, `b.frac`, `b.near`, `b.issue(kind, text, ...pieces)`. The reasons are shown only after the second check, so they may name the solution.
+- `solution`: one correct state (`p`, `w`); it must grade to zero issues. `say`: 3–4 sentences to say aloud.
+
 ## Levels and sources (optional, used from topic 11 on)
 
 Topics may be written as a learning ladder: **alap** (beginner) → **haladó** (advanced) → **intenzív** (intensive). Each level builds on the previous one; the last one ends at the full exam answer.

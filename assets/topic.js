@@ -126,7 +126,10 @@
       { key: "cards", label: "Kártyák (" + cards.length + ")" },
       { key: "quiz", label: "Kvíz (" + qs.length + ")" },
     ];
-    const tablist = el("div", { class: "tabs", role: "tablist", "aria-label": "Tétel részei" });
+    // Optional: key drawings to rebuild from parts (assets/draw.js).
+    const drawings = typeof mod.drawings === "function" && window.StudyDraw ? mod.drawings(StudyDraw) : [];
+    if (drawings.length) tabs.push({ key: "draw", label: "Rajz (" + drawings.length + ")" });
+    const tablist = el("div", { class: "tabs" + (tabs.length > 3 ? " is-4" : ""), role: "tablist", "aria-label": "Tétel részei" });
     const panels = {};
     const tabBtns = {};
     tabs.forEach((t) => {
@@ -144,7 +147,7 @@
       showTab(next, true);
       tabBtns[next].focus();
     });
-    $("content").replaceChildren(tablist, panels.walk, panels.cards, panels.quiz);
+    $("content").replaceChildren(tablist, ...tabs.map((t) => panels[t.key]));
 
     // ----- walkthrough -----
     const W = panels.walk;
@@ -325,6 +328,7 @@
       if (key === "walk") { mount(false); updateProgress(); }
       if (key === "cards" && !rendered.cards) { filtered(panels.cards, cards, (r, items) => flashcards(r, items)); rendered.cards = true; }
       if (key === "quiz" && !rendered.quiz) { filtered(panels.quiz, qs, (r, items) => quiz(r, items)); rendered.quiz = true; }
+      if (key === "draw" && !rendered.draw) { StudyDraw.mount(panels.draw, topic.id, drawings); rendered.draw = true; }
       if (user) Tracker.activity();
     }
     window.addEventListener("pagehide", unmount);
