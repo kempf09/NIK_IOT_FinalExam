@@ -165,11 +165,12 @@
     };
     b.P.forEach((p) => {
       if (flow && p.def.node) { area(p, 0, 60); area(p, 10, 1); } // keep a little distance from blocks
-      else if (p.def.solid) area(p, -1, 60);
+      else if (p.def.solid) { area(p, -1, 60); if (p.term.length > 2) { area(p, 0, 8); area(p, 10, 1); } }
       else if (p.def.text || p.def.arrow) area(p, -1, flow ? 8 : 5);
       else if (p.def.back) area(p, -1, 1);
     });
     if (flow) for (let k = 0; k < cost.length; k++) { const x = k % (W + 1); if (!x || x === W || k < W || k >= cost.length - W - 1) cost[k] += 4; } // not along the edge
+    if (!flow) b.P.forEach((p) => p.term.forEach((t) => { const n = at(t); if (n >= 0) cost[n] += 40; })); // never across a foreign terminal
     const N = (W + 1) * (H + 1), best = new Float32Array(N * 4).fill(Infinity), from = new Int32Array(N * 4).fill(-1), start = {}, goal = {};
     const Q = [];
     const push = (k, v) => { const r = Math.round(v); (Q[r] = Q[r] || []).push(k); };
@@ -190,7 +191,8 @@
         const nx = x + D[j][0], ny = y + D[j][1];
         if (nx < 0 || ny < 0 || nx > W || ny > H) continue;
         const m = ny * (W + 1) + nx, u = used[m];
-        const c = best[k] + 1 + (j === dir ? 0 : bend) + (goal[m] ? 0 : cost[m]) + (u && !(src && u.src === src) ? (dst && u.dst === dst ? 2 : u.bits & (1 << (j % 2)) ? 14 : 3) : 0);
+        const own = src && u && u.src === src;
+        const c = best[k] + 1 + (src && !flow && used[src] && !own ? 1 : 0) + (j === dir ? 0 : bend) + (goal[m] ? 0 : cost[m]) + (u && !(src && u.src === src) ? (dst && u.dst === dst ? 2 : u.bits & (1 << (j % 2)) ? 14 : 3) : 0);
         const q = m * 4 + j;
         if (c < best[q]) { best[q] = c; from[q] = k; push(q, c); }
       }
@@ -201,6 +203,7 @@
     for (let k = end; k >= 0; k = from[k]) { const n = (k - k % 4) / 4, x = n % (W + 1); a = start[n]; pts.unshift({ x: x * G, y: (n - x) / (W + 1) * G }); used[n] = { bits: (used[n] ? used[n].bits : 0) | 1 << (k % 2), src, dst }; }
     const line = pts.filter((p, i) => !i || i === pts.length - 1 || !((pts[i - 1].x === p.x && p.x === pts[i + 1].x) || (pts[i - 1].y === p.y && p.y === pts[i + 1].y)));
     line.a = a; line.z = z;
+    if (src) used[src] = 1; // later wires of the same net prefer to join this one
     return line;
   }
 
@@ -209,6 +212,7 @@
     const T0 = {}, used = {}, out = {}, taken = {};
     b.P.forEach((p) => p.term.forEach((t) => { T0[t.key] = t; }));
     const sides = (k, side) => { const p = b.P.find((q) => q.id === k.split(".")[0]); return (p ? p.term : []).map((t) => Object.assign({}, t, { pen: !taken[t.key] || (side === "out" && taken[t.key] === "out") ? 0 : side === "in" && taken[t.key] === "in" ? 9 : 30 })); };
+    const net = def.flow || def.rays ? null : b.nets();
     state.w.forEach((w) => {
       if (def.flow) {
         const r = route(b, def, sides(w.a, "out"), sides(w.b, "in"), used, w.a, w.b);
@@ -216,7 +220,7 @@
         return;
       }
       const a = T0[w.a], z = T0[w.b];
-      if (a && z) out[w.id] = (!def.rays && !def.straight && route(b, def, [a], [z], used)) || [a, z];
+      if (a && z) out[w.id] = (!def.rays && !def.straight && route(b, def, [a], [z], used, "net:" + net(a))) || [a, z];
     });
     return out;
   }
@@ -231,6 +235,22 @@
         (bad ? '<circle cx="' + (p.x + hw / 2 - 2) + '" cy="' + (p.y - hh / 2 + 2) + '" r="9" style="fill:var(--bad)"/>' + T(p.x + hw / 2 - 2, p.y - hh / 2 + 6.5, bad, "font-weight:700;fill:var(--surface)") : "") + "</g>";
     };
     b.P.filter((p) => p.def.back).forEach((p) => out.push(piece(p)));
+    // Wires of one net: a common colour (def.colors) and a dot wherever three branches meet.
+    const net = def.flow || def.rays ? null : b.nets(), hue = {}, arms = {}, T1 = {};
+    b.P.forEach((p) => p.term.forEach((t) => { T1[t.key] = t; }));
+    if (net) state.w.forEach((w) => {
+      const pts = R[w.id], n = T1[w.a] && net(T1[w.a]);
+      if (!pts) return;
+      if (def.colors && !hue[n]) hue[n] = ["var(--sig1)", "var(--sig2)", "var(--sig3)", "var(--sig4)", "var(--bad)", "var(--muted)"][Object.keys(hue).length % 6];
+      if (def.straight) return;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], z = pts[i], dx = Math.sign(z.x - a.x), dy = Math.sign(z.y - a.y);
+        for (let x = a.x, y = a.y; x !== z.x || y !== z.y; x += dx * G, y += dy * G) {
+          const p = n + "|" + x + "|" + y, q = n + "|" + (x + dx * G) + "|" + (y + dy * G);
+          (arms[p] = arms[p] || {})[dx + "," + dy] = 1; (arms[q] = arms[q] || {})[-dx + "," + -dy] = 1;
+        }
+      }
+    });
     const T0 = {}, deg = {};
     b.P.forEach((p) => p.term.forEach((t) => { T0[t.key] = t; }));
     state.w.forEach((w) => {
@@ -243,14 +263,17 @@
         head = '<path class="dr-head" d="M0 0L-10 -5.500V5.500Z" transform="translate(' + e.x + " " + e.y + ") rotate(" + d + ')"/>';
       }
       const pts = P0.map((p) => p.x + "," + p.y).join(" ");
-      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"/>' + head + "</g>");
+      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + '"' : "") + "/>" + head + "</g>");
     });
     b.P.filter((p) => !p.def.back).forEach((p) => out.push(piece(p)));
+    const own = {}; // a part's own lead counts as a branch
+    b.P.forEach((p) => p.term.forEach((t) => { own[(net ? net(t) : "") + "|" + t.x + "|" + t.y] = 1; }));
+    Object.keys(arms).forEach((k) => { const [n, x, y] = k.split("|"); if (Object.keys(arms[k]).length + (own[k] || 0) > 2) out.push('<circle cx="' + x + '" cy="' + y + '" r="3.5" style="fill:' + (hue[n] || TX) + '"/>'); });
     if (def.extra) out.push(def.extra(b)); // drawing that depends on several parts, e.g. signal edges
     if (!def.flow) Object.keys(T0).forEach((k) => {
       const t = T0[k], c = 'cx="' + t.x + '" cy="' + t.y + '"';
       if (opt.wire) out.push("<circle " + c + ' r="7" data-t="' + k + '" class="dr-term' + (opt.from === k ? " is-from" : "") + '" tabindex="0" role="button" aria-label="kivezetés: ' + b.P.find((p) => p.id === t.piece).def.name + '"/>');
-      else if (deg[k] > 1) out.push("<circle " + c + ' r="3.5" style="fill:' + TX + '"/>');
+      else if (deg[k] > 1 && (def.rays || def.straight)) out.push("<circle " + c + ' r="3.5" style="fill:' + TX + '"/>');
       else if (!deg[k] && !opt.ro) out.push("<circle " + c + ' r="3" style="fill:var(--surface);stroke:' + TX + ';stroke-width:1.5"/>');
     });
     return out.join("");
@@ -378,7 +401,7 @@
     }
     function connect(key) {
       if (!from) { from = key; draw(); return; }
-      if (from !== key && !W.s.w.some((w) => (w.a === from && w.b === key) || (w.a === key && w.b === from))) {
+      if (from !== key && !W.s.w.some((w) => (w.a === from && w.b === key) || (!def.flow && w.a === key && w.b === from))) {
         save(); bad = null; W.s.w.push({ id: "w" + (++W.n), a: from, b: key });
       }
       from = null; draw();
@@ -515,5 +538,5 @@
   }
   function grid(def) { let d = ""; for (let x = 20; x < def.w; x += 20) for (let y = 20; y < def.h; y += 20) d += "M" + x + " " + y + "h.01"; return d; }
 
-  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, label, arrow, block, node, named, two };
+  window.StudyDraw = { mount, grade, PARTS, L, T, HEAD, up, along, label, arrow, block, node, named, two };
 })();
