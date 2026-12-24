@@ -176,7 +176,7 @@
     FL("150,78 150,132 200,105 150,78") + FA(200, 105, 248, 105, C3) +
     FT(166, 52, "feszültségkövető", "") + FT(166, 68, "(nem terheli az osztót)", MUT) +
     FR(250, 82, 78, 46, C4) + FT(289, 110, "A/D", BOLD),
-    "A melegedő termisztor elmozdítja a közös pont feszültségét, ezt olvassa az A/D.");
+    "A melegedő termisztor elmozdítja a közös pont feszültségét, ezt olvassa az A/D. Ha a termisztor alul van, mint itt: NTC-nél a feszültség csökken, PTC-nél nő.");
 
   var FIG_DIODE = fig(180, "Stabilizált táp, soros ellenállás és szilíciumdióda; a dióda feszültsége jelzi a hőmérsékletet",
     FT(62, 16, "+8 V, stabil", BOLD) + FL("62,22 62,38") + FR(53, 38, 18, 44, BR, "var(--surface)", 2) + FT(44, 65, "20 kΩ", "", "end") +
@@ -526,7 +526,7 @@
     svg.appendChild(txt(X(100), 448, "hőmérséklet", "t01-sm"));
     var out = h("div", { class: "t01-box", "aria-live": "off" });
     r.appendChild(out);
-    r.appendChild(h("p", { class: "t01-note", text: "A görbék jellegre helyesek, idealizáltak. Az NTC-nél és a PTC-nél a függőleges tengely logaritmikus. A Pt100 0,004 1/°C, a K típusú termoelem állandó 42 µV/°C érzékenységgel és 0 °C-os hidegponttal számol. A diódához 100 °C-ig van mért érték." }));
+    r.appendChild(h("p", { class: "t01-note", text: "A görbék melletti feliratok melegedésre vonatkoznak; hűléskor minden az ellenkező irányban változik. A PTC itt kapcsoló (kerámia) típus. A görbék jellegre helyesek, idealizáltak. Az NTC-nél és a PTC-nél a függőleges tengely logaritmikus. A Pt100 0,004 1/°C, a K típusú termoelem állandó 42 µV/°C érzékenységgel és 0 °C-os hidegponttal számol. A diódához 100 °C-ig van mért érték." }));
     function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
     function frame(ts) {
       if (last) t += dir * (ts - last) * 0.03;
@@ -538,8 +538,8 @@
       bPlay.textContent = ctx.reducedMotion ? "Lépés: +25 °C" : (raf ? "⏸ Szünet" : (t < 200 && (dir > 0 || t <= 0) ? "▶ Melegítés" : "▶ Hűtés"));
       live.forEach(function (f) { f(); });
       vline.setAttribute("x1", X(t)); vline.setAttribute("x2", X(t));
-      out.textContent = t < 100 ? "Az NTC ellenállása zuhan, a PTC-é alig változik. A termoelem jele néhány millivolt, ezért erősíteni kell."
-        : t < 130 ? "Figyeld a PTC-t: szűk sávban több nagyságrendet ugrik, közben a Pt100 egyenletesen halad tovább."
+      out.textContent = t < 100 ? "Melegedve az NTC ellenállása meredeken csökken, a kapcsoló PTC-é itt még alig változik. A termoelem jele néhány millivolt, ezért erősíteni kell."
+        : t < 130 ? "Figyeld a kapcsoló PTC-t: melegedve az ellenállása szűk sávban nagyságrendekkel nő, míg a Pt100-é csak kis mértékben, egyenletesen."
         : "A PTC már a magas ellenállású oldalon van. A Pt100 és a termoelem széles tartományban is használható.";
     }
     draw();
@@ -820,9 +820,10 @@
           "<h3>Termisztor</h3>" +
           "<p>A <strong>termisztor</strong> félvezető alapú ellenállás. A hőmérséklet az ellenállását akár nagyságrendekkel jobban változtatja, mint a fémekét. Két fajtája van:</p>" +
           "<ul><li><strong>NTC</strong> (negatív hőfoktényezőjű, NTK): melegedve az ellenállása <strong>csökken</strong>. Például −3 °C körül kb. 40 kΩ, 207 °C körül már kb. 200 Ω.</li>" +
-          "<li><strong>PTC</strong> (pozitív hőfoktényezőjű, PTK): melegedve az ellenállása <strong>nő</strong>. Sokáig alig változik (kb. 20–30 Ω), majd 107–127 °C körül több nagyságrendet ugrik, 10 kΩ fölé.</li></ul>" +
+          "<li><strong>PTC</strong> (pozitív hőfoktényezőjű, PTK): melegedve az ellenállása <strong>nő</strong>. A gyakori <strong>kapcsoló (kerámia) PTC</strong> ellenállása sokáig alig változik, majd egy szűk sávban több nagyságrendet ugrik. Például egy ilyen PTC eleinte kb. 20–30 Ω, majd 107–127 °C körül ugrik 10 kΩ fölé; az ugrás helye típusonként más.</li></ul>" +
           "<p>Emlékeztető: az N mint negatív, vagyis ellentétes irány; a P mint pozitív, vagyis azonos irány.</p>" +
           "<p>A bekötése egyszerű: egy ellenállással <strong>feszültségosztót</strong> alkot, és a közös pont feszültségét mérjük.</p>" + FIG_DIV +
+          "<p>Miért? Ha a felső ellenállás állandó, az alsó elemre (itt a termisztorra) annál nagyobb feszültség jut, minél nagyobb az ellenállása. Melegedve az NTC ellenállása csökken, tehát a közös pont feszültsége is csökken. Ha felcseréljük a termisztort és az ellenállást, az irány megfordul.</p>" +
           "<ul><li><strong>Előny:</strong> olcsó, nagyon érzékeny, kevés erősítés kell hozzá.</li>" +
           "<li><strong>Hátrány:</strong> nem lineáris, szűk a tartománya, nagy a gyártási szórása (egyedi kalibráció, cserénél új illesztés), és öregszik. Precíziós mérésre nem való.</li>" +
           "<li><strong>Használat:</strong> tápegység, motor, transzformátor, akkumulátor túlmelegedésének figyelése, termosztát, szellőztetés vezérlése.</li></ul>" +
@@ -1074,7 +1075,7 @@
       { level: "halado", q: "Hogyan működik a bimetál kontakthőmérő?", a: "Két eltérő hőtágulású fém van egymáshoz erősítve. Melegedve a szalag elhajlik, és kapcsolót működtet." },
       { level: "halado", q: "Hasonlítsd össze a bimetál és a higanyos kontakthőmérőt!", a: "Bimetál: olcsó, de pontatlan és nagy hiszterézisű. Higanyos: pontosabb, kisebb hiszterézisű, de törékeny, kis áramot kapcsol, és a higany mérgező." },
       { level: "halado", q: "Mi a kontakthőmérő két jelentése?", a: "Szűkebben: kapcsoló kontaktust működtető hőmérő. Tágabban: minden, a mért testtel érintkező hőmérő." },
-      { level: "halado", q: "Mi a különbség az NTC és a PTC termisztor között?", a: "NTC: melegedve csökken az ellenállása. PTC: melegedve nő, egy szűk sávban több nagyságrendet ugorva." },
+      { level: "halado", q: "Mi a különbség az NTC és a PTC termisztor között?", a: "NTC: melegedve csökken az ellenállása. PTC: melegedve nő; a kapcsoló (kerámia) PTC-é egy szűk sávban több nagyságrendet ugrik." },
       { level: "halado", q: "Mik a termisztor hátrányai?", a: "Nem lineáris, szűk a tartománya, nagy a gyártási szórása, és öregszik. Precíziós mérésre nem való." },
       { level: "halado", q: "Hogyan függ a szilíciumdióda nyitófeszültsége a hőmérséklettől?", a: "Állandó áram mellett lineárisan csökken, kb. 2 mV-ot °C-onként. 1N4148-nál 0 °C-on kb. 600 mV, 100 °C-on kb. 410 mV." },
       { level: "halado", q: "Mekkora az LM335 érzékenysége és feszültsége 0 °C-on?", a: "10 mV/K, 0 °C-on 2,73 V." },

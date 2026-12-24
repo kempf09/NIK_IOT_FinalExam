@@ -480,7 +480,7 @@ Az ábra egy-egy jellemző értéket ad, **nem tartományhatárokat**. ➕ Az é
 ## F7. Félvezetős hőmérők (o. 39–43)
 
 **Termisztor:** félvezető alapú, az ellenállása változik, akár nagyságrendekkel jobban, mint a fémeké.
-- **NTC (NTK):** melegedve **csökken**; **PTC (PTK):** melegedve **nő**.
+- **NTC (NTK):** melegedve **csökken**; **PTC (PTK):** melegedve **nő**. (Pontosítás: a több nagyságrendes ugrás a kapcsoló, kerámia PTC-re jellemző, a helye típusfüggő; a szilícium PTC egyenletesen nő.)
 - **Előny:** olcsó, nagyon érzékeny, kevés erősítés kell, egyszerű bekötés.
 - **Hátrány:** nagy gyártási szórás (egyedi kalibráció, cserénél illesztés), öregszik (átkristályosodás), nem lineáris, szűk tartomány. Precíziós mérésre nem való.
 - **Alkalmazás:** tápegység, termosztát, motor/transzformátor/akkumulátor túlmelegedése, szellőztetés vezérlése.
