@@ -55,6 +55,13 @@
 
   // Inject topics/tNN.js for every topic flagged module:true (or only `ids` if given).
   // Missing or broken files are tolerated: the promise always resolves.
+  const failed = new Set(); // topics whose file could not be loaded (offline, blocked)
+  function loadFailed() {
+    const b = el("button", { type: "button", text: "Újratöltés" });
+    b.addEventListener("click", () => location.reload());
+    return el("div", { class: "panel soon", role: "alert" }, el("h3", { text: "Nem sikerült betölteni a tananyagot" }),
+      el("p", { text: "Ellenőrizd az internetkapcsolatot, majd töltsd újra az oldalt. A haladásod nem veszett el." }), el("div", { class: "controls" }, b));
+  }
   function loadModules(ids) {
     const want = (ids || SY.topics.filter((t) => t.module).map((t) => t.id))
       .filter((id) => /^\d{2}$/.test(id) && (topicById(id) || {}).module);
@@ -63,7 +70,7 @@
       const s = document.createElement("script");
       s.src = "topics/t" + id + ".js" + (VERSION ? "?v=" + VERSION : "");
       s.onload = () => resolve();
-      s.onerror = () => { console.warn("Topic module missing: " + s.src); resolve(); };
+      s.onerror = () => { console.warn("Topic module missing: " + s.src); failed.add(id); resolve(); };
       document.head.append(s);
     })));
   }
@@ -193,7 +200,7 @@
         return;
       }
       const q = qs[qi];
-      const bar = el("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(qs.length), "aria-valuenow": String(qi) },
+      const bar = el("div", { class: "bar", role: "progressbar", "aria-label": "Megválaszolt kérdések", "aria-valuemin": "0", "aria-valuemax": String(qs.length), "aria-valuenow": String(qi) },
         el("span", { style: "width:" + (qi / qs.length * 100) + "%" }));
       root.append(
         el("p", { class: "progress", text: (qi + 1) + ". kérdés / " + qs.length + " · " + score + " helyes" + (opts.showTopic ? " · " + q.src.topicId + ". tétel" : "") }),
@@ -301,5 +308,5 @@
     Tracker.onChange(show);
   }
 
-  window.Study = { getLastTopic, setLastTopic, LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, itemsFor, flashcards, quiz };
+  window.Study = { getLastTopic, setLastTopic, LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, failed, loadFailed, itemsFor, flashcards, quiz };
 })();

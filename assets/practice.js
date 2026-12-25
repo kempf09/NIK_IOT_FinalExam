@@ -46,6 +46,7 @@
     const root = $("practice");
     if (!loadedTopics().length) {
       $("pool").textContent = "";
+      if (Study.failed.size) { root.replaceChildren(Study.loadFailed()); return; }
       root.replaceChildren(el("p", { class: "hint", text: "Még egyik tételhez sincs feltöltött tananyag. Amint elkészül, itt gyakorolhatsz." }));
       return;
     }

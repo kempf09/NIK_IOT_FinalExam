@@ -792,8 +792,8 @@
     ],
 
     sources: [
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Első előadás (IoT-ea-01-v2), 3–30. dia; kivonat: docs/forras/NIXSI1IBNE.md",
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 2–9. dia; kivonat: docs/forras/NIXSI1IBNE.md"
+      "Szenzorhálózatok, IoT rendszerek – Első előadás (IoT-ea-01-v2), 3–30. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 2–9. dia; kivonat: docs/forras/NIXSI1IBNE.md"
     ]
   };
 })();

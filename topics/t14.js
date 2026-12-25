@@ -883,7 +883,7 @@
     ],
 
     sources: [
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 44–49. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 44–49. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Üzenetsorok – Message Queues (MQ.pdf), 2–23. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Hallgatói ZH-jegyzet, 12. pont; kivonat: docs/forras/ZH-jegyzet.md"
     ]

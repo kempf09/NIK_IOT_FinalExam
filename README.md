@@ -18,6 +18,7 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 ## Files
 
 - `data/syllabus.js` – the 20 official topics in 4 subjects. `module: true` marks topics whose module exists.
+- `data/official.js` – which text answers which part of the official prompt (green frames and the chapter list under the prompt).
 - `topics/tNN.js` – one module per topic (walkthrough sections, widgets, flashcards, quiz, sources).
 - `assets/tracker.js` – all stats storage, export and import.
 - `assets/common.js` – module loader, shared flashcard and quiz components.
@@ -37,7 +38,7 @@ The loader injects `topics/tNN.js` for every topic flagged `module: true`; a mis
 Every local script and stylesheet is included with the same `?v=<version>` query, and topic modules are loaded with that version too (read from the `common.js` tag). After changing any file, bump the version in all pages at once:
 
 ```sh
-sed -i 's/?v=20261217a/?v=NEWVERSION/g' index.html topic.html practice.html
+sed -i 's/?v=20261217a/?v=NEWVERSION/g' index.html topic.html practice.html 404.html
 ```
 
 The pages carry a Content-Security-Policy (`default-src 'self'`): no inline scripts, no external resources. Inline SVG and `style` attributes are allowed.

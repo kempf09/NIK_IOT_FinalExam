@@ -860,7 +860,7 @@
 
     sources: [
       "Bluetooth és BLE (IOT-BLE.pdf), 2–20. dia; kivonat: docs/forras/NIXSI1IBNE.md",
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 41. dia (BLE oszlop); Első előadás (IoT-ea-01-v2), 21. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 41. dia (BLE oszlop); Első előadás (IoT-ea-01-v2), 21. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Hallgatói ZH-jegyzet, 10. és 13. pont; kivonat: docs/forras/ZH-jegyzet.md"
     ]
   };

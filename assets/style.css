@@ -60,6 +60,7 @@ button, select, input { font: inherit; }
 .controls button, .button, .tabs button, select, .field input[type=text] {
   min-height: 44px; border-radius: 10px; padding: 8px 12px;
 }
+.button { text-decoration: none; }
 .controls button, .button {
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center;
   border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600;
@@ -136,7 +137,7 @@ input[type=file].visually-hidden:focus-visible + label { outline: 3px solid var(
 .topic-mark.is-done { color: var(--accent); font-weight: 700; }
 @media (hover: hover) { .topic-link:hover, .fold > summary:hover { background: var(--soft); } .resume-link:hover { filter: brightness(1.08); } }
 .confident { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; font-size: .9rem; color: var(--muted); cursor: pointer; }
-.confident input { width: 22px; height: 22px; accent-color: var(--good); margin: 0; }
+.confident input { width: 24px; height: 24px; flex: none; accent-color: var(--good); margin: 0; }
 .device-list { padding-left: 20px; font-size: .9rem; color: var(--muted); }
 
 /* ---------- topic page ---------- */
@@ -156,6 +157,19 @@ summary { list-style: none; }
 .prompt[open] { padding-bottom: 14px; }
 .prompt .prompt-list { margin-top: 0; }
 .soon h3 { margin-top: 0; }
+.wants-count { margin-left: auto; padding-left: 10px; font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.wants { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
+.wants-title { margin: 0 0 4px; font-size: .88rem; font-weight: 700; }
+.wants ul { list-style: none; margin: 0; padding: 0; }
+.wants li { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: .92rem; }
+.wants li:last-child { border-bottom: 0; }
+.wants-q { flex: 1 1 0; min-width: 0; hyphens: auto; } .wants li.is-done .wants-q { color: var(--good); font-weight: 600; }
+.wants-at { flex: 0 1 auto; max-width: 50%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.wants-at button { min-width: 44px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--accent); font-weight: 700; cursor: pointer; }
+.wants-at button.is-done { border-color: var(--good); }
+.link-btn { min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.print-row { margin: 10px 0 0; text-align: center; }
+#print-sheet { display: none; }
 
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 4px 0 14px; }
 .tabs button {
@@ -173,8 +187,9 @@ summary { list-style: none; }
 .step.done { border-color: var(--good); color: var(--good); }
 .step.current { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-.section-title { margin: 0 0 10px; font-size: 1.15rem; outline: none; }
-.section-num { display: inline-block; font-size: .75rem; color: var(--muted); font-weight: 700; margin-right: 4px; }
+.section-title { margin: 0 0 14px; font-size: 1.25rem; line-height: 1.3; text-wrap: balance; outline: none; }
+.section-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.section-num { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .section-html { min-width: 0; }
 .section-html table { display: block; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: .9rem; max-width: 100%; }
 /* A shadow at the edge shows that a wide table scrolls sideways; it is covered when that edge is reached. */
@@ -207,7 +222,7 @@ summary { list-style: none; }
 .is-structured > h3:first-child { margin-top: 6px; }
 .as-is { text-transform: none; }
 /* What the official question asks for word by word. The side margins cancel the frame, so the text keeps its width on a phone. */
-.official { border: 2px solid var(--accent); border-radius: 12px; margin: 18px -10px; padding: 0 8px 10px; }
+.official { scroll-margin-top: 110px; border: 2px solid var(--accent); border-radius: 12px; margin: 18px -10px; padding: 0 8px 10px; }
 .section-html > .official:first-child { margin-top: 8px; }
 .official-tag { margin: 0 -8px 12px; padding: 7px 10px; border-radius: 9px 9px 0 0; background: var(--accent); color: var(--accent-text); font-size: .85rem; line-height: 1.4; }
 .official-tag strong { text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
@@ -345,6 +360,7 @@ summary { list-style: none; }
 .dr-blk { fill: var(--dr-blk); stroke: var(--dr-line); stroke-width: 1.75; }
 .dr-dots { stroke: var(--border); stroke-width: 1.75; stroke-linecap: round; }
 .dr-piece { cursor: grab; outline: none; }
+@media (any-pointer: coarse) { .dr-ws .dr-board:not(.is-probe) * { pointer-events: none; } }
 .dr-hit { fill: transparent; stroke: none; }
 .dr-hit.is-sel, .dr-piece:focus-visible .dr-hit { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 1.5; }
 .dr-badge { pointer-events: none; } .dr-badge circle { fill: var(--bad); stroke: var(--surface); stroke-width: 1.5; } .dr-board .dr-badge text { font-weight: 700; font-size: 12.5px; fill: var(--surface); stroke: none; }
@@ -430,3 +446,20 @@ summary { list-style: none; }
   .dr-chips { padding: 8px; } .dr-foot { padding: 5px 8px; } .dr-sheet.is-open { max-height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .dr-ws, .dr-sheet.is-open { animation: none; } }
+
+/* ---------- printing: the whole topic on paper (built by topic.js), always in the light colours ---------- */
+@media print {
+  :root {
+    --bg: #fff; --surface: #fff; --text: #111; --muted: #444; --accent: #1b7043; --accent-text: #fff; --fig: #1f4e79; --border: #bbb;
+    --good: #1e7a46; --bad: #b3261e; --warn: #8a5300; --sig1: #0b62c4; --sig2: #b0420a; --sig3: #7a3db0; --sig4: #00806a; --soft: #eef2f0;
+  }
+  @page { margin: 16mm 14mm; }
+  body { font-size: 10.5pt; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(#print-sheet) > :not(#print-sheet), header, footer, .skip, .controls, .widget, .tabs { display: none !important; }
+  #print-sheet { display: block; }
+  #print-sheet h1 { font-size: 18pt; margin: 0 0 6pt; } #print-sheet h2 { font-size: 14pt; margin: 20pt 0 6pt; padding-top: 6pt; border-top: 1pt solid #bbb; }
+  h2, h3, h4, .official-tag, .eq { break-after: avoid; }
+  .eq, .eq-parts, .keypoints, tr, li, svg, figure { break-inside: avoid; }
+  .official { margin-left: 0; margin-right: 0; padding: 0 10px 10px; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .official-tag { margin: 0 -10px 10px; }
+  .section-html table { display: table; background: none; } .section-html svg { max-width: 340px; display: block; margin: 0 auto; }
+}

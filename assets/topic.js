@@ -100,6 +100,7 @@
 
   loadModules([topic.id]).then(() => {
     const mod = moduleOf(topic.id);
+    if (!mod && Study.failed.has(topic.id)) { $("content").replaceChildren(Study.loadFailed()); return; }
     if (!mod) { renderSoon(); return; }
     render(mod);
   });
@@ -112,9 +113,11 @@
   }
 
   // ---------- structure of a chapter: capital subheadings, frame around what the official question asks for ----------
+  const OFFICIAL_MAP = (window.OFFICIAL || {})[topic.id];
   const headKey = (n) => n.textContent.replace(/[\u00ad\u2060]/g, "").replace(/\s+/g, " ").trim();
   function markOfficial(body, sectionId) {
-    const map = (window.OFFICIAL || {})[topic.id];
+    body.querySelectorAll("tr:first-child > th:first-child:empty").forEach((th) => th.append(el("span", { class: "visually-hidden", text: "Szempont" })));
+    const map = OFFICIAL_MAP;
     if (!map) return;
     body.classList.add("is-structured");
     body.querySelectorAll("h3, h4").forEach((h) => {
@@ -136,6 +139,7 @@
         const text = qs[0] === "*" ? "a teljes kérdés" : qs.map((q) => "„" + q + "”").join(", ");
         box = el("section", { class: "official", "aria-label": "A tételkérdés része: " + text },
           el("p", { class: "official-tag" }, el("strong", { text: "Tételkérdés" }), " " + text));
+        box.dataset.q = sig;
         b.nodes[0].before(box);
       }
       last = sig;
@@ -243,6 +247,7 @@
       const sig = idx + ":" + sections.map((s) => (d.has(s.id) ? 1 : 0)).join("");
       if (sig === progSig) return; // nothing changed (e.g. a time tick): keep focus where it is
       progSig = sig;
+      updateWants(d);
       progText.textContent = "Megértve: " + n + " / " + sections.length + " fejezet";
       progBar.setAttribute("aria-valuemax", String(sections.length));
       progBar.setAttribute("aria-valuenow", String(n));
@@ -274,9 +279,9 @@
       history.replaceState(null, "", "#" + encodeURIComponent(s.id));
       const d = doneSet();
       const lv = LEVELS[levelRank(s.level)];
-      const h = el("h3", { tabIndex: -1, class: "section-title" }, el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length }),
-        lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null, document.createTextNode(" " + (s.title || "")));
-      article.append(h);
+      const h = el("h3", { tabIndex: -1, class: "section-title", text: s.title || "" });
+      article.append(el("p", { class: "section-meta" }, lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null,
+        el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length + " fejezet" })), h);
       // s.src (slide reference) is internal review metadata; it is intentionally not shown to the learner.
       if (pendingNote) { article.append(el("p", { class: "level-note", role: "status", text: pendingNote })); pendingNote = ""; }
       if (s.html) {
@@ -303,6 +308,7 @@
         s.keyPoints.forEach((k) => ul.append(el("li", { text: String(k) })));
         article.append(el("aside", { class: "keypoints" }, el("h4", { text: "Kulcspontok" }), ul));
       }
+      article.querySelectorAll(".section-html table").forEach((t) => { if (t.scrollWidth > t.clientWidth + 1) t.tabIndex = 0; });
       const isDone = d.has(s.id);
       const prev = el("button", { type: "button", class: "secondary", text: "← Előző", disabled: idx === 0 });
       prev.addEventListener("click", () => go(idx - 1, true));
@@ -329,6 +335,53 @@
         W.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
       }
     }
+
+    // Under the official question: which chapters answer which part of it, and which of those are done.
+    const wants = el("div", { class: "wants" }), wantsCount = el("span", { class: "wants-count" });
+    if (OFFICIAL_MAP) { $("prompt").append(wants); $("prompt").querySelector("summary").append(wantsCount); }
+    function updateWants(d) {
+      if (!OFFICIAL_MAP) return;
+      let ready = 0;
+      const rows = OFFICIAL_MAP.filter((m) => m.q !== "*").map((m) => {
+        const at = sections.map((s, i) => i).filter((i) => m.in[sections[i].id]);
+        const done = at.length > 0 && at.every((i) => d.has(sections[i].id));
+        if (done) ready++;
+        return el("li", { class: done ? "is-done" : "" }, el("span", { class: "wants-q", text: m.q }),
+          at.length ? el("span", { class: "wants-at" }, ...at.map((i) => {
+            const ok = d.has(sections[i].id);
+            const b = el("button", { type: "button", class: ok ? "is-done" : "", "aria-label": (i + 1) + ". fejezet: " + sections[i].title + (ok ? " (megértve)" : ""), title: sections[i].title, text: (i + 1) + (ok ? " ✓" : "") });
+            b.addEventListener("click", () => {
+              showTab("walk", true); go(i, true);
+              const box = [...article.querySelectorAll(".official")].find((x) => x.dataset.q.split("|").includes(m.q));
+              if (box) box.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+            });
+            return b;
+          })) : el("span", { class: "hint", text: "magasabb szinten" }));
+      });
+      wantsCount.textContent = ready + " / " + rows.length + " rész kész";
+      wants.replaceChildren(el("p", { class: "wants-title", text: "Hol találod a választ? Koppints a fejezet számára." }), el("ul", null, ...rows));
+    }
+
+    // Printing (button or the browser's own print): the whole walkthrough of the chosen levels, without the interactive parts.
+    let sheet = null;
+    function printStart() {
+      if (sheet) return;
+      sheet = el("div", { id: "print-sheet" }, el("h1", { text: topic.n + ". " + topic.title }), el("p", { text: topic.prompt }));
+      sections.forEach((s, i) => {
+        const body = el("div", { class: "section-html" });
+        body.innerHTML = s.html || "";
+        markOfficial(body, s.id);
+        sheet.append(el("section", null, el("h2", { text: (i + 1) + ". " + s.title }), body,
+          s.keyPoints && s.keyPoints.length ? el("aside", { class: "keypoints" }, el("h4", { text: "Kulcspontok" }), el("ul", null, ...s.keyPoints.map((k) => el("li", { text: String(k) })))) : null));
+      });
+      document.body.append(sheet);
+    }
+    function printEnd() { if (sheet) sheet.remove(); sheet = null; }
+    window.addEventListener("beforeprint", printStart);
+    window.addEventListener("afterprint", printEnd);
+    const printBtn = el("button", { type: "button", class: "link-btn", text: "A tétel nyomtatása vagy mentése PDF-be" });
+    printBtn.addEventListener("click", () => window.print());
+    W.append(el("p", { class: "print-row" }, printBtn));
 
     function go(i, scroll) {
       if (i < 0 || i >= sections.length) return;

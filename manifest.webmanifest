@@ -1,4 +1,5 @@
 {
+  "id": "/NIK_IOT_FinalExam/",
   "name": "IoT záróvizsga – tanulás",
   "short_name": "IoT vizsga",
   "start_url": "./",
@@ -7,8 +8,25 @@
   "background_color": "#f5f7fa",
   "theme_color": "#1b7043",
   "icons": [
-    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "scope": "./",
+  "description": "A záróvizsga 20 tétele lépésről lépésre, alaptól az intenzív szintig: magyarázat, interaktív ábrák, kártyák, kvíz és rajzgyakorlatok.",
+  "categories": [
+    "education"
   ]
 }

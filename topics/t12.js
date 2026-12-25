@@ -764,7 +764,7 @@
     ],
 
     sources: [
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 24–26. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 24–26. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Hallgatói ZH-jegyzet, 9. pont (energiaellátás); kivonat: docs/forras/ZH-jegyzet.md"
     ]
   };

@@ -475,7 +475,7 @@
       if (order.length) out.push(btn("Véletlen rajz", "again", () => workspace(order, at(pool[Math.floor(Math.random() * pool.length)]), draw), "dr-prime dr-random", "Véletlen rajz"));
       out.push(...part("Ideje ismételni", by.again), ...part("Folyamatban", by.open));
       if (by["new"].length) out.push(el("h3", { text: "Új (" + by["new"].length + ")" }), cards(few));
-      if (few.length < by["new"].length) out.push(btn("Az összes új rajz", "", () => { all = true; draw(); }, "dr-second dr-more", "Mind a " + by["new"].length + " új rajz"));
+      if (few.length < by["new"].length) out.push(btn("Mind a " + by["new"].length + " új rajz", "", () => { all = true; draw(); }, "dr-second dr-more", "Mind a " + by["new"].length + " új rajz"));
       if (by.done.length) out.push(el("details", { class: "dr-done" }, el("summary", { text: "Kész (" + by.done.length + ")" }), cards(by.done)));
       root.replaceChildren(...out);
     }
@@ -496,7 +496,7 @@
     const bUndo = btn("Visszavonás", "undo", () => step(W.hist, W.redo)), bRedo = btn("Újra", "redo", () => step(W.redo, W.hist));
     const tools = el("div", { class: "dr-toolbar", role: "toolbar", "aria-label": "Rajzeszközök" }, bWire, bRot, bDel, el("span", { class: "dr-gap" }), bUndo, bRedo);
     const task = el("div", { class: "dr-taskbox" }), tray = el("div", { class: "dr-tray" }), sheet = el("div", { class: "dr-sheet", role: "region", "aria-live": "polite", tabindex: "-1" });
-    const bTask = btn("Feladat megnyitása", "", () => openTask(), "dr-second dr-only-phone", "Feladat"), bCheck = btn("Rajz ellenőrzése", "", () => check(), "dr-prime", "Ellenőrzés");
+    const bTask = btn("Feladat megnyitása", "", () => openTask(), "dr-second dr-only-phone", "Feladat"), bCheck = btn("Ellenőrzés", "", () => check(), "dr-prime", "Ellenőrzés");
     const foot = el("div", { class: "dr-foot" }, bTask, bCheck);
     const ws = el("div", { class: "dr-ws", role: "dialog", "aria-modal": "true", "aria-labelledby": "dr-title" },
       el("div", { class: "dr-top" }, bClose, el("div", { class: "dr-head-txt" }, title, count), bPrev, bNext),
@@ -691,7 +691,11 @@
     // Browsers move a tap to the nearest focusable element; the exact finger position decides here.
     const under = (e, s) => {
       const q = (e.touches && e.touches[0]) || e;
+      // On touch screens CSS makes the board itself the target of every touch: a redraw removes the piece under the finger,
+      // and with its target gone the browser swallowed the next tap on a button. is-probe lets us look at the pieces.
+      board.classList.add("is-probe");
       const t = (q.clientX || q.clientY) && !e.key ? document.elementFromPoint(q.clientX, q.clientY) : e.target;
+      board.classList.remove("is-probe");
       return t && t.closest && board.contains(t) ? t.closest(s) : null;
     };
     const hitP = (e) => { const g = under(e, "[data-p]"); return g ? g.getAttribute("data-p") : null; };

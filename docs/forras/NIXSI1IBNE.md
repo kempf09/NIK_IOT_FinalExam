@@ -116,7 +116,7 @@ Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részlege
 
 ## Szenzorhálózatok, IoT rendszerek – Első előadás (`IoT-ea-01-v2.pdf`)
 
-### 1. dia – (címdia) Szenzorhálózatok, IoT rendszerek – Első előadás, 2021. ősz-tél, Bringye Zsolt
+### 1. dia – (címdia) Szenzorhálózatok, IoT rendszerek – Első előadás, 2021. ősz-tél
 
 ### 2. dia – Miről lesz ma szó?
 - Mi az, hogy IoT?
@@ -401,9 +401,9 @@ Jelölések: **teljes** = a dia(k) a tételrészt érdemben lefedik; **részlege
 
 ---
 
-## Szenzorhálózatok, IoT rendszerek – Második előadás, Bringye Zsolt, 2021. ősz-tél (`IoT-ea-02a.pdf`)
+## Szenzorhálózatok, IoT rendszerek – Második előadás, 2021. ősz-tél (`IoT-ea-02a.pdf`)
 
-### 1. dia – (címdia) Szenzorhálózatok, IoT rendszerek – Második előadás, 2021. ősz-tél, Bringye Zsolt
+### 1. dia – (címdia) Szenzorhálózatok, IoT rendszerek – Második előadás, 2021. ősz-tél
 
 ### 2. dia – Mérés, adatgyűjtés
 - Fizikai jel -> adat

@@ -881,7 +881,7 @@
     ],
 
     sources: [
-      "Bringye Zsolt: Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 26–43. dia; kivonat: docs/forras/NIXSI1IBNE.md",
+      "Szenzorhálózatok, IoT rendszerek – Második előadás (IoT-ea-02a), 26–43. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Szenzorhálózatok, IoT rendszerek – Első előadás (IoT-ea-01-v2), 3. és 21. dia; kivonat: docs/forras/NIXSI1IBNE.md",
       "Hallgatói ZH-jegyzet, 10–11. pont és a hatótáv–adatsebesség ábra; kivonat: docs/forras/ZH-jegyzet.md"
     ]
