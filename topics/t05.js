@@ -822,11 +822,11 @@
         title: "Számoljunk: lépcső, idő, alkatrész",
         html:
           "<h3>Mekkora egy lépcső?</h3>" +
-          "<p><strong>U<sub>LSB</sub> = U<sub>ref</sub> / 2ⁿ</strong>, ahol U<sub>ref</sub> a referenciafeszültség. Ez szabja meg a teljes mérési tartományt.</p>" +
+          "<div class='eq' role='math' aria-label='U LSB egyenlő U ref, osztva: 2 a(z) n'><i>U</i><sub>LSB</sub> = <span class='fr'><span><i>U</i><sub>ref</sub></span><span>2<sup><i>n</i></sup></span></span></div><ul class='eq-parts'><li><strong>U<sub>LSB</sub></strong>: egy lépcső nagysága</li><li><strong>U<sub>ref</sub></strong>: a referenciafeszültség, ez szabja meg a teljes mérési tartományt</li><li><strong>n</strong>: a bitek száma</li></ul>" +
           table(["U<sub>ref</sub> = 5 V", "Lépcsők száma", "Egy lépcső"], [["8 bit", "256", "19,5 mV"], ["12 bit", "4096", "1,22 mV"]]) +
           "<p>Ideális, a legközelebbi lépcsőre kerekítő átalakítónál a kvantálási hiba legfeljebb <strong>±½ LSB</strong>. A kvantálási hiba a bemenő feszültség és a kiadott lépcső közti eltérés, amely a kerekítésből adódik.</p>" +
           "<h3>Mennyi idő kell?</h3>" +
-          "<p>Számláló és SAR: <strong>idő = ütemek száma / órajel-frekvencia</strong>. 10 MHz-nél egy ütem 0,1 µs.</p>" +
+          "<p>Számláló és SAR átalakítónál:</p><div class='eq' role='math' aria-label='idő egyenlő ütemek száma, osztva: órajel-frekvencia'>idő = <span class='fr'><span>ütemek száma</span><span>órajel-frekvencia</span></span></div><ul class='eq-parts'><li><strong>idő</strong>: egy átalakítás ideje</li><li><strong>ütemek száma</strong>: számlálónál legfeljebb 2ⁿ − 1, SAR-nál bitenként egy</li><li><strong>órajel-frekvencia</strong>: a másodpercenkénti ütemek száma</li></ul><p>10 MHz-nél egy ütem 0,1 µs.</p>" +
           table(["10 MHz-nél", "Számláló, legfeljebb", "SAR", "Flash"], [["8 bit", "255 ütem = 25,5 µs", "8 ütem = 0,8 µs", "kb. 20 ns vagy kevesebb"], ["12 bit", "4095 ütem = 409,5 µs", "12 ütem = 1,2 µs", "nem jellemző (4095 kom&shy;parátor)"]], true) +
           "<p>Az idő és a jel kapcsolata: ha egy átalakítás 25,5 µs, másodpercenként legfeljebb kb. 39 000 minta készül. A Nyquist–Shannon-szabály szerint ez legfeljebb kb. 19,6 kHz-es jelhez elég. (Csak a konverziós idővel számoltunk.)</p>" +
           "<h3>Mennyi alkatrész kell?</h3>" +

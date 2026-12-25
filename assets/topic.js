@@ -127,6 +127,7 @@
       if (/^H[34]$/.test(n.tagName) || !blocks.length) blocks.push({ key: /^H[34]$/.test(n.tagName) ? headKey(n) : "", nodes: [] });
       blocks[blocks.length - 1].nodes.push(n);
     });
+    if (!map.some((m) => m.in[sectionId])) body.prepend(el("p", { class: "beyond", text: "Kiegészítés: a tételkérdés ezt nem kéri külön, de segít megérteni és alátámasztani a választ." }));
     let box = null, last = "";
     blocks.forEach((b) => {
       const qs = map.filter((m) => (m.in[sectionId] || []).includes(b.key)).map((m) => m.q), sig = qs.join("|");

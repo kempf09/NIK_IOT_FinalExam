@@ -534,15 +534,52 @@
           "<li><strong>Generátor</strong> (hagyományos).</li>" +
           "<li><strong>Napelemek (solar panel).</strong></li>" +
           "<li><strong>Szélturbina</strong>, akár kicsi is.</li>" +
-          "<li><strong>Nukleáris energia</strong>: kérdőjeles lehetőség (???). Felmerül, de egy IoT-végberendezésnél nagyon kétséges megoldás.</li>" +
+          "<li><strong>Nukleáris energia</strong>: elvileg szóba jön, de egy IoT-végberendezésnél nagyon kétséges megoldás.</li>" +
           "</ul>" +
           "<h4>2. Energia-betakarítás (energy harvesting)</h4>" +
           "<p>A környezet állapotváltozásaiból nyert energia: rádiójelek, mozgás, fény, hőmérséklet.</p>" +
           "<p>Az energiatárolásnak saját szempontjai vannak: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</p>",
         keyPoints: [
-          "Klasszikus: üzemi betáplálás (konnektor), generátor, napelem, szélturbina; a nukleáris kérdőjeles.",
+          "Klasszikus: üzemi betáplálás (konnektor), generátor, napelem, szélturbina; a nukleáris csak elvi lehetőség.",
           "Másik csoport: energia-betakarítás a környezetből.",
           "A vezetékes, hálózati táplálás neve: „üzemi” betáplálás."
+        ]
+      },
+      {
+        id: "primer-akkumulator", level: "halado", src: "tankönyvi kiegészítés",
+        title: "Primer elemek és újratölthető akkumulátorok",
+        html:
+          "<p>A hálózat nélkül működő eszközt legtöbbször <strong>elektrokémiai cella</strong> táplálja: a benne zajló kémiai reakció adja az áramot. A két csoportot az választja el, hogy ez a reakció visszafordítható-e.</p>" +
+          "<h3>Primer elem: egyszer használható</h3>" +
+          "<p>A <strong>primer elem</strong> reakciója nem fordítható vissza, ezért nem tölthető újra. Ha lemerült, cserélni kell.</p>" +
+          "<ul><li><strong>Alkáli elem:</strong> 1,5 V, olcsó, mindenhol kapható.</li>" +
+          "<li><strong>Lítium gombelem</strong> (például CR2032): 3 V, kicsi, kb. 220 mAh.</li>" +
+          "<li><strong>Lítium-tionil-klorid elem:</strong> 3,6 V, nagy az energiasűrűsége, és évente csak kb. 1 %-ot veszít a töltéséből. Sok évig működő mérőórákba, érzékelőkbe való.</li></ul>" +
+          "<h3>Újratölthető akkumulátor</h3>" +
+          "<p>Az <strong>akkumulátor</strong> (szekunder cella) reakciója visszafordítható: töltéskor az áram visszaállítja az eredeti állapotot. Az értékek nagyságrendiek:</p>" +
+          "<table><thead><tr><th>Típus</th><th>Cella&shy;feszült&shy;ség</th><th>Energia&shy;sűrűség</th><th>Töltési ciklus</th></tr></thead><tbody>" +
+          "<tr><td><strong>Lítiumion</strong></td><td>3,6–3,7 V</td><td>150–250 Wh/kg</td><td>500–1000</td></tr>" +
+          "<tr><td><strong>Lítium-vas-foszfát</strong></td><td>3,2 V</td><td>90–160 Wh/kg</td><td>2000 fölött</td></tr>" +
+          "<tr><td><strong>Nikkel-metál-hidrid</strong></td><td>1,2 V</td><td>60–120 Wh/kg</td><td>500–1000</td></tr></tbody></table>" +
+          "<p>A lítiumos akkumulátort nem szabad túltölteni és mélyen kisütni, ezért töltő- és védőáramkör kell hozzá.</p>" +
+          "<h3>Az akkumulátoros ellátás jellemzői</h3>" +
+          "<ul><li><strong>Kapacitás</strong> (mAh): mennyi töltést ad le.</li>" +
+          "<li><strong>Névleges feszültség</strong> (V): ehhez kell illeszteni az áramkört.</li>" +
+          "<li><strong>Belső ellenállás:</strong> nagy áramnál emiatt esik a feszültség, például rádióadáskor.</li>" +
+          "<li><strong>Önkisülés:</strong> használat nélkül is veszít a töltéséből.</li>" +
+          "<li><strong>Ciklusélettartam:</strong> ennyiszer tölthető, mire a kapacitása érezhetően csökken.</li>" +
+          "<li><strong>Hőmérséklet:</strong> hidegben kevesebb energia vehető ki belőle.</li></ul>" +
+          "<h3>Meddig bírja az eszköz?</h3>" +
+          "<div class='eq' role='math' aria-label='üzemidő közelítőleg kapacitás, osztva: átlagáram'>üzemidő ≈ <span class='fr'><span>kapacitás</span><span>átlagáram</span></span></div><ul class='eq-parts'><li><strong>üzemidő</strong>: órában</li><li><strong>kapacitás</strong>: az elem vagy akkumulátor töltése, mAh-ban</li><li><strong>átlagáram</strong>: az eszköz átlagos árama, mA-ben; az alvó állapottal együtt számoljuk</li></ul>" +
+          "<p>Példa: 220 mAh-s gombelem és 10 µA átlagáram esetén 220 / 0,01 = 22 000 óra, kb. 2,5 év. A valóságban ennél kevesebb, az önkisülés és a csúcsáramok miatt.</p>" +
+          "<h3>Melyiket válasszuk?</h3>" +
+          "<ul><li><strong>Primer elem:</strong> ha az eszköz nagyon keveset fogyaszt, ritkán ad, és nehéz hozzáférni.</li>" +
+          "<li><strong>Akkumulátor:</strong> ha többet fogyaszt, és rendszeresen tölthető, például hálózatról vagy napelemről.</li></ul>",
+        keyPoints: [
+          "Primer elem: nem tölthető újra, cserélni kell. Akkumulátor: a reakció visszafordítható, ezért tölthető.",
+          "Primer: alkáli 1,5 V, lítium gombelem 3 V, lítium-tionil-klorid 3,6 V.",
+          "Akkumulátor: lítiumion 3,6–3,7 V, lítium-vas-foszfát 3,2 V, nikkel-metál-hidrid 1,2 V.",
+          "Üzemidő ≈ kapacitás / átlagáram."
         ]
       },
       {
@@ -573,7 +610,7 @@
           "<li><strong>Energiasűrűség (energy density)</strong>, mértékegysége <strong>Wh/kg</strong>: mennyi energiát tárol a tároló egy kilogrammnyi tömegére vetítve. A hasonlatban: mekkora a tartály.</li>" +
           "<li><strong>Teljesítménysűrűség (power density)</strong>, mértékegysége <strong>kW/kg</strong>: mekkora teljesítményt tud leadni egy kilogrammnyi tömegre vetítve, vagyis milyen gyorsan tudja átadni az energiát. A hasonlatban: milyen széles a csap.</li>" +
           "</ul>" +
-          "<p>A két jellemző nem ugyanaz, ezért mindkettő kell a kategorizáláshoz.</p>",
+          "<h3>Miért számít mindkettő?</h3><ul><li><strong>Az energiasűrűség az üzemidőt szabja meg:</strong> ugyanakkora tömegből meddig működik az eszköz.</li><li><strong>A teljesítménysűrűség a csúcsterhelést:</strong> elbírja-e a rövid, nagy áramot, például rádióadáskor.</li></ul><p>Példa: a <strong>szuperkondenzátor</strong> kevés energiát tárol (1–10 Wh/kg), de nagyon gyorsan leadja (akár 10 kW/kg). A lítiumion-akkumulátor fordítva: sokat tárol, de lassabban adja le. Ezért gyakori páros: az akkumulátor vagy elem adja az energiát, a kondenzátor fedezi a csúcsokat.</p>",
         widget: tankWidget,
         keyPoints: [
           "Energiasűrűség: Wh/kg, mennyi energiát tárol kilogrammonként.",
@@ -657,10 +694,11 @@
           "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
           "<ol>" +
           "<li><strong>Lehetséges energiaellátási megoldások.</strong> Két forráscsoport: klasszikus források és energia-betakarítás; mellettük az energiatárolás.<ul>" +
-          "<li>Klasszikus: „üzemi” betáplálás (konnektor), ez a hagyományos vezetékes táplálás; generátor; napelemek; szélturbina (akár kicsi); nukleáris energia kérdőjelesen (???).</li>" +
+          "<li>Klasszikus: „üzemi” betáplálás (konnektor), ez a hagyományos vezetékes táplálás; generátor; napelemek; szélturbina (akár kicsi); a nukleáris energia csak elvi lehetőség.</li>" +
+          "<li>Primer elem: nem tölthető újra, cserélni kell (alkáli, lítium gombelem, lítium-tionil-klorid). Akkumulátor: újratölthető (lítiumion, lítium-vas-foszfát, nikkel-metál-hidrid).</li>" +
           "<li>Az energiatárolás szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li></ul></li>" +
-          "<li><strong>Az akkumulátoros ellátás jellemzői.</strong> Az energiatárolás hat szempontja: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li>" +
-          "<li><strong>Energiasűrűség és teljesítménysűrűség.</strong> Energiasűrűség: Wh/kg, mennyi energia jut egy kilogrammra. Teljesítménysűrűség: kW/kg, mekkora teljesítmény adható le kilogrammonként, vagyis milyen gyorsan. Jelentőségük: az energiatárolókat e kettő alapján kategorizáljuk. Hasonlat: tartály mérete és csap szélessége.</li>" +
+          "<li><strong>Az akkumulátoros ellátás jellemzői.</strong> Kapacitás, feszültség, belső ellenállás, önkisülés, ciklusélettartam, hőmérséklet. Üzemidő ≈ kapacitás / átlagáram. Az energiatárolás hat szempontja: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li>" +
+          "<li><strong>Energiasűrűség és teljesítménysűrűség.</strong> Energiasűrűség: Wh/kg, mennyi energia jut egy kilogrammra. Teljesítménysűrűség: kW/kg, mekkora teljesítmény adható le kilogrammonként, vagyis milyen gyorsan. Jelentőségük: az első az üzemidőt, a második a leadható csúcsteljesítményt szabja meg. Hasonlat: tartály mérete és csap szélessége.</li>" +
           "<li><strong>Az energia-betakarítás alapelve.</strong> Bármely rendszer, amely állapotváltozást jelent (meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani.</li>" +
           "<li><strong>Energiaforrásai, teljesítménnyel.</strong> RF-jelek és emberi mozgás: 100 nW – 10 µW. Beltéri fény és emberi testhő: 10 µW – 1 mW. Mechanikai mozgás és ipari hőmérsékletek: 1 mW – 100 mW.</li>" +
           "<li><strong>Alkalmazási lehetőségek és korlátok.</strong> Rajzold fel a logaritmikus skálát 10 nW-tól 100 W-ig. Kb. 100 mW-ig elfogadható a betakarítás: µProcesszor készenlét (10 nW), valós idejű óra (100 nW), karóra és kis számológép (1 µW), RFID-címke (10 µW), hallókészülék, szenzorok, távirányítók (100 µW), vezeték nélküli szenzor, FM adó-vevő (1 mW), Bluetooth 4 (10 mW), GPS (100 mW). Fölötte nem: GSM (1 W), laptop, tablet (10 W), kéziszerszám, kis szerver (100 W). A gyengébb forrás csak a skála alját fedi le.</li>" +
@@ -679,9 +717,12 @@
       { level: "alap", q: "Mit mutat a tartály–csap hasonlatban a tartály mérete és a csap szélessége?", a: "A tartály mérete: mennyi energiát tárol a tároló. A csap szélessége: milyen gyorsan tudja leadni, vagyis mekkora teljesítményt ad." },
       { level: "alap", q: "Mi az energia-betakarítás egyszerűen?", a: "A környezet állapotváltozásaiból (fény, mozgás, hő, rádiójelek) nyerünk elektromos energiát." },
       { level: "alap", q: "Elég-e a betakarított energia egy laptophoz?", a: "Nem. A betakarítás kevés energiát ad, kb. 100 mW-ig elfogadható; a laptop kb. 10 W-ot igényel." },
-      { level: "halado", q: "Sorold fel a klasszikus energiaforrásokat!", a: "„Üzemi” betáplálás (konnektor), generátor (hagyományos), napelemek, szélturbina (akár kicsi); a nukleáris energia kérdőjelesen (???)." },
+      { level: "halado", q: "Sorold fel a klasszikus energiaforrásokat!", a: "„Üzemi” betáplálás (konnektor), generátor (hagyományos), napelemek, szélturbina (akár kicsi); a nukleáris energia csak elvi lehetőség." },
       { level: "halado", q: "Mi a hagyományos vezetékes táplálás neve az energiaforrások között?", a: "„Üzemi” betáplálás, vagyis táplálás a hálózatról, konnektorból." },
-      { level: "halado", q: "Hogyan kezeljük a nukleáris energiát mint IoT-energiaforrást?", a: "Kérdőjeles (???) lehetőségként: felmerül, de egy végberendezésnél nagyon kétséges." },
+      { level: "halado", q: "Hogyan kezeljük a nukleáris energiát mint IoT-energiaforrást?", a: "Csak elvi lehetőségként: egy végberendezésnél nagyon kétséges." },
+      { level: "halado", q: "Mi a különbség a primer elem és az akkumulátor között?", a: "A primer elem reakciója nem fordítható vissza, ezért nem tölthető újra. Az akkumulátoré visszafordítható, ezért tölthető." },
+      { level: "halado", q: "Hogyan becsülöd meg egy elemes eszköz üzemidejét?", a: "Üzemidő ≈ kapacitás / átlagáram. Például 220 mAh és 10 µA mellett kb. 22 000 óra, 2,5 év; a valóságban kevesebb." },
+      { level: "halado", q: "Mire jó a szuperkondenzátor az elem mellett?", a: "Kevés energiát tárol, de nagy a teljesítménysűrűsége: fedezi a rövid csúcsokat, például a rádióadást." },
       { level: "halado", q: "Mi az energiatárolás hat szempontja?", a: "Méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések." },
       { level: "halado", q: "Mi az energiasűrűség mértékegysége, és mit fejez ki?", a: "Wh/kg: mennyi energiát tárol a tároló egy kilogrammnyi tömegre vetítve." },
       { level: "halado", q: "Mi a teljesítménysűrűség mértékegysége, és mit fejez ki?", a: "kW/kg: mekkora teljesítményt tud leadni a tároló kilogrammonként, vagyis milyen gyorsan adja át az energiát." },
@@ -705,11 +746,12 @@
       { level: "alap", q: "Melyik NEM tartozik az energia-betakarítás forrásai közé?", options: ["Beltéri fény", "Emberi mozgás", "Rádiójelek", "Konnektor"], answer: 3, explain: "A konnektor az „üzemi” betáplálás, klasszikus energiaforrás. A többi a környezetből betakarítható." },
       { level: "alap", q: "A tartály–csap hasonlatban mit jelent a csap szélessége?", options: ["Mennyi energiát tud összesen eltárolni", "Milyen gyorsan tudja leadni az energiát", "Hány töltési ciklust bír ki az élete során", "Mekkora a tároló fizikai tömege, mérete"], answer: 1, explain: "A csap szélessége a leadható teljesítményt, vagyis a leadás sebességét jelképezi." },
       { level: "alap", q: "Melyik eszközt lehet energia-betakarításból ellátni?", options: ["Laptop", "Elektromos kéziszerszám", "Karóra", "Kis szerver"], answer: 2, explain: "A karóra kb. 1 µW-ot igényel, ez bőven a 100 mW-os határ alatt van." },
+      { level: "halado", q: "Évekig magára hagyott, alig fogyasztó érzékelő tápja melyik legyen?", options: ["Lítiumion-akkumulátor töltő nélkül", "Lítium-tionil-klorid primer elem", "Szuperkondenzátor egyedül", "Nikkel-metál-hidrid akkumulátor"], answer: 1, explain: "Nagy az energiasűrűsége, és évente csak kb. 1 %-ot veszít a töltéséből. Az akkumulátort tölteni kellene, a szuperkondenzátor pedig kevés energiát tárol." },
       { level: "halado", q: "Mi az energiasűrűség mértékegysége?", options: ["kW/kg", "Wh/kg", "W/m²", "Ah"], answer: 1, explain: "Energiasűrűség: Wh/kg. A kW/kg a teljesítménysűrűség mértékegysége." },
       { level: "halado", q: "Mi a teljesítménysűrűség mértékegysége?", options: ["kW/kg", "Wh/kg", "kWh", "V/kg"], answer: 0, explain: "Teljesítménysűrűség: kW/kg, a kilogrammonként leadható teljesítmény." },
       { level: "halado", q: "Mi alapján kategorizáljuk az energiatárolókat?", options: ["A méretük és a működési hőmérsékletük alapján", "Az energiasűrűség és a teljesítménysűrűség alapján", "Az élettartamuk és a biztonsági kockázatuk alapján", "A töltési idejük és a gyártási áruk alapján"], answer: 1, explain: "A tárolókat e kettő alapján kategorizáljuk: Wh/kg és kW/kg." },
       { level: "halado", q: "Melyik NEM az energiatárolás szempontja a hat közül?", options: ["Töltés módja és sebessége", "Élettartam és öregedés", "Biztonsági kérdések", "Adatátviteli sebesség"], answer: 3, explain: "A hat szempont: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések." },
-      { level: "halado", q: "Melyik klasszikus energiaforrás kérdéses (???) egy IoT-végberendezésnél?", options: ["Generátor", "Szélturbina", "Nukleáris energia", "Napelem"], answer: 2, explain: "A nukleáris energia kérdőjeles (???) lehetőség; végberendezésnél nagyon kétséges." },
+      { level: "halado", q: "Melyik klasszikus energiaforrás csak elvi lehetőség egy IoT-végberendezésnél?", options: ["Generátor", "Szélturbina", "Nukleáris energia", "Napelem"], answer: 2, explain: "A nukleáris energia csak elvi lehetőség; végberendezésnél nagyon kétséges." },
       { level: "halado", q: "Mi az energia-betakarítás alapja a definíció szerint?", options: ["Egy állapotváltozás energiájának elektromos energiává alakítása", "A hálózati táplálás eltárolása akkumulátorban, későbbi felhasználásra", "Az akkumulátor gyorstöltése nagyobb töltőárammal, rövidebb idő alatt", "Az energiafogyasztás csökkentése alvó üzemmel és ritkább mérésekkel"], answer: 0, explain: "Bármely állapotváltozást jelentő rendszer (meleg → hideg, rádiójelek, fény) energiája elektromos energiává alakítható." },
       { level: "intenziv", q: "Kb. mekkora teljesítményig elfogadható az energia-betakarítás?", options: ["10 µW", "1 mW", "100 mW", "10 W"], answer: 2, explain: "Kb. 100 mW-ig, a GPS-ig bezárólag; az 1 W-os GSM már kívül esik." },
       { level: "intenziv", q: "Mekkora tartományt fed le a beltéri fény és az emberi testhő?", options: ["100 nW – 10 µW", "10 µW – 1 mW", "1 mW – 100 mW", "100 mW – 1 W"], answer: 1, explain: "Beltéri fény, emberi testhő: 10 µW – 1 mW." },

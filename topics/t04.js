@@ -777,7 +777,7 @@
           "<p>A mért érték visszajut az elejére, és hat a következő javításra. Ezt hívják <strong>visszacsatolásnak</strong>. Az ilyen kör neve <strong>zárt hurok</strong>.</p>" +
           "<p>Visszacsatolás nélkül a gép vakon dolgozik. Ha közben valami megzavarja, például hidegebb víz jön a csőből, nem veszi észre.</p>" +
           "<h3>Mit jelent a hiba?</h3>" +
-          "<p>A hiba itt nem meghibásodás, csak egy különbség: <strong>hiba = cél − tényleges érték</strong>. Ha a kar célja 90 fok, és most 60 foknál áll, a hiba 30 fok.</p>",
+          "<p>A hiba itt nem meghibásodás, csak egy különbség:</p><div class='eq' role='math' aria-label='hiba egyenlő cél mínusz tényleges érték'>hiba = cél − tényleges érték</div><ul class='eq-parts'><li><strong>hiba</strong>: ennyi van még hátra</li><li><strong>cél</strong>: amit el akarunk érni</li><li><strong>tényleges érték</strong>: amit az érzékelő most mér</li></ul><p>Ha a kar célja 90 fok, és most 60 foknál áll, a hiba 30 fok.</p>",
         keyPoints: [
           "Szabályozás: mérés, összevetés a céllal, javítás, majd elölről.",
           "Visszacsatolás: a mért érték visszatér a bemenetre, így a kör zárt.",
@@ -847,8 +847,8 @@
         title: "Az arányos (P) tag",
         html:
           "<p>A P tag kimenete a hiba szorozva egy állandóval. Az állandó neve <strong>erősítés</strong>, jele " + KP + ".</p>" +
-          "<p><strong>U<sub>P</sub> = " + KP + " · e</strong></p>" +
-          "<p>Az e a hiba, vagyis a cél mínusz a tényleges érték, az U a beavatkozó jel. Kétszer akkora hibára kétszer akkora jelet ad.</p>" +
+          "<div class='eq' role='math' aria-label='U P egyenlő k p szorozva e'><i>U</i><sub>P</sub> = <i>k</i><sub>p</sub> · <i>e</i></div><ul class='eq-parts'><li><strong>U<sub>P</sub></strong>: a P tag kimenete</li><li><strong>k<sub>p</sub></strong>: az arányos tag erősítése</li><li><strong>e</strong>: a hiba, vagyis a cél mínusz a tényleges érték</li></ul>" +
+          "<p>Kétszer akkora hibára kétszer akkora jelet ad.</p>" +
           "<h3>Mit látunk, ha a cél ugrik?</h3>" +
           "<ul><li><strong>Felfutás:</strong> milyen gyorsan jut a kimenet először a végérték közelébe, vagyis oda, ahol végül megáll.</li>" +
           "<li><strong>Túllövés:</strong> a pozíció átmenetileg nagyobb lesz annál az értéknél, ahol végül megáll.</li>" +
@@ -871,7 +871,7 @@
         title: "A differenciáló (D) tag",
         html:
           "<p>A D tag a hiba változásának sebességét szorozza a " + KD + " erősítéssel. A változás sebességét <strong>deriváltnak</strong> hívják. A görbén ez a meredekség. A gép egyszerűen kivonja az előző hibát a mostaniból:</p>" +
-          "<p><strong>U<sub>D</sub> = " + KD + " · (e<sub>most</sub> − e<sub>előző</sub>)</strong></p>" +
+          "<div class='eq' role='math' aria-label='U D egyenlő k d szorozva (e most mínusz e előző)'><i>U</i><sub>D</sub> = <i>k</i><sub>d</sub> · (<i>e</i><sub>most</sub> − <i>e</i><sub>előző</sub>)</div><ul class='eq-parts'><li><strong>U<sub>D</sub></strong>: a D tag kimenete</li><li><strong>k<sub>d</sub></strong>: a differenciáló tag erősítése</li><li><strong>e<sub>most</sub></strong>: a mostani hiba</li><li><strong>e<sub>előző</sub></strong>: az előző mérésnél kapott hiba</li></ul>" +
           "<p>Példa: a hiba az előbb 5 fok volt, most 3 fok. A különbség 3 − 5 = −2, tehát a D tag <em>negatív</em>. A P tag közben pozitív, hiszen még van hiba. A kettő egymás ellen dolgozik: a D fékez.</p>" +
           "<h3>Hatása</h3>" +
           "<ul><li><strong>Csillapít:</strong> mérsékli a túllövést és a lengést, ezért a rendszer hamarabb beáll.</li>" +
@@ -893,7 +893,7 @@
         title: "Az integráló (I) tag",
         html:
           "<p>Az I tag folyamatosan összeadja a hibát, és az összeget szorozza a " + KI + " erősítéssel. A folytonos összegzés neve <strong>integrálás</strong>. A görbén ez a görbe alatti terület. Az összegzés jele Σ (szigma):</p>" +
-          "<p><strong>U<sub>I</sub> = " + KI + " · Σe</strong></p>" +
+          "<div class='eq' role='math' aria-label='U I egyenlő k i szorozva összeg e'><i>U</i><sub>I</sub> = <i>k</i><sub>i</sub> · Σ<i>e</i></div><ul class='eq-parts'><li><strong>U<sub>I</sub></strong>: az I tag kimenete</li><li><strong>k<sub>i</sub></strong>: az integráló tag erősítése</li><li><strong>Σe</strong>: az eddigi hibák összege</li></ul>" +
           "<p>Amíg a hiba pozitív, az összeg nő, és vele nő a beavatkozó jel is. Csak akkor áll meg, ha a hiba nulla. Ilyenkor az I tag nem nullázódik: megtartja azt a jelet, amely a pozíció megtartásához kell.</p>" +
           "<h3>Hatása</h3>" +
           "<ul><li><strong>Megszünteti a maradó hibát.</strong> A maradó hiba pozitív és negatív is lehet, attól függően, honnan indult a rendszer. Az I tag mindkettőt összegzi, előjelesen.</li></ul>" +
@@ -998,9 +998,8 @@
         id: "pid-keplet", level: "intenziv", src: "C3 (H1); G9 K64–K65",
         title: "A PID képlete és a maradó hiba oka",
         html:
-          "<p>Az előjel végig ugyanaz: <strong>e(t) = célérték − tényleges érték</strong>. A teljes képlet a három tag összege:</p>" +
-          "<p><strong>U(t) = " + KP + " · e(t) + " + KI + " · ∫e(t) dt + " + KD + " · de(t)/dt</strong></p>" +
-          "<p>Az ∫ az integrál (az eddigi hiba összege), a de/dt a derivált (a hiba változásának sebessége).</p>" +
+          "<p>A teljes képlet a három tag összege:</p>" +
+          "<div class='eq' role='math' aria-label='U(t) egyenlő k p szorozva e(t) plusz k i szorozva integrál e(t) dt plusz k d szorozva de(t), osztva: dt'><i>U</i>(<i>t</i>) = <i>k</i><sub>p</sub> · <i>e</i>(<i>t</i>) + <i>k</i><sub>i</sub> · ∫<i>e</i>(<i>t</i>) dt + <i>k</i><sub>d</sub> · <span class='fr'><span>de(<i>t</i>)</span><span>dt</span></span></div><ul class='eq-parts'><li><strong>U(t)</strong>: a beavatkozó jel, vagyis a szabályozó kimenete</li><li><strong>e(t)</strong>: a hiba: célérték mínusz tényleges érték</li><li><strong>k<sub>p</sub>, k<sub>i</sub>, k<sub>d</sub></strong>: a három tag erősítése</li><li><strong>∫e(t) dt</strong>: az eddigi hiba összege (integrál)</li><li><strong>de(t)/dt</strong>: a hiba változásának sebessége (derivált)</li></ul>" +
           table(["Tag", "Melyik időre néz?", "Fő szerepe", "Gyengéje"], [
             ["<strong>P</strong>", "jelen", "hajt a cél felé", "maradó hiba"],
             ["<strong>I</strong>", "múlt", "maradó hiba megszüntetése", "lassít, túllövés"],
@@ -1008,12 +1007,12 @@
           ], true) +
           "<h3>Ahogy a mikrovezérlő számolja</h3>" +
           "<p>A program szabályos időközönként mér, ez a <strong>mintavétel</strong>. A képlet mintavételes alakja a következő. Az n. mérésnél:</p>" +
-          "<ol><li>e<sub>n</sub> = célérték − mért érték</li><li>összeg = összeg + e<sub>n</sub></li><li><strong>U<sub>n</sub> = " + KP + " · e<sub>n</sub> + " + KI + " · összeg + " + KD + " · (e<sub>n</sub> − e<sub>n−1</sub>)</strong></li><li>e<sub>n</sub> eltárolása a következő körhöz</li></ol>" +
+          "<ol><li>e<sub>n</sub> = célérték − mért érték</li><li>összeg = összeg + e<sub>n</sub></li><li>a kimenet kiszámítása a lenti képlettel</li><li>e<sub>n</sub> eltárolása a következő körhöz</li></ol><div class='eq' role='math' aria-label='U n egyenlő k p szorozva e n plusz k i szorozva összeg plusz k d szorozva (e n mínusz e n mínusz 1)'><i>U</i><sub>n</sub> = <i>k</i><sub>p</sub> · <i>e</i><sub>n</sub> + <i>k</i><sub>i</sub> · összeg + <span style='white-space:nowrap'><i>k</i><sub>d</sub> · (<i>e</i><sub>n</sub> − <i>e</i><sub>n−1</sub>)</span></div><ul class='eq-parts'><li><strong>U<sub>n</sub></strong>: a kimenet az n. mérésnél</li><li><strong>e<sub>n</sub></strong>: a mostani hiba</li><li><strong>e<sub>n−1</sub></strong>: az előző hiba</li><li><strong>összeg</strong>: az eddigi hibák összege</li><li><strong>k<sub>p</sub>, k<sub>i</sub>, k<sub>d</sub></strong>: a három tag erősítése</li></ul>" +
           "<p>A két mérés közti idő állandó, ezért beleszámítjuk a " + KI + " és a " + KD + " értékébe.</p>" +
           "<p>Számpélda: " + KP + " = 2, " + KI + " = 0,5, " + KD + " = 1. Az eddigi hibák: 5, majd 3. Most P = 2 · 3 = 6, I = 0,5 · (5 + 3) = 4, D = 1 · (3 − 5) = −2. Az összeg U = 8.</p>" +
           "<h3>Miért marad hiba a P-szabályozónál?</h3>" +
           "<p>A maradó hiba oka: a terhelés megtartásához tartós beavatkozó jel kell, azt pedig a P tag csak hibából tudja adni. Ha a hiba nulla lenne, a jel is nulla lenne, és a terhelés, például egy rugó vagy a súly, elhúzná a tengelyt. Egy ideális, terheletlen motornál, amely jel nélkül is helyben marad, ez az ok nem áll fenn.</p>" +
-          "<p>Ha 1 egységnyi jel 1 egységnyi pozíciót tart meg, és a cél 1, akkor a végérték <strong>" + KP + " / (1 + " + KP + ")</strong>:</p>" +
+          "<p>Ha 1 egységnyi jel 1 egységnyi pozíciót tart meg, és a cél 1, akkor a végérték:</p><div class='eq' role='math' aria-label='végérték egyenlő k p, osztva: 1 plusz k p'>végérték = <span class='fr'><span><i>k</i><sub>p</sub></span><span>1 + <i>k</i><sub>p</sub></span></span></div><ul class='eq-parts'><li><strong>végérték</strong>: ahol a kimenet megáll; a cél itt 1</li><li><strong>k<sub>p</sub></strong>: az arányos tag erősítése; minél nagyobb, annál közelebb kerül a végérték az 1-hez</li></ul>" +
           table(["kp", "Végérték", "Maradó hiba"], [["1", "0,5", "0,5"], ["2", "0,67", "0,33"], ["5", "0,83", "0,17"]]) +
           "<p>Nagyobb " + KP + " tehát csökkenti a hibát, de nem tünteti el. Az I tag eltünteti, mert nulla hiba mellett is megtartja az összegyűlt jelet.</p>",
         keyPoints: [

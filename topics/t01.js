@@ -892,7 +892,7 @@
         id: "alap-mero-hid", level: "alap", src: "F6, F7; G1 K1, K4",
         title: "Feszültségosztó és mérőhíd dióhéjban",
         html:
-          "<p>A Pt100 vagy a termisztor ellenállása változik a hőmérséklettel, az A/D átalakító viszont feszültséget olvas. A kettőt a <strong>feszültségosztó</strong> köti össze: két sorba kötött ellenálláson a tápfeszültség az ellenállások arányában oszlik meg, a közös pontjukon <strong>U = Uₜ · R<sub>alsó</sub> / (R<sub>felső</sub> + R<sub>alsó</sub>)</strong>.</p>" +
+          "<p>A Pt100 vagy a termisztor ellenállása változik a hőmérséklettel, az A/D átalakító viszont feszültséget olvas. A kettőt a <strong>feszültségosztó</strong> köti össze: két sorba kötött ellenálláson a tápfeszültség az ellenállások arányában oszlik meg. A közös pontjuk feszültsége:</p><div class='eq' role='math' aria-label='U egyenlő U t szorozva R alsó, osztva: R felső plusz R alsó'><i>U</i> = <i>U</i><sub>t</sub> · <span class='fr'><span><i>R</i><sub>alsó</sub></span><span><i>R</i><sub>felső</sub> + <i>R</i><sub>alsó</sub></span></span></div><ul class='eq-parts'><li><strong>U</strong>: a közös pont feszültsége, ezt olvassuk be</li><li><strong>U<sub>t</sub></strong>: a tápfeszültség</li><li><strong>R<sub>alsó</sub></strong>: a föld felőli ellenállás, ezen mérjük a feszültséget</li><li><strong>R<sub>felső</sub></strong>: a táp felőli ellenállás</li></ul>" +
           "<p>Példa: 5 V táp és két 100 Ω-os ellenállás esetén a közös ponton 2,5 V van. Ha az alsó ellenállás 104 Ω-ra nő, kb. 2,55 V.</p>" +
           FIG_BASIC +
           "<p>A <strong>mérőhíd</strong> két ilyen osztót tesz egymás mellé. Az egyikben van az ismeretlen ellenállás, a műszer pedig a két közös pont feszültségét hasonlítja össze.</p>" +
@@ -1041,7 +1041,7 @@
         html:
           "<h3>Fém ellenállás-hőmérő</h3>" +
           "<p>A fémek ellenállása melegedve nő. A 0–100 °C-os tartományban a kapcsolat közelítőleg egyenes:</p>" +
-          "<p><strong>R<sub>t</sub> = R<sub>0</sub> · (1 + α · t)</strong>, ahol R<sub>0</sub> a 0 °C-on mért ellenállás, és α = (R<sub>100</sub> − R<sub>0</sub>) / (100 · R<sub>0</sub>) a hőfoktényező.</p>" +
+          "<div class='eq' role='math' aria-label='R t egyenlő R 0 szorozva (1 plusz α szorozva t)'><i>R</i><sub>t</sub> = <i>R</i><sub>0</sub> · (1 + <i>α</i> · <i>t</i>)</div><ul class='eq-parts'><li><strong>R<sub>t</sub></strong>: az ellenállás t hőmérsékleten</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>α</strong>: a hőfoktényező: fokonként ennyied részével nő az ellenállás</li><li><strong>t</strong>: a hőmérséklet °C-ban</li></ul><p>A hőfoktényező két mérésből adódik:</p><div class='eq' role='math' aria-label='α egyenlő R 100 mínusz R 0, osztva: 100 szorozva R 0'><i>α</i> = <span class='fr'><span><i>R</i><sub>100</sub> − <i>R</i><sub>0</sub></span><span>100 · <i>R</i><sub>0</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>100</sub></strong>: az ellenállás 100 °C-on</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>100</strong>: a két mérés közti hőmérséklet-különbség °C-ban</li></ul>" +
           "<p>A <strong>Pt100</strong> platinából készül, 0 °C-on 100 Ω. Kerekített α = 0,004 1/°C értékkel számolva 10 °C-on 104 Ω, 100 °C-on 140 Ω. (A szabványos Pt100 α értéke pontosabban 0,00385 1/°C.)</p>" +
           table(["", "Platina", "Nikkel", "Réz"], [
             ["<strong>Tartomány (°C)</strong>", "−190…+600", "−100…+300", "0…+150"],
@@ -1094,7 +1094,7 @@
         title: "A mérőhíd (Wheatstone-híd) működése",
         html:
           "<h3>Miért nem elég az Ohm-törvény?</h3>" +
-          "<p>A legegyszerűbb ellenállásmérés: áramot vezetünk át a szenzoron, megmérjük a feszültségét, és <strong>R = U/I</strong>. Ennek két gyenge pontja van:</p>" +
+          "<p>A legegyszerűbb ellenállásmérés: áramot vezetünk át a szenzoron, és megmérjük a feszültségét.</p><div class='eq' role='math' aria-label='R egyenlő U, osztva: I'><i>R</i> = <span class='fr'><span><i>U</i></span><span><i>I</i></span></span></div><ul class='eq-parts'><li><strong>R</strong>: a keresett ellenállás</li><li><strong>U</strong>: a szenzoron mért feszültség</li><li><strong>I</strong>: a szenzoron átfolyó áram</li></ul><p>Ennek két gyenge pontja van:</p>" +
           "<ul><li><strong>Önmelegedés:</strong> az átfolyó áram az áram négyzetével arányosan fűti a szenzort, így az a saját melegét is méri. Ez főleg kis hőkapacitású közegben zavar. Nagyobb áram nagyobb jelet, de nagyobb melegedést is jelent.</li>" +
           "<li><strong>A feszültségmérő terhelése:</strong> a műszer ellenállása legalább három nagyságrenddel nagyobb legyen a mértnél. Ekkor a hiba legfeljebb kb. 0,1 %.</li></ul>" +
           "<p>A mérőhíd nem abszolút értéket mér, hanem <strong>összehasonlít</strong>: az ismeretlen ellenállást ismertekhez méri. Úgy működik, mint a kétkarú mérleg. Az önmelegedésre a hídnál is figyelni kell, mert Rₓ-en itt is folyik áram.</p>" +
@@ -1103,8 +1103,8 @@
           "<p>A négy ellenállás mindegyike egy-egy <strong>hídág</strong>. A <strong>szomszédos</strong> hídágaknak van közös csomópontjuk (Rₓ szomszédai R₃ és R₂), a <strong>szemközti</strong> hídágaknak nincs (Rₓ szemközti hídága R₁).</p>" + FIG_DIVS +
           "<h3>Az egyensúly feltétele</h3>" +
           "<ol><li>Ha D és B feszültsége azonos, köztük nem folyik áram, a műszer nullát mutat.</li>" +
-          "<li>Ez akkor teljesül, ha a két osztó ugyanolyan arányban oszt: <strong>R₂/R₁ = Rₓ/R₃</strong>.</li>" +
-          "<li>Átrendezve: <strong>Rₓ = R₂ · R₃/R₁</strong>.</li></ol>" +
+          "<li>Ez akkor teljesül, ha a két osztó ugyanolyan arányban oszt:<div class='eq' role='math' aria-label='R 2, osztva: R 1, egyenlő R x, osztva: R 3'><span class='fr'><span><i>R</i><sub>2</sub></span><span><i>R</i><sub>1</sub></span></span> = <span class='fr'><span><i>R</i><sub>x</sub></span><span><i>R</i><sub>3</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>1</sub>, R<sub>2</sub></strong>: az egyik osztó felső és alsó ellenállása</li><li><strong>R<sub>3</sub>, R<sub>x</sub></strong>: a másik osztó felső és alsó ellenállása; R<sub>x</sub> az ismeretlen</li></ul></li>" +
+          "<li>Átrendezve az ismeretlen ellenállás:<div class='eq is-step' role='math' aria-label='R x egyenlő R 2 szorozva R 3, osztva: R 1'><i>R</i><sub>x</sub> = <i>R</i><sub>2</sub> · <span class='fr'><span><i>R</i><sub>3</sub></span><span><i>R</i><sub>1</sub></span></span></div></li></ol>" +
           "<h3>Nullmódszer</h3>" +
           "<p>R₂-t addig állítjuk, amíg a műszer nullát nem mutat, majd leolvassuk a skálájáról. Két nagy előnye van:</p>" +
           "<ul><li>A tápfeszültség pontos értéke nem számít, mert egyensúlyban az ellenállások <em>aránya</em> dönt.</li><li>A műszernek nem kell pontos skála, elég, ha a nullát jól jelzi.</li></ul>" +
@@ -1124,10 +1124,10 @@
           "<p>Folyamatos mérésnél nem tekergethetjük állandóan R₂-t. Ilyenkor a hidat egyszer, alaphelyzetben kiegyenlítjük, és utána a <strong>kimeneti feszültségből</strong> olvassuk le, mennyit változott Rₓ. A jel mérőerősítőn át A/D átalakítóra, onnan a számítógépbe jut.</p>" +
           "<h3>A pontos képlet</h3>" +
           "<p>A kimenet a két osztópont feszültségének különbsége. Uₜ a tápfeszültség:</p>" +
-          "<p><strong>U = Uₜ · [ Rₓ/(R₃ + Rₓ) − R₂/(R₁ + R₂) ]</strong></p>" +
+          "<div class='eq' role='math' aria-label='U egyenlő U t szorozva (R x, osztva: R 3 plusz R x, mínusz R 2, osztva: R 1 plusz R 2, )'><i>U</i> = <i>U</i><sub>t</sub> · <span class='pb'>(</span><span class='fr'><span><i>R</i><sub>x</sub></span><span><i>R</i><sub>3</sub> + <i>R</i><sub>x</sub></span></span> − <span class='fr'><span><i>R</i><sub>2</sub></span><span><i>R</i><sub>1</sub> + <i>R</i><sub>2</sub></span></span><span class='pb'>)</span></div><ul class='eq-parts'><li><strong>U</strong>: a híd kimeneti feszültsége, a két közös pont között</li><li><strong>U<sub>t</sub></strong>: a híd tápfeszültsége</li><li><strong>R<sub>x</sub>, R<sub>3</sub></strong>: a mérő osztó: a szenzor és a vele sorba kötött ellenállás</li><li><strong>R<sub>1</sub>, R<sub>2</sub></strong>: a viszonyító osztó ellenállásai</li></ul>" +
           "<h3>Gyors közelítés</h3>" +
           "<p>Ha mind a négy ellenállás egyforma R, és egyetlen elem kis ΔR-rel változik:</p>" +
-          "<p><strong>U ≈ Uₜ/4 · ΔR/R</strong></p>" +
+          "<div class='eq' role='math' aria-label='U közelítőleg U t, osztva: 4, szorozva delta R, osztva: R'><i>U</i> ≈ <span class='fr'><span><i>U</i><sub>t</sub></span><span>4</span></span> · <span class='fr'><span>Δ<i>R</i></span><span><i>R</i></span></span></div><ul class='eq-parts'><li><strong>U</strong>: a híd kimeneti feszültsége</li><li><strong>U<sub>t</sub></strong>: a híd tápfeszültsége</li><li><strong>ΔR</strong>: a szenzor ellenállásának kis megváltozása</li><li><strong>R</strong>: a szenzor alapellenállása; a híd mind a négy ága ekkora</li><li><strong>4</strong>: az egyforma ágakkal egyensúlyból induló hídnál adódik</li></ul>" +
           "<h3>Számpélda</h3>" +
           "<p>Négy 100 Ω-os ellenállás, 5 V táp, Rₓ értéke 4 %-kal nő, tehát 104 Ω lesz.</p>" +
           "<ul><li>Pontosan: 5 · (104/204 − 100/200) = 5 · (0,5098 − 0,5) = <strong>49 mV</strong>.</li><li>Közelítéssel: 5/4 · 0,04 = <strong>50 mV</strong>.</li></ul>" +
@@ -1179,7 +1179,7 @@
         html:
           "<p>Ezt a tétel nem nevesíti, de jól lezárja az áttekintést. Akkor jön szóba, ha a mért testhez nem lehet hozzáérni.</p>" +
           "<h3>Az alap: hősugárzás</h3>" +
-          "<p>0 K felett minden test sugároz. Minél melegebb, annál rövidebb hullámhosszon van a sugárzás csúcsa. Ez a <strong>Wien-törvény</strong>: λₘₐₓ = 2,896 · 10⁻³ / T (méterben, T kelvinben).</p>" +
+          "<p>0 K felett minden test sugároz. Minél melegebb, annál rövidebb hullámhosszon van a sugárzás csúcsa. Ez a <strong>Wien-törvény</strong>:</p><div class='eq' role='math' aria-label='λ max egyenlő 2,896 szorozva 10 a(z) mínusz 3, osztva: T'><i>λ</i><sub>max</sub> = <span class='fr'><span>2,896 · 10<sup>−3</sup></span><span><i>T</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>max</sub></strong>: az a hullámhossz méterben, ahol a legerősebb a sugárzás</li><li><strong>2,896 · 10<sup>−3</sup></strong>: a Wien-állandó, m·K-ben</li><li><strong>T</strong>: a test hőmérséklete kelvinben</li></ul>" +
           "<ul><li>Szobahőmérsékleten a csúcs kb. 10 µm, ez infravörös.</li><li>800 °C-on kb. 2,7 µm: a csúcs még mindig infravörös, de a sugárzás egy része már látható, ezért izzik a vas.</li></ul>" +
           "<h3>Eszközök</h3>" +
           "<ul><li><strong>Összsugárzási pirométer:</strong> kb. 800 °C felett használják. A sugárzást hőelemre vagy hőellenállásra vetíti; az ellenállás változását általában <strong>mérőhíddal</strong> mérik.</li>" +

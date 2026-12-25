@@ -920,9 +920,9 @@
         title: "Az elektromágneses spektrum tartományai",
         html:
           "<p>Minden tartományra ugyanaz a két összefüggés érvényes:</p>" +
-          "<ul><li><strong>c = λ · f</strong>, ahol λ (lambda) a hullámhossz, f a frekvencia, c a fénysebesség, kb. 3 · 10⁸ m/s. Vákuumban mindegyik ezzel terjed.</li>" +
-          "<li><strong>E = h · f = h · c / λ</strong>, ahol E egy foton energiája, h pedig egy állandó szám, a Planck-állandó.</li></ul>" +
-          "<p>A fotonenergiát <strong>elektronvoltban</strong> (eV) mérjük, ez az atomok világához illő, nagyon kicsi egység. Fejben is számolható: <strong>E (eV) ≈ 1240 / λ (nm)</strong>. Például 500 nm-nél 1240/500 = 2,48 eV.</p>" +
+          "<div class='eq' role='math' aria-label='c egyenlő λ szorozva f'><i>c</i> = <i>λ</i> · <i>f</i></div><ul class='eq-parts'><li><strong>c</strong>: a fénysebesség, kb. 3 · 10⁸ m/s; vákuumban mindegyik ezzel terjed</li><li><strong>λ</strong>: (lambda) a hullámhossz</li><li><strong>f</strong>: a frekvencia</li></ul>" +
+          "<div class='eq' role='math' aria-label='E egyenlő h szorozva f egyenlő h szorozva c, osztva: λ'><i>E</i> = <i>h</i> · <i>f</i> = <span class='fr'><span><i>h</i> · <i>c</i></span><span><i>λ</i></span></span></div><ul class='eq-parts'><li><strong>E</strong>: egy foton energiája</li><li><strong>h</strong>: a Planck-állandó</li><li><strong>f</strong>: a frekvencia</li><li><strong>c</strong>: a fénysebesség</li><li><strong>λ</strong>: a hullámhossz; minél rövidebb, annál nagyobb az energia</li></ul>" +
+          "<p>A fotonenergiát <strong>elektronvoltban</strong> (eV) mérjük, ez az atomok világához illő, nagyon kicsi egység. Fejben is számolható:</p><div class='eq' role='math' aria-label='E közelítőleg 1240, osztva: λ'><i>E</i> ≈ <span class='fr'><span>1240</span><span><i>λ</i></span></span></div><ul class='eq-parts'><li><strong>E</strong>: a fotonenergia eV-ban</li><li><strong>1240</strong>: a h · c szorzat eV·nm-ben</li><li><strong>λ</strong>: a hullámhossz nm-ben</li></ul><p>Például 500 nm-nél 1240/500 = 2,48 eV.</p>" +
           "<p>Előtagok: n = 10⁻⁹, µ = 10⁻⁶, m = 10⁻³, k = 10³, M = 10⁶, G = 10⁹, T = 10¹², P = 10¹⁵, E = 10¹⁸. Vigyázat: meV és MeV nem ugyanaz (az elektronvolt ezredrésze, illetve milliószorosa).</p>" +
           "<p>Járd be a skálát az ábrán, utána nézd át a két táblázatot!</p>" +
           table(["Tartomány", "Hullámhossz", "Frekvencia"], [
@@ -962,8 +962,7 @@
         html:
           "<h3>Távolság a futásidőből</h3>" +
           "<p>A <strong>futásidő</strong> a kibocsátás és a visszhang érkezése közti idő. A radar rövid rádióimpulzust küld ki, a tárgy visszaveri, a vevő pedig megméri ezt az időt:</p>" +
-          "<p><strong>D = c · t / 2</strong></p>" +
-          "<ul><li>D a távolság, t a futásidő, c a terjedési sebesség (közel fénysebesség, a közegtől függően).</li><li>Azért osztunk kettővel, mert a jel oda és vissza is megteszi a távolságot.</li></ul>" +
+          "<div class='eq' role='math' aria-label='D egyenlő c szorozva t, osztva: 2'><i>D</i> = <span class='fr'><span><i>c</i> · <i>t</i></span><span>2</span></span></div><ul class='eq-parts'><li><strong>D</strong>: a tárgy távolsága</li><li><strong>c</strong>: a rádióhullám sebessége, vagyis a fénysebesség: kb. 3 · 10⁸ m/s</li><li><strong>t</strong>: a futásidő a kibocsátástól a visszhang megérkezéséig</li><li><strong>2</strong>: azért osztunk vele, mert a jel oda és vissza is megteszi az utat</li></ul>" +
           "<p>Hüvelykujjszabály: <strong>1 µs futásidő = 150 m távolság</strong>. Példa: 60 µs múlva jön a visszhang, tehát D = 3 · 10⁸ m/s · 60 · 10⁻⁶ s / 2 = 9000 m = 9 km.</p>" +
           "<p>Indítsd el az impulzust, és figyeld, mikor lehet kimondani a távolságot!</p>" +
           "<h3>Mire jó?</h3>" +
@@ -993,13 +992,13 @@
         html:
           "<h3>A fotocella küszöbe</h3>" +
           "<p>Az elektront az anyag visszatartja. A <strong>kilépési munka</strong> (W) az az energia, amennyi a kilépéséhez kell. Egy foton egy elektronnak adja át az energiáját, ezért a feltétel:</p>" +
-          "<p><strong>h · f ≥ W</strong></p>" +
-          "<p>Ebből következik a <strong>határhullámhossz</strong>: λ<sub>h</sub> = h · c / W. Ennél hosszabb hullámú fény bármilyen erős, nem ad áramot. Az erősebb fény több fotont jelent, de az egyes fotonok energiája ettől nem nő.</p>" +
+          "<div class='eq' role='math' aria-label='h szorozva f legalább W'><i>h</i> · <i>f</i> ≥ <i>W</i></div><ul class='eq-parts'><li><strong>h · f</strong>: egy foton energiája: Planck-állandó szorozva a frekvenciával</li><li><strong>W</strong>: a kilépési munka: ennyi energia kell, hogy az elektron kilépjen a fémből</li></ul>" +
+          "<p>Ebből következik a <strong>határhullámhossz</strong>:</p><div class='eq' role='math' aria-label='λ h egyenlő h szorozva c, osztva: W'><i>λ</i><sub>h</sub> = <span class='fr'><span><i>h</i> · <i>c</i></span><span><i>W</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>h</sub></strong>: a leghosszabb hullámhossz, amely még elektront vált ki</li><li><strong>h</strong>: a Planck-állandó</li><li><strong>c</strong>: a fénysebesség</li><li><strong>W</strong>: a kilépési munka</li></ul><p>Ennél hosszabb hullámú fény bármilyen erős, nem ad áramot. Az erősebb fény több fotont jelent, de az egyes fotonok energiája ettől nem nő.</p>" +
           "<p>Hasonlat: az automata csak legalább kétszáz forintos érmével indul, és egyszerre egy érmét fogad. Hiába dobsz be sok százast, egyikkel sem indul. Ez csak hasonlat, a fotonok energiája nem pénz.</p>" +
           "<p>Keresd meg az ábrán a küszöböt, aztán próbáld átlépni erősebb fénnyel!</p>" +
           "<h3>A szilícium küszöbe</h3>" +
           "<p>A fotodiódában az elektronnak nem kell kilépnie, elég, ha a kötéséből kiszabadul. Az ehhez szükséges legkisebb energia a <strong>tiltott sáv</strong> szélessége, szilíciumnál 1,12 eV. A felső határ ebből:</p>" +
-          "<p><strong>λ ≈ 1240 nm·eV / 1,12 eV ≈ 1107 nm</strong></p>" +
+          "<div class='eq' role='math' aria-label='λ közelítőleg 1240 nm szorozva eV, osztva: 1,12 eV, közelítőleg 1107 nm'><i>λ</i> ≈ <span class='fr'><span>1240 nm·eV</span><span>1,12 eV</span></span> ≈ 1107 nm</div><ul class='eq-parts'><li><strong>λ</strong>: a leghosszabb hullámhossz, amelyet a szilícium még érzékel</li><li><strong>1240 nm·eV</strong>: a Planck-állandó és a fénysebesség szorzata</li><li><strong>1,12 eV</strong>: a szilícium tiltott sávja: ennyi energia kell egy elektron felszabadításához</li></ul>" +
           "<p>A szilícium fotodióda tehát kb. 1100 nm felett „vak”: az ilyen foton energiája kevés egy elektron–lyuk párhoz.</p>" +
           "<h3>A fotodióda két üzemmódja</h3>" +
           "<p>Az <strong>előfeszítés</strong> azt jelenti, hogy külső feszültséget kapcsolunk a diódára. <strong>Záróirányban</strong> olyan a polaritás, hogy a dióda sötétben alig vezet.</p>" +
@@ -1078,18 +1077,17 @@
         id: "doppler-keplet", level: "intenziv", src: "D3; G6 K43–K45",
         title: "A Doppler-képlet és a szöghiba",
         html:
-          "<p><strong>Δf ≈ 2 · v · f₀ / c</strong></p>" +
-          "<p>Δf (delta f) a visszavert és a kibocsátott frekvencia különbsége, v a tárgy sebessége a radar irányában, f₀ a kibocsátott frekvencia. A közelítés akkor jó, ha v sokkal kisebb a fénysebességnél; járműveknél ez mindig teljesül.</p>" +
+          "<div class='eq' role='math' aria-label='delta f közelítőleg 2 szorozva v szorozva f 0, osztva: c'>Δ<i>f</i> ≈ <span class='fr'><span>2 · <i>v</i> · <i>f</i><sub>0</sub></span><span><i>c</i></span></span></div><ul class='eq-parts'><li><strong>Δf</strong>: (delta f) a visszavert és a kibocsátott frekvencia különbsége</li><li><strong>v</strong>: a tárgy sebessége a radar irányában</li><li><strong>f<sub>0</sub></strong>: a kibocsátott frekvencia</li><li><strong>c</strong>: a fénysebesség</li><li><strong>2</strong>: a tárgy kétszer számít, lásd lentebb</li></ul><p>A közelítés akkor jó, ha v sokkal kisebb a fénysebességnél; járműveknél ez mindig teljesül.</p>" +
           "<h3>Honnan jön a kettes szorzó?</h3>" + FIG_TWICE +
           "<p>A tárgy kétszer számít: előbb mozgó <em>megfigyelőként</em> eltolt frekvenciát „hall”, aztán mozgó <em>forrásként</em> veri vissza. A két egyforma eltolódás összeadódik.</p>" +
           "<h3>Számpélda</h3>" +
           "<ol><li>Adatok: f₀ = 24,125 GHz, v = 100 km/h.</li>" +
           "<li>Átváltás: 100 / 3,6 = 27,8 m/s.</li>" +
           "<li>Δf ≈ 2 · 27,8 · 24,125 · 10⁹ / (3 · 10⁸) ≈ 4470 Hz = <strong>4,47 kHz</strong>.</li></ol>" +
-          "<p>Visszafelé: v = Δf · c / (2 · f₀). A sebességhez a két frekvencia különbségét kell ismerni.</p>" +
+          "<p>Visszafelé, a sebességre rendezve:</p><div class='eq is-step' role='math' aria-label='v egyenlő delta f szorozva c, osztva: 2 szorozva f 0'><i>v</i> = <span class='fr'><span>Δ<i>f</i> · <i>c</i></span><span>2 · <i>f</i><sub>0</sub></span></span></div><p>A sebességhez a két frekvencia különbségét kell ismerni.</p>" +
           "<h3>A szöghiba (koszinuszhiba)</h3>" +
           "<p>A radar csak a <strong>sugárirányú</strong> sebességet érzékeli, vagyis azt, milyen gyorsan változik a távolság. Ha a haladás α szöget zár be a sugárral:</p>" +
-          "<p><strong>Δf ≈ 2 · v · cos α · f₀ / c</strong></p>" +
+          "<div class='eq' role='math' aria-label='delta f közelítőleg 2 szorozva v szorozva cos α szorozva f 0, osztva: c'>Δ<i>f</i> ≈ <span class='fr'><span>2 · <i>v</i> · cos <i>α</i> · <i>f</i><sub>0</sub></span><span><i>c</i></span></span></div><ul class='eq-parts'><li><strong>Δf</strong>: a visszavert és a kibocsátott frekvencia különbsége</li><li><strong>v</strong>: a tárgy valódi sebessége</li><li><strong>α</strong>: a mozgás iránya és a radar iránya közti szög</li><li><strong>f<sub>0</sub></strong>: a kibocsátott frekvencia</li><li><strong>c</strong>: a fénysebesség</li></ul>" +
           table(["α", "cos α", "100 km/h helyett", "Δf"], [
             ["0°", "1", "100 km/h", "4,47 kHz"], ["30°", "0,87", "87 km/h", "3,87 kHz"], ["60°", "0,5", "50 km/h", "2,23 kHz"], ["90°", "0", "0 km/h", "0"]
           ]) +
