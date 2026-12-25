@@ -106,3 +106,11 @@ Modules without `level` fields keep working as before.
 ## Quiz option balance (all topics)
 
 The site shuffles option order, but option LENGTH can give the answer away. Write all four options of a question at a similar length and level of detail, so the correct one is not recognisable as the longest, most qualified or most "textbook-like". Across a topic, the correct option should be the strictly longest in no more than about a quarter of the questions. Explanations must never refer to an option by position ("az első válasz"), because the order is shuffled; name its content. Wrong options must be plausible and unambiguously wrong (for topics 11–15: wrong according to the course sources).
+
+## Chapter structure: subheadings, official frame, equations
+
+- **Subheadings** (`h3`/`h4` inside `html`) are shown in capitals by CSS. Write them in normal case; units and `IoT` keep their case.
+- **Official frame**: `data/official.js` lists, per topic, which exact part of the official prompt is answered by which text (section id and subheading, `""` = the text before the first subheading). Only list text that the prompt really asks for; analogies, background and worked numbers stay outside. Renaming a subheading means updating this file.
+- **Equations** stand on their own line, centred, with every part explained below:
+  `<div class='eq' role='math' aria-label='spoken form'><i>D</i> = <span class='fr'><span>numerator</span><span>denominator</span></span></div><ul class='eq-parts'><li><strong>D</strong>: meaning</li>…</ul>`.
+  Steps of a derivation use `class='eq is-step'` without a list. Calculations with numbers stay in the running text.

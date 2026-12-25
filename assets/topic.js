@@ -111,6 +111,37 @@
       el("p", { text: "Ehhez a tételhez még nincs feldolgozott tananyag. Addig is a fenti hivatalos tételkérdés alapján készülhetsz; az itt töltött idő is beszámít a statisztikába." })));
   }
 
+  // ---------- structure of a chapter: capital subheadings, frame around what the official question asks for ----------
+  const headKey = (n) => n.textContent.replace(/[\u00ad\u2060]/g, "").replace(/\s+/g, " ").trim();
+  function markOfficial(body, sectionId) {
+    const map = (window.OFFICIAL || {})[topic.id];
+    if (!map) return;
+    body.classList.add("is-structured");
+    body.querySelectorAll("h3, h4").forEach((h) => {
+      h.setAttribute("aria-level", "4"); // the chapter title is level 3
+      // Capitals would change the meaning of units (mm, ms) and the spelling of IoT.
+      h.innerHTML = h.innerHTML.replace(/IoT|HaLow|\d (?:mm|ms|s|kHz)\b/g, '<span class="as-is">$&</span>');
+    });
+    const blocks = [];
+    [...body.children].forEach((n) => {
+      if (/^H[34]$/.test(n.tagName) || !blocks.length) blocks.push({ key: /^H[34]$/.test(n.tagName) ? headKey(n) : "", nodes: [] });
+      blocks[blocks.length - 1].nodes.push(n);
+    });
+    let box = null, last = "";
+    blocks.forEach((b) => {
+      const qs = map.filter((m) => (m.in[sectionId] || []).includes(b.key)).map((m) => m.q), sig = qs.join("|");
+      if (!qs.length) { box = null; last = ""; return; }
+      if (!box || sig !== last) {
+        const text = qs[0] === "*" ? "a teljes kérdés" : qs.map((q) => "„" + q + "”").join(", ");
+        box = el("section", { class: "official", "aria-label": "A tételkérdés része: " + text },
+          el("p", { class: "official-tag" }, el("strong", { text: "Tételkérdés" }), " " + text));
+        b.nodes[0].before(box);
+      }
+      last = sig;
+      box.append(...b.nodes);
+    });
+  }
+
   // ---------- module page ----------
   function render(mod) {
     const allSections = mod.sections.filter((s) => s && typeof s.id === "string");
@@ -250,6 +281,7 @@
       if (s.html) {
         const body = el("div", { class: "section-html" });
         body.innerHTML = s.html; // trusted, repo-authored module content (see spec)
+        markOfficial(body, s.id);
         article.append(body);
       }
       if (typeof s.widget === "function") {

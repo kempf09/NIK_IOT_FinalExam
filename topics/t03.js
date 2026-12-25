@@ -788,8 +788,7 @@
           "<li><strong>Várakozás:</strong> a hang eléri a tárgyat, visszaverődik, és jön visszafelé.</li>" +
           "<li><strong>A kimenet alacsonyra vált:</strong> megérkezett a visszhang. A magas szakasz hossza a futásidő.</li></ol>" +
           "<p>Ezt a magas szakaszt <strong>visszhangimpulzusnak</strong> (echo) nevezzük: elektromos jel az érzékelő kimenetén, nem maga a visszhang.</p>" +
-          "<p><strong>D = t · v / 2</strong></p>" +
-          "<p>D a távolság, t a futásidő, v a hangsebesség: kb. 343 m/s 20 °C-on. A sebesség függ a levegő hőmérsékletétől, nyomásától és páratartalmától.</p>" +
+          "<p>A távolság a futásidőből:</p><div class='eq' role='math' aria-label='D egyenlő t szorozva v, osztva kettővel'><i>D</i> = <span class='fr'><span><i>t</i> · <i>v</i></span><span>2</span></span></div><ul class='eq-parts'><li><strong>D</strong>: a tárgy távolsága</li><li><strong>t</strong>: a futásidő: a kimenet magas szakaszának hossza</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s 20 °C-on; a levegő hőmérsékletétől, nyomásától és páratartalmától függ</li><li><strong>2</strong>: azért osztunk vele, mert a hang oda és vissza is megteszi az utat</li></ul>" +
           "<p>A visszhangimpulzus hossza arányos a távolsággal. A vezérlő közvetlenül, időméréssel olvassa be. Nem kell hozzá olyan áramkör, amely feszültséget alakít számmá.</p>" +
           "<h3>Miért éppen ultrahang?</h3>" +
           "<ul><li>Nem halljuk, tehát nem zavaró.</li>" +
@@ -868,7 +867,7 @@
           "<p>Példa: a <strong>termoelem</strong>. Két különböző fém összekötve, amely a hőmérséklettel változó feszültséget ad.</p>" +
           "<p>Az ilyen gyenge, zajos jel nehezen bírja az utat. Ezért <strong>mérőerősítő</strong> kell hozzá, a szenzorhoz a lehető legközelebb: így a vezetékre már erős jel kerül, és az útközben hozzáadódó zaj arányaiban kisebb.</p>" +
           "<h3>Digitális jel</h3>" +
-          "<p>A <strong>digitális jel</strong> itt bináris, vagyis kétszintű jelet jelent. Az információt a <strong>bitsorozat</strong>, azaz a kód hordozza. n bittel 2ⁿ különböző érték írható le: 4 bittel 16, 8 bittel 256.</p>" +
+          "<p>A <strong>digitális jel</strong> itt bináris, vagyis kétszintű jelet jelent. Az információt a <strong>bitsorozat</strong>, azaz a kód hordozza. Minél több a bit, annál több érték írható le:</p><div class='eq' role='math' aria-label='N egyenlő kettő az n-ediken'><i>N</i> = 2<sup><i>n</i></sup></div><ul class='eq-parts'><li><strong>N</strong>: ennyi különböző érték írható le</li><li><strong>n</strong>: a bitek száma; 4 bittel 16, 8 bittel 256 érték</li></ul>" +
           "<p>Példák: egy n bites átalakító kimenete, egy radarmodul soros kimenete (a bitek egymás után jönnek), vagy egyetlen ki-be kapcsoló jel.</p>" +
           "<h3>Átjárás a kettő között</h3>" + FIG_AD +
           "<p>A számítógép az analóg jelet közvetlenül általában nem tudja feldolgozni. Beolvasáshoz <strong>A/D átalakító</strong> kell: olyan áramkör, amely a feszültséget számmá alakítja. A visszautat a D/A átalakító végzi.</p>" +
@@ -891,7 +890,7 @@
           "<p>A <strong>frekvenciamodulált</strong> (FM) kétszintű jelnél a ki-be kapcsolás gyakorisága viszi az értéket. A kiolvasáshoz elég két egymást követő felfutó él közti időt megmérni; a <strong>felfutó él</strong> az a pillanat, amikor a jel alacsonyról magasra vált.</p>" +
           "<p>Példa: a TSL235R fényérzékelő több fényre nagyobb frekvenciát ad. A <strong>feszültség–frekvencia átalakító</strong> analóg feszültségből készít ilyen jelet: nagyobb feszültség, nagyobb frekvencia. Nem gyors, de egyszerű, olcsó, és a kimenete zavarvédett.</p>" +
           "<h3>Impulzusszélesség hordozza: PWM-jel</h3>" +
-          "<p>Az <strong>impulzusszélesség-modulált</strong> (PWM) jelnél a <strong>periódusidő</strong> (T, egy teljes ismétlődés ideje) állandó, a magas szakasz hossza (t₁) változik. A kettő aránya a <strong>kitöltési tényező</strong>: t₁ / T, 0 és 100 % között.</p>" +
+          "<p>Az <strong>impulzusszélesség-modulált</strong> (PWM) jelnél a <strong>periódusidő</strong> (T, egy teljes ismétlődés ideje) állandó, a magas szakasz hossza (t₁) változik. A kettő aránya a <strong>kitöltési tényező</strong>:</p><div class='eq' role='math' aria-label='kitöltési tényező egyenlő t egy osztva nagy T-vel'>kitöltési tényező = <span class='fr'><span><i>t</i><sub>1</sub></span><span><i>T</i></span></span></div><ul class='eq-parts'><li><strong>kitöltési tényező</strong>: 0 és 100 % között; ez hordozza az értéket</li><li><strong>t<sub>1</sub></strong>: a magas szakasz hossza, ez változik</li><li><strong>T</strong>: a periódusidő, vagyis egy teljes ismétlődés ideje, ez állandó</li></ul>" +
           "<p>Példa: 5 V-os PWM-jel középértéke 25 %-nál 1,25 V, 50 %-nál 2,5 V, 75 %-nál 3,75 V. A szervomotor (megadott helyzetbe álló motor) impulzusa 0,5 és 2,5 ms közötti, a hossza adja meg a kívánt helyzetet.</p>" +
           "<h3>Beolvasás</h3>" +
           "<p>A/D átalakító nem kell. A mikrovezérlő <strong>számlálója</strong> az impulzusokat számolja, <strong>időzítője</strong> (timer) az élek közti időt méri. Az ultrahangos modul visszhangimpulzusát is így olvassuk be.</p>" +
@@ -911,15 +910,14 @@
         title: "Ultrahang számokkal: holtidő, hőmérséklet, frekvencia",
         html:
           "<h3>A legkisebb távolság kiszámítása</h3>" +
-          "<p><strong>d<sub>min</sub> ≈ v · t<sub>holt</sub> / 2</strong></p>" +
-          "<p>A visszhangnak a holtidő után kell megérkeznie, a kettes osztó itt is az oda-vissza út miatt kell.</p>" +
+          "<p>A visszhangnak a holtidő után kell megérkeznie:</p><div class='eq' role='math' aria-label='d min közelítőleg v szorozva t holt, osztva kettővel'><i>d</i><sub>min</sub> ≈ <span class='fr'><span><i>v</i> · <i>t</i><sub>holt</sub></span><span>2</span></span></div><ul class='eq-parts'><li><strong>d<sub>min</sub></strong>: a legkisebb mérhető távolság</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s</li><li><strong>t<sub>holt</sub></strong>: a holtidő: a csomag hossza és a lecsengés együtt</li><li><strong>2</strong>: az oda-vissza út miatt kell</li></ul><p>Számpélda:</p>" +
           "<ol><li>Egy csomag legyen például 8 rezgés 40 kHz-en: 8 / 40 000 s = 200 µs.</li>" +
           "<li>d<sub>min</sub> ≈ 343 · 0,0002 / 2 = 0,034 m, vagyis kb. <strong>3,4 cm</strong>.</li>" +
           "<li>A lecsengés ezt növeli. Közös adó-vevőnél ez tehát alsó becslés, külön vevővel ennél kisebb távolság is elérhető.</li></ol>" +
           "<h3>A legnagyobb távolság az időablakból</h3>" +
-          "<p>Ha az érzékelő például legfeljebb 25 ms-ig vár, az időablak szerinti határ 343 · 0,025 / 2 ≈ 4,3 m. Ez csak felső korlát: a gyenge visszhang ennél közelebbről is elveszhet.</p>" +
+          "<p>A visszhangnak az időablakon belül kell megérkeznie:</p><div class='eq' role='math' aria-label='d max közelítőleg v szorozva t ablak, osztva kettővel'><i>d</i><sub>max</sub> ≈ <span class='fr'><span><i>v</i> · <i>t</i><sub>ablak</sub></span><span>2</span></span></div><ul class='eq-parts'><li><strong>d<sub>max</sub></strong>: az időablak szerinti legnagyobb távolság</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s</li><li><strong>t<sub>ablak</sub></strong>: az időablak: eddig vár az érzékelő a visszhangra</li><li><strong>2</strong>: az oda-vissza út miatt kell</li></ul><p>Ha az érzékelő például legfeljebb 25 ms-ig vár, a határ 343 · 0,025 / 2 ≈ 4,3 m. Ez csak felső korlát: a gyenge visszhang ennél közelebbről is elveszhet.</p>" +
           "<h3>A levegő hőmérséklete</h3>" +
-          "<p><strong>v ≈ 331,4 + 0,6 · T</strong> (m/s, T a hőmérséklet °C-ban)</p>" +
+          "<p>A hang sebessége a hőmérséklettel nő:</p><div class='eq' role='math' aria-label='v közelítőleg 331,4 plusz 0,6 szorozva T'><i>v</i> ≈ 331,4 + 0,6 · <i>T</i></div><ul class='eq-parts'><li><strong>v</strong>: a hang sebessége a levegőben (m/s)</li><li><strong>331,4</strong>: a hang sebessége 0 °C-on (m/s)</li><li><strong>0,6</strong>: ennyi m/s-mal nő a sebesség fokonként</li><li><strong>T</strong>: a levegő hőmérséklete (°C)</li></ul>" +
           "<p>Melegebb levegőben gyorsabb a hang, a visszhang hamarabb ér vissza. Ha a műszer közben 20 °C-os sebességgel számol, a valódinál kisebb távolságot mutat. Hidegben fordítva. 20 °C eltérés kb. <strong>3,5 %</strong> hiba, 2 m-en ez kb. 7 cm. Hőmérővel javítható.</p>" +
           "<h3>A frekvencia kompromisszum</h3>" +
           table(["", "Nagyobb frekvencia", "Kisebb frekvencia"], [
@@ -941,17 +939,15 @@
         html:
           "<p>Vegyünk egyszerűsített elrendezést: a kamera tengelye párhuzamos a lézersugárral. (Ferde kameránál bonyolultabb a képlet, de távol a hiba ugyanígy nő.)</p>" +
           "<p>A gyakorlati elrendezésben a kamera ferdén áll, de párhuzamos tengellyel is működik a mérés: a kamera b távolságra van a lézertől, ezért a folttól a lencsébe jutó sugár így is szöget zár be a lézersugárral. A képlet ilyenkor egyszerűbb.</p>" +
-          "<ul><li><strong>b, bázistávolság:</strong> a lézer és a lencse távolsága.</li>" +
-          "<li><strong>f, fókusztávolság:</strong> itt a lencse és a képérzékelő távolsága.</li>" +
-          "<li><strong>p:</strong> a folt helye az érzékelőn, a kép közepétől mérve.</li></ul>" +
           FIG_SIM +
-          "<p><strong>D = f · b / p</strong></p>" +
+          "<p>A két háromszög arányából a távolság:</p><div class='eq' role='math' aria-label='D egyenlő f szorozva b, osztva p-vel'><i>D</i> = <span class='fr'><span><i>f</i> · <i>b</i></span><span><i>p</i></span></span></div><ul class='eq-parts'><li><strong>D</strong>: a tárgy távolsága</li><li><strong>f</strong>: fókusztávolság, itt a lencse és a képérzékelő távolsága</li><li><strong>b</strong>: bázistávolság, a lézer és a lencse távolsága</li><li><strong>p</strong>: a folt helye az érzékelőn, a kép közepétől mérve</li></ul>" +
           "<p>A D tehát fordítottan arányos p-vel. Nagy távolságnál p nagyon kicsi, és ilyenkor p apró változása is sokat változtat az osztás eredményén.</p>" +
           "<h3>A hiba képlete</h3>" +
-          "<ol><li>Ha p-t Δp hibával olvassuk le, a távolság hibája |ΔD| ≈ f · b / p² · Δp. (Ez a D(p) függvény meredeksége szorozva Δp-vel.)</li>" +
-          "<li>Behelyettesítjük: p = f · b / D.</li>" +
-          "<li>Az eredmény: <strong>|ΔD| ≈ D² / (f · b) · Δp</strong>.</li></ol>" +
-          "<p>Adott Δp mellett a hiba a távolság <strong>négyzetével</strong> arányos: kétszer akkora távolságon négyszer akkora.</p>" +
+          "<div class='eq' role='math' aria-label='delta D nagysága közelítőleg D négyzet osztva f szorozva b-vel, szorozva delta p-vel'>|Δ<i>D</i>| ≈ <span class='fr'><span><i>D</i><sup>2</sup></span><span><i>f</i> · <i>b</i></span></span> · Δ<i>p</i></div><ul class='eq-parts'><li><strong>|ΔD|</strong>: a távolság hibája</li><li><strong>D</strong>: a tárgy távolsága; négyzeten van, ezért nő gyorsan a hiba</li><li><strong>f</strong>: fókusztávolság</li><li><strong>b</strong>: bázistávolság</li><li><strong>Δp</strong>: a leolvasás hibája: ennyit tévedünk a folt helyében</li></ul><p>Adott Δp mellett a hiba a távolság <strong>négyzetével</strong> arányos: kétszer akkora távolságon négyszer akkora.</p>" +
+          "<h3>Honnan jön ez a képlet?</h3>" +
+          "<ol><li>Ha p-t Δp hibával olvassuk le, a távolság hibája a D(p) függvény meredeksége szorozva Δp-vel:<div class='eq is-step' role='math' aria-label='delta D nagysága közelítőleg f szorozva b, osztva p négyzettel, szorozva delta p-vel'>|Δ<i>D</i>| ≈ <span class='fr'><span><i>f</i> · <i>b</i></span><span><i>p</i><sup>2</sup></span></span> · Δ<i>p</i></div></li>" +
+          "<li>A p-t kifejezzük a távolság képletéből:<div class='eq is-step' role='math' aria-label='p egyenlő f szorozva b, osztva D-vel'><i>p</i> = <span class='fr'><span><i>f</i> · <i>b</i></span><span><i>D</i></span></span></div></li>" +
+          "<li>Ezt az első képletbe helyettesítve megkapjuk a fenti eredményt.</li></ol>" +
           "<h3>Számpélda</h3>" +
           "<p>Legyen b = 10 cm, f = 10 mm, és tévedjünk egy képpontot, Δp = 5 µm. Ekkor f · b = 0,001 m².</p>" +
           table(["Távolság", "A folt helye (p)", "Hiba", "Arány"], [["1 m", "1 mm", "5 mm", "0,5 %"], ["2 m", "0,5 mm", "20 mm", "1 %"], ["5 m", "0,2 mm", "125 mm", "2,5 %"]]) +
@@ -1009,11 +1005,11 @@
           "<ul><li><strong>Előny:</strong> a zajtartalékig hibátlan, újraformálható, a hiba felismerhető és javítható, az adat közvetlenül tárolható.</li>" +
           "<li><strong>Hátrány:</strong> analóg érzékelőhöz A/D átalakító kell, van kvantálási hiba, sávszélesség és szinkronizáció szükséges.</li></ul>" +
           "<p>A <strong>sávszélesség</strong> azt a frekvenciatartományt jelenti, amelyet a vonal át tud vinni; másodpercenként több bithez szélesebb kell. A <strong>szinkronizáció</strong> azt jelenti, hogy a vevő tudja, mikor kezdődik egy-egy bit.</p>" +
-          "<p>Kvantálási példa: 5 V-os tartomány 8 biten 256 lépcső, egy lépcső 5 / 256 V ≈ 20 mV. Több bittel finomabb.</p>" +
+          "<p>A kvantálás lépcsőjének nagysága:</p><div class='eq' role='math' aria-label='egy lépcső egyenlő U osztva kettő az n-edikennel'>egy lépcső = <span class='fr'><span><i>U</i></span><span>2<sup><i>n</i></sup></span></span></div><ul class='eq-parts'><li><strong>egy lépcső</strong>: a legkisebb feszültségkülönbség, amelyet az átalakító még megkülönböztet</li><li><strong>U</strong>: a mérési tartomány, például 5 V</li><li><strong>n</strong>: a bitek száma; több bittel finomabb a lépcső</li></ul><p>Példa: 5 V-os tartomány 8 biten 256 lépcső, egy lépcső 5 / 256 V ≈ 20 mV.</p>" +
           "<h3>Kvázi digitális: zajtűrő és egyszerű, de időt kér</h3>" +
           "<ul><li><strong>Előny:</strong> kis zajérzékenység, ezért ipari környezetben és nagyobb távolságra is jó. Nem kell A/D átalakító. Optocsatolóval könnyen leválasztható: a jelet fény viszi át, így a két áramkör között nincs vezetékes kapcsolat.</li>" +
           "<li><strong>Hátrány:</strong> a pontos méréshez idő kell.</li></ul>" +
-          "<p>A <strong>kapuidő</strong> az az idő, ameddig az impulzusokat számoljuk. A frekvencia felbontása 1 / kapuidő:</p>" +
+          "<p>A <strong>kapuidő</strong> az az idő, ameddig az impulzusokat számoljuk. A frekvencia felbontása:</p><div class='eq' role='math' aria-label='delta f egyenlő egy osztva t kapu'>Δ<i>f</i> = <span class='fr'><span>1</span><span><i>t</i><sub>kapu</sub></span></span></div><ul class='eq-parts'><li><strong>Δf</strong>: a legkisebb frekvenciakülönbség, amelyet még észreveszünk (Hz)</li><li><strong>t<sub>kapu</sub></strong>: a kapuidő: ennyi ideig számoljuk az impulzusokat</li></ul>" +
           table(["Kapuidő", "Felbontás"], [["1 s", "1 Hz"], ["0,1 s", "10 Hz"]]) +
           "<p>Tízszer gyorsabb mérés tehát tízszer durvább. Hasonlóan az ultrahangos modulnál is meg kell várni a visszhangot.</p>" +
           "<h3>Melyiket válasszuk?</h3>" +
