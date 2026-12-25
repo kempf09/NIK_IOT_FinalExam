@@ -256,22 +256,13 @@
 
   // ---------- Levels (alap / halado / intenziv), see docs/topic-module-spec.md ----------
   const LEVELS = [
-    { key: "alap", label: "Alap", letter: "A", desc: "az alapfogalmak, egyszerűen" },
-    { key: "halado", label: "Haladó", letter: "H", desc: "a tétel anyaga, pontos fogalmakkal" },
-    { key: "intenziv", label: "Intenzív", letter: "I", desc: "a teljes vizsgafelelet, minden részlettel" },
+    { key: "alap", label: "Alap" },
+    { key: "halado", label: "Haladó" },
+    { key: "intenziv", label: "Intenzív" },
   ];
   const levelRank = (k) => LEVELS.findIndex((l) => l.key === k);
   const hasLevels = (sections) => sections.some((s) => levelRank(s.level) >= 0);
   // Per-level section progress, or null when the module has no levels.
-  function levelProgress(id, summary) {
-    const m = moduleOf(id);
-    if (!m || !hasLevels(m.sections)) return null;
-    const p = summary.perTopic[id];
-    return LEVELS.map((l) => {
-      const list = m.sections.filter((s) => s.level === l.key);
-      return { key: l.key, label: l.label, letter: l.letter, total: list.length, done: p ? list.filter((s) => p.sections.has(s.id)).length : 0 };
-    }).filter((x) => x.total);
-  }
   // "How far do I study" is a tiny UI preference, kept apart from the tracker data (own key per topic).
   const limitKey = (id) => "nikiot.level." + id;
   function getLevelLimit(id) {
@@ -308,5 +299,5 @@
     Tracker.onChange(show);
   }
 
-  window.Study = { getLastTopic, setLastTopic, LEVELS, levelRank, hasLevels, levelProgress, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, failed, loadFailed, itemsFor, flashcards, quiz };
+  window.Study = { getLastTopic, setLastTopic, LEVELS, levelRank, hasLevels, getLevelLimit, setLevelLimit, levelFilter, VERSION, storageNotice, topicStatus, sectionsDone, SY, el, shuffle, cardKey, fmtMin, pct, topicById, subjectById, moduleOf, loadModules, failed, loadFailed, itemsFor, flashcards, quiz };
 })();

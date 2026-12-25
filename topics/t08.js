@@ -761,7 +761,7 @@
           "<h3>A két vezeték</h3><ul><li><strong>SDA</strong> (Serial Data): ezen mennek a bitek (0-k és 1-ek), egymás után.</li><li><strong>SCL</strong> (Serial Clock): az <strong>órajel</strong>. Az ütemet adja: megmutatja, mikor kell a következő bitet olvasni.</li></ul>" +
           "<p>A két jelvezeték mellett közös <strong>GND</strong> (föld) is kell, ehhez mérik a feszültséget.</p>" +
           "<h3>Master és slave</h3><ul><li>A <strong>master</strong> (irányító) indít minden átvitelt, és ő adja az órajelet. Ez rendszerint a mikrovezérlő.</li><li>A <strong>slave</strong> (alárendelt) magától nem kezdeményez. Akkor válaszol, ha a master megszólítja.</li><li>Minden slave-nek <strong>saját címe</strong> van. A master ezzel választ közülük, ez az <strong>eszközcímzés</strong>. Külön kiválasztó vezeték nem kell.</li></ul><p>A hasonlatban a vezető a master, a csapattagok a slave-ek, a szám a cím. Az I²C lassabb a párhuzamos átvitelnél (ott minden bitnek külön vezetéke van), de a kevés vezeték miatt olcsóbb.</p>" +
-          FIG_BUS() + "<p>Az elrendezés neve <strong>busztopológia</strong>: minden eszköz ugyanarra a két vonalra csatlakozik. A két ellenállás szerepe a következő részben derül ki.</p>",
+          FIG_BUS() + "<p>Az elrendezés neve <strong>busztopológia</strong>: minden eszköz ugyanarra a két vonalra csatlakozik. A két ellenállás szerepe a következő fejezetben derül ki.</p>",
         keyPoints: ["I²C: sok eszköz két közös jelvezetéken, SDA (adat) és SCL (órajel).", "A master indít és adja az órajelet, a slave csak megszólítva válaszol.", "Minden slave-nek saját címe van.", "Busztopológia: mindenki ugyanarra a két vonalra csatlakozik."]
       },
       {

@@ -1097,7 +1097,7 @@
           "<h3>1. Gazdaságosság</h3>" +
           "<p>Nem a vételár dönt, hanem a <strong>teljes birtoklási költség</strong> (Total Cost of Ownership, TCO): a beszerzés, a telepítés, az üzemeltetés és a szerviz együtt. Egy olcsó robot drága lehet, ha sokat áll.</p>" +
           "<h3>2. Mozgásképesség</h3>" +
-          "<p>Hány szabadsági fok kell, és milyen irányban? Ez szűkíti a típusok körét, ezért ezzel kezdünk. A módszer a következő részben jön.</p>" +
+          "<p>Hány szabadsági fok kell, és milyen irányban? Ez szűkíti a típusok körét, ezért ezzel kezdünk. A módszer a következő fejezetben jön.</p>" +
           "<h3>3. Sebesség, termelékenység</h3>" +
           "<p>A <strong>ciklusidő</strong> egy teljes munkaciklus ideje, például felvesz, átvisz, letesz, visszatér. Példa: ha óránként 600 darab kell, egy ciklusra 3600 / 600 = 6 s jut.</p>" +
           "<h3>4. Munkatér mérete és alakja</h3>" +

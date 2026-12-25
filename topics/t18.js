@@ -256,14 +256,14 @@
       FR(196, 220, 138, 9, BR, "var(--soft)", 1) + FL("208,229 208,271", BR, 4) + FL("322,229 322,271", BR, 4) + FR(240, 199, 44, 20, TX, "var(--bg)", 2) + FT(262, 213.5, "darab", "font-size:12.5px;") +
       AXES([104, 238], [1, 0], [0, -1], 30, C1, "cross", ["X", "", ""]) + FT(146, 242, "X", fc(C1)) + FT(96, 220, "Z", fc(C1), "end") + FT(140, 268, "bázis", fc(C1), "start") +
       AXES([198, 220], [1, 0], [0, -1], 42, C2, "cross", ["", "", ""]) + FT(236, 243, "X", fc(C2)) + FT(187, 184, "Z", fc(C2)) + FT(214, 262, "felhasználói", fc(C2), "start") +
-      AXES(tcp, [1, 0], [0, 1], 36, C4, "dot", ["", "", ""]) + FT(306, 157, "X", fc(C4)) + FT(249, 192, "Z", fc(C4)) + FT(252, 140, "TCP", fc(C4), "end") + FT(336, 126, "szerszám", fc(C4), "end") + FT(278, 112, "végperem", "", "start");
-    if (world) s += AXES([18, 272], [1, 0], [0, -1], 40, BR, "cross", ["", "", ""]) + FT(62, 266, "X", fc(BR)) + FT(18, 224, "Z", fc(BR)) + FT(6, 290, "világ", fc(BR), "start") +
-      FT(6, 272, "Y", fc(BR) + HALO) + FT(92, 255, "Y", fc(C1) + HALO) + FT(186, 238, "Y", fc(C2) + HALO) + FT(249, 162, "Y", fc(C4) + HALO);
-    return s;
+      AXES(tcp, [1, 0], [0, 1], 36, C4, "dot", ["", "", ""]) + FT(306, 157, "X", fc(C4)) + FT(249, 192, "Z", fc(C4)) + FT(252, 140, "TCP", fc(C4), "end") + FT(338, 124, "szerszám", fc(C4), "end") + FT(338, 104, "végperem", "", "end");
+    if (world) s += AXES([26, 272], [1, 0], [0, -1], 38, BR, "cross", ["", "", ""]) + FT(63, 262, "X", fc(BR)) + FT(26, 226, "Z", fc(BR)) + FT(6, 296, "világ", fc(BR) + HALO, "start") +
+      FT(11, 266, "Y", fc(BR) + HALO) + FT(92, 255, "Y", fc(C1) + HALO) + FT(186, 238, "Y", fc(C2) + HALO) + FT(249, 162, "Y", fc(C4) + HALO);
+    return '<g transform="translate(0 -56)">' + s + '</g>'; // nothing above the elbow: crop
   }
-  var FIG_THREE = fig(298, "Robotkar oldalnézetben három kerettel: bázis a robot talpánál, szerszámkeret a szerszám csúcsánál, felhasználói keret az asztal sarkán", framesScene(false),
+  var FIG_THREE = fig(228, "Robotkar oldalnézetben három kerettel: bázis a robot talpánál, szerszámkeret a szerszám csúcsánál, felhasználói keret az asztal sarkán", framesScene(false),
     "A bázis és a felhasználói keret Y tengelye a lapba mutat, a szerszámé a lapból feléd. (A csukló a kar egy mozgatható tengelye, R1–R6 a forgó csuklók sorszáma a talptól. Az R4 és R6 csuklót nem rajzoltuk.)");
-  var FIG_FOUR = fig(298, "Robotkar oldalnézetben négy kerettel: világ a cella sarkában, bázis a robot talpánál, szerszámkeret a TCP-nél, felhasználói keret az asztal sarkán", framesScene(true),
+  var FIG_FOUR = fig(246, "Robotkar oldalnézetben négy kerettel: világ a cella sarkában, bázis a robot talpánál, szerszámkeret a TCP-nél, felhasználói keret az asztal sarkán", framesScene(true),
     "Ezt a rajzot tudd fejből: négy keret, mindegyik jobbkezes (a jobbkéz-szabályt követi). Az Y a lapra merőleges: a világ, a bázis és a felhasználói keretben a lapba mutat (kereszt), a szerszámkeretben feléd (pont). A szerszám Z tengelye a munkadarab felé mutat.");
 
   var FIG_BAGS = fig(150, "Két ember azonos szatyrot tart: egyik a teste mellett, a másik nyújtott karral, ott nagyobb a forgatóhatás a vállon",

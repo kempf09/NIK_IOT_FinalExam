@@ -6,6 +6,53 @@
   // MIN_LABEL_PX; if it is narrower than that, give it a min-width and let its parent scroll
   // sideways. On wide screens the condition is never met, so nothing changes there.
   const MIN_LABEL_PX = 10, MAX_GROWTH = 2.4;
+
+  // Relative figure size: CSS (.fig) limits every drawing by its column AND by the height of the screen,
+  // it only has to know the drawing's own proportions.
+  const isFigure = (s) => s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width >= 200;
+  function sizeFigures(root) {
+    root.querySelectorAll("svg").forEach((s) => {
+      if (!isFigure(s)) return;
+      if (s.getAttribute("role") === "img" && s.querySelector("[tabindex]")) s.setAttribute("role", "group"); // has parts to press
+      s.querySelectorAll("[role=button][aria-label] text").forEach((t) => t.setAttribute("aria-hidden", "true")); // named by its label, the drawn text is hyphenated
+      const v = s.viewBox.baseVal, key = v.width + "/" + v.height;
+      if (s.dataset.fig === key) return;
+      s.dataset.fig = key;
+      s.classList.add("fig");
+      s.style.setProperty("--w", v.width);
+      s.style.setProperty("--h", v.height);
+    });
+  }
+  // Wide screens: one drawing with controls is laid out side by side, so that both are visible at once (CSS: .fig-side).
+  function sideBySide(widget) {
+    const kids = (e) => [...e.children].filter((x) => x.tagName !== "STYLE");
+    let box = widget;
+    while (kids(box).length === 1 && kids(box)[0].tagName.toLowerCase() !== "svg") box = kids(box)[0];
+    const holds = (x) => (x.tagName.toLowerCase() === "svg" ? isFigure(x) : !x.querySelector("button,input,select") && [...x.querySelectorAll("svg")].some(isFigure));
+    // The closing note of a long model description folds away, so that it does not push the controls apart.
+    const last = kids(box).pop();
+    if (last && last.tagName === "P" && last.textContent.length > 170 && !last.closest("details")) {
+      const d = el("details", { class: "fig-note" }, el("summary", { text: "Mit egyszerűsít az ábra?" }));
+      last.before(d); d.append(last);
+    }
+    // Two drawings that follow each other are one figure.
+    kids(box).forEach((x) => {
+      const y = x.nextElementSibling;
+      if (y && holds(x) && holds(y) && !x.classList.contains("fig-stack")) { const w = el("div", { class: "fig-stack" }); x.before(w); w.append(x, y); }
+    });
+    const all = kids(box), figs = all.filter(holds), one = figs.length === 1 && all.length > 2;
+    const svg = one && (figs[0].tagName.toLowerCase() === "svg" ? figs[0] : figs[0].querySelector("svg"));
+    const on = one && svg.viewBox.baseVal.width <= 420;
+    box.classList.toggle("fig-side", on);
+    all.forEach((x) => x.classList.toggle("fig-main", on && x === figs[0]));
+    // Below both columns: the note, long lists, and rows with many buttons (with their caption).
+    const wide = all.map((x, i) => on && x !== figs[0] && (x.matches(".fig-note") || x.querySelectorAll("button").length > 10 || (/^[UO]L$/.test(x.tagName) && x.children.length > 6)));
+    all.forEach((x, i) => { if (wide[i + 1] && !all[i + 1].matches(".fig-note") && x.tagName === "P") wide[i] = true; });
+    const n = all.filter((x, i) => !wide[i]).length;
+    let row = n + 2;
+    all.forEach((x, i) => { x.classList.toggle("fig-wide", !!wide[i]); x.style.gridRow = wide[i] ? String(row++) : ""; });
+    if (on) box.style.setProperty("--n", n);
+  }
   function fitWidgetSvgs(root) {
     let queued = false;
     // The minimum width is stored on the SVG's scroll box as --svg-min (CSS: .svg-scroll > svg), not
@@ -52,7 +99,9 @@
       root.querySelectorAll(".svg-scroll-wrap").forEach((w) => { if (!w.firstElementChild) w.remove(); });
     }
     function queue() { if (!queued) { queued = true; requestAnimationFrame(run); } }
-    const mo = new MutationObserver(queue);
+    const layout = () => { sizeFigures(root); sideBySide(root); };
+    const mo = new MutationObserver(() => { layout(); queue(); });
+    layout();
     mo.observe(root, { childList: true, subtree: true });
     queue();
     return () => mo.disconnect();
@@ -137,7 +186,7 @@
       if (!qs.length) { box = null; last = ""; return; }
       if (!box || sig !== last) {
         const text = qs[0] === "*" ? "a teljes kérdés" : qs.map((q) => "„" + q + "”").join(", ");
-        box = el("section", { class: "official", "aria-label": "A tételkérdés része: " + text },
+        box = el("div", { class: "official", role: "group", "aria-label": "A tételkérdés része: " + text },
           el("p", { class: "official-tag" }, el("strong", { text: "Tételkérdés" }), " " + text));
         box.dataset.q = sig;
         b.nodes[0].before(box);
@@ -149,7 +198,12 @@
 
   // ---------- module page ----------
   function render(mod) {
-    const allSections = mod.sections.filter((s) => s && typeof s.id === "string");
+    // Order and grouping: subtopics of the topic (data/parts.js); the level is only a label and a filter.
+    const PARTS = (window.PARTS || {})[topic.id] || [{ t: "Fejezetek", s: [] }];
+    const known = mod.sections.filter((s) => s && typeof s.id === "string");
+    const listed = [].concat(...PARTS.map((p) => p.s.map((id) => known.find((s) => s.id === id)).filter(Boolean)));
+    const allSections = listed.concat(known.filter((s) => !listed.includes(s)));
+    const partOf = (s) => PARTS.find((p) => p.s.includes(s.id)) || PARTS[PARTS.length - 1];
     const leveled = hasLevels(allSections);
     let limit = leveled ? getLevelLimit(topic.id) : "intenziv";
     const visibleSections = () => (leveled ? allSections.filter((s) => levelRank(s.level) <= levelRank(limit)) : allSections);
@@ -189,12 +243,12 @@
     const W = panels.walk;
     const progText = el("p", { class: "progress" });
     const progBar = el("div", { class: "bar", role: "progressbar", "aria-label": "Megértett fejezetek", "aria-valuemin": "0", "aria-valuemax": String(sections.length) }, el("span"));
-    const stepper = el(leveled ? "div" : "ol", { class: leveled ? "stepper-levels" : "stepper", "aria-label": "Fejezetek" });
+    const stepper = el("nav", { class: "outline", "aria-label": "Fejezetek" });
     const article = el("article", { class: "section", "aria-live": "off" });
     let selector = null;
     if (leveled) {
       const sel = el("select", { id: "level-limit" },
-        el("option", { value: "alap", text: "Alap" }), el("option", { value: "halado", text: "Alap + Haladó" }), el("option", { value: "intenziv", text: "Mindhárom" }));
+        el("option", { value: "alap", text: "Csak az alapok" }), el("option", { value: "halado", text: "Alap és haladó" }), el("option", { value: "intenziv", text: "Minden fejezet" }));
       sel.value = limit;
       sel.addEventListener("change", () => {
         limit = sel.value;
@@ -208,7 +262,7 @@
         mount(false);
         updateProgress();
       });
-      selector = el("label", { class: "field level-limit", for: "level-limit" }, "Meddig tanulok", sel);
+      selector = el("label", { class: "field level-limit", for: "level-limit" }, "Milyen mélyen?", sel);
     }
     W.append(...[selector, progText, progBar, stepper, article].filter(Boolean));
     // mod.sources is internal review metadata; it is intentionally not shown to the learner.
@@ -253,23 +307,24 @@
       progBar.setAttribute("aria-valuenow", String(n));
       progBar.firstChild.style.width = (sections.length ? n / sections.length * 100 : 0) + "%";
       const mkStep = (s, i) => {
-        const b = el("button", { type: "button", class: "step" + (d.has(s.id) ? " done" : "") + (i === idx ? " current" : ""),
-          "aria-label": (i + 1) + ". " + s.title + (d.has(s.id) ? " (megértve)" : ""), title: s.title,
-          text: d.has(s.id) ? "✓" : String(i + 1) });
+        const done = d.has(s.id), lv = LEVELS[levelRank(s.level)];
+        const b = el("button", { type: "button", class: "step" + (done ? " done" : "") + (i === idx ? " current" : ""), "data-id": s.id },
+          el("span", { class: "step-num", "aria-hidden": "true", text: done ? "✓" : String(i + 1) }),
+          el("span", { class: "step-title", text: s.title }), done ? el("span", { class: "visually-hidden", text: " (megértve)" }) : null,
+          lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null);
         if (i === idx) b.setAttribute("aria-current", "step");
         b.addEventListener("click", () => go(i, true));
         return el("li", null, b);
       };
-      if (!leveled) { stepper.replaceChildren(...sections.map(mkStep)); return; }
-      stepper.replaceChildren(...LEVELS.filter((l) => sections.some((s) => s.level === l.key)).map((l) => {
-        const inLevel = sections.map((s, i) => [s, i]).filter(([s]) => s.level === l.key);
-        const ld = inLevel.filter(([s]) => d.has(s.id)).length;
-        // Only the level being read is open; the others fold to one line.
-        return el("details", { class: "level-group level-" + l.key, open: inLevel.some(([, i]) => i === idx) },
-          el("summary", { class: "level-head" }, el("span", { text: l.label }), el("span", { class: "level-count", text: ld + " / " + inLevel.length + " megértve" })),
-          el("p", { class: "level-desc", text: l.desc }),
-          el("ol", { class: "stepper" }, ...inLevel.map(([s, i]) => mkStep(s, i))));
-      }));
+      stepper.replaceChildren(...PARTS.map((p) => {
+        const mine = sections.map((s, i) => [s, i]).filter(([s]) => partOf(s) === p);
+        if (!mine.length) return null;
+        const ready = mine.filter(([s]) => d.has(s.id)).length;
+        // Only the subtopic being read is open; the others fold to one line.
+        return el("details", { class: "part" + (ready === mine.length ? " is-done" : ""), open: mine.some(([, i]) => i === idx) },
+          el("summary", null, el("span", { class: "part-title", text: p.t }), el("span", { class: "part-count", text: ready === mine.length ? "✓ kész" : ready + " / " + mine.length })),
+          el("ol", null, ...mine.map(([s, i]) => mkStep(s, i))));
+      }).filter(Boolean));
     }
 
     function mount(scroll) {
@@ -280,7 +335,7 @@
       const d = doneSet();
       const lv = LEVELS[levelRank(s.level)];
       const h = el("h3", { tabIndex: -1, class: "section-title", text: s.title || "" });
-      article.append(el("p", { class: "section-meta" }, lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null,
+      article.append(el("p", { class: "section-meta" }, el("span", { class: "section-part", text: partOf(s).t }), lv ? el("span", { class: "level-badge level-" + lv.key, text: lv.label }) : null,
         el("span", { class: "section-num", text: (idx + 1) + " / " + sections.length + " fejezet" })), h);
       // s.src (slide reference) is internal review metadata; it is intentionally not shown to the learner.
       if (pendingNote) { article.append(el("p", { class: "level-note", role: "status", text: pendingNote })); pendingNote = ""; }
@@ -288,6 +343,7 @@
         const body = el("div", { class: "section-html" });
         body.innerHTML = s.html; // trusted, repo-authored module content (see spec)
         markOfficial(body, s.id);
+        sizeFigures(body);
         article.append(body);
       }
       if (typeof s.widget === "function") {
@@ -316,13 +372,10 @@
       got.addEventListener("click", () => {
         if (doneSet().has(s.id)) { Tracker.markSection(topic.id, s.id, false); mount(false); updateProgress(); return; }
         Tracker.markSection(topic.id, s.id, true);
-        if (leveled) {
-          const d2 = doneSet(), same = sections.filter((x) => x.level === s.level);
-          if (same.every((x) => d2.has(x.id))) {
-            const nx = LEVELS.find((l, k) => k > levelRank(s.level) && sections.some((x) => x.level === l.key));
-            const cur = LEVELS[levelRank(s.level)].label;
-            pendingNote = nx ? "Kész a(z) " + cur + " szint. Most jön a(z) " + nx.label + " szint." : "Kész a(z) " + cur + " szint, a kiválasztott anyag végére értél.";
-          }
+        const d2 = doneSet(), part = partOf(s), same = sections.filter((x) => partOf(x) === part);
+        if (same.every((x) => d2.has(x.id))) {
+          const nx = sections.slice(idx + 1).find((x) => partOf(x) !== part);
+          pendingNote = "Kész: " + part.t + "." + (nx ? " Következő altéma: " + partOf(nx).t + "." : " A tétel végére értél.");
         }
         if (idx < sections.length - 1) go(idx + 1, true);
         else { mount(false); updateProgress(); }
@@ -332,7 +385,7 @@
       article.append(el("div", { class: "controls section-nav" }, prev, got, next));
       if (scroll) {
         h.focus({ preventScroll: true });
-        W.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+        article.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
       }
     }
 
@@ -367,7 +420,9 @@
     function printStart() {
       if (sheet) return;
       sheet = el("div", { id: "print-sheet" }, el("h1", { text: topic.n + ". " + topic.title }), el("p", { text: topic.prompt }));
+      let part = null;
       sections.forEach((s, i) => {
+        if (partOf(s) !== part) { part = partOf(s); sheet.append(el("p", { class: "print-part", text: part.t })); }
         const body = el("div", { class: "section-html" });
         body.innerHTML = s.html || "";
         markOfficial(body, s.id);
@@ -386,8 +441,8 @@
     function go(i, scroll) {
       if (i < 0 || i >= sections.length) return;
       idx = i;
+      updateProgress(); // first: the outline above changes its height, then the chapter is scrolled into view
       mount(scroll);
-      updateProgress();
     }
 
     // Cards/quiz tabs: optional level filter above the drawn items.

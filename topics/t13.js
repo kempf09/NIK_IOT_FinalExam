@@ -99,14 +99,14 @@
       row.appendChild(b); return b;
     });
     r.appendChild(row);
-    var svg = sv("svg", { viewBox: "0 0 340 200", role: "img", "aria-label": "Hatótáv, sebesség és energia háromszöge" });
+    var svg = sv("svg", { viewBox: "0 -8 340 208", role: "img", "aria-label": "Hatótáv, sebesség és energia háromszöge" });
     r.appendChild(svg);
     var box = h("div", { class: "t13-box", "aria-live": "polite" });
     r.appendChild(box);
     r.appendChild(btn("Alaphelyzet", function () { touch(ctx); on = [false, false, false]; draw(); }));
 
     var P = [[170, 28], [52, 168], [288, 168]];
-    var LAB = [["Nagy hatótáv", 170, 16, "middle"], ["Nagy sebesség", 8, 192, "start"], ["Kis energiaigény", 332, 192, "end"]];
+    var LAB = [["Nagy hatótáv", 170, 7, "middle"], ["Nagy sebesség", 8, 195, "start"], ["Kis energiaigény", 332, 195, "end"]];
     function draw() {
       clear(svg);
       var k = on.map(function (x) { return x ? "1" : "0"; }).join("");
@@ -226,7 +226,7 @@
       XT.forEach(function (t, i) {
         var x = px(t[0]);
         svg.appendChild(sv("line", { x1: x, y1: Y0, x2: x, y2: Y0 + 4, stroke: "var(--muted)" }));
-        svg.appendChild(sv("text", { x: Math.min(Math.max(x, X0 + 10), 322), y: Y0 + (i % 2 ? 31 : 17), "text-anchor": "middle", class: "t13-sm", text: t[1] }));
+        svg.appendChild(sv("text", { x: Math.min(Math.max(x, X0 + 10), 315), y: Y0 + (i % 2 ? 31 : 17), "text-anchor": "middle", class: "t13-sm", text: t[1] }));
       });
       svg.appendChild(sv("text", { x: (X0 + X1) / 2, y: 314, "text-anchor": "middle", class: "t13-b", text: "Hatótáv →" }));
       var YT = [[1, "10"], [3, "1k"], [5, "100k"], [7, "10M"], [9, "1G"], [11, "100G"]];
@@ -361,7 +361,7 @@
 
     var res = h("div", { class: "t13-box", "aria-live": "polite" });
     r.appendChild(res);
-    var tw = h("div", { class: "t13-tw" });
+    var tw = h("div", { class: "t13-tw", tabindex: 0, role: "group", "aria-label": "Összehasonlító táblázat" });
     r.appendChild(tw);
     r.appendChild(h("p", { class: "t13-note", text: "Az adatsebesség bps-ben (k = ezer, M = millió). A táblázatban nincs energiaoszlop, ezért a szűrők nem fogyasztásra szűrnek." }));
 

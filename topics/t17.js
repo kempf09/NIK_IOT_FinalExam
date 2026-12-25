@@ -224,7 +224,7 @@
   function massScene(y, x, cap) {
     var X = mx(x);
     return wall(16, y - 4, y + 72) + FL("16," + (y + 72) + " 330," + (y + 72), BR, 2) + spring(16, X, y + 18) + damper(16, X, y + 50, 108, 108) +
-      '<rect x="' + f1(X) + '" y="' + y + '" width="44" height="68" rx="5" style="fill:var(--soft);stroke:var(--text);stroke-width:2"/>' + FT(f1(X + 22), y + 39, "m", BOLD) +
+      '<rect x="' + f1(X) + '" y="' + y + '" width="44" height="68" rx="5" style="fill:var(--soft);stroke:var(--text);stroke-width:2"/>' + FT(f1(X + 11), y + 18, "m", BOLD) +
       FL("205," + (y - 8) + " 205," + (y + 80), GO, 2, DASH) + FT(205, y + 94, cap || "cél", fc(GO)) + FL(f1(X + 22) + "," + (y + 58) + " " + f1(X + 22) + "," + (y + 72), TX, 3);
   }
 

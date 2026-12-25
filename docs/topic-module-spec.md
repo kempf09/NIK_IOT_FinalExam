@@ -114,3 +114,9 @@ The site shuffles option order, but option LENGTH can give the answer away. Writ
 - **Equations** stand on their own line, centred, with every part explained below:
   `<div class='eq' role='math' aria-label='spoken form'><i>D</i> = <span class='fr'><span>numerator</span><span>denominator</span></span></div><ul class='eq-parts'><li><strong>D</strong>: meaning</li>…</ul>`.
   Steps of a derivation use `class='eq is-step'` without a list. Calculations with numbers stay in the running text.
+
+## Outline and figures
+
+- **Outline**: chapters are grouped by subtopic, not by level. Put every new section id into `data/parts.js` (once), in learning order: `alap`, then `halado`, then `intenziv` within the subtopic. The level is shown as a label and used as a filter. Do not write "on the next level"; name the chapter instead.
+- **Figure size** is relative and handled by the site (`.fig` in `style.css`, `sizeFigures` and `sideBySide` in `topic.js`): a drawing is limited by its column and by the height of the screen, and is never enlarged past 1.3x. Draw with a `viewBox` about 340 wide and at most about 450 high, text 13 or larger, and set no fixed width.
+- **Interactive figures**: keep the drawing (one `svg`) and its controls as direct children of one container. From 720 px the drawing stands on the left and stays in view, the controls on the right; long lists and the closing note go below. A closing note over 170 characters folds under "Mit egyszerűsít az ábra?".

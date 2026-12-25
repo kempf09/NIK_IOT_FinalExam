@@ -58,6 +58,7 @@
     ".t11w svg .t11-dot{stroke:var(--surface);stroke-width:2}" +
     ".t11w .t11-box{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface);margin:8px 0;min-width:0;overflow-wrap:anywhere}" +
     ".t11w .t11-box h4{margin:0 0 4px;font-size:16px}" +
+    ".t11w svg .t11-pl{font-size:12.5px}" +
     ".t11w .t11-box ul{margin:4px 0;padding-left:20px}" +
     ".t11w .t11-cap{min-height:6.2em}" +
     ".t11w .t11-tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid currentColor;margin:0 6px 4px 0}" +
@@ -174,7 +175,7 @@
   // ---------------------------------------------------------------- widget 1 (alap): a nulladik közelítés köre
   function loopWidget(el, ctx) {
     var r = root(el);
-    var svg = sv("svg", { viewBox: "0 0 340 236", class: "t11-big", role: "img", "aria-label": "Világ, mérés, központi feldolgozás, beavatkozás" });
+    var svg = sv("svg", { viewBox: "0 0 340 252", class: "t11-big", role: "img", "aria-label": "Világ, mérés, központi feldolgozás, beavatkozás" });
     var id = "t11m" + (++uid); markers(svg, id);
     var nodes = {};
     svg.appendChild(sv("line", { x1: 78, y1: 96, x2: 176, y2: 96, class: "t11-edge t11-up", "marker-end": "url(#" + id + "u)" }));
@@ -183,13 +184,13 @@
     svg.appendChild(sv("text", { x: 127, y: 170, "text-anchor": "middle", class: "t11-sm", text: "Beavatkozás" }));
     svg.appendChild(sv("path", { d: "M42,72 L42,50", class: "t11-edge", style: "stroke-dasharray:5 4", "marker-end": "url(#" + id + "n)" }));
     [200, 297].forEach(function (x) {
-      svg.appendChild(sv("line", { x1: x, y1: 182, x2: x, y2: 196, class: "t11-edge", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" }));
+      svg.appendChild(sv("line", { x1: x, y1: 182, x2: x, y2: 212, class: "t11-edge", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" }));
     });
     box(svg, nodes, "vilag", 6, 74, 72, 98, ["Világ"]);
     box(svg, nodes, "modell", 6, 6, 164, 42, ["Modell", "(domain tudás)"]);
     box(svg, nodes, "kozpont", 178, 46, 156, 134, ["Kiértékelés,", "elemzés,", "következtetés,", "akció", "[beavatkozás]"], "Config · History");
-    box(svg, nodes, "user", 150, 198, 100, 34, ["Felhasználó"]);
-    box(svg, nodes, "rendszer", 260, 198, 74, 34, ["Rendszer"]);
+    box(svg, nodes, "user", 150, 214, 100, 34, ["Felhasználó"]);
+    box(svg, nodes, "rendszer", 260, 214, 74, 34, ["Rendszer"]);
     r.appendChild(svg);
     var steps = [
       { a: [78, 96], b: [170, 96], hi: ["vilag", "kozpont"], dir: "up", tag: "mérés", title: "1. Mérés",
@@ -207,7 +208,7 @@
 
   // ---------------------------------------------------------------- widget 2 (haladó): rétegböngésző
   var LAYERS = [
-    { id: "dev", name: "devices", hu: "Végberen\u00addezések",
+    { id: "dev", name: "devices", hu: "Végberendezések",
       tasks: ["Kapcsolat a „fizikai világgal”; az IoT megoldások kulcsfontosságú elemei", "Fizikai érzékelők és beavatkozók: fizikai jelet alakítanak elektromos jellé, adattá, és viszont", "„Klasszikus” szenzor (mikrovezérlőhöz illesztve) vagy „okos” szenzor (önmagában kapcsolódik a rendszerhez)"],
       ex: "lámpaoszlop, széf, teherautó, közlekedési lámpa, kamera, hőmérő, szélmalom, gyár",
       talks: "A fizikai világgal. Az átjáróval eszköz-kommunikáción (BT, BLE, ZigBee, LoRa) keresztül; ha az eszköz maga is képes szabványos és biztonságos IP-kommunikációra (WiFi, GSM), átjáró nélkül kapcsolódik a platformhoz." },
@@ -226,26 +227,27 @@
   ];
   function layerWidget(el, ctx) {
     var r = root(el);
-    var svg = sv("svg", { viewBox: "0 0 340 122", class: "t11-big", role: "img", "aria-label": "A négy elem: végberendezések, átjárók, IoT-platform, alkalmazások" });
+    var svg = sv("svg", { viewBox: "0 0 340 296", class: "t11-big", role: "img", "aria-label": "A négy elem: végberendezések, átjárók, IoT-platform, alkalmazások" });
     var id = "t11m" + (++uid); markers(svg, id);
     var nodes = {}, edges = [];
-    var X = [4, 90, 176, 262], W = 74;
+    var Y = [6, 84, 162, 240], X = 12, W = 176, HH = 48;
     LAYERS.forEach(function (L, i) {
       var g = sv("g", { class: "t11-node t11-tap", tabindex: 0, role: "button", "aria-label": L.hu });
-      g.appendChild(sv("rect", { x: X[i], y: 10, width: W, height: 64, rx: 9 }));
-      g.appendChild(label(X[i] + W / 2, 42, ({ dev: ["Végberen-", "dezések"], gw: ["Átjárók"], pl: ["IoT-", "platform"], app: ["Alkalma-", "zások"] })[L.id]));
+      g.appendChild(sv("rect", { x: X, y: Y[i], width: W, height: HH, rx: 9 }));
+      g.appendChild(label(X + W / 2, Y[i] + HH / 2 + 1, [({ dev: "Végberendezések", gw: "Átjárók", pl: "IoT-platform", app: "Alkalmazások" })[L.id]]));
       g.addEventListener("click", function () { touch(ctx); select(i); });
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); touch(ctx); select(i); } });
       svg.appendChild(g); nodes[L.id] = g;
       if (i < 3) {
-        var ln = sv("line", { x1: X[i] + W + 2, y1: 42, x2: X[i + 1] - 2, y2: 42, class: "t11-edge", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" });
+        var ln = sv("line", { x1: X + W / 2, y1: Y[i] + HH + 2, x2: X + W / 2, y2: Y[i + 1] - 2, class: "t11-edge", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" });
         svg.appendChild(ln); edges.push(ln);
+        svg.appendChild(sv("text", { x: X + W / 2 + 12, y: Y[i] + HH + 19, class: "t11-sm", text: ["BLE, LoRa", "IP", ""][i] }));
       }
     });
     // device with its own IP connection -> platform (no gateway)
-    var dir = sv("path", { d: "M44,76 C44,104 212,104 212,76", class: "t11-edge", style: "stroke-dasharray:5 4", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" });
+    var dir = sv("path", { d: "M190,30 C252,30 252,186 190,186", class: "t11-edge", style: "stroke-dasharray:5 4", "marker-start": "url(#" + id + "n)", "marker-end": "url(#" + id + "n)" });
     svg.appendChild(dir);
-    svg.appendChild(sv("text", { x: 128, y: 114, "text-anchor": "middle", class: "t11-sm", text: "saját IP (WiFi, GSM)" }));
+    svg.appendChild(label(284, 108, ["saját IP", "(WiFi, GSM)"], "t11-sm"));
     r.appendChild(svg);
     var btns = h("div", { class: "t11-grid" });
     var bl = LAYERS.map(function (L, i) {
@@ -368,7 +370,7 @@
       var b = PB[k];
       var g = sv("g", { class: "t11-node t11-tap", tabindex: 0, role: "button", "aria-label": b.n });
       g.appendChild(sv("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }));
-      g.appendChild(label(b.x + b.w / 2, b.y + b.h / 2, b.l, null, b.l.length > 3 ? 14 : 15));
+      g.appendChild(label(b.x + b.w / 2, b.y + b.h / 2, b.l, "t11-pl", 14));
       g.addEventListener("click", function () { touch(ctx); select(k); });
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); touch(ctx); select(k); } });
       svg.appendChild(g); nodes[k] = g;
@@ -491,7 +493,7 @@
           "<li><strong>Hálózat:</strong> ezen jut el az adat a feldolgozó rendszerhez.</li>" +
           "<li><strong>Feldolgozó rendszer:</strong> az „agy”. Összegyűjti és kiértékeli az adatokat, és dönt.</li></ul>" +
           "<p><strong>Egy kis történelem:</strong> az első IoT eszköznek egy 1982-es kólaautomatát tartanak a Carnegie Mellon egyetemen, amely az ARPANET hálózatra volt kötve. Az „IoT” kifejezés keresettsége 2014 után ugrott meg, és azóta is magas.</p>" +
-          "<p><strong>Rokon fogalmak:</strong> az <em>M2M</em> (gép–gép kommunikáció) autonóm eszközök közötti, emberi közreműködés nélküli kommunikáció. A <em>SCADA</em> ipari vezérlő eszközökből álló felügyeleti és adatgyűjtő rendszer, tipikusan PLC-alapon. A különbségeket a haladó szinten nézzük meg.</p>",
+          "<p><strong>Rokon fogalmak:</strong> az <em>M2M</em> (gép–gép kommunikáció) autonóm eszközök közötti, emberi közreműködés nélküli kommunikáció. A <em>SCADA</em> ipari vezérlő eszközökből álló felügyeleti és adatgyűjtő rendszer, tipikusan PLC-alapon. A különbségek a jellemzők fejezetében jönnek.</p>",
         keyPoints: [
           "IoT = érzékelőkkel, szoftverrel és hálózati kapcsolattal felszerelt fizikai tárgyak hálózata.",
           "A „dolgok” emberi közreműködés nélkül cserélnek adatot.",
@@ -529,7 +531,7 @@
           "<li><strong>Mezőgazdaság:</strong> okos öntözés és trágyázás, élőállatok egészségének monitorozása.</li>" +
           "<li><strong>Energia:</strong> okos mérők (elektromosság, gáz, víz).</li>" +
           "<li><strong>Szállítás:</strong> flottakövetés, hűtött szállítmányok követése.</li></ul>" +
-          "<p>A haladó szinten mind a kilenc területet sorra vesszük.</p>",
+          "<p>A következő fejezet mind a kilenc területet sorra veszi.</p>",
         keyPoints: [
           "Tipikus példák: okosotthon, megelőző karbantartás, okos mérő, flottakövetés, okos öntözés.",
           "Az IoT a fogyasztói eszközöktől az ipari, egészségügyi és városi rendszerekig terjed."

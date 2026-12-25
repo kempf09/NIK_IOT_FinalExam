@@ -2,7 +2,7 @@
 :root {
   --bg: #f5f7fa; --surface: #fff; --text: #1b2430; --muted: #5b6675;
   --accent: #1b7043; --accent-text: #fff; --fig: #1f4e79; --border: #d8dee6;
-  --good: #1e7a46; --bad: #b3261e; --warn: #8a5300;
+  --good: #1c7341; --bad: #b3261e; --warn: #8a5300;
   /* signal colours for timing diagrams (>= 4.5:1 text contrast on --surface in light, >= 5:1 in dark; CVD-checked) */
   --sig1: #0b62c4; --sig2: #b0420a; --sig3: #7a3db0; --sig4: #00806a;
   --soft: #e6ece9;
@@ -179,16 +179,31 @@ summary { list-style: none; }
 }
 .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 
-.stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 14px; }
+/* Outline: subtopics, and in the open one its chapters. */
+.outline { margin: 0 0 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.part + .part { border-top: 1px solid var(--border); }
+.part > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
+.part > summary::-webkit-details-marker { display: none; }
+.part > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 2px 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.part[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.part-title { flex: 1; min-width: 0; line-height: 1.3; }
+.part-count { flex: none; font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; } .part.is-done .part-count { color: var(--good); }
+.part > ol { list-style: none; margin: 0; padding: 0 8px 8px; }
 .step {
-  width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface);
-  color: var(--text); font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 5px 8px; border: 0; border-radius: 10px; background: none;
+  color: var(--text); font: inherit; font-size: .95rem; line-height: 1.3; text-align: left; cursor: pointer;
 }
-.step.done { border-color: var(--good); color: var(--good); }
-.step.current { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-.section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.step:hover { background: var(--soft); }
+.step.current { background: var(--soft); font-weight: 700; }
+.step-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--border); border-radius: 50%; background: var(--surface); font-size: .8rem; font-weight: 700; }
+.step.done .step-num { border-color: var(--good); color: var(--good); }
+.step.current .step-num { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+.step-title { flex: 1; min-width: 0; }
+.step .level-badge { flex: none; margin: 0; }
+.section { scroll-margin-top: 104px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .section-title { margin: 0 0 14px; font-size: 1.25rem; line-height: 1.3; text-wrap: balance; outline: none; }
-.section-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.section-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 6px; }
+.section-part { font-size: .85rem; font-weight: 700; color: var(--accent); } .section-meta .level-badge { margin: 0; } .section-meta .section-num { margin-left: auto; }
 .section-num { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .section-html { min-width: 0; }
 .section-html table { display: block; overflow-x: auto; border-collapse: collapse; margin: 12px 0; font-size: .9rem; max-width: 100%; }
@@ -215,6 +230,28 @@ summary { list-style: none; }
 .section-html figcaption { font-size: .85rem; color: var(--muted); margin-top: 4px; }
 .section-html code { background: var(--soft); padding: 0 4px; border-radius: 4px; font-size: .9em; }
 .section-html pre { overflow-x: auto; background: var(--soft); padding: 10px; border-radius: 8px; }
+/* ---------- figures: relative size ---------- */
+/* As wide as the column allows, but never taller than ~60% of the screen and never blown up past 1.3x. --w/--h: the drawing's own size. */
+svg.fig {
+  --k: calc(var(--w) * 1px);
+  display: block; margin-left: auto; margin-right: auto; height: auto !important; max-width: none !important;
+  width: min(100%, max(var(--k), min(var(--k) * 1.3, 58vh * var(--w) / var(--h)))) !important;
+}
+.widget svg.fig { width: min(100%, max(var(--k), min(var(--k) * 1.1, 50vh * var(--w) / var(--h)))) !important; }
+.fig-note { margin: 10px 0 0; font-size: .88rem; }
+.fig-note > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; cursor: pointer; }
+.fig-note > summary::before { content: "▸"; } .fig-note[open] > summary::before { content: "▾"; }
+.fig-note > summary::-webkit-details-marker { display: none; }
+@media (min-width: 720px) {
+  .fig-side { display: grid; grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); grid-template-rows: repeat(var(--n), auto) 1fr; column-gap: 18px; align-items: start; }
+  .fig-side > * { grid-column: 2; min-width: 0; }
+  .fig-side > .fig-main { grid-column: 1; grid-row: 1 / span calc(var(--n) + 1); position: sticky; top: 104px; }
+  .fig-side > .fig-wide { grid-column: 1 / -1; }
+  .fig-side > ul.fig-wide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .fig-side > .fig-stack svg.fig { width: min(100%, max(var(--k) * .85, (50vh - 80px) * var(--w) / var(--h))) !important; }
+  .fig-side > svg.fig, .fig-side > .fig-main svg.fig { width: min(100%, max(var(--k) * .85, (100vh - 130px) * var(--w) / var(--h))) !important; }
+}
+
 /* ---------- chapter structure ---------- */
 .is-structured h3, .is-structured h4 {
   margin: 26px 0 10px; font-size: .95rem; line-height: 1.35; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent);
@@ -294,17 +331,6 @@ summary { list-style: none; }
 
 /* ---- levels (alap / haladó / intenzív) ---- */
 .field[hidden] { display: none; }
-.stepper-levels { margin: 0 0 14px; }
-.level-group { margin: 0 0 4px; }
-.level-head { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; cursor: pointer; border-left: 4px solid var(--accent); padding-left: 10px; }
-.level-head::-webkit-details-marker { display: none; }
-.level-head::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 6px 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.level-group[open] > .level-head::after { transform: rotate(-135deg); margin-bottom: -4px; }
-.level-halado .level-head { border-left-color: var(--warn); }
-.level-intenziv .level-head { border-left-color: var(--bad); }
-.level-count { margin-left: auto; font-size: .8rem; font-weight: 600; color: var(--muted); }
-.level-desc { margin: 2px 0 8px 12px; font-size: .85rem; color: var(--muted); }
-.level-group .stepper { margin: 0 0 8px 12px; }
 .level-badge { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 8px; margin-right: 4px; border-radius: 999px; border: 1px solid currentColor; vertical-align: middle; color: var(--accent); }
 .level-badge.level-halado { color: var(--warn); }
 .level-badge.level-intenziv { color: var(--bad); }
@@ -457,6 +483,7 @@ summary { list-style: none; }
   body { font-size: 10.5pt; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body:has(#print-sheet) > :not(#print-sheet), header, footer, .skip, .controls, .widget, .tabs { display: none !important; }
   #print-sheet { display: block; }
+  .print-part { margin: 26pt 0 0; font-size: 12pt; font-weight: 700; color: var(--accent); break-after: avoid; }
   #print-sheet h1 { font-size: 18pt; margin: 0 0 6pt; } #print-sheet h2 { font-size: 14pt; margin: 20pt 0 6pt; padding-top: 6pt; border-top: 1pt solid #bbb; }
   h2, h3, h4, .official-tag, .eq { break-after: avoid; }
   .eq, .eq-parts, .keypoints, tr, li, svg, figure { break-inside: avoid; }

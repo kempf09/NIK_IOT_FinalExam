@@ -293,7 +293,7 @@
   // ---------------------------------------------------------------- widget 3: logarithmic power scale (intenziv)
   function scaleWidget(el, ctx) {
     var r = root(el);
-    var X_AX = 80, TOP = 36, STEP = 52, N = TICKS.length;
+    var X_AX = 80, TOP = 46, STEP = 41, N = TICKS.length;
     function yOf(e) { return TOP + (2 - e) * STEP; } // 100 W at top, 10 nW at bottom
     var H = TOP + (N - 1) * STEP + 64;
 
@@ -310,7 +310,7 @@
     var bandTop = yOf(LIMIT_E) - STEP / 2 + 4, bandBot = yOf(-8) + STEP / 2 - 2;
     svg.appendChild(sv("rect", { x: 54, y: bandTop, width: 264, height: bandBot - bandTop, rx: 12, style: "fill:var(--good);opacity:.12;stroke:var(--good);stroke-width:2;stroke-dasharray:6 4" }));
     var bl = lines(168, bandBot + 17, ["▲ zöld sáv: betakarítással elfogadható", "(kb. 100 mW-ig)"], "t12-b", 15); bl.style.fill = "var(--good)"; svg.appendChild(bl);
-    svg.appendChild(sv("text", { x: 160, y: 18, "text-anchor": "middle", class: "t12-sm", text: "▲ nagyobb teljesítmény" }));
+    svg.appendChild(sv("text", { x: 203, y: 15, "text-anchor": "middle", class: "t12-sm", text: "▲ nagyobb teljesítmény", style: "font-weight:600" }));
     // axis
     svg.appendChild(sv("line", { x1: X_AX, y1: yOf(2) - 10, x2: X_AX, y2: yOf(-8) + 10, style: "stroke:var(--muted);stroke-width:2" }));
     // source segments
@@ -326,10 +326,10 @@
       svg.appendChild(sv("line", { x1: X_AX - 5, y1: y, x2: X_AX + 5, y2: y, style: "stroke:var(--muted);stroke-width:2" }));
       svg.appendChild(sv("text", { x: 56, y: y + 4, "text-anchor": "end", class: "t12-sm", text: tk.lab }));
       var g = sv("g", { class: "t12-tap", tabindex: 0, role: "button", "aria-label": tk.dev.join(" ") + ", " + tk.lab });
-      var rect = sv("rect", { x: 90, y: y - 23, width: 226, height: 46, rx: 8, class: "t12-box" });
+      var rect = sv("rect", { x: 90, y: y - 18, width: 226, height: 36, rx: 8, class: "t12-box" });
       g.appendChild(rect);
       var tl = tk.dev.length === 1 ? [tk.dev[0]] : tk.dev;
-      g.appendChild(lines(203, y + (tl.length === 1 ? 5 : -3), tl, null, 15));
+      g.appendChild(lines(203, y + (tl.length === 1 ? 5 : -2.5), tl, null, 15));
       function pick() { touch(ctx); selDev = tk.e; selSrc = null; val = tk.e; slider.value = String(Math.round((tk.e + 8) * 10)); draw(); }
       g.addEventListener("click", pick);
       g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
@@ -337,7 +337,7 @@
       rows.push({ e: tk.e, rect: rect, g: g });
     });
     // slider marker
-    var marker = sv("line", { x1: 54, x2: 318, style: "stroke:var(--accent);stroke-width:3" });
+    var marker = sv("line", { x1: 58, x2: 90, style: "stroke:var(--accent);stroke-width:3" });
     var mdot = sv("circle", { cx: X_AX, r: 6, style: "fill:var(--accent)" });
     svg.appendChild(marker); svg.appendChild(mdot);
 
@@ -496,7 +496,7 @@
           "<li>a <strong>tartály mérete</strong> mutatja, mennyi energia fér bele;</li>" +
           "<li>a <strong>csap szélessége</strong> mutatja, milyen gyorsan tudjuk kiengedni, vagyis mekkora teljesítményt tud adni.</li>" +
           "</ul>" +
-          "<p>Nem csak az számít, mennyi energiát tárol egy tároló: az is, mekkora, mennyire nehéz, milyen körülmények között működik, hogyan lehet feltölteni, meddig bírja, és biztonságos-e. Ezeket a szempontokat a következő szinten pontosan sorra vesszük.</p>",
+          "<p>Nem csak az számít, mennyi energiát tárol egy tároló: az is, mekkora, mennyire nehéz, milyen körülmények között működik, hogyan lehet feltölteni, meddig bírja, és biztonságos-e. Ezeket a szempontokat később pontosan sorra vesszük.</p>",
         keyPoints: [
           "Hasonlat: tartály mérete = mennyi energia fér bele; csap szélessége = milyen gyorsan adható le.",
           "A tároló szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonság."
@@ -630,7 +630,7 @@
           "<li>beltéri fény és emberi testhő;</li>" +
           "<li>mechanikai mozgás és ipari hőmérsékletek.</li>" +
           "</ul>" +
-          "<p>Hogy pontosan mennyit adnak, és ez mire elég, azt a következő szint mutatja meg.</p>",
+          "<p>Hogy pontosan mennyit adnak, és ez mire elég, azt a teljesítményskála fejezete mutatja meg.</p>",
         keyPoints: [
           "Bármely állapotváltozást jelentő rendszer (meleg → hideg, rádiójelek, fény) energiája elektromos energiává alakítható.",
           "Források: RF-jelek, emberi mozgás, beltéri fény, emberi testhő, mechanikai mozgás, ipari hőmérsékletek."

@@ -334,7 +334,7 @@
     [[PAP, PICK], [LAP, PLACE]].forEach(function (m) { s += FL(xy(P(m[0])) + " " + xy(P(m[1])), LC, 3.5, "stroke-dasharray:6 4;"); });
     [HOME, PAP, PICK, LAP, PLACE].forEach(function (p) { s += dotP(P(p), TX, 5); });
     function tag(x, y, t, c) { s += FT(f1(x), f1(y + 4.5), t, fc(c) + HALO); }
-    [[PAP, PICK, "2↓", "3↑"], [LAP, PLACE, "5↓", "6↑"]].forEach(function (v) { var a = P(v[0]), b = P(v[1]), y = a[1] + (b[1] - a[1]) * 0.36; tag(a[0] - 15, y, v[2], LC); tag(a[0] + 15, y, v[3], LC); });
+    [[PAP, PICK, "2↓", "3↑"], [LAP, PLACE, "5↓", "6↑"]].forEach(function (v) { var a = P(v[0]), b = P(v[1]), y = a[1] + (b[1] - a[1]) * 0.42; tag(a[0] - 21, y, v[2], LC); tag(a[0] + 21, y, v[3], LC); });
     legs.forEach(function (m, i) { var M = moveJ(m[0], m[1]), f = i === 1 ? 0.62 : 0.5, a = P(M.at(f - 0.06)), b = P(M.at(f)); s += FA(+f1(a[0]), +f1(a[1]), +f1(b[0]), +f1(b[1]), JC); tag(b[0] + (i ? 0 : 7), b[1] + (i === 2 ? -14 : 14), m[2], JC); });
     var a = P(PAP), b = P(LAP), hm = P(HOME), pk = P(PICK), pl = P(PLACE);
     s += FT(f1(hm[0] + 25), f1(hm[1] - 3), "Home", BOLD + HALO, "start") + FT(4, f1(a[1] - 33), "Pick Approach", BOLD + HALO, "start") + FT(336, f1(b[1] - 12), "Place Approach", BOLD + HALO, "end") + FT(f1(pk[0]), f1(pk[1] + 46), "Pick", BOLD + HALO) + FT(f1(pl[0]), f1(pl[1] + 46), "Place", BOLD + HALO);
@@ -406,39 +406,31 @@
       cell(3, "lágy", "kényes tárgy", FL("0,6 0,20", GC, 6) + FL("-24,22 24,22", GC, 7) + '<path d="M-22 22 Q-44 52 -20 78 M22 22 Q44 52 20 78" style="fill:none;stroke:' + GC + ';stroke-width:7;stroke-linecap:round"/>' + FC(0, 56, 26, TX, "var(--warn)"));
   })(), "A tárgy anyaga, felülete és érzékenysége dönt a típusról.");
 
-  var FIG_FLOW = fig(610, "Hibakezelés folyamatábrája: négy ellenőrzés igen és nem ággal; a várakozás és az újrapróbálás ága visszatér az első ellenőrzéshez, a megállás külön végállapot", (function () {
-    var s = "", y = 34, first = y;
+  var FIG_FLOW = fig(448, "Hibakezelés folyamatábrája: négy ellenőrzés igen és nem ággal; a várakozás és az újrapróbálás ága visszatér az első ellenőrzéshez, a megállás külön végállapot", (function () {
+    var s = "";
     function box(x, y, w, hh, lines, col, fill, rx, st) {
       s += FR(x, y, w, hh, col, fill, rx);
       lines.forEach(function (t, j) { s += FT(x + w / 2, y + hh / 2 + 4.5 + (j - (lines.length - 1) / 2) * 17, t, st); });
     }
-    function stop(y, hh, lines) { box(208, y, 114, hh, lines, BA, "var(--soft)", 4, BOLD); }
-    function back(y, label) { s += FL("322," + y + " 332," + y + " 332,8", TX) + FT(322, y - 26, label, "", "end"); }
-    function down(y1, y2, label) { s += FA(230, y1, 230, y2, BA) + FT(238, y1 + 15, label, "", "start"); }
-    [
-      [1, ["Van tárgy? Szabad", "a lerakóhely?"], ["vár, figyel", "(időkorlát)"], ["ha teljesül", "lejárt"]],
-      [0, ["fölé, le, a megfogó zár"]],
-      [1, ["Időkorláton belül", "megjött a tárgyjel?"], ["nyit, felmegy,", "újra"], ["1. kísérlet után", "2. után"]],
-      [0, ["fel, átvisz"]],
-      [1, ["Útközben végig", "megvan a tárgyjel?"], ["megáll, jelez:", "elejtett tárgy"]],
-      [0, ["le, a megfogó nyit"]],
-      [1, ["Megszűnt a jel, és", "nyitva a megfogó?"], ["megáll, jelez:", "beragadt tárgy"]],
-      [0, ["fel, jöhet a következő"]]
-    ].forEach(function (r, i, all) {
-      var hh = r[0] ? 58 : 34;
-      box(4, y, 168, hh, r[1], r[0] ? "var(--warn)" : BR, r[0] ? "var(--surface)" : "var(--soft)", r[0] ? 16 : 4, r[0] ? BOLD : "");
-      if (r[0]) {
-        s += FA(172, y + 29, 208, y + 29, BA) + FT(190, y + 22, "nem", fc(BA));
-        if (r[3]) { // retry: back to the first check, or stop
-          box(208, y, 114, 42, r[2], BA, "var(--surface)", 4, "");
-          back(y + 21, r[3][0]); down(y + 42, y + 64, r[3][1]); stop(y + 64, 26, ["megáll, jelez"]);
-        } else stop(y, hh, r[2]);
-      }
-      var gap = r[3] ? 26 : i === 1 || i === 2 ? 50 : 26;
-      if (i < all.length - 1) { s += FA(88, y + hh, 88, y + hh + gap, r[0] ? GO : TX); if (r[0]) s += FT(98, y + hh + 17, "igen", fc(GO), "start"); }
-      y += hh + gap;
+    function stop(y, hh, lines) { box(204, y, 118, hh, lines, BA, "var(--soft)", 4, BOLD); }
+    [ // y of the check, question, step after "yes", end of the "yes" arrow, retry branch
+      [26, ["Van tárgy? Szabad", "a lerakóhely?"], ["igen: fölé, le,", "a megfogó zár"], 136, ["vár, figyel", "(időkorlát)"], "lejárt"],
+      [136, ["Időkorláton belül", "megjött a tárgyjel?"], ["igen: fel, átvisz"], 246, ["1. hiba: nyit,", "felmegy, újra"], "2. hiba"],
+      [246, ["Útközben végig", "megvan a tárgyjel?"], ["igen: le, a megfogó nyit"], 330, null, ["megáll, jelez:", "elejtett tárgy"]],
+      [330, ["Megszűnt a jel, és", "nyitva a megfogó?"], ["igen"], 412, null, ["megáll, jelez:", "beragadt tárgy"]]
+    ].forEach(function (r) {
+      var y = r[0];
+      box(4, y, 162, 50, r[1], "var(--warn)", "var(--surface)", 16, BOLD);
+      s += FA(166, y + 25, 204, y + 25, BA) + FT(184, y + 18, "nem", fc(BA)) + FA(24, y + 50, 24, r[3], GO);
+      r[2].forEach(function (t, j) { s += FT(33, y + 67 + j * 16, t, fc(GO), "start"); });
+      if (r[4]) { // retry: back to the first check, or stop
+        box(204, y + 2, 118, 46, r[4], BA, "var(--surface)", 4, "");
+        s += FL("322," + (y + 25) + " 332," + (y + 25) + " 332,8", TX) + FA(262, y + 48, 262, y + 68, BA) + FT(270, y + 62, r[5], "", "start");
+        stop(y + 68, 26, ["megáll, jelez"]);
+      } else stop(y, 50, r[5]);
     });
-    return s + FL("332,8 88,8", TX) + FA(88, 8, 88, first, TX);
+    box(4, 412, 162, 30, ["jöhet a következő"], BR, "var(--soft)", 4, "");
+    return s + FL("332,8 85,8", TX) + FA(85, 8, 85, 26, TX);
   })(), "Balra a rendes menet, jobbra az, ami hibánál történik. A szürke hátterű, piros keretű dobozban a program megáll. A két kísérlet példaérték.");
 
   // Signals of the gripper during one cycle

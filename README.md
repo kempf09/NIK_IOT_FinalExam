@@ -18,6 +18,7 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 ## Files
 
 - `data/syllabus.js` – the 20 official topics in 4 subjects. `module: true` marks topics whose module exists.
+- `data/parts.js` – the outline of every topic: subtopics in learning order and their chapters from simple to deep. Every section id must be listed once.
 - `data/official.js` – which text answers which part of the official prompt (green frames and the chapter list under the prompt).
 - `topics/tNN.js` – one module per topic (walkthrough sections, widgets, flashcards, quiz, sources).
 - `assets/tracker.js` – all stats storage, export and import.
