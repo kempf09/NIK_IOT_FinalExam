@@ -1,8 +1,9 @@
-// Solid: a small 3D renderer for figures (WebGL, no library). Z is up, lengths are free units (topic 16: mm).
+// Solid: a small 3D renderer for figures (WebGL, no library). Z is up, lengths are free units (mm in the robot topics).
 // One hidden WebGL canvas draws every figure and is copied into the figure's own 2D canvas, so the number of figures is not limited.
 //
 // A figure ("spec"): { label, ratio, cam: { yaw, pitch, at: [x, y, z], r }, build(b, state), play?: { secs, at(u) -> state, text(u) }, cap? }
-//   build() adds parts with b.rod, b.drum, b.beam, b.block, b.ball, b.arrow, b.turn, b.surface and names points with b.label.
+//   build() adds parts with b.rod, b.drum, b.beam, b.block, b.ball, b.arrow, b.turn, b.tube, b.surface and names points with b.label.
+//   b.over = true: the parts that follow are seen through everything (coordinate frames). picks: [[text, state]] adds a row of buttons.
 // Solid.view(host, spec, sketch) -> { set(state), draw(), stop() }: `sketch` is the plain drawing shown by the "Vázlat" button.
 // Solid.mount(root, specs) turns every [data-solid="name"] in root into a view; the drawing already inside becomes its sketch.
 (function () {
@@ -85,7 +86,7 @@
     shift(v) { this.f = (p) => add(p, v, 1); this.fd = (d) => d; },
     put(g, o, x, y, z, s, col, a) { // geometry g with axes x, y, z (unit, right-handed) scaled by s
       o = this.f(o); x = this.fd(x); y = this.fd(y); z = this.fd(z);
-      this.parts.push({ g, a: a === undefined ? 1 : a, col, m: [x[0] * s[0], x[1] * s[0], x[2] * s[0], 0, y[0] * s[1], y[1] * s[1], y[2] * s[1], 0, z[0] * s[2], z[1] * s[2], z[2] * s[2], 0, o[0], o[1], o[2], 1],
+      this.parts.push({ g, a: a === undefined ? 1 : a, col, over: !!this.over, air: !!(this.over || this.air), m: [x[0] * s[0], x[1] * s[0], x[2] * s[0], 0, y[0] * s[1], y[1] * s[1], y[2] * s[1], 0, z[0] * s[2], z[1] * s[2], z[2] * s[2], 0, o[0], o[1], o[2], 1],
         n: [x[0] / s[0], x[1] / s[0], x[2] / s[0], y[0] / s[1], y[1] / s[1], y[2] / s[1], z[0] / s[2], z[1] / s[2], z[2] / s[2]] });
     },
     rod(p, q, r, col, a) { const v = sub(q, p), l = len(v); if (l < 0.5) return; const z = unit(v), x = side(z); this.put(ROD(), p, x, cross(z, x), z, [r, r, l], col, a); },
@@ -120,6 +121,26 @@
     turn(p, ax, R, r, a0, a1, col, from, both) {
       const z = unit(ax); let x = from ? unit(sub(from, z.map((k) => k * dot(from, z)))) : side(z);
       this.put(geo("a" + [R, r, a0, a1, !!both], () => turnGeo(R, r, a0, a1, both)), p, x, cross(z, x), z, [1, 1, 1], col);
+    },
+    // tube along points, for paths; dash: length of one piece when broken. Casts no shadow.
+    tube(pts, r, col, dash, a) {
+      const T = new Tris(), m = 8, air = this.air, run = (L) => {
+        if (L.length < 2) return;
+        const ring = L.map((p, i) => { const z = unit(sub(L[Math.min(i + 1, L.length - 1)], L[Math.max(i - 1, 0)])), x = side(z), y = cross(z, x); return Array.from({ length: m }, (_, j) => { const f = j / m * 2 * Math.PI, n = [0, 1, 2].map((k) => x[k] * Math.cos(f) + y[k] * Math.sin(f)); return [add(p, n, r), n]; }); });
+        for (let i = 0; i + 1 < ring.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, A = ring[i], B = ring[i + 1]; T.quad(A[j][0], A[k][0], B[k][0], B[j][0], A[j][1], A[k][1], B[k][1], B[j][1]); }
+      };
+      const Q = pts.filter((p, i) => !i || len(sub(p, pts[i - 1])) > 1e-6);
+      if (!dash) run(Q); else {
+        let cur = [Q[0]], left = dash, on = true;
+        for (let i = 1; i < Q.length; i++) {
+          let p = Q[i - 1], d = len(sub(Q[i], p)); const u = unit(sub(Q[i], p));
+          while (d > left) { p = add(p, u, left); d -= left; if (on) { cur.push(p); run(cur); } cur = [p]; on = !on; left = dash * (on ? 1 : 0.7); }
+          left -= d; if (on) cur.push(Q[i]);
+        }
+        if (on) run(cur);
+      }
+      if (!T.p.length) return;
+      this.air = true; this.put(Object.assign(T.done(), { once: true }), [0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1], col, a); this.air = air;
     },
     // free surface: list of quads [a, b, c, d]; normals are flat
     surface(quads, col, a) {
@@ -185,8 +206,9 @@
       gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
     }
     gl.uniform1f(U.mode, 0);
-    B.parts.forEach((P) => { if (P.a === 1) one(P, P.m, P.col, 1); });
-    gl.depthMask(false); B.parts.forEach((P) => { if (P.a < 1) one(P, P.m, P.col, P.a); }); gl.depthMask(true);
+    B.parts.forEach((P) => { if (P.a === 1 && !P.over) one(P, P.m, P.col, 1); });
+    gl.depthMask(false); B.parts.forEach((P) => { if (P.a < 1 && !P.over) one(P, P.m, P.col, P.a); }); gl.depthMask(true);
+    if (B.parts.some((P) => P.over)) { gl.clear(gl.DEPTH_BUFFER_BIT); B.parts.forEach((P) => { if (P.over) one(P, P.m, P.col, 1); }); } // coordinate frames: seen through the bodies
     B.parts.forEach((P) => { if (P.g.once && P.g.b) { gl.deleteBuffer(P.g.b); P.g.b = null; } });
   }
 
@@ -197,7 +219,7 @@
     const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), st = getComputedStyle(document.documentElement);
     const get = (v) => { c.clearRect(0, 0, 1, 1); c.fillStyle = st.getPropertyValue(v) || v; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255, 1]; };
     const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches, hex = (x) => get(x);
-    colours = { body: hex(dark ? "#b4bfcc" : "#d9dfe7"), dark: hex(dark ? "#5d6a79" : "#6b7785"), steel: hex(dark ? "#8f9cab" : "#a9b4c0"), R: get("--sig1"), T: get("--sig2"), G: get("--sig3"), tcp: get("--sig4"), good: get("--good"), bad: get("--bad"), text: get("--text"), warn: get("--warn"),
+    colours = { body: hex(dark ? "#b4bfcc" : "#d9dfe7"), dark: hex(dark ? "#5d6a79" : "#6b7785"), steel: hex(dark ? "#8f9cab" : "#a9b4c0"), line: hex(dark ? "#b7c2cf" : "#5b6673"), R: get("--sig1"), T: get("--sig2"), G: get("--sig3"), tcp: get("--sig4"), good: get("--good"), bad: get("--bad"), text: get("--text"), warn: get("--warn"),
       grid: hex(dark ? "#7c8a9c" : "#8b97a5"), shade: dark ? [0, 0, 0, 0.42] : [0.1, 0.14, 0.2, 0.17] };
     return colours;
   }
@@ -245,7 +267,8 @@
         const a = L[i], b = L[j], ox = a.w + b.w - Math.abs(a.x - b.x), oy = a.h + b.h - Math.abs(a.y - b.y);
         if (ox > 0 && oy > 0) { if (oy < ox) { const s = (a.y <= b.y ? -1 : 1) * oy / 2; a.y += s; b.y -= s; } else { const s = (a.x <= b.x ? -1 : 1) * ox / 2; a.x += s; b.x -= s; } }
       }
-      L.forEach((l) => { l.x = Math.max(l.w, Math.min(w - l.w, l.x)); l.y = Math.max(l.h, Math.min(h - l.h, l.y)); l.e.style.transform = "translate(" + (l.x - l.w + 1).toFixed(1) + "px," + (l.y - l.h + 1).toFixed(1) + "px)"; });
+      const hw = hint.hidden ? 0 : hint.offsetWidth + 14; // the hint in the corner stays readable
+      L.forEach((l) => { l.x = Math.max(l.w, Math.min(w - l.w, l.x)); l.y = Math.max(l.h, Math.min(h - l.h, l.y)); if (hw && l.x - l.w < hw && l.y + l.h > h - 26) l.y = h - 26 - l.h; l.e.style.transform = "translate(" + (l.x - l.w + 1).toFixed(1) + "px," + (l.y - l.h + 1).toFixed(1) + "px)"; });
     }
     // turning by hand: sideways always; up and down with a mouse (on a phone that scrolls the page)
     let drag = null;
@@ -254,12 +277,17 @@
     ["pointerup", "pointercancel"].forEach((t) => stage.addEventListener(t, () => { drag = null; }));
     stage.addEventListener("keydown", (e) => { const k = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key]; if (!k) return; e.preventDefault(); C.yaw += k[0]; C.pitch = Math.max(3, Math.min(88, C.pitch + k[1])); mark(); used(); draw(); });
     // buttons: views, movement, sketch
-    const V = [["Térben", spec.cam], ["Oldalról", { yaw: spec.sideYaw === undefined ? -90 : spec.sideYaw, pitch: 4 }], ["Felülről", { yaw: -90, pitch: 88 }]], vb = [];
+    const V = [["Térben", spec.cam], ["Oldalról", { yaw: spec.sideYaw === undefined ? -90 : spec.sideYaw, pitch: 4 }], ["Felülről", { yaw: spec.topYaw === undefined ? spec.sideYaw === undefined ? -90 : spec.sideYaw : spec.topYaw, pitch: 88 }]], vb = [];
     function mark(i) { vb.forEach((b, k) => b.setAttribute("aria-pressed", String(!flat && k === i))); if (sk) sk.setAttribute("aria-pressed", String(flat)); }
     function show2d(on) { flat = on; stage.hidden = on; if (sketch) sketch.toggleAttribute("hidden", !on); if (cap) cap.textContent = on ? cap0 : spec.cap; if (!on) draw(); }
     const cap = spec.cap && host.querySelector("[data-cap]"), cap0 = cap && cap.textContent;
     if (spec.views !== false) V.forEach(([t, c], i) => { const b = mk("button", "", t); b.type = "button"; b.addEventListener("click", () => { used(); C.yaw = c.yaw; C.pitch = c.pitch; show2d(false); mark(i); }); vb.push(b); bar.append(b); });
     let sk = null, pl = null;
+    if (spec.picks) { // several states of one figure: [[button text, state], …]
+      const row = mk("div", "solid-bar solid-picks"), pb = spec.picks.map(([t, st]) => { const b = mk("button", "", t); b.type = "button"; b.addEventListener("click", () => { used(); if (flat) { show2d(false); mark(0); } state = st; press(b); draw(true); }); row.append(b); return b; });
+      const press = (b) => pb.forEach((k) => k.setAttribute("aria-pressed", String(k === b)));
+      host.prepend(row); press(pb[0]); state = spec.picks[0][1];
+    }
     if (sketch) { sk = mk("button", "", "Vázlat"); sk.type = "button"; sk.addEventListener("click", () => { used(); halt(); show2d(!flat); mark(flat ? -1 : 0); }); bar.append(sk); }
     function halt() { cancelAnimationFrame(raf); raf = 0; if (pl) pl.textContent = "▶ Mozgás"; }
     function tick(t) {

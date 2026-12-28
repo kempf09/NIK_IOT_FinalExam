@@ -25,6 +25,7 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 - `assets/common.js` – module loader, shared flashcard and quiz components.
 - `assets/draw.js` – "Rajz" tab: rebuild key drawings from parts in a full-screen workspace; grading, magnets, autosave, repetition.
 - `assets/solid.js` – small 3D renderer (WebGL, no library) for figures: lit solids, shadow, turning by hand, view buttons, movement, and the plain sketch as an alternative.
+- `assets/solid-kit.js` – robot arms, grippers, tables and coordinate frames for these figures (topics 18–20).
 - `assets/dashboard.js`, `assets/topic.js`, `assets/practice.js` – page scripts.
 - `assets/style.css` – styles; colours only via CSS variables (light and dark).
 

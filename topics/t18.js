@@ -324,6 +324,158 @@
       return TUBE(f, e, 7) + PEN(f, T) + FLANGE(f, d) + FT(f1(T[0] + d[0] * 160 + (i === 0 ? -2 : i === 3 ? 2 : 0)), f1(T[1] + d[1] * 160 + 4), (i + 1) + ".", BOLD);
     }).join("") + '<polygon points="170,172 161,206 179,206" style="fill:var(--muted)"/>' + GROUND(110, 230, 206) + TCPM([170, 172]) + FT(240, 190, "rögzített", "", "start") + FT(240, 206, "mérőcsúcs", "", "start") + FT(100, 190, "közös pont", fc(C4)),
     "Négy állás, egy közös pont. A vezérlő megkeresi, hol kell lennie a csúcsnak a végperemhez képest, hogy mind a négy állásban ugyanoda essen.");
+  // ---------------------------------------------------------------- 3D figures (assets/solid.js, assets/solid-kit.js)
+  var K = window.Solid && Solid.kit, AX = [1, 0, 0], AY = [0, 1, 0], AZ = [0, 0, 1], DN = [0, 0, -1], NY = [0, -1, 0];
+  function fig3(name, html) { return html.replace('<div style="margin:14px 0">', '<div class="solid-fig" data-solid="' + name + '">').replace("<p style", "<p data-cap style"); }
+  function three(box, sk, spec, ctx) { if (!K) { box.appendChild(sk); return null; } return K.into(box, sk, spec, function () { touch(ctx); }); }
+  function at(p, v, k) { return [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; }
+  function p3(p, z) { return [p[0], p[1], z]; }
+  function dir2(a) { return [cs(a), sn(a), 0]; }
+  // Frame F of the plane drawings as arrows at height z; F.m = -1: Z points down
+  function flat3(b, F, z, L, col, kind, names) { K.frame(b, p3(F.o, z), dir2(F.a), dir2(F.a + 90 * (F.m || 1)), [0, 0, F.m || 1], L, col, kind, names); }
+  function name3(b, p, t, kind, dx, dy) { b.label(p, t, kind, dx, dy); }
+  // Six-axis arm of the side view: joints from fkSide-like points [x, z]
+  function sideArm(b, k, o) { K.arm(b, { s: k.s, e: k.e, w: k.w, f: k.f }, o); }
+
+  function person(b, x, far) {
+    var c = b.c, s = [x, 0, 140], hand = far ? [x + 66, 0, 138] : [x + 24, 0, 84], col = far ? c.bad : c.good;
+    b.ball([x, 0, 171], 14, c.steel); b.rod([x, 0, 92], [x, 0, 150], 15, c.body); b.ball([x, 0, 150], 15, c.body); b.ball([x, 0, 92], 15, c.body);
+    [-9, 9].forEach(function (y) { b.rod([x, y, 90], [x, y, 6], 8, c.dark); b.block([x + 6, y, 4], AX, AZ, [30, 14, 8], c.dark); });
+    b.ball(at(s, NY, 15), 9, col); if (far) b.rod(at(s, NY, 15), at(hand, NY, 15), 6.5, c.body); else { b.rod(at(s, NY, 15), [x + 12, -15, 110], 6.5, c.body); b.ball([x + 12, -15, 110], 6.5, c.body); b.rod([x + 12, -15, 110], at(hand, NY, 15), 6.5, c.body); }
+    var hd = at(hand, NY, 15); b.ball(hd, 8, c.steel); b.rod(hd, at(hd, DN, 26), 1.6, c.dark); b.block(at(hd, DN, 42), AX, AZ, [32, 22, 34], c.T);
+    b.arrow(at(hd, DN, 58), at(hd, DN, 88), 2.4, c.bad); b.label([x + (far ? 30 : 0), 0, -8], far ? "kinyújtva: nehéz" : "közel: könnyű", far ? "bad" : "good", 0, 12);
+  }
+  // Bent tool under the flange; sizes in mm
+  var BT = { bend: [0, 0, -132], tip: [120, 0, -246], cog: [30, 0, -150], x: [0.725, 0, 0.688], z: [0.688, 0, -0.725] };
+  // Four positions of the tool at the measuring tip: tilt from the vertical and direction of the tilt
+  var TIPS = [[52, 190], [30, 265], [34, 15], [58, -35]];
+  function tipDir(q) { return [sn(q[0]) * cs(q[1]), sn(q[0]) * sn(q[1]), cs(q[0])]; }
+  function tipTool(b, d, n, a) { var T = [0, 0, 0], f = at(T, d, 150); K.pen(b, f, T, { a: a, k: 0.9 }); K.wrist(b, f, [-d[0], -d[1], -d[2]], { a: a, l: 62, k: 0.9 }); if (n) b.label(at(T, d, 226), n, ""); }
+  function spike(b, h2) { b.cone([0, 0, -h2], [0, 0, 0], 15, 0.8, b.c.dark); b.drum([0, 0, -h2 + 4], AZ, 46, 8, b.c.steel); }
+
+  // Colour-sorting cell, world coordinates; the robot stands at (0; -900) and is turned by 90 degrees
+  var CB3 = [0, -900], CT = [0, -331.51], CK = [150, -481.51];
+
+  var SOLIDS = {
+    bags: { label: "Két ember azonos szatyrot tart: egyik a teste mellett, a másik nyújtott karral, ott nagyobb a forgatóhatás a vállon.", cap: "Ugyanaz a szatyor. A válladnak (színes pont) kinyújtott karral nehezebb megtartani.", ratio: 1.45, cam: { yaw: -72, pitch: 8, at: [22, 0, 84], r: 128 },
+      build: function (b) { person(b, -72, false); person(b, 62, true); } },
+    three: { label: "Robotkar három kerettel: bázis a robot talpánál, szerszámkeret a szerszám csúcsánál, felhasználói keret az asztal sarkán.", ratio: 1.25, cam: { yaw: -66, pitch: 16, at: [330, 0, 365], r: 545 },
+      cap: "Kék: bázis. Narancs: felhasználói keret az asztal sarkán. Zöld: szerszámkeret, a Z tengelye a munkadarab felé mutat. (A csukló a kar egy mozgatható tengelye, R1–R6 a forgó csuklók sorszáma a talptól. Az R4 és R6 csuklót nem rajzoltuk.)",
+      state: { x: 0 }, build: function (b, s) {
+        var c = b.c, k = fkSide(ikSide([610 + s.x, 330], -90)), u = [400, -190, 170];
+        sideArm(b, k, { names: { R1: 1, R2: 1, R3: 1, R5: 1 } }); K.grip(b, p3([k.f[0], 0], k.f[1]), [k.t[0], 0, k.t[1]], AX, 34);
+        K.table(b, { o: [u[0], u[1]], a: 0 }, 500, 0, 380, u[2]); b.block([620, -20, u[2] + 32], AX, AZ, [90, 90, 64], c.warn); b.label([620, -65, u[2] + 30], "darab", "", 62, 14);
+        K.frame(b, [0, 0, 0], AX, AY, AZ, 210, c.R, "blue"); b.label([0, -98, 0], "bázis", "blue", -6, 16);
+        K.frame(b, u, AX, AY, AZ, 170, c.T, "orange"); b.label(u, "felhasználói", "orange", 34, 22);
+        K.frame(b, [k.t[0], 0, k.t[1]], AX, NY, DN, 130, c.tcp, "tcp"); b.label([k.t[0], 0, k.t[1]], "szerszám (TCP)", "tcp", 62, -22);
+      }, play: { secs: 5, steps: 4, at: function (v) { return { x: Math.sin(v * 2 * Math.PI) * 130 }; }, text: function () { return "A szerszámkeret a szerszámmal megy, a másik kettő áll."; } } },
+    offset: { label: "Végperemre szerelt, hajlított szerszám: a TCP helye X és Z távolsággal mérve a végperem közepétől, a súlypont külön jelölve.", ratio: 1.15, floor: false, cam: { yaw: -68, pitch: 12, at: [52, 0, -122], r: 192 },
+      cap: "TCP-beállítás: a csúcs helye és iránya a végperemtől mérve. Ennél a hajlított szerszámnál az X távolság sem nulla, és a szerszám kerete (zöld) el is fordul. A súlypont (narancs) a terhelési adatok közé tartozik.",
+      build: function (b) {
+        var c = b.c, o = [0, 0, 0], t = BT.tip;
+        K.wrist(b, o, DN, { l: 60 }); b.rod(o, BT.bend, 10, c.G); b.ball(BT.bend, 10, c.G); b.rod(BT.bend, at(t, BT.z, -34), 10, c.G); b.cone(at(t, BT.z, -34), t, 10, 1.5, c.G);
+        K.frame(b, o, AX, NY, DN, 82, c.text, ""); K.frame(b, t, BT.x, NY, BT.z, 58, c.tcp, "tcp"); K.cog(b, BT.cog, 9); b.label(BT.cog, "súlypont", "orange", 42, -10); b.label([-32, 0, -4], "végperem", "", -30, 0); b.label(t, "TCP", "tcp", -26, 10);
+        K.dim(b, [184, 0, 0], [184, 0, t[2]], "Z távolság", "", 1.8); K.dim(b, [0, 0, -282], [t[0], 0, -282], "X távolság", "", 1.8, 0, 14);
+        [[[96, 0, 0], [184, 0, 0]], [t, [184, 0, t[2]]], [[0, 0, -100], [0, 0, -282]], [t, [t[0], 0, -282]]].forEach(function (q) { b.tube(q, 0.9, c.line, 7); });
+      } },
+    trans: { label: "Bázis és hozzá képest eltolt, 30 fokkal elforgatott felhasználói keret, a P pont mindkét keretben megadva.", cap: "Milliméterben. A két keret egy síkban van, a Z tengelyük felfelé mutat. Felülről nézve ugyanaz, mint a vázlat.", ratio: 1.5, cam: { yaw: -80, pitch: 46, at: [290, 160, 40], r: 262 }, floor: { r: 620 },
+      build: function (b) {
+        var c = b.c, F = { o: [400, 200], a: 30 }, p = out(F, [100, 50]), q = out(F, [100, 0]);
+        K.table(b, { o: out(F, [-30, -30]), a: 30 }, 270, 0, 200, 0, { t: 10, a: 0.22, col: c.T });
+        flat3(b, { o: [0, 0], a: 0 }, 0, 130, c.R, "blue"); flat3(b, F, 0, 170, c.T, "orange"); b.label([0, 0, 0], "bázis", "blue", -8, 18); b.label([400, 200, 0], "felhasználói", "orange", 52, 18);
+        b.tube([[0, 0, 2], [400, 200, 2]], 3, c.R, 16); b.label([200, 100, 0], "(400; 200)", "blue", 8, 18); b.tube([p3(q, 2), p3(p, 2)], 3, c.text, 9); b.tube([[400, 200, 1], [560, 200, 1]], 2, c.line, 10);
+        b.turn([400, 200, 0], AZ, 92, 3, 0, 30, c.dark, AX); b.label([505, 226, 0], "30°", "", 40, 4);
+        b.over = true; b.ball(p3(p, 4), 10, c.G); b.over = false; b.label(p3(p, 0), "P (100; 50)", "orange", 62, -34); b.label(p3(p, 0), "P (461,6; 293,3)", "blue", 74, -14);
+      } },
+    cell: { label: "Színválogató cella: a World keret hátul, előtte a Part keret a tálca közepén, legelöl a Base a robot talpánál, a Base elfordítva.", ratio: 1.15, cam: { yaw: -62, pitch: 38, at: [40, -420, 40], r: 610 }, floor: { r: 1050 },
+      cap: "Távolságok milliméterben. A lap a tálca (alakja vázlatos), a kar helyzete példa. Mindhárom Z tengely felfelé mutat, a Base az X és Y irányában el van fordulva.",
+      build: function (b) {
+        var c = b.c; K.table(b, { o: [-215, CT[1] - 215], a: 0 }, 430, 0, 430, 0, { t: 12 });
+        K.place(b, p3(CB3, 0), 90, function () { var t = [CK[1] + 900, -CK[0], 24], J = K.down(t); K.arm(b, J, { k: 0.72 }); K.grip(b, [t[0], t[1], J.f[1]], t, unit2(t), 38, { k: 0.9 }); });
+        flat3(b, { o: [0, 0], a: 0 }, 2, 170, c.text, ""); flat3(b, { o: CT, a: 0 }, 2, 170, c.T, "orange"); flat3(b, { o: CB3, a: 90 }, 2, 210, c.R, "blue");
+        b.label([0, 0, 0], "World", "", 22, 26); b.label(p3(CT, 0), "Part", "orange", -28, 12); b.label(p3(CB3, 0), "Base (a robot talpa)", "blue", 0, 34);
+        b.over = true; b.ball(p3(CK, 6), 12, c.G); b.over = false; b.label(p3(CK, 0), "K", "purple", 18, 8);
+        [[0, CT[1], 330, "331,51"], [CT[1], -900, 330, "568,49"], [0, -900, 460, "900"]].forEach(function (d) { K.dim(b, [d[2], d[0], 2], [d[2], d[1], 2], d[3], "", 3.5); });
+        [[0, 460], [CT[1], 330], [-900, 460]].forEach(function (d) { b.tube([[d[0] === CT[1] ? 215 : 90, d[0], 1], [d[1] + 20, d[0], 1]], 1.6, c.line, 14); });
+      } },
+    tip: { label: "Egy rögzített mérőcsúcshoz négy különböző irányból visszük a szerszámcsúcsot; a végperem helye mindig más, a csúcs ugyanott van.", ratio: 1.2, cam: { yaw: -75, pitch: 14, at: [0, 0, 70], r: 205 }, floor: { z: -62 },
+      cap: "Négy állás, egy közös pont. A vezérlő megkeresi, hol kell lennie a csúcsnak a végperemhez képest, hogy mind a négy állásban ugyanoda essen.",
+      state: {}, build: function (b, s) {
+        spike(b, 62); b.label([0, 0, -34], "rögzített mérőcsúcs", "", 66, 4);
+        TIPS.forEach(function (q, i) { tipTool(b, tipDir(q), i + 1 + ".", s.d ? 0.22 : undefined); }); if (s.d) tipTool(b, s.d);
+        b.over = true; b.ball([0, 0, 0], 6, b.c.tcp); b.over = false; b.label([0, 0, 0], "közös pont", "tcp", -52, 8);
+      }, play: { secs: 7, steps: 4, at: function (u) { var x = u * 4, i = Math.min(3, Math.floor(x)), f = clip((x - i - 0.45) / 0.55, 0, 1), a = tipDir(TIPS[i]), d = tipDir(TIPS[(i + 1) % 4]); f = f * f * (3 - 2 * f); return { d: Solid.unit([0, 1, 2].map(function (k) { return a[k] + (d[k] - a[k]) * f; })) }; }, text: function (u) { return Math.min(4, Math.floor(u * 4) + 1) + ". állás: a csúcs a helyén marad"; } } },
+    cog: { label: "Megfogó üresen és tárggyal: a súlypont üresen 50 mm-re, tárggyal 100 mm-re van a végperemtől.", cap: "A súlypont (narancs) távolsága a végperem közepétől mérve. A megfogott tárgy nemcsak növeli a terhelést, hanem a közös súlypontot is kijjebb viszi.", ratio: 1.4, floor: false, cam: { yaw: -80, pitch: 8, at: [0, 0, -40], r: 142 },
+      build: function (b) { K.cogPair(b, false); } }
+  };
+  function unit2(v) { return Solid.unit([-v[1], v[0], 0]); }
+
+  // ---------- parts of the interactive figures ----------
+  var TT = 120; // height of the table tops in the top-view widgets
+  // SCARA of the top views: B base, tcp in base coordinates, dir: direction of the tool; false: out of reach
+  function scara3(b, B, tcp, dir, A, z, hz) {
+    var fl = plus(tcp, [cs(dir), sn(dir)], -TO), q = ikTop(fl, A); if (!q) { b.drum(p3(B, 12), AZ, 84, 24, b.c.dark); b.cone(p3(B, 24), p3(B, 270), 58, 50, b.c.body); return false; }
+    K.planar(b, B, q, { l1: A, l2: A, z: hz || 330, tz: z, tool: { dir: dir, len: TO }, names: true }); return true;
+  }
+  function holes3(b, F, list, z) { list.forEach(function (q) { b.drum(p3(out(F, q), z), AZ, 9, 3, b.c.dark); }); }
+  function desk3(b, s) {
+    var c = b.c, p = [s[0], s[1], 0]; b.block([60, 30, -2], AX, AZ, [124, 64, 4], c.body); [[4, 4], [116, 4], [116, 56], [4, 56]].forEach(function (q) { b.rod([q[0], q[1], -34], [q[0], q[1], -4], 2, c.dark); });
+    b.cone(p, [p[0], p[1], 10], 3.6, 4.4, c.G); b.turn([p[0] + 4, p[1], 5.4], AY, 3.2, 0.7, -100, 100, c.G, AX);
+    K.frame(b, [0, 0, 0], AX, AY, AZ, 26, c.R, "blue"); K.frame(b, [120, 60, 0], [-1, 0, 0], NY, AZ, 26, c.T, "orange"); b.label([0, 0, 0], "te itt ülsz", "blue", 6, 20); b.label([120, 60, 0], "a barátod itt ül", "orange", -20, -44);
+    [[[0, 0], [s[0], 0], s, c.R], [[120, 60], [s[0], 60], s, c.T]].forEach(function (q) { b.tube([p3(q[0], 0.6), p3(q[1], 0.6), p3(q[2], 0.6)], 0.7, q[3], 4); }); b.label([p[0], p[1], 10], "bögre", "", 0, -12);
+  }
+  function frame3(b, s) { // s: {F: four frames, x, y, dir, sel, V: coordinates of P}
+    var c = b.c, F = s.F, p = p3(out(F.u, HOLE), TT), Z = { w: 0, b: 0, u: TT, t: TT + 70 }, C = { w: c.text, b: c.R, u: c.T, t: c.tcp }, Q = { w: "", b: "blue", u: "orange", t: "tcp" }, N = { w: "világ", b: "bázis", u: "felhasználói", t: "szerszám" };
+    K.table(b, F.u, 300, 0, 190, TT); holes3(b, F.u, [HOLE], TT); scara3(b, F.b.o, [s.x, s.y], s.dir, ARM, Z.t);
+    Object.keys(F).forEach(function (k) {
+      if (s.sel !== "all" && s.sel !== k) return; var f = F[k];
+      flat3(b, f, Z[k], k === "t" ? 95 : 130, C[k], Q[k]); b.label(p3(f.o, Z[k]), N[k], Q[k], k === "t" ? 34 : -20, k === "t" ? -14 : 18);
+      if (s.sel === k) { b.over = true; b.tube([p3(f.o, Z[k]), p3(out(f, [s.V[k][0], 0]), Z[k]), p3(p, Z[k]), p], 4, C[k], 20); b.over = false; }
+    });
+    b.over = true; b.ball(p, 11, c.G); b.over = false; b.label(p, "P", "purple", 14, 12);
+  }
+  function jog3(b, s) { // s: {q, frame, trail}
+    var c = b.c, k = fkSide(s.q), F = { o: UO, a: SL }, U = [cs(SL), 0, sn(SL)], W = [-sn(SL), 0, cs(SL)], t = [k.t[0], 0, k.t[1]], a = [UO[0], UO[1]], e = out(F, [260, 0]), w = 90, uo = [UO[0], -w, UO[1]];
+    b.block([680, 0, 30], AX, AZ, [520, 340, 60], c.steel, 1, 4); var L = [[a[0], -w, 60], [e[0], -w, 60], [e[0], -w, e[1]], [a[0], -w, a[1]]], R = L.map(function (p) { return [p[0], w, p[2]]; });
+    b.surface([L, R.slice().reverse(), [L[3], L[2], R[2], R[3]], [L[1], R[1], R[2], L[2]], [L[0], L[3], R[3], R[0]]], c.warn);
+    sideArm(b, k, { names: { R2: 1, R3: 1, R5: 1 }, joint: s.frame === "j" ? c.R : c.steel }); K.pen(b, [k.f[0], 0, k.f[1]], t);
+    if (s.trail.length > 1) { b.over = true; b.tube(s.trail.map(function (p) { return [p[0], 0, p[1]]; }), 4, c.G, 14); b.over = false; }
+    if (s.frame === "j") { b.over = true; b.ball(t, 11, c.tcp); b.over = false; b.label(t, "TCP", "tcp", 28, 0); return; }
+    var X = { b: [AX, AY, AZ], u: [U, AY, W], t: [[k.x[0], 0, k.x[1]], NY, [k.z[0], 0, k.z[1]]] }[s.frame], C = { b: c.R, u: c.T, t: c.tcp }[s.frame], n = { b: "blue", u: "orange", t: "tcp" }[s.frame];
+    if (s.frame !== "t") { var o = s.frame === "b" ? [0, 0, 0] : uo; K.frame(b, o, X[0], X[1], X[2], 170, C, n, null); b.label(o, s.frame === "b" ? "bázis" : "felhasználói", n, s.frame === "b" ? 0 : -18, 18); } else b.label(t, "szerszám", "tcp", -44, 0);
+    K.frame(b, t, X[0], X[1], X[2], 150, C, n, ["+X", "", "+Z"]);
+  }
+  function table3(b, s) { // s: {R: real frame, S0: stored frame, tc: TCP, dir, ok, pts, T, H}
+    var c = b.c, z = TT; K.table(b, s.R, 300, -95, 95, z); holes3(b, s.R, s.H, z);
+    if (s.m > 0) scara3(b, s.B, plus(s.tc, s.B, -1), s.dir, 265, z + 4, 270); else { b.drum(p3(s.B, 12), AZ, 84, 24, c.dark); b.cone(p3(s.B, 24), p3(s.B, 210), 58, 50, c.body); }
+    flat3(b, s.S0, z + 2, 115, c.T, "orange"); b.label(p3(s.S0.o, z), "tárolt keret", "orange", -30, 18);
+    s.T.forEach(function (q) { K.xmark(b, p3(q, z + 5), 15, s.ok ? c.good : c.bad); });
+    s.pts.forEach(function (q, i) { b.over = true; b.ball(p3(q, z + 6), 9, c.G); b.over = false; b.label(p3(q, z), i + 1 + ".", "purple", 12, 12); });
+  }
+  function tray3(b, s) { // everything in Base; s: {R: real tray frame, F: frame of the drawing, T: points of the robot, bad, PT}
+    var c = b.c, O = { o: [0, 0], a: 0 }, X = dir2(s.R.a); K.table(b, { o: out(s.R, [-215, -215]), a: s.R.a }, 430, 0, 430, 12, { t: 12 });
+    s.PT.forEach(function (q, k) {
+      var p = out(s.R, q); if (k < 6) b.block(p3(p, 40), X, AZ, [54, 54, 54], k ? c.warn : c.G); else [[-34, -34], [34, -34], [34, 34], [-34, 34]].forEach(function (v, i, A) { b.tube([p3(out(s.R, plus(q, v)), 15), p3(out(s.R, plus(q, A[(i + 1) % 4])), 15)], 2.2, c.line, 12); });
+      K.xmark(b, p3(s.T[k], k < 6 ? 72 : 18), 20, s.bad.indexOf(k) < 0 ? c.good : c.bad);
+    });
+    var t = p3(s.T[0], 82), J = K.down(t); K.arm(b, J, { k: 0.8 }); K.grip(b, [t[0], t[1], J.f[1]], t, unit2(t), 38, { tcp: false });
+    flat3(b, O, 2, 200, c.R, "blue", ["X", "Y", ""]); b.label([0, 0, 0], "Base", "blue", 0, 26); flat3(b, s.F, 74, 120, c.T, "orange", ["X", "Y", ""]); b.label(p3(s.F.o, 74), "Part", "orange", 26, 14); b.label(p3(out(s.R, s.PT[0]), 40), "K", "purple", 26, 6);
+  }
+  function tcp3(b, s) { // s: {M: tcpModel, up: [x, z], eps, tr: path of the real tip}
+    var c = b.c, M = s.M, f = [M.f[0], 0, M.f[1]], t = [M.tip[0], 0, M.tip[1]], q = [M.bel[0], 0, M.bel[1]];
+    spike(b, 52); b.label([0, 0, -34], "rögzített mérőcsúcs", "", 78, 6); K.pen(b, f, t); K.wrist(b, f, [-s.up[0], 0, -s.up[1]], { l: 52 });
+    b.over = true; if (s.eps) { b.tube(s.tr.map(function (p) { return [p[0], 0, p[1]]; }), 1.4, c.bad, 6); b.tube([f, q], 1.4, c.tcp, 7); } b.ball(t, 5, c.G); b.ball(q, s.eps ? 6 : 7, c.tcp); b.over = false;
+    if (s.eps) { b.label(q, "beállított TCP", "tcp", q[0] < t[0] ? -56 : 56, 10); b.label(t, "valódi csúcs", "purple", q[0] < t[0] ? 52 : -52, 0); } else b.label(q, "a kettő egybeesik", "tcp", 0, 22);
+  }
+  function load3(b, s) { // s: {m, d, sag}; metres to mm
+    var c = b.c, J = [0, 0, 0], u = [cs(s.sag), 0, -sn(s.sag)], L = s.d * 1000, p = at(J, u, L), r = Math.round(24 + Math.sqrt(s.m) * 12), e = at(J, u, Math.max(L, 60));
+    b.beam([-260, 0, 0], J, AY, 44, 38, 62, c.body); b.drum(J, AY, 42, 92, c.R); b.label(at(J, NY, 48), "R5", "R"); b.rod(J, e, 22, c.body);
+    if (s.sag) b.tube([J, [440, 0, 0]], 2, c.line, 14); b.block(p, u, [sn(s.sag), 0, cs(s.sag)], [r * 1.5, r * 1.5, r * 1.5], c.T); b.over = true; b.ball(p, 7, c.text); b.over = false;
+    b.arrow(at(p, DN, r * 0.75), at(p, DN, r * 0.75 + 34 + s.m * 9), 6, c.bad); b.label(at(p, DN, r * 0.75 + 34 + s.m * 9), "súly", "bad", 24, -4);
+    K.dim(b, [0, 0, 95], [L, 0, 95], num(s.d, 2) + " m", "", 3, 0, -12); b.tube([[0, 0, 45], [0, 0, 112]], 1.5, c.line); b.tube([[L, 0, p[2] + r * 0.75], [L, 0, 112]], 1.5, c.line);
+    b.turn(J, AY, 82, 5, 60, 150, c.bad, AZ);
+  }
+  // ---------------------------------------------------------------- end of 3D figures
   // ---------------------------------------------------------------- interactive figures
   function svgBox(hh, label) { return sv("svg", { viewBox: "0 0 340 " + hh, role: "img", "aria-label": label }); }
   function picker(ctx, label, list, cls, on) { // [[key, text]]
@@ -338,8 +490,9 @@
 
   // --- 1. everyday example: a cup on a desk, seen from two corners
   function deskWidget(el, ctx) {
-    var r = root(el), c = [80, 20], svg = svgBox(220, "Asztal felülnézetben, rajta egy bögre és két sarokból induló tengelyek"), box = live();
-    r.appendChild(svg);
+    var r = root(el), c = [80, 20], pic = h("div"), v3, svg = svgBox(220, "Asztal felülnézetben, rajta egy bögre és két sarokból induló tengelyek"), box = live();
+    r.appendChild(pic);
+    v3 = three(pic, svg, { label: "Asztal, rajta egy bögre és két sarokból induló tengelyek.", ratio: 1.45, floor: { z: -34 }, topYaw: -90, cam: { yaw: -72, pitch: 32, at: [60, 28, -4], r: 66 }, state: c, build: desk3 }, ctx);
     var s1 = slider(ctx, "bögre jobbra", 10, 110, 5, c[0], function (v) { return num(v, 0) + " cm"; }, function (v) { c[0] = v; draw(); });
     var s2 = slider(ctx, "bögre a barátod felé", 10, 50, 5, c[1], function (v) { return num(v, 0) + " cm"; }, function (v) { c[1] = v; draw(); });
     r.appendChild(s1.el); r.appendChild(s2.el); r.appendChild(box);
@@ -353,8 +506,10 @@
       svg.innerHTML = s + L.svg() + FT(4, 214, "te itt ülsz", fc(C1), "start") + FT(336, 16, "a barátod itt ül", fc(C2), "end");
       say(box, [["Tőled mérve: " + c[0] + " cm jobbra, " + c[1] + " cm előre."], ["A barátodtól mérve: " + (120 - c[0]) + " cm jobbra, " + (60 - c[1]) + " cm előre."],
         [c[0] === 60 && c[1] === 30 ? "A bögre most az asztal közepén áll, ezért kivételesen egyformák a számok." : "Egy bögre, két számpár. Mindkettő helyes, csak más saroktól, más irányba mér."]]);
+      if (v3) v3.set(c);
     }
     draw();
+    return function () { if (v3) v3.stop(); };
   }
 
   // --- top view: SCARA arm (R1, R2, R4), base at B (world), tool offset TO along the tool direction
@@ -380,13 +535,14 @@
   var HOLE = [150, 90];
   function frameWidget(el, ctx) {
     var NAMES = { w: "Világ", b: "Bázis", u: "Felhasználói", t: "Szerszám" }, COL = { w: BR, b: C1, u: C2, t: C4 };
-    var r = root(el), st, sel = "b", what = "asztal", snap, svg = svgBox(292, "Cella felülnézetben: robotkar, asztal, rajta a P pont, és a választott koordináta-rendszer"), tab = h("div"), box = live(), ctl = h("div");
+    var r = root(el), pic = h("div"), v3, st, sel = "b", what = "asztal", snap, svg = svgBox(292, "Cella felülnézetben: robotkar, asztal, rajta a P pont, és a választott koordináta-rendszer"), tab = h("div"), box = live(), ctl = h("div");
     var pk = picker(ctx, "Melyik keretet rajzoljuk?", [["w", "Világ"], ["b", "Bázis"], ["u", "Felhasználói"], ["t", "Szerszám"], ["all", "Mind a négy"]], "t18-cols", function (k) { sel = k; draw(); });
     var pw = picker(ctx, "Mit mozgatunk?", [["asztal", "Asztal"], ["kar", "Szerszám"], ["talp", "Robot talpa"]], "t18-three", function (k) { what = k; mark(); build(); draw(); });
-    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keretet rajzoljuk?" })); r.appendChild(pk.el); r.appendChild(svg); r.appendChild(tab);
+    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keretet rajzoljuk?" })); r.appendChild(pk.el); r.appendChild(pic); r.appendChild(tab);
+    v3 = three(pic, svg, { label: "Cella: robotkar, asztal, rajta a P pont, és a választott koordináta-rendszer.", ratio: 1.25, cam: { yaw: -70, pitch: 42, at: [420, 240, 130], r: 450 }, build: frame3 }, ctx);
     r.appendChild(h("p", { class: "t18-lab", text: "Mit mozgatunk?" })); r.appendChild(pw.el); r.appendChild(ctl); r.appendChild(box);
     r.appendChild(h("div", { class: "t18-row" }, btn("↺ Alaphelyzet", function () { touch(ctx); reset(); })));
-    r.appendChild(h("p", { class: "t18-note", text: "SCARA robot (vízszintes síkban hajló kar) felülnézetben, a TCP a szerszám végén lévő rombusz. A P pont a munkadarab egyik furata, az asztallal együtt mozog. A szerszámkeret Z tengelye lefelé, a munkadarab felé mutat (kereszt), a többié feléd (pont)." }));
+    r.appendChild(h("p", { class: "t18-note", text: "SCARA robot (vízszintes síkban hajló kar), a TCP a szerszám vége. A P pont a munkadarab egyik furata, az asztallal együtt mozog. A szerszámkeret Z tengelye lefelé, a munkadarab felé mutat, a többié felfelé." }));
     function reset() { st = { dx: 0, ta: 15, x: 260, y: 330, dir: 20, bx: 0 }; what = "asztal"; sel = "b"; pw.set(what); pk.set(sel); mark(); build(); draw(); }
     function frames() { // all in world coordinates
       var B = [330 + st.bx, 130];
@@ -413,6 +569,7 @@
       L.put(p[0], p[1], "P", BOLD + "font-size:15px;");
       if (sel === "all") Object.keys(F).forEach(function (k) { var o = P(F[k].o); L.put(o[0], o[1], { w: "világ", b: "bázis", u: "felhasználói", t: "szerszám" }[k], fc(COL[k]), 16); });
       svg.innerHTML = s + L.svg();
+      if (v3) v3.set({ F: F, x: st.x, y: st.y, dir: st.dir, sel: sel, V: V });
       clear(tab);
       var ch = {}; Object.keys(V).forEach(function (k) { ch[k] = dist(V[k], snap[k]) > 0.5; });
       tab.appendChild(h("table", { class: "t18-tab" }, [h("thead", {}, h("tr", {}, ["P pont itt", "X (mm)", "Y (mm)", "változott?"].map(function (t) { return h("th", { text: t }); }))),
@@ -425,6 +582,7 @@
       say(box, [[moved ? T[what] : "Húzd valamelyik csúszkát, és figyeld, melyik sor változik meg a táblázatban!"], [sel === "all" ? "Mind a négy keret látszik. Egyet kiválasztva szaggatott vonal mutatja, hogyan jön ki P két száma." : "A szaggatott vonal: a " + { w: "világ", b: "bázis", u: "felhasználói keret", t: "szerszámkeret" }[sel] + " origójától előbb X, majd Y irányban jutunk el P-hez."]]);
     }
     reset();
+    return function () { if (v3) v3.stop(); };
   }
 
   // --- 3. jogging: articulated arm in side view (X right, Z up), base origin at the foot
@@ -461,12 +619,13 @@
   }
   function jogHome(dir) { return ikSide(plus(out({ o: UO, a: SL }, [130, 0]), [cs(dir), sn(dir)], -130), dir); }
   function jogWidget(el, ctx) {
-    var r = root(el), q, frame = "b", trail, msg, svg = svgBox(300, "Robotkar oldalnézetben ferde munkadarab fölött, a szerszám csúcsánál a választott keret irányai"), box = live(), keys = h("div");
+    var r = root(el), pic = h("div"), v3, q, frame = "b", trail, msg, svg = svgBox(300, "Robotkar oldalnézetben ferde munkadarab fölött, a szerszám csúcsánál a választott keret irányai"), box = live(), keys = h("div");
     var pk = picker(ctx, "Melyik keret szerint mozgatunk?", [["b", "Bázis"], ["t", "Szerszám"], ["u", "Felhasználói"], ["j", "Csukló"]], "t18-cols", function (k) { frame = k; msg = null; build(); draw(); });
-    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keret szerint mozgatunk?" })); r.appendChild(pk.el); r.appendChild(svg); r.appendChild(keys); r.appendChild(box);
+    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keret szerint mozgatunk?" })); r.appendChild(pk.el); r.appendChild(pic); r.appendChild(keys); r.appendChild(box);
+    v3 = three(pic, svg, { label: "Robotkar ferde munkadarab fölött, a szerszám csúcsánál a választott keret irányai.", ratio: 1.2, cam: { yaw: -76, pitch: 12, at: [430, 0, 400], r: 520 }, build: jog3 }, ctx);
     var bh = btn("↺ Merőleges szerszám", function () { touch(ctx); home(-90 + SL); }), bv = btn("↺ Függőleges szerszám", function () { touch(ctx); home(-90); });
     r.appendChild(h("div", { class: "t18-cols" }, [bh, bv]));
-    r.appendChild(h("p", { class: "t18-note", text: "Hattengelyes kar oldalnézetben; csak a rajz síkjában mozgató három csuklót rajzoltuk (R2, R3, R5). A munkadarab felülete 20 fokos lejtő, a felhasználói keret ehhez igazodik. Egy lépés 20 mm vagy 5 fok. Az Y irány a lapra merőleges, ezért itt nem mozgatjuk." }));
+    r.appendChild(h("p", { class: "t18-note", text: "Hattengelyes kar; csak azt a három csuklót jelöltük, amelyik a kar függőleges síkjában mozgat (R2, R3, R5). A munkadarab felülete 20 fokos lejtő, a felhasználói keret ehhez igazodik. Egy lépés 20 mm vagy 5 fok. Az Y irány erre a síkra merőleges, ezért itt nem mozgatjuk." }));
     function home(dir) { q = jogHome(dir); trail = [fkSide(q).t]; msg = null; draw(); }
     function build() {
       clear(keys);
@@ -504,12 +663,13 @@
         s += AXES(t, u, v, 42, c, frame === "t" ? "dot" : "cross", ["+X", "+Z", ""], L);
         L.put.apply(L, P(frame === "b" ? [0, 0] : frame === "u" ? UO : k.t).concat([{ b: "bázis", u: "felhasználói", t: "szerszám" }[frame], fc(c), 14]));
       } else s += TCPM(t);
-      svg.innerHTML = s + L.svg();
+      svg.innerHTML = s + L.svg(); if (v3) v3.set({ q: q.slice(), frame: frame, trail: trail.slice() });
       var ds = k.dir + 90, tip = { b: "A bázis +Z iránya függőlegesen felfelé visz, akárhogy dől a szerszám.", t: "A szerszám +Z iránya a szerszám csúcsa felé, vagyis előre, a munkadarab felé visz. Visszahúzni itt a −Z gombbal kell.", u: "A felhasználói +Z a lejtőre merőlegesen, a felülettől elfelé visz.", j: "Csuklónként mozgatva a TCP ív mentén megy, és a szerszám dőlése is változik." }[frame];
       say(box, [[msg ? msg.t : "Nyomj meg egy iránygombot, és figyeld, merre megy a szerszám csúcsa!", msg && msg.bad ? "t18-no" : null], [tip], [Math.abs(ds - SL) < 0.5 ? "A szerszám most merőleges a felületre: a szerszám −Z és a felhasználói +Z iránya ugyanaz." : Math.abs(ds) < 0.5 ? "A szerszám most függőleges: a szerszám −Z és a bázis +Z iránya ugyanaz." : "A szerszám " + deg(Math.abs(ds)) + "-kal dől a függőlegeshez képest."]]);
       box.firstChild.className = msg && msg.bad ? "t18-no" : "";
     }
     pk.set(frame); build(); home(-90 + SL);
+    return function () { if (v3) v3.stop(); };
   }
 
   // --- 4. the table is moved; three-point measurement; the third point may be taken on the wrong side
@@ -520,7 +680,7 @@
   function tableWidget(el, ctx) {
     var y0 = -95, y1 = 95, HO = [[80, 25], [80, 70], [240, 70], [240, -45]];
     var UP = { "1": [0, 0], "2": [270, 0], "3": [130, 95], "4": [130, -95] }, B = [250, 110];
-    var st = { dx: 0, a: 0 }, S0, got = [], pts = [], note = "", svg = svgBox(318, "Asztal felülnézetben négy furattal; keresztek mutatják, hová menne a robot"), box = live(), r = root(el);
+    var st = { dx: 0, a: 0 }, S0, got = [], pts = [], note = "", svg = svgBox(318, "Asztal felülnézetben négy furattal; keresztek mutatják, hová menne a robot"), box = live(), r = root(el), pic = h("div"), v3;
     function real() { return { o: plus([185, 330], [st.dx, st.dx * 0.4]), a: 10 + st.a }; }
     function restart() { st.dx = 0; st.a = 0; S0 = Object.assign({ m: 1 }, real()); got = []; pts = []; note = ""; }
     restart();
@@ -536,14 +696,15 @@
       else { got.push(k); pts.push(out(real(), UP[k])); if (got.length === 3) { S0 = frameFrom3(pts[0], pts[1], pts[2]); if (k === "4") S0.m = -1; } }
       draw();
     }
-    r.appendChild(svg); r.appendChild(s1.el); r.appendChild(s2.el);
+    r.appendChild(pic); r.appendChild(s1.el); r.appendChild(s2.el);
+    v3 = three(pic, svg, { label: "Asztal négy furattal; keresztek mutatják, hová menne a robot.", ratio: 1.25, cam: { yaw: -48, pitch: 56, at: [330, 270, 130], r: 350 }, build: table3 }, ctx);
     r.appendChild(h("p", { class: "t18-lab", text: "A felhasználói keret mérése három ponttal" }));
     var tb = {}; [["1", "1. origó"], ["2", "2. +X tengely"], ["3", "3. +Y oldal"], ["4", "3. túloldal"]].forEach(function (t) { tb[t[0]] = btn(t[1], function () { touch(ctx); tap(t[0]); }); });
     r.appendChild(h("div", { class: "t18-four2" }, Object.keys(tb).map(function (k) { return tb[k]; })));
     r.appendChild(box);
     r.appendChild(h("p", { class: "t18-lab", text: "A robot végigmegy a négy ponton" })); r.appendChild(p.el);
     r.appendChild(h("div", { class: "t18-row" }, btn("↺ Mindent alaphelyzetbe", function () { touch(ctx); p.stop(); p.pos = 0; restart(); s1.set(0); s2.set(0); draw(); })));
-    r.appendChild(h("p", { class: "t18-note", text: "Üres kör: a furat valódi helye. Kereszt: ahová a robot a tárolt kerettel menne. Számozott pont: a mérésnél megérintett pont." }));
+    r.appendChild(h("p", { class: "t18-note", text: "Kör: a furat valódi helye. Kereszt: ahová a robot a tárolt kerettel menne. Számozott pont: a mérésnél megérintett pont." }));
     function draw() {
       var R = real(), S = 0.46, P = function (q) { return [54 + q[0] * S, 298 - q[1] * S]; }, L = new Labels(340, 318), er = 0, s, i;
       var T = HO.map(function (q) { return out(S0, q); }); HO.forEach(function (q, j) { er = Math.max(er, dist(out(R, q), T[j])); });
@@ -555,7 +716,7 @@
       s += T.map(function (q) { var z = P(q); return FL(f1(z[0] - 6) + "," + f1(z[1] - 6) + " " + f1(z[0] + 6) + "," + f1(z[1] + 6), ok ? GO : BA, 3) + FL(f1(z[0] - 6) + "," + f1(z[1] + 6) + " " + f1(z[0] + 6) + "," + f1(z[1] - 6), ok ? GO : BA, 3); }).join("");
       pts.forEach(function (q, j) { var z = P(q); s += FC(f1(z[0]), f1(z[1]), 4, C3, C3); L.block(z[0], z[1], 5, 1); L.put(z[0], z[1], (j + 1) + ".", fc(C3)); });
       if (got.length === 3) { var zo = P(S0.o); s += (S0.m > 0 ? DOT : CROSS)(zo[0], zo[1], C2); } // Z mark above measured point 1
-      svg.innerHTML = s + L.svg();
+      svg.innerHTML = s + L.svg(); if (v3) v3.set({ R: R, S0: S0, m: S0.m, tc: tc, dir: dir, ok: ok, pts: pts.slice(), T: T, H: HO, B: B });
       Object.keys(tb).forEach(function (k) { press(tb[k], got.indexOf(k) >= 0); });
       var l = [];
       if (note) l.push([note.replace("a(z) 1", "az 1").replace("a(z)", "a")]);
@@ -566,13 +727,13 @@
       say(box, l); p.ui(); if (!a) p.el.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
     }
     draw();
-    return function () { p.stop(); };
+    return function () { p.stop(); if (v3) v3.stop(); };
   }
 
   // --- 4b. tray of the colour-sorting cell: points stored in Part or in Base (all values in Base, mm; Base X up, Y left on the screen)
   function trayWidget(el, ctx) {
     var O = [568.49, 0], PT = [[150, -150], [0, -150], [-150, -150], [150, 0], [0, 0], [-150, 0], [150, 150], [0, 150], [-150, 150]];
-    var r = root(el), mode, dx, ta, S0, base, done, svg = svgBox(326, "Színválogató cella felülnézetben: lent a robot talpa, fent a tálca kilenc hellyel; keresztek mutatják, hová menne a robot"), box = live(), tab = h("div");
+    var r = root(el), pic = h("div"), v3, mode, dx, ta, S0, base, done, svg = svgBox(326, "Színválogató cella felülnézetben: lent a robot talpa, fent a tálca kilenc hellyel; keresztek mutatják, hová menne a robot"), box = live(), tab = h("div");
     var pk = picker(ctx, "Melyik keretben tároltuk a pontokat?", [["p", "Part keretben"], ["b", "Base keretben"]], "t18-four2", function (k) { mode = k; draw(); });
     var s1 = slider(ctx, "tálca eltolása jobbra", 0, 100, 10, 0, mm, function (v) { dx = v; moved(); }), s2 = slider(ctx, "tálca elfordítása", -20, 20, 5, 0, deg, function (v) { ta = v; moved(); });
     var bf = btn("", function () {
@@ -580,9 +741,10 @@
       if (mode === "p") { S0 = R; done = true; } else { var k = wrong(base)[0]; base[k] = out(R, PT[k]); }
       draw();
     });
-    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keretben tároltuk a pontokat?" })); r.appendChild(pk.el); r.appendChild(svg); r.appendChild(s1.el); r.appendChild(s2.el);
+    r.appendChild(h("p", { class: "t18-lab", text: "Melyik keretben tároltuk a pontokat?" })); r.appendChild(pk.el); r.appendChild(pic); r.appendChild(s1.el); r.appendChild(s2.el);
+    v3 = three(pic, svg, { label: "Színválogató cella: a robot, előtte a tálca kilenc hellyel; keresztek mutatják, hová menne a robot.", ratio: 1.15, sideYaw: 180, cam: { yaw: 128, pitch: 40, at: [390, -20, 90], r: 460 }, floor: { r: 900 }, build: tray3 }, ctx);
     r.appendChild(h("div", { class: "t18-four2" }, [bf, btn("↺ Alaphelyzet", function () { touch(ctx); reset(); })])); r.appendChild(box); r.appendChild(tab);
-    r.appendChild(h("p", { class: "t18-note", text: "Felülnézet a példaprojekt méreteivel. K: a kiemelt kocka. Négyzet: egy kocka valódi helye (szaggatott: üres lerakóhely). Kereszt: ahová a robot a tárolt adatok szerint menne. A tálca körvonala vázlatos, a kart nem rajzoltuk. Mindkét keret Z tengelye feléd mutat." }));
+    r.appendChild(h("p", { class: "t18-note", text: "A példaprojekt méreteivel. K: a kiemelt kocka. Négyzet: egy kocka valódi helye (szaggatott: üres lerakóhely). Kereszt: ahová a robot a tárolt adatok szerint menne. A tálca körvonala vázlatos, a kar csak a térbeli ábrán látszik: oda nyúl, ahol szerinte a K van. Mindkét keret Z tengelye felfelé mutat." }));
     function real() { return { o: [O[0], -dx], a: -90 + ta }; }
     function wrong(T) { var R = real(), o = []; T.forEach(function (q, k) { if (dist(q, out(R, PT[k])) > 0.5) o.push(k); }); return o; }
     function moved() { done = false; draw(); }
@@ -599,6 +761,7 @@
       var e1 = P(out(R, [215, -150])); s += FT(f1(Math.min(e1[0] + 12, 326)), f1(e1[1] + 5), "K", BOLD + "font-size:15px;" + HALO);
       L.put(ax[0], ax[1], "X", fc(C2)); L.put(ay[0], ay[1], "Y", fc(C2));
       svg.innerHTML = s + L.svg() + FT(6, 308, "narancs:", fc(C2), "start") + FT(6, 322, mode === "p" ? "a tárolt Part keret" : "a tálca Part kerete", fc(C2), "start");
+      if (v3) v3.set({ R: R, F: F, T: T.slice(), bad: bad, PT: PT });
       bf.textContent = mode === "p" ? "Part keret újramérése" : "Egy pont újratanítása"; bf.disabled = !bad.length;
       var l = [];
       if (!bad.length) l.push([mode === "p" && done ? "Egyetlen keretet mértünk újra, és mind a kilenc pont jó. A pontok számaihoz nem nyúltunk." : mode === "b" && (dx || ta) ? "Mind a kilenc pont jó, de ehhez a rossz pontokat egyenként kellett újratanítani." : "A tálca ott van, ahol a program várja: mind a kilenc pont jó. Told el vagy fordítsd el a tálcát!", "t18-ok"]);
@@ -612,6 +775,7 @@
         h("tbody", {}, [["Part keretben", PT[0], mode === "p" ? PT[0] : into(R, t0)], ["Base keretben", bb, t0]].map(function (q) { var ok = dist(q[1], q[2]) < 0.5; return h("tr", {}, [h("td", { text: q[0] }), h("td", { class: "n", text: c2(q[1]) }), h("td", { class: "n " + (ok ? "t18-ok" : "t18-no"), text: c2(q[2]) })]); }))]));
     }
     reset();
+    return function () { if (v3) v3.stop(); };
   }
 
   // --- 5. TCP error: flange turned about the point the controller believes to be the TCP
@@ -621,14 +785,15 @@
     var tip = plus(f, rot(t0, th)); return { bel: bel, f: f, tip: tip, err: dist(b0, t0), wander: Math.hypot(tip[0], tip[1]) };
   }
   function tcpWidget(el, ctx) {
-    var r = root(el), eps = 5, svg = svgBox(270, "Szerszám egy rögzített mérőcsúcsnál: a vezérlő a beállított TCP körül forgatja, a valódi csúcs rossz beállításnál elvándorol"), box = live(), A = 40;
+    var r = root(el), pic = h("div"), v3, eps = 5, svg = svgBox(270, "Szerszám egy rögzített mérőcsúcsnál: a vezérlő a beállított TCP körül forgatja, a valódi csúcs rossz beállításnál elvándorol"), box = live(), A = 40;
     function ang() { return p.pos <= 1 ? -A * p.pos : -A + 2 * A * (p.pos - 1); }
     var p = player(ctx, { end: function () { return 2; }, ms: function () { return 1800; }, cont: true, draw: function () { draw(); }, next: function (x) { return Math.floor(x * 2 + 1e-6) / 2 + 0.5; }, prev: function (x) { return Math.ceil(x * 2 - 1e-6) / 2 - 0.5; } });
     var pr = picker(ctx, "A beállított szerszámirány hibája", [["0", "Jó TCP"], ["1", "1° hiba"], ["5", "5° hiba"], ["10", "10° hiba"]], "t18-four", function (k) { eps = Number(k); se.set(eps); draw(); });
     var se = slider(ctx, "a beállított szerszámirány hibája", 0, 10, 1, eps, deg, function (v) { eps = v; draw(); });
     var sa = slider(ctx, "szerszám döntése", -A, A, 1, 0, deg, function (v) { p.stop(); p.pos = v <= 0 && p.pos <= 1 ? -v / A : 1 + (v + A) / (2 * A); draw(); });
-    [pr.el, se.el, svg, sa.el, p.el, box].forEach(function (e) { r.appendChild(e); });
+    [pr.el, se.el, pic, sa.el, p.el, box].forEach(function (e) { r.appendChild(e); });
     r.appendChild(h("p", { class: "t18-note", text: "200 mm hosszú szerszám, példaérték. Kiinduláskor a valódi csúcsot kézzel a rögzített mérőcsúcshoz vittük, utána a robot a beállított TCP körül forgatja a szerszámot. A beállított TCP helyét a 200 mm-es hosszból, a hibás iránnyal számoltuk. A valóságban az elvándorló csúcs a mérőcsúcsnak is ütközhet." }));
+    v3 = three(pic, svg, { label: "Szerszám egy rögzített mérőcsúcsnál: a vezérlő a beállított TCP körül forgatja.", ratio: 1.25, floor: { z: -52 }, cam: { yaw: -78, pitch: 10, at: [0, 0, 92], r: 168 }, build: tcp3 }, ctx);
     function draw() {
       var th = ang(), M = tcpModel(eps, th), S = 0.72, P = function (q) { return [170 + q[0] * S, 200 - q[1] * S]; }, L = new Labels(340, 270), i, tr = [];
       if (Math.abs(th) < 1e-9) th = 0;
@@ -638,25 +803,27 @@
       var s = '<polygon points="170,200 160,238 180,238" style="fill:var(--muted)"/>' + GROUND(100, 240, 238) + (eps ? FL(tr.join(" "), BA, 2, DASH) : "") + TUBE(f, e, 10) + dashed(f, b, C4) + PEN(f, t) + FLANGE(f, up) + FC(f1(t[0]), f1(t[1]), 3.5, C3, C3) + TCPM(b, true);
       if (eps) { L.put(b[0], b[1], "beállított TCP", fc(C4), 14); L.put(t[0], t[1], "valódi csúcs", fc(C3), 14); } else L.put(b[0], b[1], "a kettő egybeesik", fc(C4), 14);
       svg.innerHTML = s + L.svg() + FT(188, 256, "rögzített mérőcsúcs", MUT, "middle");
+      if (v3) { var T3 = []; for (i = -A; i <= A; i += 4) T3.push(tcpModel(eps, i).tip); v3.set({ M: M, up: [up[0], -up[1]], eps: eps, tr: T3 }); }
       sa.set(Math.round(th)); ["0", "1", "5", "10"].forEach(function (k) { press(pr.el.children[["0", "1", "5", "10"].indexOf(k)], Number(k) === eps); });
       say(box, [["A beállított TCP és a valódi csúcs távolsága: " + num(M.err, 1) + " mm."], [eps ? "A valódi csúcs most " + num(M.wander, 1) + " mm-re van a mérőcsúcstól." : "A valódi csúcs a mérőcsúcson marad, bármerre dől a szerszám.", eps && M.wander > 0.05 ? "t18-no" : "t18-ok"],
         [!eps ? "A robot pontosan a csúcs körül forgat." : M.wander > 0.05 ? "A robot a beállított TCP-t tartja egy helyben, ezért a valódi csúcs köríven vándorol körülötte." : "Ebben az állásban még nem látszik a hiba. Döntsd meg a szerszámot!"]]);
       p.ui();
     }
     draw();
-    return function () { p.stop(); };
+    return function () { p.stop(); if (v3) v3.stop(); };
   }
 
   // --- 6. load data: torque about a wrist joint, horizontal arm
   var GR = 9.81, SHOCK = 5; // N·m; SHOCK: made-up threshold of the model
   function torque(m, d) { return m * GR * d; }
   function loadWidget(el, ctx) {
-    var r = root(el), m = 5, d = 0.15, set = { m: 5, d: 0.15 }, svg = svgBox(248, "Vízszintes kar a csuklóval és a teherrel; alatta két sáv: a valóban szükséges és a vezérlő által számolt nyomaték"), box = live();
+    var r = root(el), m = 5, d = 0.15, set = { m: 5, d: 0.15 }, svg = svgBox(166, "Vízszintes kar a csuklóval és a teherrel"), bars = svgBox(82, "Két sáv: a valóban szükséges és a vezérlő által számolt nyomaték"), pic = h("div"), v3, box = live();
     var fd = function (v) { return num(v, 2) + " m"; }, fk = function (v) { return num(v, 1) + " kg"; };
     var pr = picker(ctx, "Valódi teher", [["a", "5 kg; 0,15 m"], ["b", "5 kg; 0,30 m"], ["c", "üres megfogó"]], "t18-three", function (k) { m = k === "c" ? 2 : 5; d = k === "a" ? 0.15 : k === "b" ? 0.3 : 0.1; sm.set(m); sd.set(d); draw(); });
     var sm = slider(ctx, "a teher tömege", 0.5, 10, 0.5, m, fk, function (v) { m = v; draw(); }), sd = slider(ctx, "a súlypont távolsága a csuklótól", 0.05, 0.4, 0.01, d, fd, function (v) { d = v; draw(); });
     var b1 = btn("Beállítás = valóság", function () { touch(ctx); set = { m: m, d: d }; draw(); }), b2 = btn("Beállítás: üres megfogó", function () { touch(ctx); set = { m: 2, d: 0.1 }; draw(); });
-    r.appendChild(h("p", { class: "t18-lab", text: "A valódi teher" })); r.appendChild(pr.el); r.appendChild(sm.el); r.appendChild(sd.el); r.appendChild(svg);
+    r.appendChild(h("p", { class: "t18-lab", text: "A valódi teher" })); r.appendChild(pr.el); r.appendChild(sm.el); r.appendChild(sd.el); r.appendChild(pic); r.appendChild(bars);
+    v3 = three(pic, svg, { label: "Vízszintes kar a csuklóval és a teherrel.", ratio: 1.6, floor: false, cam: { yaw: -72, pitch: 12, at: [80, 0, -18], r: 215 }, build: load3 }, ctx);
     r.appendChild(h("p", { class: "t18-lab", text: "A vezérlőben megadott teher" })); r.appendChild(h("div", { class: "t18-cols" }, [b1, b2])); r.appendChild(box);
     r.appendChild(h("p", { class: "t18-note", text: "Egyszerűsített modell: álló, vízszintes kar, csak a teher súlya számít. Az „üres megfogó” itt 2 kg, súlypontja 0,10 m-re van a csuklótól; szándékosan nagy érték, hogy látsszon a hatás. A kar elhajlása erősen nagyítva látszik, az ütközésjelzés 5 N·m-es küszöbe kitalált érték." }));
     function draw() {
@@ -664,9 +831,9 @@
       var same = Math.abs(df) < 0.05, xw = function (v) { return Math.max(2, v / 40 * 250); }, ar = 24 + m * 2.4, y2 = Math.min(162, w[1] + sz + ar);
       var s = TUBE([14, 70], J, 12) + (same ? "" : FL("84,70 " + (70 + 0.4 * S + 10) + ",70", BR, 1.5, DASH)) + TUBE(J, e, 7) + FR(f1(w[0] - sz), f1(w[1] - sz), f1(2 * sz), f1(2 * sz), C2, "var(--bg)", 4) + FC(f1(w[0]), f1(w[1]), 4, C2, C2) + SYM("R5", J) +
         FA(+f1(w[0]), +f1(w[1] + sz), +f1(w[0]), +f1(y2), BA) + FT(f1(w[0] + 8), f1(y2 - 4), "súly", fc(BA), "start") +
-        FL("70,34 70,54", BR, 1) + FL(f1(w[0]) + ",24 " + f1(w[0]) + "," + f1(w[1] - sz), BR, 1) + FL("70,30 " + f1(w[0]) + ",30", TX, 1.5) + FT(f1(w[0] + 6), 28, fd(d), BOLD, "start") +
-        [["szükséges:", t, C2], ["számolt:", c, C1]].map(function (q, i) { var y = 186 + i * 34; return FT(4, y, q[0] + " " + num(q[1], 1) + " N·m", fc(q[2]), "start") + '<rect x="4" y="' + (y + 5) + '" width="' + f1(xw(q[1])) + '" height="9" style="fill:' + q[2] + '"/>'; }).join("");
-      svg.innerHTML = s;
+        FL("70,34 70,54", BR, 1) + FL(f1(w[0]) + ",24 " + f1(w[0]) + "," + f1(w[1] - sz), BR, 1) + FL("70,30 " + f1(w[0]) + ",30", TX, 1.5) + FT(f1(w[0] + 6), 28, fd(d), BOLD, "start");
+      bars.innerHTML = [["szükséges:", t, C2], ["számolt:", c, C1]].map(function (q, i) { var y = 14 + i * 34; return FT(4, y, q[0] + " " + num(q[1], 1) + " N·m", fc(q[2]), "start") + '<rect x="4" y="' + (y + 5) + '" width="' + f1(xw(q[1])) + '" height="9" style="fill:' + q[2] + '"/>'; }).join("");
+      svg.innerHTML = s; if (v3) v3.set({ m: m, d: d, sag: same ? 0 : sag });
       press(pr.el.children[0], m === 5 && d === 0.15); press(pr.el.children[1], m === 5 && d === 0.3); press(pr.el.children[2], m === 2 && d === 0.1);
       press(b1, set.m === m && set.d === d); press(b2, set.m === 2 && set.d === 0.1);
       var l = [["Megadva: " + fk(set.m) + ", " + fd(set.d) + ". A valódi terhelés tartásához kell: " + num(m, 1) + " · 9,81 · " + num(d, 2) + " = " + num(t, 1) + " N·m."]];
@@ -679,6 +846,7 @@
       say(box, l);
     }
     draw();
+    return function () { if (v3) v3.stop(); };
   }
 
   // --- 7. method chooser
@@ -813,6 +981,7 @@
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["18"] = {
     id: "18",
     drawings: drawings,
+    solids: SOLIDS,
     sections: [
       {
         id: "alap-tanitas", level: "alap", title: "Hogyan tanítjuk meg a robotot?", src: "A1; G3 R18–R24",
@@ -835,7 +1004,7 @@
       },
       {
         id: "alap-harom-keret", level: "alap", title: "Bázis, szerszám, munkadarab: három keret és a TCP", src: "A2; D; G4 R27–R29; G5 R31",
-        html: "<p>A robotnál három helyről szoktunk mérni.</p>" + FIG_THREE +
+        html: "<p>A robotnál három helyről szoktunk mérni.</p>" + fig3("three", FIG_THREE) +
           "<ul><li><strong>Bázis-koordinátarendszer</strong> (base): a robot talpánál van. A robot innen számolja, hová nyúl.</li>" +
           "<li><strong>Szerszám-koordinátarendszer</strong> (tool): a szerszám csúcsánál (megfogónál a két pofa között) van, és vele együtt mozog. Az origója a <strong>TCP</strong> (Tool Center Point), a szerszám munkapontja.</li>" +
           "<li><strong>Felhasználói koordinátarendszer</strong> (user), más néven munkadarab-koordinátarendszer: az asztalnál vagy a munkadarabnál van. Mi, a felhasználók adjuk meg.</li></ul>" +
@@ -848,7 +1017,7 @@
         id: "alap-tcp-teher", level: "alap", title: "Miért kell megmondani a robotnak, mi van a kezében?", src: "G5 R31, R32, R35, R36; F",
         html: "<p>A robot nem látja, milyen szerszámot csavaroztunk rá. Két dolgot kell közölnünk vele.</p>" +
           "<h3>1. Hol van a szerszám csúcsa? (TCP-beállítás)</h3><p>Képzeld el, hogy becsukott szemmel kell egy pontra bökni egy pálcával. Ha a pálcát rövidebbnek hiszed, mint amilyen, túl messzire nyúlsz vele. A robot is így jár, ha egy pontot számokkal adunk meg neki: rossz TCP-vel a csúcs mellémegy. (Megfogónál a TCP a két pofa között van.)</p><p>Ha viszont egy pontot ugyanezzel a rossz TCP-vel tanítottunk be és játszunk vissza, a csúcs pontosan odaér, mert a végperem ugyanoda tér vissza. A hiba a pontok közti egyenes vagy íves úton jön elő, amikor a szerszám átfordul.</p>" +
-          "<h3>2. Milyen nehéz, és hol a súlya? (terhelési adatok)</h3>" + FIG_BAGS +
+          "<h3>2. Milyen nehéz, és hol a súlya? (terhelési adatok)</h3>" + fig3("bags", FIG_BAGS) +
           "<p>Nem mindegy, mekkora a teher, és az sem, milyen messze van. A forgató hatást <strong>nyomatéknak</strong> hívjuk: a súly és a távolság együtt adja. A robot motorjai is ezt tartják. A vezérlő előre kiszámolja, mennyire kell erősen tartania a kart, és ehhez ismernie kell a terhet.</p>" +
           "<ul><li>Ha könnyebbnek hiszi a terhet a valódinál, a kar kissé besüllyedhet.</li><li>Ha nehezebbnek hiszi, a kelleténél erősebben tartja, és a kar kissé felfelé térhet el.</li></ul>" +
           "<p>Amikor a robot megfog egy darabot, a teher megváltozik, ezt is jelezni kell neki.</p>",
@@ -889,7 +1058,7 @@
           "<li><strong>Szerszám-koordinátarendszer</strong> (tool): az origója a TCP, a szerszámmal együtt mozog. A Z tengelye szokásosan a szerszám munkairányába mutat. Ezért a megközelítés és a visszahúzás egyszerű Z irányú mozgás, és a szerszámot a TCP körül lehet átfordítani.</li>" +
           "<li><strong>Felhasználói (munkadarab-) koordinátarendszer</strong> (user, work object): az asztalhoz, a befogó készülékhez vagy a raklaphoz rögzítjük, és mi adjuk meg. Ha az asztal elmozdul, elég ezt az egy keretet újramérni.</li></ul>" +
           '<p style="border:2px solid var(--warn);border-radius:10px;padding:10px 12px"><strong>Vigyázz, csapda!</strong> A „bázis” szót nem minden gyártó használja egyformán. Van, ahol a munkadarab keretét hívják így. A vizsgán a bázis a robot talpához rögzített keret; ezt mondd is ki.</p>' +
-          EX("<p>A színválogató cella három álló keretét nézzük: a <strong>World</strong> a világkeret, a <strong>Base</strong> a robot bázisa, a <strong>Part</strong> a tálca közepén felvett felhasználói keret. A negyedik, a szerszámkeret a megfogóval együtt mozog, ezért nincs a rajzon.</p>" + FIG_CELL +
+          EX("<p>A színválogató cella három álló keretét nézzük: a <strong>World</strong> a világkeret, a <strong>Base</strong> a robot bázisa, a <strong>Part</strong> a tálca közepén felvett felhasználói keret. A negyedik, a szerszámkeret a megfogóval együtt mozog, ezért nincs a rajzon.</p>" + fig3("cell", FIG_CELL) +
             "<p>A K pontból veszi fel a robot az egyik kockát. A helye a Part keretben (150; −150; 110), a Base keretben (418,49; −150; −4,4): <strong>egy pont, két számhármas</strong>. A −4,4 azt jelenti, hogy a pont 4,4 mm-rel a Base origója alatt van.</p><p>A robotprogramban is meg kell adni, melyik keretben értjük a pontokat. Universal Robots karnál ennek a neve Active Feature (aktív keret). Ha ez a Base, a pontok számait a robot talpától mérjük.</p>", "három keret egy cellában") +
           "<h3>Próbáld ki: egy pont, négy számpár</h3><p>Válassz keretet, majd mozgasd az asztalt, a szerszámot vagy a robot talpát. Mielőtt húzod a csúszkát, tippeld meg, melyik sor változik!</p>",
         widget: frameWidget,
@@ -920,7 +1089,7 @@
       },
       {
         id: "tcp-teher-adatok", level: "halado", title: "Mit tartalmaz a TCP-beállítás és a terhelési adat?", src: "A2; F; G5 R31, R34, R35; G9 U1, U6; G10 V4",
-        html: "<h3>TCP-beállítás: hat szám</h3><p>A szerszám munkapontjának helye és iránya a <strong>végperemhez</strong> képest:</p><ul><li><strong>X, Y, Z:</strong> mennyivel van odébb a TCP a végperem közepétől;</li><li><strong>három szög:</strong> merre fordul a szerszám kerete a végperem keretéhez képest.</li></ul>" + FIG_OFFSET +
+        html: "<h3>TCP-beállítás: hat szám</h3><p>A szerszám munkapontjának helye és iránya a <strong>végperemhez</strong> képest:</p><ul><li><strong>X, Y, Z:</strong> mennyivel van odébb a TCP a végperem közepétől;</li><li><strong>három szög:</strong> merre fordul a szerszám kerete a végperem keretéhez képest.</li></ul>" + fig3("offset", FIG_OFFSET) +
           "<p>Beállítás nélkül a vezérlő nem tudja, hol a szerszám csúcsa. Két különböző szerszámnak két külön TCP-adata van.</p>" +
           EX("<ul><li>Laborgyakorlat Universal Robots karral: <strong>[0, 0, 100, 0, 0, 0]</strong>. Az első három szám a hely milliméterben, a másik három az elfordulás. A munkapont tehát 100 mm-re van a végperem közepétől, egyenesen előre, a perem Z tengelye mentén, a szerszám kerete pedig nem fordul el a végpereméhez képest.</li><li>Színválogató cella, vákuumos (szívókorongos) megfogó: <strong>(0; 0; 130)</strong> mm, elfordítás nélkül. A TCP itt 130 mm-re van a peremtől.</li></ul>", "két egyenes szerszám") +
           "<h3>Terhelési adatok (Payload): három dolog</h3><ul><li><strong>Tömeg</strong> (kg): mekkora a teher.</li><li><strong>Súlypont</strong> helye (X, Y, Z): az a pont, ahová a teher súlya egyetlen erőként összevonható.</li><li><strong>Tehetetlenségi nyomaték</strong> (kg·m²): mennyire áll ellen a teher annak, hogy elforgassuk. A forgástengelytől távolabbi tömeg többet számít. Kinyújtott karral nehezebb gyorsan megpördülni, mint a testhez húzott karral.</li></ul>" +
@@ -933,7 +1102,7 @@
         id: "transzformacio", level: "intenziv", title: "Átszámítás egyik keretből a másikba", src: "D; H18, H19, H28; R31, R41, R72; G10 V3, V5",
         html: "<p>Egy tárgy helyzete két részből áll: <strong>pozíció</strong> (hol van) és <strong>orientáció</strong> (merre fordul). Térben ez 3 + 3 adat. Két keret viszonyát <strong>transzformáció</strong> írja le: egy eltolás és egy forgatás.</p>" +
           "<p>Itt a transzformációt <strong>passzívan</strong> értelmezzük: a pont nem mozdul, csak másik keretben írjuk le. (Aktív értelmezésnél a tárgyat mozgatnánk.)</p>" +
-          "<h3>Kézzel, síkban</h3><p>A felhasználói keret origója a bázisban (400; 200), és a keret 30°-kal el van forgatva. A P pont a felhasználói keretben (100; 50). Hol van P a bázisban?</p>" + FIG_TRANS +
+          "<h3>Kézzel, síkban</h3><p>A felhasználói keret origója a bázisban (400; 200), és a keret 30°-kal el van forgatva. A P pont a felhasználói keretben (100; 50). Hol van P a bázisban?</p>" + fig3("trans", FIG_TRANS) +
           "<div class='eq' role='math' aria-label='p bázis egyenlő origó bázis plusz R szorozva p felhasználói'><i>p</i><sub>bázis</sub> = origó<sub>bázis</sub> + <i>R</i> · <i>p</i><sub>felhasználói</sub></div><ul class='eq-parts'><li><strong>p<sub>bázis</sub></strong>: a pont helye a báziskeretben, ezt keressük</li><li><strong>origó<sub>bázis</sub></strong>: a felhasználói keret origója a báziskeretben</li><li><strong>R</strong>: a forgatás; a szöge γ, ennyivel fordul el a felhasználói keret a bázishoz képest</li><li><strong>p<sub>felhasználói</sub></strong>: a pont helye a felhasználói keretben</li></ul><p>Előbb elforgatjuk a helyi számokat, aztán hozzáadjuk az origót.</p>" +
           "<p>A forgatás síkban:</p><div class='eq' role='math' aria-label='x′ egyenlő x szorozva cos γ mínusz y szorozva sin γ; y′ egyenlő x szorozva sin γ plusz y szorozva cos γ'><i>x</i>′ = <i>x</i> · cos <i>γ</i> − <i>y</i> · sin <i>γ</i><br><i>y</i>′ = <i>x</i> · sin <i>γ</i> + <i>y</i> · cos <i>γ</i></div><ul class='eq-parts'><li><strong>x, y</strong>: a pont helye a felhasználói keretben</li><li><strong>x′, y′</strong>: az elforgatott számok</li><li><strong>γ</strong>: a két keret közti szög</li></ul><p>Behelyettesítve:</p><ol><li>Forgatás:<br>x′ = 100 · 0,866 − 50 · 0,5 = 61,6<br>y′ = 100 · 0,5 + 50 · 0,866 = 93,3</li><li>Eltolás:<br>X = 400 + 61,6 = 461,6<br>Y = 200 + 93,3 = 293,3</li></ol>" +
           "<p>Gyors ellenőrzés: a forgatás nem változtat hosszt. √(100² + 50²) = 111,8 és √(61,6² + 93,3²) = 111,8.</p>" +
@@ -959,7 +1128,7 @@
         id: "tcp-bemeres", level: "intenziv", title: "Hogyan adjuk meg a TCP-t? Számokkal vagy beméréssel", src: "G5 R31, R33, R34; G9 U6; G10 V13",
         html: "<p>A vezérlőnek hat szám kell: a munkapont helye és iránya a végperemhez képest. Ezekhez két úton jutunk.</p>" +
           "<h3>1. út: megadás számokkal</h3><p>A hat adatot a szerszám rajzából vagy ismert méreteiből beírjuk.</p><ul><li><strong>Előny:</strong> gyors, és az irányt is megadja.</li><li><strong>Hátrány:</strong> csak akkor jó, ha a valódi szerszám megegyezik a rajzzal. A kopást, az elhajlást vagy a pontatlan felszerelést a rajz nem mutatja.</li></ul>" +
-          "<h3>2. út: bemérés több ponttal</h3><ol><li>A szerszám csúcsát egy <strong>rögzített mérőcsúcshoz</strong> visszük, és elmentjük az állást.</li><li>Megismételjük többször, jól eltérő orientációval. A csúcs mindig ugyanott van, a végperem mindig máshol.</li><li>A vezérlő ezekből kiszámolja, hol van a csúcs a végperemhez képest.</li></ol>" + FIG_TIP +
+          "<h3>2. út: bemérés több ponttal</h3><ol><li>A szerszám csúcsát egy <strong>rögzített mérőcsúcshoz</strong> visszük, és elmentjük az állást.</li><li>Megismételjük többször, jól eltérő orientációval. A csúcs mindig ugyanott van, a végperem mindig máshol.</li><li>A vezérlő ezekből kiszámolja, hol van a csúcs a végperemhez képest.</li></ol>" + fig3("tip", FIG_TIP) +
           "<ul><li>Gyakran négy pontot vesznek fel (<strong>négypontos módszer</strong>), de a szám gyártófüggő.</li><li>Ez csak a TCP <strong>helyét</strong> adja meg (X, Y, Z). A szerszám <strong>irányát</strong> külön kell megadni: számmal, vagy a szerszám tengelyei mentén felvett további pontokkal.</li><li><strong>Előny:</strong> a valódi, felszerelt szerszámot méri. <strong>Hátrány:</strong> a robotnál kell elvégezni, és a pontossága azon is múlik, milyen pontosan érintjük a mérőcsúcsot.</li></ul>" +
           "<p>Miért kell jól eltérő orientáció? Ha mindig ugyanúgy állna a szerszám, a végperem is mindig ugyanott lenne, és az új állásokból a vezérlő semmi újat nem tudna meg.</p>" +
           "<h3>Szerszámcsere, kopás</h3><p>Új vagy megkopott szerszámnál a TCP-t újra be kell mérni, vagy másik, már megadott szerszámadatot kell kiválasztani. Ha a pontokat jól beállított TCP-vel tanították be, maradhatnak, mert a TCP helyét írják le, nem a végperemét.</p>" +
@@ -986,7 +1155,7 @@
           "<h3>Mi történik hibás adatnál?</h3><ul><li>pontatlan pálya, lengés;</li><li>túlterhelés és gyorsabb kopás;</li><li><strong>hibás vagy elmaradó ütközésérzékelés:</strong> ha a vezérlő a számolt és a valódi nyomaték eltéréséből ismeri fel az ütközést, a rossz terhelés is ütközésnek látszhat, vagy eltakarhat egy valódit;</li><li>kézi vezetésnél a kar elmászhat: magától süllyed vagy emelkedik.</li></ul><p>Universal Robots karnál a rossz terhelési adat jellemző jele a pontatlan, nyugtalan mozgás és a <strong>védelmi leállás</strong> (protective stop): a robot magától megáll.</p>" +
           "<h3>Honnan vannak az adatok?</h3><ul><li>katalógusból vagy a CAD-modellből;</li><li>méréssel;</li><li>sok vezérlőnél <strong>automatikus terhelésazonosítással:</strong> a robot próbamozgásokat végez, és ezekből megbecsüli a terhet.</li></ul>" +
           "<h3>Átváltás megfogáskor</h3><p>Megfogás után a szerszám és a darab együtt a teher, elengedés után megint csak a szerszám. A programban mindkét helyen át kell váltani.</p>" +
-          EX(FIG_COG + "<p>Laborgyakorlat Universal Robots karral. Az üres megfogó 0,5 kg, a súlypontja 50 mm-re van a végperemtől. A megfogott tárggyal együtt 1,5 kg, a súlypont 100 mm-re. A tömeg háromszoros, a távolság kétszeres. Vízszintesen tartott szerszámnál tehát a súly nyomatéka a végperemnél <strong>hatszoros</strong>.</p>", "terhelés üresen és tárggyal") +
+          EX(fig3("cog", FIG_COG) + "<p>Laborgyakorlat Universal Robots karral. Az üres megfogó 0,5 kg, a súlypontja 50 mm-re van a végperemtől. A megfogott tárggyal együtt 1,5 kg, a súlypont 100 mm-re. A tömeg háromszoros, a távolság kétszeres. Vízszintesen tartott szerszámnál tehát a súly nyomatéka a végperemnél <strong>hatszoros</strong>.</p>", "terhelés üresen és tárggyal") +
           "<p>Az ábrán állítsd be a valódi terhet, és nézd meg, mi történik, ha a vezérlőben az üres megfogó adata marad!</p>",
         widget: loadWidget,
         keyPoints: ["A vezérlő a tömegből, a súlypontból és a tehetetlenségi nyomatékból számolja a szükséges nyomatékot.", "5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.", "Hibás adat: pontatlan pálya, lengés, túlterhelés, kopás, rossz ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás.", "Honnan: katalógus, CAD, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor váltani kell."]
