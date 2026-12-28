@@ -28,7 +28,7 @@
     const kids = (e) => [...e.children].filter((x) => x.tagName !== "STYLE");
     let box = widget;
     while (kids(box).length === 1 && kids(box)[0].tagName.toLowerCase() !== "svg") box = kids(box)[0];
-    const holds = (x) => (x.tagName.toLowerCase() === "svg" ? isFigure(x) : !x.querySelector("button,input,select") && [...x.querySelectorAll("svg")].some(isFigure));
+    const holds = (x) => x.classList.contains("solid-box") || (x.tagName.toLowerCase() === "svg" ? isFigure(x) : !x.querySelector("button,input,select") && [...x.querySelectorAll("svg")].some(isFigure));
     // The closing note of a long model description folds away, so that it does not push the controls apart.
     const last = kids(box).pop();
     if (last && last.tagName === "P" && last.textContent.length > 170 && !last.closest("details")) {
@@ -41,8 +41,9 @@
       if (y && holds(x) && holds(y) && !x.classList.contains("fig-stack")) { const w = el("div", { class: "fig-stack" }); x.before(w); w.append(x, y); }
     });
     const all = kids(box), figs = all.filter(holds), one = figs.length === 1 && all.length > 2;
-    const svg = one && (figs[0].tagName.toLowerCase() === "svg" ? figs[0] : figs[0].querySelector("svg"));
-    const on = one && svg.viewBox.baseVal.width <= 420;
+    const solid = one && figs[0].classList.contains("solid-box");
+    const svg = one && !solid && (figs[0].tagName.toLowerCase() === "svg" ? figs[0] : figs[0].querySelector("svg"));
+    const on = solid || one && svg.viewBox.baseVal.width <= 420;
     box.classList.toggle("fig-side", on);
     all.forEach((x) => x.classList.toggle("fig-main", on && x === figs[0]));
     // Below both columns: the note, long lists, and rows with many buttons (with their caption).
@@ -269,7 +270,7 @@
 
     let idx = 0;
     let pendingNote = "";
-    let cleanup = null;
+    let cleanup = null, stop3d = null;
     let fromHash = "";
     try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* malformed hash, e.g. #%ZZ */ }
     const doneSet = () => (Tracker.getSummary().perTopic[topic.id] || { sections: new Set() }).sections;
@@ -291,6 +292,8 @@
         try { cleanup(); } catch (e) { console.warn("Widget cleanup failed", e); }
       }
       cleanup = null;
+      if (stop3d) stop3d();
+      stop3d = null;
       article.replaceChildren();
     }
 
@@ -345,6 +348,7 @@
         markOfficial(body, s.id);
         sizeFigures(body);
         article.append(body);
+        if (window.Solid && mod.solids) stop3d = Solid.mount(body, mod.solids);
       }
       if (typeof s.widget === "function") {
         const w = el("div", { class: "widget" });
