@@ -36,6 +36,8 @@
     ".t08w .t08-g{display:grid;gap:8px;margin:8px 0}" +
     ".t08w .t08-g2{grid-template-columns:1fr 1fr}" +
     ".t08w .t08-g3{grid-template-columns:repeat(3,1fr)}" +
+    ".t08w .t08-g4{grid-template-columns:repeat(4,1fr)}" +
+    ".t08w input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}" +
     ".t08w button{min-height:44px;min-width:44px;padding:6px 4px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;margin:0}" +
     ".t08w button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}" +
     ".t08w button:disabled{opacity:.45;cursor:default}" +
@@ -137,7 +139,7 @@
 
   // ---------------------------------------------------------------- figure: the bus with two pull-ups
   function drawBus() {
-    var dev = [["Master", ""], ["1. slave", "1001000"], ["2. slave", "1001001"], ["3. slave", "1010000"]], s = "";
+    var dev = [["master", ""], ["hőmérő", "1001000"], ["kijelző", "0111100"], ["memória", "1010000"]], s = "";
     s += L("4,22 44,22", "var(--text)", 3) + T(50, 26, "+3,3 V táp", B, "start");
     [[12, 104, SIG.SCL], [34, 80, SIG.M]].forEach(function (p) { s += L(p[0] + ",22 " + p[0] + ",34") + RES(p[0], 34) + L(p[0] + ",62 " + p[0] + "," + p[1] + " 336," + p[1], p[2], 3) + DOT(p[0], 22); });
     s += T(50, 53, "két felhúzó ellenállás (Rp)", "", "start") + T(334, 74, "SDA", B + "fill:var(--sig1);", "end") + T(334, 98, "SCL", B + "fill:var(--sig4);", "end");
@@ -148,11 +150,11 @@
       s += L((x + 34) + ",208 " + (x + 34) + ",226", "var(--muted)") + DOT(x + 34, 226, "var(--muted)");
     });
     s += L("20,226 301,226", "var(--muted)") + GND(20, 226) + T(170, 246, "közös GND (föld)", MUT);
-    return svg(252, "I²C busz: egy master és három slave közös SDA és SCL vonalon, mindkét vonalon felhúzó ellenállás a tápra, közös föld", s);
+    return svg(252, "I²C busz: egy master és három slave (hőmérő, kijelző, memória) közös SDA és SCL vonalon, mindkét vonalon felhúzó ellenállás a tápra, közös föld", s);
   }
 
   // ---------------------------------------------------------------- figure: one open-drain line, three switches
-  var DEV = ["Master", "1. slave", "2. slave"];
+  var DEV = ["master", "hőmérő", "kijelző"];
   function drawLine(on, rp) {
     var low = on.some(Boolean), s = "", c = low ? "var(--sig3)" : rp ? "var(--good)" : "var(--muted)", last = 0;
     s += L("8,22 52,22", "var(--text)", 3) + T(58, 26, "+3,3 V", B, "start");
@@ -187,7 +189,7 @@
       bs.forEach(function (b, i) { b.textContent = DEV[i] + (on[i] ? ": lehúzza" : ": elengedte"); press(b, on[i]); });
       bR.textContent = rp ? "Vedd ki a felhúzó ellenállást" : "Tedd vissza a felhúzó ellenállást";
       var who = DEV.filter(function (d, i) { return on[i]; });
-      var W = who.length ? "<p><strong>LOW:</strong> lehúzza " + who.map(function (d) { return (d === "1. slave" ? "az " : "a ") + d.replace("Master", "master"); }).join(", ").replace(/, ([^,]*)$/, " és $1") + ". " + (who.length < 3 ? "Egyetlen lehúzó eszköz is elég, hiába engedi el a többi." : "Ettől sem lesz baj: mindhárom ugyanarra a szintre húz.") + "</p>" : "";
+      var W = who.length ? "<p><strong>LOW:</strong> lehúzza " + who.map(function (d) { return "a " + d; }).join(", ").replace(/, ([^,]*)$/, " és $1") + ". " + (who.length < 3 ? "Egyetlen lehúzó eszköz is elég, hiába engedi el a többi." : "Ettől sem lesz baj: mindhárom ugyanarra a szintre húz.") + "</p>" : "";
       box.innerHTML = glue(who.length ? W + (rp ? "<p>Az áram a tápról a felhúzó ellenálláson át a földbe folyik, összesen kb. 0,7 mA (a 3,3 V tápfeszültség osztva a 4,7 kΩ ellenállással, ha a LOW szintet 0 V-nak vesszük). Az ellenállás korlátozza, ezért nincs rövidzár.</p>" : "<p>Felhúzó ellenállás nélkül áram nem folyik, de ha mindenki elengedi a vonalat, nem lesz, ami HIGH-ra vigye.</p>")
         : rp ? '<p><span class="t08-ok">HIGH:</span> mindenki elengedte a vonalat, a felhúzó ellenállás a tápfeszültségre húzza. Senki sem hajtja HIGH-ra.</p>'
         : '<p><span class="t08-no">Bizonytalan szint:</span> mindenki elengedte a vonalat, és nincs, ami felhúzza. Ezért kötelező a felhúzó ellenállás.</p>');
@@ -584,6 +586,120 @@
   var FIG_STRIPS = fig(drawStrips(), "S: START, Sr: REPEATED START, P: STOP, A: ACK, N: NACK, W: írás, R: olvasás. Zárójelben a bitek száma.");
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + t + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + a + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+
+  // ---------------------------------------------------------------- figure: separate wires against the bus
+  function drawWires(n) {
+    var s = "", top = 34, H = 176, st = H / n, bh = Math.min(20, st - 4), i, y;
+    s += T(80, 18, "külön vezetékekkel", B) + T(258, 18, "I²C-vel", B) + L("172,8 172,212", "var(--border)", 1.5);
+    s += R(6, top, 40, H, "var(--text)", null, 6) + T(26, top + H / 2 + 5, "µC", B) + R(184, top, 40, H, "var(--text)", null, 6) + T(204, top + H / 2 + 5, "µC", B);
+    [[240, SIG.M], [250, SIG.SCL]].forEach(function (b, j) { s += L("224," + (top + 6 + j * 8) + " " + b[0] + "," + (top + 6 + j * 8) + " " + b[0] + "," + (top + H - st / 2 + (j ? 3 : -3)), b[1], 2.5); });
+    for (i = 0; i < n; i++) {
+      y = top + st * (i + 0.5);
+      [-3, 3].forEach(function (d, j) { s += L("46," + (y + d) + " 122," + (y + d), j ? SIG.SCL : SIG.M, 1.8) + L((j ? 250 : 240) + "," + (y + d) + " 290," + (y + d), j ? SIG.SCL : SIG.M, 1.8); });
+      s += R(122, y - bh / 2, 42, bh, null, null, 4, 1.5) + R(290, y - bh / 2, 42, bh, null, null, 4, 1.5);
+    }
+    s += T(80, 230, 2 * n + " jelvezeték", B + "font-size:16px;fill:" + (n > 2 ? "var(--bad)" : "var(--text)") + ";") + T(258, 230, "2 jelvezeték", B + "font-size:16px;fill:var(--good);");
+    return svg(238, n + " eszköz külön vezetékekkel " + 2 * n + " jelvezetéket igényel, I²C-vel kettőt", s);
+  }
+  function wiresWidget(el, ctx) {
+    var r = root(el), pic = h("div"), lab = h("span"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    var i = h("input", { type: "range", min: 1, max: 10, step: 1, value: 3, "aria-label": "Eszközök száma", oninput: function () { touch(ctx); draw(); } });
+    r.appendChild(pic); r.appendChild(h("label", {}, [lab, i])); r.appendChild(box);
+    r.appendChild(h("p", { class: "t08-note", text: "µC: mikrovezérlő. A bal oldalon eszközönként két jelvezetékkel számoltunk, ez példa. A táp és a föld egyik oldalon sincs berajzolva." }));
+    function draw() {
+      var n = +i.value; lab.textContent = "Eszközök száma: " + n; pic.innerHTML = drawWires(n);
+      box.innerHTML = n < 3 ? "<p>Ennyi eszköznél még nincs nagy különbség. Tegyél rá többet!</p>" : "<p><strong>" + 2 * n + " helyett 2.</strong> Az új eszköz az I²C-n egyetlen új lábat sem kér a mikrovezérlőtől. Csak rákötöd a két vonalra, és kell neki egy saját cím.</p>";
+    }
+    draw();
+    return function () {};
+  }
+
+  // ---------------------------------------------------------------- figure: one transfer as a conversation
+  var CREW = [["master", ""], ["hőmérő", "72"], ["kijelző", "60"], ["memória", "80"]];
+  // Step: [speaker 0-3 or -1, words, field index, status of the three slaves, what happens on the wire]
+  var ALL = ["figyel", "figyel", "figyel"], NM = "nem én";
+  var TALKS = {
+    read: { f: [["S", 24, "M"], ["72", 60, "M"], ["R", 30, "M"], ["A", 30, "S"], ["26", 70, "S"], ["N", 30, "M"], ["P", 24, "M"]], s: [
+      [0, "Figyelem, kezdem!", 0, ALL, "<strong>START.</strong> Mindenki felkapja a fejét: most egy cím jön."],
+      [0, "72-es!", 1, ALL, "<strong>Cím.</strong> Hét bit megy végig a vonalon. Minden slave összeveti a saját címével."],
+      [0, "Olvasnék tőled.", 2, ["én vagyok!", NM, NM], "<strong>Irány: R, vagyis 1.</strong> A master most adatot kér. A hőmérő magára ismert, a másik kettő nem figyel tovább."],
+      [1, "Itt vagyok!", 3, ["lehúzza", NM, NM], "<strong>ACK.</strong> A hőmérő a 9. ütésre LOW-ra húzza az SDA-t."],
+      [1, "26 fok.", 4, ["küld", NM, NM], "<strong>Adat.</strong> Most a hőmérő az adó: 8 bitet küld. Az ütemet közben is a master adja."],
+      [0, "Köszi, több nem kell.", 5, ["elenged", NM, NM], "<strong>NACK.</strong> A master nem húzza le az SDA-t. Ez itt nem hiba, hanem azt jelenti: elég volt."],
+      [0, "Vége, szabad a vonal.", 6, ALL, "<strong>STOP.</strong> A mikrovezérlő tudja, hogy 26 fok van. A busz szabad."]] },
+    write: { f: [["S", 24, "M"], ["60", 60, "M"], ["W", 30, "M"], ["A", 30, "S"], ["26", 70, "M"], ["A", 30, "S"], ["P", 24, "M"]], s: [
+      [0, "Figyelem, kezdem!", 0, ALL, "<strong>START.</strong> Mindenki figyel."],
+      [0, "60-as!", 1, ALL, "<strong>Cím.</strong> A 60 a kijelző hívószáma."],
+      [0, "Üzenek neked.", 2, [NM, "én vagyok!", NM], "<strong>Irány: W, vagyis 0.</strong> Most a master fog adatot küldeni."],
+      [2, "Itt vagyok!", 3, [NM, "lehúzza", NM], "<strong>ACK.</strong> A kijelző LOW-ra húzza az SDA-t."],
+      [0, "Írd ki: 26!", 4, [NM, "hallgat", NM], "<strong>Adat.</strong> Íráskor a master az adó, a kijelző a vevő."],
+      [2, "Megvan!", 5, [NM, "lehúzza", NM], "<strong>ACK.</strong> Az nyugtáz, aki fogadott: most a kijelző."],
+      [0, "Vége, szabad a vonal.", 6, ALL, "<strong>STOP.</strong> A kijelzőn megjelenik a 26."]] },
+    bad: { f: [["S", 24, "M"], ["99", 60, "M"], ["R", 30, "M"], ["N", 30, ""], ["P", 24, "M"]], s: [
+      [0, "Figyelem, kezdem!", 0, ALL, "<strong>START.</strong> Mindenki figyel."],
+      [0, "99-es!", 1, ALL, "<strong>Cím.</strong> Mindenki összeveti a sajátjával."],
+      [0, "Olvasnék tőled.", 2, [NM, NM, NM], "<strong>Irány: R.</strong> Senki sem ismer magára."],
+      [-1, "(csend)", 3, [NM, NM, NM], "<strong>NACK.</strong> Senki sem húzza le az SDA-t, a felhúzó ellenállás HIGH-on tartja. A csend is válasz."],
+      [0, "Nincs itt ilyen. Vége.", 4, ALL, "<strong>STOP.</strong> A master tudja, hogy nincs 99-es eszköz, és elengedi a buszt."]] }
+  };
+  function drawChat(m, k) {
+    var q = TALKS[m], e = k ? q.s[k - 1] : null, s = "", cx = [42, 127, 212, 297];
+    if (e) {
+      var w = Math.max(66, e[1].length * 7.6 + 18), x = e[0] < 0 ? 170 : cx[e[0]], bx = Math.max(4, Math.min(336 - w, x - w / 2)), c = e[0] < 0 ? "var(--muted)" : e[0] ? SIG.S : SIG.M;
+      s += R(bx, 6, w, 32, c, null, 12) + (e[0] < 0 ? "" : '<polygon points="' + (x - 7) + ",38 " + (x + 7) + ",38 " + x + ',52" style="fill:' + c + '"/>') + T(bx + w / 2, 27, e[1], B);
+    }
+    CREW.forEach(function (d, i) {
+      var st = i ? (e ? e[3][i - 1] : "pihen") : e ? "vezet" : "pihen", me = i && e && ["én vagyok!", "lehúzza", "küld", "hallgat", "elenged"].indexOf(st) >= 0, off = i && st === NM, sp = e && e[0] === i;
+      s += '<g style="opacity:' + (off ? 0.45 : 1) + '">' + R(cx[i] - 39, 56, 78, 50, sp || me ? (i ? SIG.S : SIG.M) : "var(--muted)", sp ? "var(--soft)" : null, 8, sp || me ? 3 : 1.5) + T(cx[i], 77, d[0], B) + T(cx[i], 96, i ? d[1] : "", MUT) + "</g>" + T(cx[i], 124, st, me ? B + "fill:" + SIG.S + ";" : MUT);
+      s += L((cx[i] - 8) + ",130 " + (cx[i] - 8) + ",142", SIG.M) + DOT(cx[i] - 8, 142, SIG.M) + L((cx[i] + 8) + ",130 " + (cx[i] + 8) + ",154", SIG.SCL) + DOT(cx[i] + 8, 154, SIG.SCL);
+    });
+    s += L("4,142 336,142", SIG.M, 3) + L("4,154 336,154", SIG.SCL, 3);
+    s += strip(172, q.f, e ? e[2] : -1, 4 + (332 - q.f.reduce(function (a, z) { return a + z[1]; }, 0)) / 2);
+    return svg(216, "Beszélgetés a buszon: " + (e ? (e[0] < 0 ? "senki sem válaszol" : CREW[e[0]][0] + ": " + e[1]) : "mindenki pihen"), s);
+  }
+  function chatWidget(el, ctx) {
+    var r = root(el), m = "read", pl = null;
+    var bs = [["read", "Kérdezd a hőmérőt"], ["write", "Üzenj a kijelzőnek"], ["bad", "Rossz szám: 99"]].map(function (q) { var b = btn(q[1], function () { touch(ctx); m = q[0]; mark(); if (ctx.reducedMotion) pl.end(); else pl.restart(); }); b.k = q[0]; return b; });
+    function mark() { bs.forEach(function (b) { press(b, b.k === m); }); }
+    r.appendChild(h("div", { class: "t08-g t08-g3" }, bs)); mark();
+    pl = player(ctx, r, { max: function () { return TALKS[m].s.length; }, ms: 0, every: 2600, draw: function (k) { return drawChat(m, k); },
+      text: function (k) { return "<p>" + (k ? TALKS[m].s[k - 1][4] : "<strong>Csend van.</strong> Mindkét vonal HIGH, senki sem húzza le. Indítsd el, vagy lépkedj a „Tovább” gombbal!") + "</p>"; } });
+    r.appendChild(h("p", { class: "t08-note", text: "Az alsó csík ugyanez szakszavakkal: S: START, R: olvasás, W: írás, A: ACK, N: NACK, P: STOP. Teli mező: a master adja, keretes: a slave. A címek és a mért érték példák. Egyszerűsítés: a hőmérő itt rögtön a hőmérsékletet adja, regiszterszám nélkül." }));
+    return function () { pl.stop(); };
+  }
+
+  // ---------------------------------------------------------------- figure: dialling an address
+  function drawDial(b, rw) {
+    var v = parseInt(b.join(""), 2), who = CREW.filter(function (d) { return d[1] === String(v); })[0], res = v < 8 || v > 119, s = "";
+    b.forEach(function (q, i) { s += T(24 + i * 34, 16, 64 >> i, q ? B : MUT) + R(8 + i * 34, 24, 32, 32, SIG.M, q ? SIG.M : null, 4) + T(24 + i * 34, 45, q, B + "font-size:16px;fill:" + (q ? "var(--surface)" : SIG.M) + ";"); });
+    s += T(268, 16, "irány", MUT) + R(248, 24, 40, 32, SIG.M, rw ? SIG.M : null, 4) + T(268, 45, rw ? "1 (R)" : "0 (W)", B + "fill:" + (rw ? "var(--surface)" : SIG.M) + ";");
+    s += T(314, 16, "nyugta", MUT) + R(294, 24, 40, 32, who ? SIG.S : "var(--muted)", null, 4) + T(314, 45, who ? "ACK" : "NACK", B + "fill:" + (who ? SIG.S : "var(--muted)") + ";font-size:12px;");
+    CREW.slice(1).forEach(function (d, i) { var on = who === d, x = 12 + i * 110; s += R(x, 84, 98, 50, on ? SIG.S : "var(--muted)", on ? "var(--soft)" : null, 8, on ? 3 : 1.5) + T(x + 49, 105, d[0], on ? B : "") + T(x + 49, 124, on ? "felveszi!" : d[1] + "-es", on ? B + "fill:" + SIG.S + ";" : MUT); });
+    return svg(142, "Beállított cím: " + v + (who ? ", ez a " + who[0] : res ? ", fenntartott cím" : ", ilyen eszköz nincs a buszon"), s);
+  }
+  function dialWidget(el, ctx) {
+    var r = root(el), b = [1, 0, 0, 1, 0, 0, 0], rw = 1, pic = h("div"), box = h("div", { class: "t08-box", "aria-live": "polite" });
+    function set(v) { touch(ctx); b = ("000000" + v.toString(2)).slice(-7).split("").map(Number); paint(); }
+    var bb = b.map(function (q, i) { return btn("", function () { touch(ctx); b[i] ^= 1; paint(); }); }), br = btn("", function () { touch(ctx); rw ^= 1; paint(); });
+    r.appendChild(pic); r.appendChild(h("div", { class: "t08-g t08-g4" }, bb.concat([br]))); r.appendChild(box);
+    r.appendChild(h("div", { class: "t08-g t08-g3" }, CREW.slice(1).map(function (d) { return btn(d[0] + ": " + d[1], function () { set(+d[1]); }); })));
+    r.appendChild(h("p", { class: "t08-note", text: "A gombokon a bitek helyi értéke áll: 64, 32, 16, 8, 4, 2, 1. Amelyik be van nyomva, az 1. A három eszköz címe példa." }));
+    function paint() {
+      var v = parseInt(b.join(""), 2), who = CREW.filter(function (d) { return d[1] === String(v); })[0], on = b.map(function (q, i) { return q ? 64 >> i : 0; }).filter(Boolean);
+      bb.forEach(function (x, i) { x.textContent = 64 >> i; x.setAttribute("aria-label", (64 >> i) + "-es helyi érték: " + b[i]); press(x, !!b[i]); }); br.textContent = rw ? "R/W: 1" : "R/W: 0"; press(br, !!rw);
+      pic.innerHTML = drawDial(b, rw);
+      box.innerHTML = "<p>" + (on.length > 1 ? on.join(" + ") + " = " : "") + "<strong>" + v + "</strong>, bináris alakban " + b.join("") + ". Irány: " + (rw ? "olvasás" : "írás") + ".</p><p>" +
+        (who ? '<span class="t08-ok">A ' + who[0] + " magára ismer, és nyugtáz.</span> " + (rw ? "Utána ő küldi az adatot." : "Utána a master küldi az adatot.") : v === 0 ? '<span class="t08-no">Általános hívás.</span> A 0-s cím mindenkihez szól, de csak írásra való, és csak az nyugtázza, amelyik kezeli. Ez a három példaeszköz nem.' : v < 8 || v > 119 ? '<span class="t08-no">Fenntartott cím.</span> A 0000 és az 1111 kezdetű címek különleges célra valók, eszköz nem kaphatja meg őket.' : "Szabályos cím, de ilyen eszköz nincs a buszon. Senki sem húzza le az SDA-t: <strong>NACK</strong>.") + "</p>";
+    }
+    paint();
+    return function () {};
+  }
+
   // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
   function drawings(D) {
     var P = D.PARTS, L = D.L, T = D.T, TX = "var(--text)", BO = "font-weight:700", SF = "fill:var(--surface);stroke:var(--text);stroke-width:2";
@@ -755,151 +871,202 @@
     sections: [
       // ============================== ALAP
       {
-        id: "felepites", level: "alap", title: "Mire való az I²C, és hogyan épül fel?", src: "C1, C5; G3 P28",
-        html: "<p>Egy készülékben a mikrovezérlő (a készülék kis számítógépe) sok apró áramkörrel beszélget: hőmérővel, memóriával, kijelzővel. Az <strong>I²C</strong> (Inter IC) ehhez <strong>mindössze két jelvezetéket</strong> használ, akkor is, ha sok az eszköz. Az ilyen közös vezetéket, amelyre több eszköz csatlakozik, <strong>busznak</strong> hívjuk.</p>" +
-          "<h3>Hasonlat: csapat adóvevővel</h3><p>Egy csapat adóvevőn (walkie-talkie) beszél, közös csatornán. Mindenki hallja a beszédet, de egyszerre csak egy ember beszélhet. A vezető szám szerint szólít meg valakit. A megszólított visszaszól: „itt vagyok”. Jön az üzenet, végül a vezető lezárja: „vége”.</p>" +
-          "<h3>A két vezeték</h3><ul><li><strong>SDA</strong> (Serial Data): ezen mennek a bitek (0-k és 1-ek), egymás után.</li><li><strong>SCL</strong> (Serial Clock): az <strong>órajel</strong>. Az ütemet adja: megmutatja, mikor kell a következő bitet olvasni.</li></ul>" +
-          "<p>A két jelvezeték mellett közös <strong>GND</strong> (föld) is kell, ehhez mérik a feszültséget.</p>" +
-          "<h3>Master és slave</h3><ul><li>A <strong>master</strong> (irányító) indít minden átvitelt, és ő adja az órajelet. Ez rendszerint a mikrovezérlő.</li><li>A <strong>slave</strong> (alárendelt) magától nem kezdeményez. Akkor válaszol, ha a master megszólítja.</li><li>Minden slave-nek <strong>saját címe</strong> van. A master ezzel választ közülük, ez az <strong>eszközcímzés</strong>. Külön kiválasztó vezeték nem kell.</li></ul><p>A hasonlatban a vezető a master, a csapattagok a slave-ek, a szám a cím. Az I²C lassabb a párhuzamos átvitelnél (ott minden bitnek külön vezetéke van), de a kevés vezeték miatt olcsóbb.</p>" +
-          FIG_BUS() + "<p>Az elrendezés neve <strong>busztopológia</strong>: minden eszköz ugyanarra a két vonalra csatlakozik. A két ellenállás szerepe a következő fejezetben derül ki.</p>",
+        id: "felepites", level: "alap", title: "Egy kérdés, két vezeték: mire jó az I²C?", src: "C1, C5; G3 P28",
+        html: STORY(`<p>Időjárás-állomást építesz. Van benne egy <strong>mikrovezérlő</strong> (egy apró számítógép), egy hőmérő, egy kijelző és egy memória. A mikrovezérlő egyetlen dolgot szeretne megtudni a hőmérőtől: <strong>„Hány fok van?”</strong></p><p>Ezt az egy kérdést követjük végig a tételben. Mire odaér a válasz, az egész I²C-t érteni fogod.</p>`) +
+          `<h3>A gond: elfogynak a lábak</h3><p>A legegyszerűbb ötlet: minden eszközhöz húzunk külön vezetékeket. Három eszköznél ez még belefér. Tíznél már nem: a mikrovezérlőnek nincs ennyi szabad lába, a panelen pedig nincs ennyi hely.</p>` +
+          TRY("Húzd a csúszkát, és nézd meg, mi történik:") +
+          `<h3>Az ötlet: mindenki ugyanazon a két vezetéken</h3><p>Kössük az összes eszközt <strong>ugyanarra a két vezetékre</strong>! Így működik az <strong>I²C</strong> (Inter IC). Az ilyen közös vezetéket, amelyre több eszköz csatlakozik, <strong>busznak</strong> hívjuk.</p><p>Csakhogy ha mindenki egy vezetéken lóg, könnyen egymás szavába vágnak. Szabályok kellenek. Ugyanazok, mint egy adóvevőt (walkie-talkie-t) használó csapatnál: mindenki hall mindent, de egyszerre csak egy beszél. A vezető szám szerint szólít meg valakit, és csak az felel, akit szólítottak.</p>` +
+          table(["Az adóvevős csapat", "Az I²C buszon"], [["a vezető", "<strong>master</strong>: itt a mikro~vezérlő"], ["a csapat~tagok", "<strong>slave</strong>-ek: hőmérő, kijelző, memória"], ["a hívó~szám", "a slave <strong>címe</strong>"], ["a közös csatorna", "a két közös vezeték"]]) +
+          `<h3>A két vezeték</h3><ul><li><strong>SDA</strong> (Serial Data): ezen megy maga a beszéd, vagyis a 0-k és az 1-ek, szépen egymás után.</li><li><strong>SCL</strong> (Serial Clock): az <strong>órajel</strong>. Olyan, mint a karmester pálcája: minden ütése azt jelenti, „most olvasd le a következő bitet”.</li></ul><p>Kell még egy közös <strong>GND</strong> (föld) is, mert ehhez képest mérik a feszültséget.</p>` +
+          `<h3>Master és slave</h3><ul><li>A <strong>master</strong> (irányító) indít minden beszélgetést, és ő adja az órajelet.</li><li>A <strong>slave</strong> (alárendelt) magától sosem szólal meg. Csak akkor felel, ha a saját címét hallja.</li></ul><p>A master tehát <strong>címmel</strong> választ az eszközök közül. Ezért nem kell külön kiválasztó vezeték. Ez az <strong>eszközcímzés</strong>.</p>` +
+          FIG_BUS() + `<p>Az elrendezés neve <strong>busztopológia</strong>: minden eszköz ugyanarra a két vonalra csatlakozik. A két ellenállásról a következő fejezetben derül ki, miért nélkülözhetetlen.</p><p>Az ára is van: a párhuzamos átvitelnél, ahol minden bit külön vezetéket kap, az I²C lassabb. Cserébe olcsó és egyszerű.</p>` +
+          THINK("A hőmérő túl meleget mér, és sürgős lenne szólnia. Megteheti magától?", `<p><strong>Nem.</strong> A slave csak akkor beszélhet, ha a master megszólítja. Ezért a mikrovezérlőnek időnként magától rá kell kérdeznie.</p>`) +
+          SAY("Az I²C master–slave elvű soros busz. Két közös jelvezetéke van: az SDA az adat, az SCL az órajel. Minden eszköz erre a két vonalra csatlakozik. A master indítja az átvitelt, és a slave-eket a saját címükön szólítja meg."),
+        widget: wiresWidget,
         keyPoints: ["I²C: sok eszköz két közös jelvezetéken, SDA (adat) és SCL (órajel).", "A master indít és adja az órajelet, a slave csak megszólítva válaszol.", "Minden slave-nek saját címe van.", "Busztopológia: mindenki ugyanarra a két vonalra csatlakozik."]
       },
       {
-        id: "kozos-vonal", level: "alap", title: "Hogyan osztozik mindenki egy vezetéken?", src: "C3; G3 P27",
-        html: "<p>A vezetéken két szint lehet: <strong>LOW</strong> (alacsony, 0) és <strong>HIGH</strong> (magas, 1). Ha az egyik eszköz a tápra (a tápfeszültségre, itt +3,3 V), a másik a földre kapcsolná ugyanazt a vezetéket, <strong>rövidzár</strong> lenne: az áram akadály nélkül folyna a táptól a földig. Az I²C ezt egyszerű szabállyal kerüli el:</p>" +
-          "<ul><li>LOW szintre <strong>bárki lehúzhatja</strong> a vonalat;</li><li>HIGH szintre <strong>senki sem hajtja</strong>, vagyis senki sem kapcsolja a tápra, csak elengedi;</li><li>az elengedett vonalat egy <strong>felhúzó ellenállás</strong> (pull-up) viszi HIGH szintre.</li></ul>" +
-          "<h3>Hasonlat: rugóra akasztott rúd</h3><p>A rudat egy rugó tartja fent. Bárki lehúzhatja. Ha mindenki elengedi, a rugó visszahúzza. A rugó a felhúzó ellenállás.</p>" +
-          "<p>Az olyan kimenet neve, amely csak lehúzni és elengedni tud: <strong>open-drain</strong> (nyitott drain) kimenet. A <em>drain</em> a kimeneti tranzisztor egyik lába, a tranzisztor pedig egy elektronikus kapcsoló. Az SDA és az SCL is így működik.</p><p>Kapcsolgasd az eszközöket, és figyeld a vonalat:</p>",
+        id: "kozos-vonal", level: "alap", title: "Hárman egy vezetéken: miért nincs zárlat?", src: "C3; G3 P27",
+        html: STORY(`<p>Tegyük fel, hogy a hőmérő éppen 1-et mond, a kijelző pedig ugyanakkor 0-t. Ugyanazon a vezetéken. Ki nyer, és nem ég le közben valami?</p>`) +
+          `<h3>A rossz megoldás</h3><p>A vezetéken két szint lehet: <strong>HIGH</strong> (magas feszültség, 1) és <strong>LOW</strong> (alacsony feszültség, 0). Kézenfekvő volna, hogy aki 1-et mond, a tápra (itt +3,3 V-ra) kapcsolja a vezetéket, aki 0-t, az a földre.</p><p>De ha ketten egyszerre mást mondanak, a táp és a föld összeér. Az áram akadály nélkül átrohan a két eszközön. Ez a <strong>rövidzár</strong>, és tönkre is teheti őket.</p>` +
+          `<h3>A trükk: HIGH-ra senki sem kapcsol</h3><p>Képzelj el egy rudat, amelyet egy <strong>rugó</strong> tart fent. Bárki lehúzhatja. Ha mindenki elengedi, a rugó visszaviszi a helyére. Ezen a rúdon nem lehet összeveszni: felfelé senki sem tolja, legfeljebb elengedi.</p><p>Az I²C vezetéke pontosan ilyen:</p>` +
+          `<ul><li>LOW-ra <strong>bárki lehúzhatja</strong> a vonalat;</li><li>HIGH-ra <strong>senki sem hajtja</strong>, aki 1-et akar, egyszerűen elengedi;</li><li>a rugó szerepét egy <strong>felhúzó ellenállás</strong> (pull-up) játssza: az elengedett vonalat a táp felé, HIGH-ra húzza.</li></ul>` +
+          TRY("Kapcsolgasd az eszközöket, és figyeld a vonalat. A végén vedd ki a felhúzót is:") +
+          `<p>Az olyan kimenet neve, amely csak lehúzni és elengedni tud: <strong>open-drain</strong> (nyitott drain) kimenet. A <em>drain</em> a benne lévő elektronikus kapcsoló, a tranzisztor egyik lába. Az SDA és az SCL is így működik.</p>` +
+          THINK("Két eszköz elengedte a vonalat, a harmadik lehúzza. Mit olvasnak róla hárman?", `<p>Mindhárman <strong>LOW-t</strong>. Egyetlen lehúzó elég, a rugó nem bír vele. Jegyezd meg ezt a mondatot: <strong>a 0 mindig legyőzi az 1-et.</strong> Később ezen múlik a nyugtázás, a versengés és a várakoztatás is.</p>`) +
+          SAY("Az SDA-t és az SCL-t minden eszköz csak lehúzni vagy elengedni tudja. A HIGH szintet a felhúzó ellenállás adja. Így nem lehet rövidzár, és egyetlen lehúzó eszköz elég a LOW szinthez."),
         widget: lineWidget,
         keyPoints: ["Lehúzni bárki tud, HIGH-ra senki sem hajt.", "A HIGH szintet a felhúzó ellenállás adja, ha mindenki elengedte a vonalat.", "Egyetlen lehúzó eszköz elég a LOW szinthez.", "Az ilyen kimenet neve open-drain."]
       },
       {
-        id: "beszelgetes", level: "alap", title: "Egy átvitel, mint egy beszélgetés", src: "C1, C4, C5; G6",
-        html: "<p>Minden átvitel ugyanazt a sorrendet követi:</p>" +
-          table(["Lépés", "Jelentése", "Ki adja?"], [
-            ["<strong>START</strong>", "„Figyelem, kezdem!”", "master"],
-            ["<strong>cím</strong> és irány", "„A 72-es, írok neked.”", "master"],
-            ["<strong>ACK</strong>", "„Itt vagyok.”", "a megszólí~tott slave"],
-            ["<strong>adat</strong>, 8 bit", "az üzenet", "aki éppen küld"],
-            ["<strong>ACK</strong>", "„Megkaptam.”", "aki éppen fogad"],
-            ["<strong>STOP</strong>", "„Vége, szabad a vonal.”", "master"]
+        id: "beszelgetes", level: "alap", title: "„Hány fok van?” Az első beszélgetés", src: "C1, C4, C5; G6",
+        html: STORY(`<p>A vezeték kész, a szabályok megvannak. A mikrovezérlő megszólítja a hőmérőt. A hőmérő hívószáma, vagyis a címe: <strong>72</strong>.</p>`) +
+          `<h3>Mondatról mondatra</h3><p>Minden átvitel ugyanígy zajlik. Ha a beszélgetést érted, a szakszavakat csak rá kell írnod:</p>` +
+          table(["Amit mond", "Aki mondja", "A neve"], [
+            ["„Figyelem, kezdem!”", "master", "<strong>START</strong>"],
+            ["„72-es! Olvasnék tőled.”", "master", "<strong>cím</strong> és irány"],
+            ["„Itt vagyok.”", "a hőmérő", "<strong>ACK</strong>"],
+            ["„26.”", "a hőmérő", "<strong>adat</strong>, 8 bit"],
+            ["„Köszi, több nem kell.”", "master", "<strong>NACK</strong>"],
+            ["„Vége, szabad a vonal.”", "master", "<strong>STOP</strong>"]
           ]) +
-          "<p>Nyolc bit neve: egy <strong>bájt</strong>. Minden bájt után a fogadó fél <strong>válaszol</strong>:</p>" +
-          "<ul><li><strong>ACK</strong> (nyugta, vagyis megkapta): a fogadó LOW szintre húzza az SDA-t.</li><li><strong>NACK</strong> (nincs nyugta): az SDA HIGH marad. Például mert nincs ilyen című eszköz.</li></ul>" +
-          "<p>Ha a master a STOP helyett rögtön új START-ot ad, az a <strong>REPEATED START</strong> (ismételt START). Így új üzenetet kezd, de a busz közben nála marad.</p>" +
-          "<p>Az <strong>idődiagram</strong> azt mutatja, hogyan változik a két vonal szintje az időben, balról jobbra. Ez itt a megszólítás és a nyugta:</p>" + FIG_BYTE(),
-        keyPoints: ["Sorrend: START, cím, ACK, adat, ACK, STOP.", "Minden bájt után a fogadó válaszol: ACK (nyugta) = LOW, NACK (nincs nyugta) = HIGH.", "REPEATED START: új START, STOP nélkül."]
+          TRY("Játszd le! Hívd fel a hőmérőt, üzenj a kijelzőnek, és próbálj ki egy rossz számot is:") +
+          `<h3>Minden nyolc bit után visszajelzés</h3><p>Nyolc bit neve: egy <strong>bájt</strong>. Utána mindig megszólal az, aki <strong>fogadta</strong>:</p>` +
+          `<ul><li><strong>ACK</strong> (nyugta, „megvan”): a fogadó lehúzza az SDA-t, a vonal LOW.</li><li><strong>NACK</strong> (nincs nyugta): senki sem húzza le, az SDA HIGH marad. Vagy nincs ott senki, vagy a fogadó azt jelzi: „nem kérek többet”.</li></ul>` +
+          `<p>Ha a master a végén STOP helyett rögtön új START-ot ad, az a <strong>REPEATED START</strong> (ismételt START). Mintha azt mondaná: „várj, még nem teszem le, van egy másik kérdésem is”. A vonal közben nála marad.</p>` +
+          `<h3>Ugyanez a vezetéken</h3><p>Az <strong>idődiagram</strong> a két vonal szintjét mutatja az időben, balról jobbra. Olvasd így: az SCL ütemet ad, és minden ütésnél nézd meg, hol áll az SDA. Itt a megszólítást látod, most írásra (a cím utáni bit 0):</p>` + FIG_BYTE() +
+          THINK("A 99-es címet szólítod meg, de ilyen eszköz nincs a buszon. Mi történik az SDA-n a nyugta helyén?", `<p>Senki sem húzza le, ezért a felhúzó ellenállás HIGH-on tartja. Ez a <strong>NACK</strong>. A csend is válasz: a master ebből tudja, hogy nincs ott senki.</p>`) +
+          SAY("Az átvitel START-tal indul, majd jön a cím és az irány. A megszólított slave nyugtáz, utána jönnek az adatbájtok, mindegyik után nyugtával. A végén a master STOP-ot ad. A nyugta, az ACK azt jelenti, hogy a fogadó LOW-ra húzza az SDA-t."),
+        widget: chatWidget,
+        keyPoints: ["Sorrend: START, cím, ACK, adat, nyugta, STOP.", "Minden bájt után a fogadó válaszol: ACK (nyugta) = LOW, NACK (nincs nyugta) = HIGH.", "REPEATED START: új START, STOP nélkül."]
       },
       {
-        id: "tobb-master-alap", level: "alap", title: "Több master, várakozás, korlátok", src: "C1, C6; G3 P24, P26, P28",
-        html: "<h3>Két master egyszerre: buszarbitráció</h3><p>Egy buszon több master is lehet. Ha a busz foglalt, a másik megvárja a végét. De mi van, ha ketten pontosan egyszerre kezdenek? Mindkettő figyeli az SDA-t. Aki elengedte (1-et akar), de LOW szintet (0-t) lát, tudja, hogy más is ad. Ő abbahagyja, a másik zavartalanul folytatja. Ennek neve <strong>buszarbitráció</strong> (döntés a busz használatáról).</p>" +
+        id: "tobb-master-alap", level: "alap", title: "Ketten egyszerre, lassú válasz, hosszú vezeték", src: "C1, C6; G3 P24, P26, P28",
+        html: STORY(`<p>Az időjárás-állomás nő: kap egy második mikrovezérlőt, a hőmérő néha gondolkodik egy kicsit, és te ki akarod vinni az érzékelőt az udvarra. Három új helyzet, három kérdés.</p>`) +
+          `<h3>Két master egyszerre: buszarbitráció</h3><p>Ha a vonal foglalt, a másik master megvárja a végét. De mi van, ha ketten pont egyszerre szólalnak meg?</p><p>Emlékszel: <strong>a 0 legyőzi az 1-et</strong>. Beszéd közben mindkettő figyeli a vonalat is. Aki 1-et mondott, de 0-t hall, rájön: „más is beszél”. Udvariasan elhallgat, a másik pedig úgy folytatja, mintha mi sem történt volna. Ennek neve <strong>buszarbitráció</strong> (döntés a busz használatáról).</p>` +
           fig(drawTwo(), "A 0 legyőzi az 1-et, mert egyetlen lehúzó eszköz is elég.") +
-          "<h3>Lassú slave: órajelnyújtás</h3><p>Ha a slave-nek idő kell, LOW szinten tartja az SCL-t. Ilyenkor a master vár. Ez az <strong>órajelnyújtás</strong>.</p>" +
-          "<h3>Fizikai korlátok</h3><p>Az elengedett vonal nem ugrik azonnal HIGH-ra. Hasonlat: a vonal olyan, mint egy vödör, a felhúzó ellenállás pedig a vékony cső, amelyen át megtelik. A vonal akkor számít HIGH-nak, amikor a vödör már nagyrészt, körülbelül 70 %-ig megtelt. Minél hosszabb a vezeték és minél több az eszköz, annál nagyobb a vödör. A „vödör mérete” a vonal <strong>kapacitása</strong> (töltéstároló képessége). Ezért az I²C csak <strong>rövid távolságra való, és a sebessége korlátozott</strong>: jellemzően néhányszor tíz centiméter, alapesetben 100 vagy 400 kbit/s, azaz másodpercenként 100 000 vagy 400 000 bit.</p>",
+          `<h3>Lassú slave: órajelnyújtás</h3><p>„Várj, még mérek!” Ha a slave-nek idő kell, egyszerűen LOW-on tartja az <strong>SCL-t</strong>. Megfogja a karmester pálcáját. A master nem tud továbblépni, ezért vár. Ez az <strong>órajelnyújtás</strong>.</p>` +
+          `<h3>Fizikai korlátok</h3><p>Miért nem viheted ki a hőmérőt az udvar végébe? Azért, mert az elengedett vonal nem ugrik azonnal HIGH-ra. Olyan, mint egy <strong>vödör</strong>, amelyet egy vékony cső tölt. A cső a felhúzó ellenállás, a vízszint a feszültség. HIGH-nak akkor számít, ha a vödör már nagyjából 70%-ig megtelt.</p><p>Hosszabb vezeték, több eszköz: nagyobb vödör. A vödör méretét a vonal <strong>kapacitásának</strong> (töltéstároló képességének) hívjuk. Nagy vödör lassan telik, tehát lassabban kell beszélni.</p><p>Ezért az I²C <strong>rövid távolságra való</strong>, jellemzően néhányszor tíz centiméterre, és a <strong>sebessége korlátozott</strong>: alapesetben 100 vagy 400 kbit/s, azaz másodpercenként 100 000 vagy 400 000 bit.</p>` +
+          THINK("Mi a közös az arbitrációban, az órajelnyújtásban és a nyugtában?", `<p>Mindhárom ugyanarra a trükkre épül: <strong>bárki lehúzhatja a vonalat, és ezt mindenki látja.</strong> Ha ezt elmondod a vizsgán, megmutattad, hogy érted az összefüggést.</p>`),
         keyPoints: ["Buszarbitráció: aki 1-et küld, de 0-t lát, abbahagyja.", "Órajelnyújtás: a slave LOW-n tartja az SCL-t, a master vár.", "Hosszabb vezeték, több eszköz: nagyobb kapacitás, lassabb busz."]
       },
 
       // ============================== HALADO
       {
-        id: "sda-scl-topologia", level: "halado", title: "Busztopológia, adó és vevő szerep", src: "C1; G3 P22; H5, H45",
-        html: "<p>Az I²C <strong>szinkron, soros, félduplex busz</strong>:</p><ul><li><strong>szinkron:</strong> külön vezetéken közös órajel jár;</li><li><strong>soros:</strong> a bitek egymás után mennek;</li><li><strong>félduplex:</strong> mindkét irányba mehet adat, de egyszerre csak az egyikbe.</li></ul>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy az I²C full-duplex, tehát egyszerre küld és fogad. Valójában félduplex: egyetlen adatvonala van, az SDA.</p>" +
-          "<h3>A topológia</h3><ul><li>Minden eszköz SDA lába ugyanarra az SDA vonalra, SCL lába ugyanarra az SCL vonalra csatlakozik.</li><li>Mindkét vonalon van felhúzó ellenállás.</li><li>Új eszközhöz nem kell új jelvezeték, csak szabad cím. Az eszközök számát a címek és a busz kapacitása korlátozza.</li></ul>" +
-          "<h3>Master–slave és adó–vevő: két külön szerep</h3><p>A master az, aki <strong>irányít</strong>. Az adó az, aki éppen <strong>az adatbiteket küldi</strong>. A vevő az, aki éppen fogadja őket (eddig: fogadó).</p>" +
-          table(["Művelet", "Adó", "Vevő", "Órajel"], [["<strong>Írás</strong>", "master", "slave", "master"], ["<strong>Olvasás</strong> (a cím után)", "slave", "master", "master"]]) +
-          "<p>A címet mindig a master küldi. Egy mikrovezérlő lehet egyszer master, másszor slave.</p><p><strong>Gyakori tévedés</strong>, hogy egy memória master is lehet. Valójában mindig slave: íráskor vevő, olvasáskor adó, de nem kezdeményez, és nem ad órajelet.</p>",
+        id: "sda-scl-topologia", level: "halado", title: "Ki irányít, és ki beszél? Két külön szerep", src: "C1; G3 P22; H5, H45",
+        html: STORY(`<p>A mikrovezérlő kérdez, a hőmérő felel. A válasz közben tehát a hőmérő beszél. Akkor most ő a főnök? Ezen a kérdésen sokan elcsúsznak a vizsgán.</p>`) +
+          `<h3>Három szó az I²C-ről</h3><p>Az I²C <strong>szinkron, soros, félduplex busz</strong>. Lefordítva:</p><ul><li><strong>szinkron:</strong> van közös ütem, az órajel külön vezetéken jár;</li><li><strong>soros:</strong> a bitek libasorban, egymás után mennek;</li><li><strong>félduplex:</strong> oda-vissza lehet beszélni, de egyszerre csak az egyik irányba. Mint az adóvevőn.</li></ul>` +
+          `<p><strong>Gyakori tévedés</strong>, hogy az I²C full-duplex, tehát egyszerre küld és fogad. Valójában félduplex: egyetlen adatvonala van, az SDA.</p>` +
+          `<h3>A topológia</h3><p>Minden eszköz SDA lába ugyanarra az SDA vonalra, SCL lába ugyanarra az SCL vonalra csatlakozik. Mindkét vonalon van egy felhúzó ellenállás. Ha új eszközt veszel, nem kell új jelvezeték, csak egy <strong>szabad cím</strong>. Az eszközök számának a címek és a busz kapacitása szab határt.</p>` +
+          `<h3>Master–slave és adó–vevő: két külön szerep</h3><p>Képzelj el egy riportert. Ő kérdez, ő adja a szót, ő zárja le az interjút. Közben mégis a vendég beszél többet. A riporter a <strong>master</strong>: ő <strong>irányít</strong>. Az éppen beszélő fél az <strong>adó</strong>, a hallgató a <strong>vevő</strong>.</p>` +
+          table(["Művelet", "Adó", "Vevő", "Órajel"], [["<strong>Írás</strong>: „Kijelző, írd ki: 26!”", "master", "slave", "master"], ["<strong>Olvasás</strong> (a cím után): „26.”", "slave", "master", "master"]]) +
+          `<p>Nézd az utolsó oszlopot: az ütemet <strong>mindig</strong> a master adja, akkor is, amikor a slave beszél. A címet is mindig a master küldi. Egy mikrovezérlő lehet egyszer master, másszor slave.</p>` +
+          `<p><strong>Gyakori tévedés</strong>, hogy egy memória master is lehet. Valójában mindig slave: íráskor vevő, olvasáskor adó, de nem kezdeményez, és nem ad órajelet.</p>` +
+          THINK("A hőmérő éppen küldi a 26-ot. Ki ő most: master vagy slave, adó vagy vevő?", `<p><strong>Slave és adó.</strong> Ő beszél, de nem ő irányít: az órajelet közben is a master adja.</p>`) +
+          SAY("A master irányít és adja az órajelet. Az adó az, aki éppen az adatbiteket küldi. Íráskor a master az adó, olvasáskor a cím után a slave."),
         keyPoints: ["Szinkron, soros, félduplex busz.", "Írás: a master az adó. Olvasás: a cím után a slave az adó.", "Az órajel mindig a masteré.", "A memória mindig slave."]
       },
       {
-        id: "open-drain", level: "halado", title: "Open-drain kimenet és felhúzó ellenállás kapcsolása", src: "C3; G3 P27, G4 P31; H7",
-        html: "<p>A kimenet egy <strong>N-csatornás FET</strong>. Ez elektronikus kapcsoló három lábbal:</p><ul><li><strong>gate</strong>: ezt vezérli az eszköz belső jele;</li><li><strong>source</strong>: a földre van kötve;</li><li><strong>drain</strong>: az SDA vagy az SCL vonalra van kötve.</li></ul>" + FIG_FET +
-          "<ul><li><strong>gate HIGH:</strong> a FET vezet, a vonal a földre kapcsolódik, tehát LOW. Az áramot a felhúzó ellenállás korlátozza.</li><li><strong>gate LOW:</strong> a FET zár, vagyis nem vezet. Ha a többi eszköz is zár, a felhúzó ellenállás a tápra húzza a vonalat, tehát HIGH.</li></ul>" +
-          "<p>A felhúzó az eszközökön <strong>kívül</strong> van, vonalanként egy. Tipikus értéke <strong>4,7 kΩ</strong>, a pontos érték a rendszertől függ.</p>" +
-          "<h3>Huzalozott ÉS (wired-AND)</h3><p>A közös vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további eszköz elengedi. Az ÉS műveletet maga a közös vezeték adja, külön logikai áramkör nem kell hozzá. Erre épül a nyugtázás, a buszarbitráció és az órajelnyújtás is.</p>" +
-          "<p>Egy elromlott eszköz addig nem zavarja a többit, amíg elengedi a vonalakat. Ha LOW szinten tartja az SDA-t vagy az SCL-t, az egész busz megbénul.</p>",
+        id: "open-drain", level: "halado", title: "A trükk belülről: egy tranzisztor és egy ellenállás", src: "C3; G3 P27, G4 P31; H7",
+        html: STORY(`<p>Eddig „lehúzta” meg „elengedte”. De mi az a kéz, amelyik húz, és mi az a rugó? Nyissuk ki az egyik eszközt. Ezt a rajzot a vizsgán is kérik.</p>`) +
+          `<h3>A kéz: egy N-csatornás FET</h3><p>A FET elektronikus kapcsoló három lábbal. Gondolj egy vízcsapra:</p><ul><li><strong>gate</strong>: a csap fogantyúja, ezt forgatja az eszköz belső jele;</li><li><strong>source</strong>: a lefolyó, a földre van kötve;</li><li><strong>drain</strong>: a cső a vonal felől, az SDA-ra vagy az SCL-re van kötve.</li></ul>` + FIG_FET +
+          `<h3>Vigyázat, fordítva jár</h3>` +
+          table(["A gate", "A FET", "A vonal"], [["<strong>HIGH</strong>", "vezet, a vonalat a földre köti", "<strong>LOW</strong>"], ["<strong>LOW</strong>", "zár, vagyis elengedi", "<strong>HIGH</strong>, ha más sem húzza"]]) +
+          `<p>Az első sorban az áramot a felhúzó ellenállás korlátozza. A másodikban ugyanez az ellenállás viszi fel a vonalat a tápra.</p><p>A felhúzó az eszközökön <strong>kívül</strong> van, vonalanként egy. Tipikus értéke <strong>4,7 kΩ</strong>, a pontos érték a rendszertől függ.</p>` +
+          THINK("Miért kell ellenállás? Miért nem kötjük a vonalat egyenesen a tápra?", `<p>Mert akkor minden lehúzás <strong>rövidzár</strong> volna: a FET a tápot kötné a földre. A 4,7 kΩ miatt lehúzáskor csak nagyjából 3,3 V / 4,7 kΩ = 0,7 mA folyik.</p>`) +
+          `<h3>Huzalozott ÉS (wired-AND)</h3><p>A közös vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további eszköz elengedi. Ez egy ÉS művelet, pedig nincs is ott logikai áramkör: maga a <strong>vezeték</strong> számolja ki. Erre épül a nyugtázás, a buszarbitráció és az órajelnyújtás is.</p>` +
+          `<p>Egy elromlott eszköz addig nem zavarja a többit, amíg elengedi a vonalakat. Ha viszont beragad, és LOW-on tartja az SDA-t vagy az SCL-t, az egész busz megbénul.</p>` +
+          SAY("A kimenet egy N-csatornás FET. A gate-jét a belső jel vezérli, a source-a a földön, a drainje a vonalon van. Ha a FET vezet, a vonal LOW. Ha minden FET zár, a felhúzó ellenállás HIGH-ra viszi. Ezt hívjuk huzalozott ÉS-nek."),
         keyPoints: ["FET: gate = belső jel, source = föld, drain = SDA vagy SCL.", "Gate HIGH: vezet, a vonal LOW. Gate LOW: zár, a felhúzó HIGH-ra viszi.", "Huzalozott ÉS: a vonal csak akkor 1, ha mindenki elengedte.", "Tipikus felhúzó: 4,7 kΩ."]
       },
       {
-        id: "start-stop", level: "halado", title: "Adatérvényesség, START, STOP, REPEATED START", src: "C2, C4; G6",
-        html: "<h3>Mikor válthat az adat?</h3><p>Amíg az SCL HIGH, a vevő olvas, ezért az SDA-nak <strong>stabilnak</strong> kell lennie. Az SDA csak akkor válthat, amikor az SCL <strong>LOW</strong>.</p>" + fig(drawValid(), "Két adatbit: 1, majd 0.") +
-          "<h3>A három különleges jel</h3><p>A szintváltás neve <strong>él</strong>. LOW-ról HIGH-ra: felfutó él (a jel felfut), HIGH-ról LOW-ra: lefutó él (a jel lefut).</p><p>Ha az SDA mégis az SCL HIGH szintje alatt vált, az nem adat, hanem jelzés:</p>" + FIG_CONDS +
-          "<ul><li><strong>START:</strong> az SDA HIGH-ról LOW-ra vált. A master lefoglalja a buszt.</li><li><strong>STOP:</strong> az SDA LOW-ról HIGH-ra vált. A busz felszabadul.</li><li><strong>REPEATED START</strong> (jele: Sr): új START, amely előtt nem volt STOP. A busz a masternél marad. Hozzá a master előbb az SCL LOW szintje alatt HIGH-ra engedi az SDA-t.</li></ul>" +
-          "<p>Mindhármat csak master adhatja. Próbáld ki, mit ért a busz a váltásaidból:</p>",
+        id: "start-stop", level: "halado", title: "Honnan tudják, hogy kezdődik? START és STOP", src: "C2, C4; G6",
+        html: STORY(`<p>A vezetéken csak HIGH és LOW van. Honnan tudja a hőmérő, hogy most nem egy újabb bit jön, hanem az, hogy „Figyelem, kezdem”? A válasz ravasz: a START egy <strong>szándékos szabályszegés</strong>.</p>`) +
+          `<h3>Mikor válthat az adat?</h3><p>Amíg az SCL HIGH, a vevő éppen olvas. Olyankor nem illik rángatni a papírt: az SDA-nak <strong>stabilnak</strong> kell lennie. Új bitet kitenni csak akkor szabad, amikor az SCL <strong>LOW</strong>.</p>` + fig(drawValid(), "Két adatbit: 1, majd 0.") +
+          `<h3>A három különleges jel</h3><p>Ha tehát az SDA <strong>mégis</strong> az SCL HIGH szintje alatt mozdul meg, az biztosan nem adat. Az jelzés:</p>` + FIG_CONDS +
+          `<ul><li><strong>START:</strong> az SDA <strong>leesik</strong>, HIGH-ról LOW-ra vált (lefutó él). A master lefoglalja a buszt.</li><li><strong>STOP:</strong> az SDA <strong>felemelkedik</strong>, LOW-ról HIGH-ra vált (felfutó él). A busz felszabadul.</li><li><strong>REPEATED START</strong> (jele: Sr): új START, amely előtt nem volt STOP. A busz a masternél marad. Hozzá a master előbb az SCL LOW szintje alatt HIGH-ra engedi az SDA-t, hogy legyen honnan leesnie.</li></ul>` +
+          `<p>Mindhármat csak master adhatja. Az <strong>él</strong> egyszerűen a szintváltás neve.</p><p><strong>Mankó:</strong> nyugalomban mindkét vonal fent van. Aki kezdeni akar, lehúzza az SDA-t. Aki végzett, elengedi.</p>` +
+          TRY("Próbáld ki, mit ért a busz a váltásaidból:") +
+          THINK("Adatküldés közben egy zavar miatt az SDA pont akkor esik le, amikor az SCL HIGH. Mit hisz a hőmérő?", `<p>Azt, hogy <strong>START</strong> jött, és újra a címét várja. Ezért olyan fontos, hogy az adat csak az SCL LOW szintje alatt váltson.</p>`) +
+          SAY("Az SDA adatnál csak az SCL LOW szintje alatt válthat. Ha az SCL HIGH szintje alatt lefut, az a START, ha felfut, az a STOP. A REPEATED START új START, STOP nélkül: a busz a masternél marad."),
         widget: condWidget,
         keyPoints: ["SCL HIGH: az SDA stabil. SCL LOW: az SDA válthat.", "START: SCL HIGH mellett SDA lefut. STOP: SCL HIGH mellett SDA felfut.", "REPEATED START: új START STOP nélkül, a busz a masternél marad.", "Mindhármat a master adja."]
       },
       {
-        id: "cimzes", level: "halado", title: "Eszközcímzés: 7 bit és az irány", src: "C5; G3 P23; H8, H10",
-        html: "<p>A START után mindig a <strong>címbájt</strong> jön, a legnagyobb helyi értékű bittel (<strong>MSB</strong>) elöl:</p>" +
+        id: "cimzes", level: "halado", title: "Hétjegyű hívószám: az eszközcímzés", src: "C5; G3 P23; H8, H10",
+        html: STORY(`<p>A master azt mondja: „72-es!” A vezetéken viszont csak 0 és 1 fér el. Hogyan lesz a 72-ből hívószám, és honnan tudja a hőmérő, hogy most kérdezik, vagy üzennek neki?</p>`) +
+          `<h3>A címbájt</h3><p>A START után mindig a <strong>címbájt</strong> jön. Hét bit a hívószám, a nyolcadik az irány. A legnagyobb helyi értékű bit (<strong>MSB</strong>) megy elöl. A 72 például 64 + 8, ezért kettes számrendszerben 1001000:</p>` +
           fig(svg(76, "Címbájt: hét címbit, R/W bit, majd a nyugta", strip(8, [["1", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["1", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["0", 32, "M"], ["R/W", 48, "M"], ["ACK", 48, "S"]], -1, 6) + L("8,42 8,48 228,48 228,42", "var(--muted)", 1.5) + T(118, 66, "7 címbit, példa: 1001000", "") + T(254, 66, "irány", "") + T(302, 66, "slave", "")), "Teli mező: a master adja. Keretes mező: a slave adja.") +
-          "<ul><li><strong>R/W = 0:</strong> írás, a master küld adatot.</li><li><strong>R/W = 1:</strong> olvasás, a slave küld adatot.</li></ul>" +
-          "<p>A címbájtot minden slave olvassa. Csak az nyugtáz, amelyik a saját címét ismeri fel.</p>" +
-          "<h3>Hány eszköz fér el?</h3><p>Hét biten 2<sup>7</sup> = 128 cím van. Ebből 16 <strong>fenntartott</strong>, azaz különleges célra félretett:</p><ul><li>a <strong>0000</strong>-val kezdődők (0000xxx, 8 cím);</li><li>az <strong>1111</strong>-gyel kezdődők (1111xxx, 8 cím).</li></ul>" +
-          "<p>Marad 128 − 16 = <strong>112 kiosztható cím</strong>. A 0000000 cím az <strong>általános hívás</strong> (general call): csak írásra való. Létezik 10 bites címzés is.</p><p><strong>Gyakori tévedés</strong>, hogy az általános hívást minden slave nyugtázza. Valójában csak az, amelyik kezeli.</p>" +
-          "<p>Két azonos című slave <strong>ütközik</strong>, mert mindkettő válaszolna. Ezért sok eszközön néhány címbit egy-egy lábbal állítható.</p>",
+          `<ul><li><strong>R/W = 0:</strong> írás, „üzenek neked”, a master küld adatot.</li><li><strong>R/W = 1:</strong> olvasás, „kérdezek tőled”, a slave küld adatot.</li></ul>` +
+          `<p>A címbájtot <strong>minden</strong> slave végighallgatja, és összeveti a sajátjával. Csak az nyugtáz, amelyik a saját címét ismeri fel. A többi a következő START-ig nem figyel az adatokra.</p>` +
+          TRY("Tárcsázz! Állítsd be a biteket, és nézd meg, ki veszi fel:") +
+          THINK("Két egyforma hőmérőt vettél, mindkettő 72-es. Mi lesz a baj, és mit tehetsz?", `<p>Mindkettő egyszerre válaszolna, és a válaszaik <strong>összekeverednek</strong>. Egy buszon nem lehet két azonos cím. Ezért sok eszközön néhány címbit egy-egy lábbal állítható: az egyiket átkötöd például 73-ra (1001001), és kész.</p>`) +
+          `<h3>Hány eszköz fér el?</h3><p>Hét biten 2<sup>7</sup> = 128 szám írható le. Ebből 16 <strong>fenntartott</strong>, azaz különleges célra félretett, mint a telefonnál a segélyhívók:</p><ul><li>a <strong>0000</strong>-val kezdődők (0000xxx, 8 cím);</li><li>az <strong>1111</strong>-gyel kezdődők (1111xxx, 8 cím).</li></ul>` +
+          `<p>Marad 128 − 16 = <strong>112 kiosztható cím</strong>. A 0000000 cím az <strong>általános hívás</strong> (general call): a master mindenkihez szól egyszerre, de csak írhat. Létezik 10 bites címzés is.</p><p><strong>Gyakori tévedés</strong>, hogy az általános hívást minden slave nyugtázza. Valójában csak az, amelyik kezeli.</p>` +
+          SAY("A címbájt hét címbitből és egy R/W bitből áll, a legnagyobb helyi értékű bit megy elöl. A 0 írást, az 1 olvasást jelent. A 128 címből 16 fenntartott, tehát 112 osztható ki."),
+        widget: dialWidget,
         keyPoints: ["Címbájt: 7 címbit (MSB elöl) + R/W bit; utána a slave nyugtája.", "R/W = 0: írás, R/W = 1: olvasás.", "128 − 16 fenntartott = 112 kiosztható cím.", "Egy buszon nem lehet két azonos című slave."]
       },
       {
-        id: "bajt-ack", level: "halado", title: "Bájtátvitel és ACK/NACK nyugtázás", src: "C5; G3 P22",
-        html: "<p>Egy bájt átvitele <strong>9 órajel</strong>: 8 adatbit (MSB elöl), majd a nyugta.</p>" +
-          "<ol><li>Az 1–8. órajel alatt az <strong>adó</strong> adja a biteket az SDA-n.</li><li>A 9. órajel előtt az adó <strong>elengedi</strong> az SDA-t.</li><li>A 9. órajel alatt a <strong>vevő</strong> válaszol: LOW szint = <strong>ACK</strong>, HIGH szint = <strong>NACK</strong>.</li></ol>" +
-          "<p>Ehhez kell az open-drain kimenet: az elengedett vonalat a másik fél gond nélkül lehúzhatja.</p>" +
-          "<h3>Ki nyugtáz?</h3><p>Mindig az, aki éppen <strong>fogad</strong>:</p>" +
-          table(["Bájt", "Adó", "Nyugtáz"], [["címbájt", "master", "a megcímzett slave"], ["írt adat", "master", "slave"], ["olvasott adat", "slave", "master"]]) +
-          "<h3>Mit jelenthet a NACK?</h3><ul><li>nincs ilyen című eszköz;</li><li>az eszköz foglalt;</li><li>a vevő nem tud több bájtot fogadni;</li><li>olvasáskor: a <strong>master nem kér többet</strong>. Az utolsó bájtra ezért NACK-ot ad. A slave így tudja, hogy el kell engednie az SDA-t, és jöhet a STOP.</li></ul><p>A NACK tehát nem mindig hiba.</p>",
+        id: "bajt-ack", level: "halado", title: "Nyolc bit, aztán „megvan?”: a nyugtázás", src: "C5; G3 P22",
+        html: STORY(`<p>Telefonszámot diktálsz valakinek. Néhány számjegy után megállsz, és megvárod, hogy azt mondja: „megvan”. Az I²C is így diktál, csak mindig pontosan nyolc bitenként.</p>`) +
+          `<h3>A kilencedik ütés</h3><p>Egy bájt átvitele ezért nem 8, hanem <strong>9 órajel</strong>:</p>` +
+          `<ol><li>Az 1–8. ütés alatt az <strong>adó</strong> mondja a biteket (MSB elöl).</li><li>A 9. ütés előtt az adó <strong>elengedi</strong> az SDA-t. Átadja a szót.</li><li>A 9. ütés alatt a <strong>vevő</strong> felel: ha lehúzza, LOW: <strong>ACK</strong>. Ha nem nyúl hozzá, HIGH marad: <strong>NACK</strong>.</li></ol>` +
+          `<p>Ezért kell az open-drain kimenet: az elengedett vonalat a másik fél gond nélkül lehúzhatja.</p>` +
+          `<h3>Ki nyugtáz?</h3><p>Mindig az, aki éppen <strong>hallgatott</strong>, vagyis a vevő:</p>` +
+          table(["Mi ment át?", "Ki küldte?", "Ki nyugtáz?"], [["címbájt", "master", "a megcím~zett slave"], ["írt adat", "master", "slave"], ["olvasott adat", "slave", "<strong>master</strong>"]]) +
+          `<p>Az utolsó sorra figyelj: olvasáskor a <strong>master</strong> nyugtáz, mert ő kapta az adatot.</p>` +
+          `<h3>Mit jelenthet a NACK?</h3><ul><li>nincs ilyen című eszköz;</li><li>az eszköz foglalt;</li><li>a vevő nem tud több bájtot fogadni;</li><li>olvasáskor: a <strong>master nem kér többet</strong>.</li></ul>` +
+          THINK("A master hibátlanul megkapta az utolsó bájtot. Akkor miért NACK-ot ad rá?", `<p>Mert az ACK azt jelentené: „megvan, <strong>jöhet a következő</strong>”. A NACK itt azt mondja: „köszönöm, elég”. Ebből tudja a slave, hogy el kell engednie az SDA-t, különben a master nem tudna STOP-ot adni. A NACK tehát nem mindig hiba.</p>`) +
+          SAY("Egy bájt kilenc órajel: nyolc adatbit és a nyugta. A kilencedik alatt a vevő LOW-ra húzza az SDA-t, ez az ACK, vagy HIGH-on hagyja, ez a NACK. Olvasáskor a master az utolsó bájtra NACK-ot ad."),
         keyPoints: ["Egy bájt 9 órajel: 8 adatbit + nyugta.", "A 9. órajel alatt a vevő LOW-ra húzza (ACK) vagy HIGH-on hagyja (NACK) az SDA-t.", "Mindig a vevő nyugtáz: olvasott adatnál a master.", "Az utolsó olvasott bájtra a master NACK-ot ad."]
       },
       {
-        id: "tranzakciok", level: "halado", title: "Teljes átvitel: írás és olvasás", src: "C4, C5; G3 P22; G6",
-        html: "<p>A slave belsejében az adatok gyakran számozott rekeszekben, <strong>regiszterekben</strong> vannak. Olvasáskor előbb meg kell mondani, melyik regiszter kell, és csak utána jöhet az adat. A két alapeset:</p>" + FIG_STRIPS +
-          "<h3>Miért kell a REPEATED START?</h3><p>A regisztercímet a master <strong>írja</strong>, az adatot viszont <strong>olvassa</strong>. Az irányt csak új címbájttal lehet megváltoztatni, az pedig START után jön. REPEATED START-tal a busz közben a masternél marad, így másik master nem ékelődhet közbe.</p><p>Lépkedj végig bitenként. Nézd meg azt is, mi történik, ha nincs ilyen című eszköz:</p>",
+        id: "tranzakciok", level: "halado", title: "A teljes kérdés: írás és olvasás", src: "C4, C5; G3 P22; G6",
+        html: STORY(`<p>A hőmérő olyan, mint egy <strong>fiókos szekrény</strong>. Az egyik fiókban a hőmérséklet van, a másikban a beállítások, a harmadikban a riasztási határ. Hiába kérdezed, hogy „mi van benne?”, előbb meg kell mondanod, <strong>melyik fiókra</strong> gondolsz.</p>`) +
+          `<h3>Két alapeset</h3><p>A fiók neve <strong>regiszter</strong>, a sorszáma a <strong>regisztercím</strong>. Írásnál egyszerű a dolog: megszólítod az eszközt, és átadod az adatot. Olvasásnál két lépés kell: előbb <strong>megmondod</strong>, melyik fiók érdekel, utána <strong>megkérdezed</strong>, mi van benne.</p>` + FIG_STRIPS +
+          TRY("Lépkedj végig bitenként. Nézd meg azt is, mi történik, ha nincs ilyen című eszköz:") +
+          `<h3>Miért kell a REPEATED START?</h3><p>Nézd meg az irányokat. A fiók számát a master <strong>írja</strong>, a tartalmát viszont <strong>olvassa</strong>. Menet közben tehát irányt kell váltani. Az irány a címbájt végén van, címbájt pedig csak START után jöhet. Ezért kell újra START, cím, és most már R.</p><p>De miért nem ad előbb STOP-ot? Mert azzal elengedné a buszt, és egy másik master közbevághatna. A REPEATED START-tal a vonal végig nála marad.</p>` +
+          THINK("Olvasáskor hányszor hangzik el a hőmérő címe?", `<p><strong>Kétszer.</strong> Először írásra (W), hogy megadjuk a regiszter számát, majd a REPEATED START után olvasásra (R), hogy megkapjuk az adatot.</p>`) +
+          SAY("Írás: START, cím és W, ACK, adat, ACK, STOP. Regiszter olvasása: START, cím és W, ACK, regisztercím, ACK, REPEATED START, cím és R, ACK, adat a slave-től, NACK a mastertől, STOP."),
         widget: txWidget,
         keyPoints: ["Írás: START, cím + W, ACK, adat, ACK, STOP.", "Regiszter olvasása: START, cím + W, ACK, regisztercím, ACK, Sr, cím + R, ACK, adat, NACK, STOP.", "Irányváltáshoz új címbájt kell, ezért van REPEATED START."]
       },
 
       // ============================== INTENZIV
       {
-        id: "multi-master-arbitracio", level: "intenziv", title: "Több master: a buszarbitráció bitről bitre", src: "C1; G3 P24, P25; G6; H9",
-        html: "<p>Aki később kezdene, foglaltnak látja a buszt (volt START, de STOP még nem), és vár. Döntés csak akkor kell, ha két master <strong>egyszerre</strong> ad START-ot.</p>" +
-          "<ol><li>Mindkét master kiteszi a következő bitjét, és amíg az SCL HIGH, <strong>visszaolvassa az SDA-t</strong>.</li><li>Ha azt látja, amit küldött, folytatja.</li><li>Ha <strong>1-et küldött, de 0-t lát</strong>, veszített. Elengedi az SDA-t, és abbahagyja az adást.</li><li>A STOP után újra próbálkozhat.</li></ol>" +
-          "<p>A huzalozott ÉS miatt a 0 nyer. A buszon végig a nyertes bitjei látszottak, ezért az ő üzenete <strong>sértetlen</strong>, és nem kell újrakezdenie.</p>" +
-          "<p><strong>Példa:</strong> az M1 master az 1010000, az M2 master az 1001000 című eszköznek ír. Az első két bitjük azonos (1, 0). A 3. bitnél az M1 1-et küld, az M2 0-t. A buszon 0 látszik, az M1 kiesik.</p>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy több masternél egyszerűen az nyer, aki először húzta le az SDA-t. Valójában aki később kezdene, az meg sem szólal a foglalt buszon. Egyszerre kezdésnél pedig az első eltérő bit dönt.</p>" +
-          "<p>Az SCL is huzalozott ÉS, így a két master órajele összehangolódik: a LOW szakasz addig tart, amíg a leghosszabban lehúzó el nem engedi.</p>",
+        id: "multi-master-arbitracio", level: "intenziv", title: "Verseny bitről bitre: a buszarbitráció", src: "C1; G3 P24, P25; G6; H9",
+        html: STORY(`<p>Az állomásban két mikrovezérlő van. Az <strong>M1</strong> a memóriának írna (80, azaz 1010000), az <strong>M2</strong> a hőmérőnek (72, azaz 1001000). Szabad a vonal, és pontosan ugyanabban a pillanatban adnak START-ot. Lesz ütközés?</p>`) +
+          `<h3>Aki nullát hall, elhallgat</h3><ol><li>Mindkét master kiteszi a következő bitjét, és amíg az SCL HIGH, <strong>visszaolvassa az SDA-t</strong>. Beszél, és közben hallgatózik.</li><li>Ha azt hallja, amit mondott, folytatja.</li><li>Ha <strong>1-et küldött, de 0-t lát</strong>, veszített. Elengedi az SDA-t, és abbahagyja az adást.</li><li>A STOP után újra próbálkozhat.</li></ol>` +
+          `<h3>A mi példánk</h3><p>Az első két bitjük azonos: 1, 0. Egyik sem vesz észre semmit. A <strong>3. bitnél</strong> az M1 1-et küld, az M2 0-t. A vonalon 0 látszik, az M1 kiesik.</p>` +
+          TRY("Játszd le a versenyt, aztán adj meg más címeket:") + `<p>És most a legszebb rész: a buszon eddig is végig az M2 bitjei látszottak. Az ő üzenete <strong>sértetlen</strong>, nem kell újrakezdenie. A versenyben egyetlen bit sem veszett el.</p>` +
+          THINK("Kinek van előnye: aki kisebb vagy aki nagyobb címet hív?", `<p>Aki <strong>kisebbet</strong>. A legnagyobb helyi értékű bit megy elöl, és a 0 legyőzi az 1-et. Az első eltérő bitnél a kisebb számban áll a 0.</p>`) +
+          `<h3>Két pontosítás</h3><p>Ha a busz <strong>foglalt</strong> (volt START, de STOP még nem), a másik master meg sem szólal, hanem vár. Arbitráció csak akkor van, ha <strong>egyszerre</strong> kezdenek.</p><p><strong>Gyakori tévedés</strong>, hogy több masternél egyszerűen az nyer, aki először húzta le az SDA-t. Valójában egyszerre kezdésnél az első eltérő bit dönt.</p>` +
+          `<p>Az SCL is huzalozott ÉS, így a két master órajele összehangolódik: a LOW szakasz addig tart, amíg a leghosszabban lehúzó el nem engedi.</p>` +
+          SAY("Ha két master egyszerre kezd, mindkettő visszaolvassa az SDA-t. Aki 1-et küld, de 0-t lát, veszített, és abbahagyja. A huzalozott ÉS miatt a 0 nyer, ezért a nyertes üzenete sértetlen marad."),
         widget: arbWidget,
         keyPoints: ["Foglalt buszon a később érkező vár; arbitráció egyszerre kezdésnél van.", "Aki 1-et küld, de 0-t lát, veszít és abbahagyja.", "A nyertes üzenete sértetlen marad.", "Példa: 1010000 és 1001000 közül a 3. bitnél az 1010000 esik ki."]
       },
       {
-        id: "orajelnyujtas", level: "intenziv", title: "Órajelnyújtás", src: "C6; G3 P25",
-        html: "<p>Az órajelet a master adja, de a slave <strong>megállíthatja</strong>, ha időre van szüksége. Ilyen például egy analóg-digitális átalakító (ADC), amely a mért feszültséget éppen számmá alakítja.</p>" +
-          "<ol><li>Az SCL LOW. A slave is lehúzza, és nem engedi el.</li><li>A master elengedi az SCL-t, de az LOW marad, mert egyetlen lehúzó eszköz is elég.</li><li>A master látja, hogy az SCL nem lett HIGH, ezért <strong>vár</strong>.</li><li>A slave elkészül, elengedi az SCL-t. Az HIGH lesz, a master folytatja.</li></ol>" +
-          "<p>Ez azért lehetséges, mert az SCL is open-drain. Az ábrán a slave a 8. órajel után, a nyugta előtt kér időt. Állítsd be, mennyit:</p>",
+        id: "orajelnyujtas", level: "intenziv", title: "„Várj, még mérek!” Az órajelnyújtás", src: "C6; G3 P25",
+        html: STORY(`<p>A mikrovezérlő gyors, a hőmérő lassabb. Megkapta a kérdést, de az <strong>analóg-digitális átalakítója</strong> (ADC), amely a mért feszültséget számmá alakítja, még dolgozik. Beszélni nem tud, de el sem küldheti a mastert. Mit tehet?</p>`) +
+          `<h3>Megfogja a karmester pálcáját</h3><p>Az ütemet a master adja, de az SCL is olyan vonal, amelyet <strong>bárki lehúzhat</strong>. A slave ezt használja ki:</p>` +
+          `<ol><li>Az SCL éppen LOW. A slave is lehúzza, és nem engedi el.</li><li>A master elengedi az SCL-t, de az LOW marad. Egyetlen lehúzó is elég.</li><li>A master látja, hogy az SCL nem lett HIGH. Érti: valaki időt kér. <strong>Vár.</strong></li><li>A slave elkészül, elengedi az SCL-t. A vonal felmegy, a master ott folytatja, ahol abbahagyta.</li></ol>` +
+          TRY("Az ábrán a slave a 8. órajel után, a nyugta előtt kér időt. Állítsd be, mennyit:") +
+          THINK("Működne ez akkor is, ha a master a tápra kapcsolva adná a HIGH szintet?", `<p><strong>Nem.</strong> Amikor a slave lehúzná, a master pedig a tápra kapcsolná a vonalat, rövidzár lenne. Azért működik, mert az SCL is <strong>open-drain</strong>: a master csak elengedi, és utána megnézi, tényleg felment-e.</p>`) +
+          SAY("Ha a slave-nek idő kell, LOW-on tartja az SCL-t. A master elengedte, de LOW-t lát, ezért megvárja, amíg a slave is elengedi. Ez az open-drain kimenet miatt lehetséges."),
         widget: stretchWidget,
         keyPoints: ["A slave LOW szinten tartja az SCL-t, amíg nincs kész.", "A master elengedte az SCL-t, de LOW-t lát, ezért vár.", "Alapja: az SCL is open-drain, huzalozott ÉS."]
       },
       {
-        id: "fizikai-korlatok", level: "intenziv", title: "Fizikai korlátok: kapacitás, felhúzó, sebesség, távolság", src: "C1, C3; G3 P26–P28; H6",
-        html: "<h3>Gyors lefutás, lassú felfutás</h3><p>A vezetéknek és a rákötött lábaknak együtt <strong>buszkapacitása</strong> van. A lefutó él gyors, mert a FET hamar kisüti ezt a kapacitást. A felfutó él lassú, mert csak a felhúzó ellenállás tölti. A lassúságot az <strong>időállandó</strong> méri:</p><div class='eq' role='math' aria-label='τ egyenlő R szorozva C'><i>τ</i> = <i>R</i> · <i>C</i></div><ul class='eq-parts'><li><strong>τ</strong>: (tau) az időállandó</li><li><strong>R</strong>: a felhúzó ellenállás</li><li><strong>C</strong>: a busz kapacitása</li></ul><p>Például 4,7 kΩ · 100 pF = 0,47 µs. A felfutási idő az, amíg a jel a táp 30%-áról a 70%-áig ér:</p><div class='eq' role='math' aria-label='t fel közelítőleg 0,85 szorozva R szorozva C'><i>t</i><sub>fel</sub> ≈ 0,85 · <i>R</i> · <i>C</i></div><ul class='eq-parts'><li><strong>t<sub>fel</sub></strong>: a felfutási idő</li><li><strong>0,85</strong>: a 30 és 70% közötti szakaszból adódó szorzó</li><li><strong>R · C</strong>: az időállandó</li></ul><p>A példában ez 0,40 µs.</p>" +
-          "<ul><li>Több eszköz és hosszabb vezeték → nagyobb kapacitás → lassabb él → kisebb sebesség.</li><li>A buszkapacitás legfeljebb <strong>400 pF</strong> lehet. Ez korlátozza az eszközök számát és a hosszt.</li></ul>" +
-          "<h3>A felhúzó megválasztása</h3>" +
-          table(["Rp", "Következmény"], [["túl <strong>nagy</strong>", "lassú felfutás, a HIGH elkésik"], ["túl <strong>kicsi</strong>", "nagy áram, amelyet a kimenet~nek kell elvezetnie"]]) +
-          "<p>Egy kimenet jellemzően 3 mA-ig terhelhető, és közben a LOW szint kb. 0,4 V. Ebből a legkisebb megengedett felhúzó:</p><div class='eq' role='math' aria-label='R min egyenlő U t mínusz U LOW, osztva: I max'><i>R</i><sub>min</sub> = <span class='fr'><span><i>U</i><sub>t</sub> − <i>U</i><sub>LOW</sub></span><span><i>I</i><sub>max</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>min</sub></strong>: a felhúzó ellenállás alsó határa</li><li><strong>U<sub>t</sub></strong>: a tápfeszültség</li><li><strong>U<sub>LOW</sub></strong>: a vonal feszültsége LOW szintnél, kb. 0,4 V</li><li><strong>I<sub>max</sub></strong>: a kimenet legnagyobb árama, jellemzően 3 mA</li></ul><p>3,3 V-os tápnál (3,3 V − 0,4 V) / 3 mA ≈ <strong>1 kΩ</strong>. Szokásos érték néhány kΩ.</p>" +
-          "<h3>Sebesség és távolság</h3><ul><li>Normál mód: <strong>100 kbit/s</strong>, gyors mód: <strong>400 kbit/s</strong>. Vannak gyorsabb módok is (1 Mbit/s, 3,4 Mbit/s).</li><li>Az I²C egy készüléken, áramköri lapon belüli összekötésre készült. A hossz jellemzően <strong>néhányszor tíz cm</strong>, kis sebességgel néhány méter is lehet.</li><li>Lezáró ellenállás nincs a vonalak végén.</li></ul><p>Keress olyan beállítást, amely mindkét sebességen jó:</p>",
+        id: "fizikai-korlatok", level: "intenziv", title: "Miért nem ér el az udvarig? A fizikai korlátok", src: "C1, C3; G3 P26–P28; H6",
+        html: STORY(`<p>Öt méter vezetékkel kivitted a hőmérőt az udvarra, és a busz azóta hibázik. Az áramkör ugyanaz, csak a vezeték hosszabb. Mi romlott el?</p>`) +
+          `<h3>Gyors lefutás, lassú felfutás</h3><p>Térjünk vissza a <strong>vödörhöz</strong>. A vezetéknek és a rákötött lábaknak együtt <strong>buszkapacitása</strong> van, ez a vödör mérete. Kiönteni gyorsan lehet: lehúzáskor a FET egy pillanat alatt kisüti, a lefutó él meredek. Megtölteni viszont csak a vékony csövön, a felhúzó ellenálláson át lehet, ezért a felfutó él <strong>lassú</strong>. A lassúságot az <strong>időállandó</strong> méri:</p><div class='eq' role='math' aria-label='τ egyenlő R szorozva C'><i>τ</i> = <i>R</i> · <i>C</i></div><ul class='eq-parts'><li><strong>τ</strong>: (tau) az időállandó</li><li><strong>R</strong>: a felhúzó ellenállás (minél nagyobb, annál szűkebb a cső)</li><li><strong>C</strong>: a busz kapacitása (a vödör mérete)</li></ul><p>Például 4,7 kΩ · 100 pF = 0,47 µs. A felfutási idő az, amíg a jel a táp 30%-áról a 70%-áig ér:</p><div class='eq' role='math' aria-label='t fel közelítőleg 0,85 szorozva R szorozva C'><i>t</i><sub>fel</sub> ≈ 0,85 · <i>R</i> · <i>C</i></div><ul class='eq-parts'><li><strong>t<sub>fel</sub></strong>: a felfutási idő</li><li><strong>0,85</strong>: a 30 és 70% közötti szakaszból adódó szorzó</li><li><strong>R · C</strong>: az időállandó</li></ul><p>A példában ez 0,40 µs. Ha a vonal nem ér fel időben, a vevő 1 helyett 0-t olvas.</p>` +
+          `<p>Az ok-okozati lánc, amit érdemes elmondani: több eszköz és hosszabb vezeték → nagyobb kapacitás → lassabb él → kisebb sebesség. A buszkapacitás legfeljebb <strong>400 pF</strong> lehet. Ez korlátozza az eszközök számát és a hosszt.</p>` +
+          `<h3>A felhúzó megválasztása</h3><p>Ha lassú a töltés, vegyünk vastagabb csövet, vagyis kisebb ellenállást! Ez igaz, de csak egy határig:</p>` +
+          table(["Rp", "Következmény"], [["túl <strong>nagy</strong>", "lassú felfutás, a HIGH elkésik"], ["túl <strong>kicsi</strong>", "lehúzáskor nagy áram, amelyet a kimenet~nek kell elvezetnie"]]) +
+          `<p>Egy kimenet jellemzően 3 mA-ig terhelhető, és közben a LOW szint kb. 0,4 V. Ebből a legkisebb megengedett felhúzó:</p><div class='eq' role='math' aria-label='R min egyenlő U t mínusz U LOW, osztva: I max'><i>R</i><sub>min</sub> = <span class='fr'><span><i>U</i><sub>t</sub> − <i>U</i><sub>LOW</sub></span><span><i>I</i><sub>max</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>min</sub></strong>: a felhúzó ellenállás alsó határa</li><li><strong>U<sub>t</sub></strong>: a tápfeszültség</li><li><strong>U<sub>LOW</sub></strong>: a vonal feszültsége LOW szintnél, kb. 0,4 V</li><li><strong>I<sub>max</sub></strong>: a kimenet legnagyobb árama, jellemzően 3 mA</li></ul><p>3,3 V-os tápnál (3,3 V − 0,4 V) / 3 mA ≈ <strong>1 kΩ</strong>. Szokásos érték néhány kΩ.</p>` +
+          TRY("Keress olyan beállítást, amely mindkét sebességen jó:") +
+          THINK("Kétszeres lett a vezeték, és vele a kapacitás is. Hogyan hozhatod vissza a régi felfutási időt?", `<p><strong>Fele akkora felhúzóval.</strong> A felfutási idő R és C szorzatától függ: ha C kétszeres, R legyen fele. De 1 kΩ alá (3,3 V-nál) nem mehetsz, mert a kimenet nem bírja az áramot. A másik lehetőség: lassíts az órajelen.</p>`) +
+          `<h3>Sebesség és távolság</h3><ul><li>Normál mód: <strong>100 kbit/s</strong>, gyors mód: <strong>400 kbit/s</strong>. Vannak gyorsabb módok is (1 Mbit/s, 3,4 Mbit/s).</li><li>Az I²C egy készüléken, áramköri lapon belüli összekötésre készült. A hossz jellemzően <strong>néhányszor tíz cm</strong>, kis sebességgel néhány méter is lehet.</li><li>Lezáró ellenállás nincs a vonalak végén.</li></ul>` +
+          SAY("A lefutó él gyors, mert a FET húzza le. A felfutó lassú, mert csak a felhúzó ellenállás tölti a buszkapacitást, amely legfeljebb 400 pikofarad lehet. Ezért az I²C rövid távra való, jellemzően 100 vagy 400 kilobit per másodperccel."),
         widget: riseWidget,
         keyPoints: ["A LOW él gyors (FET), a HIGH él lassú (felhúzó tölti a kapacitást).", "Buszkapacitás legfeljebb 400 pF.", "Túl nagy Rp: lassú él. Túl kicsi Rp: túl nagy áram; 3,3 V-nál kb. 1 kΩ az alsó határ.", "100 és 400 kbit/s; néhányszor tíz cm, lassan néhány méter."]
       },
       {
-        id: "eltero-tap", level: "intenziv", title: "Különböző tápfeszültségű eszközök egy buszon", src: "C2, C3; H11, H12",
-        html: "<p>A buszon a HIGH szintet az a tápfeszültség adja, amelyre a felhúzó kapcsolódik. Mi legyen, ha az egyik eszköz 5 V-os, a másik 3,3 V-os?</p>" +
+        id: "eltero-tap", level: "intenziv", title: "3,3 V-os és 5 V-os eszköz egy buszon", src: "C2, C3; H11, H12",
+        html: STORY(`<p>A hőmérőd 3,3 V-os, de a fiókban csak egy régi, <strong>5 V-os</strong> kijelzőt találtál. Ráköthető ugyanarra a buszra? A döntő kérdés egyetlen ellenállás: <strong>melyik tápra megy a felhúzó?</strong></p>`) +
+          `<h3>Az alacsonyabb tápra</h3><p>Az I²C-n a HIGH szintet nem az eszközök adják, hanem a felhúzó. A HIGH tehát annyi volt lesz, amennyire a felhúzót kötöd. Ha 5 V-ra, a 3,3 V-os hőmérő 5 V-ot kap, és <strong>károsodhat</strong>. Ezért a felhúzó az <strong>alacsonyabb</strong> tápra megy:</p>` +
           fig(drawMix(), "A felhúzó az alacsonyabb, 3,3 V-os tápra megy. Az SCL ugyanígy. A közös GND nincs berajzolva.") +
-          "<ul><li>A felhúzót az <strong>alacsonyabb</strong> tápra kötjük. Így a 3,3 V-os eszköz nem kap 5 V-ot, amely károsíthatná.</li><li>Ez csak akkor jó, ha az 5 V-os eszköz a 3,3 V-ot is <strong>biztosan HIGH-nak</strong> olvassa. Biztos például, ha már kb. 3 V-tól HIGH-nak veszi.</li><li>Különben, és nagyobb feszültségkülönbségnél mindig, <strong>kétirányú szintillesztő</strong> kell. Ez MOSFET-tel (egy FET-fajtával) épített kis kapcsolás. Mindkét oldalon a saját tápfeszültség adja a HIGH szintet.</li></ul>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy egy 5 V-os eszköznek a 3,3 V mindig elég HIGH szintnek. Valójában az I²C szokásos határa a tápfeszültség 70%-a, ami 5 V-nál 3,5 V. A 3,3 V ez alatt van: gyakran működik, de nem garantált.</p>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy az SDA szintje feszültségosztóval (két sorba kötött ellenállással) illeszthető. Valójában az osztó egyirányú, az SDA pedig kétirányú.</p>",
+          `<h3>De elég-e a 3,3 V a kijelzőnek?</h3><p>Ez csak akkor jó, ha az 5 V-os eszköz a 3,3 V-ot is <strong>biztosan HIGH-nak</strong> olvassa. Biztos például, ha már kb. 3 V-tól HIGH-nak veszi.</p><p><strong>Gyakori tévedés</strong>, hogy egy 5 V-os eszköznek a 3,3 V mindig elég HIGH szintnek. Valójában az I²C szokásos határa a tápfeszültség 70%-a, ami 5 V-nál 3,5 V. A 3,3 V ez alatt van: gyakran működik, de nem garantált.</p>` +
+          `<h3>Ha nem elég: tolmács kell</h3><p>Ilyenkor, és nagyobb feszültségkülönbségnél mindig, <strong>kétirányú szintillesztőt</strong> teszünk a két oldal közé. Ez MOSFET-tel (egy FET-fajtával) épített kis kapcsolás. Mindkét oldalon a saját tápfeszültség adja a HIGH szintet.</p>` +
+          THINK("Két ellenállásból álló feszültségosztóval is le lehet vinni az 5 V-ot. Miért nem jó az SDA-ra?", `<p>Mert az osztó <strong>egyirányú</strong>, csak lefelé visz. Az SDA-n viszont mindkét irányba jön adat és nyugta.</p>`) +
+          SAY("Eltérő tápoknál a felhúzót az alacsonyabb tápra kötjük, hogy a kisebb feszültségű eszköz ne károsodjon. Ha a másik eszköznek ez nem biztos HIGH, kétirányú, MOSFET-es szintillesztő kell."),
         keyPoints: ["Felhúzó az alacsonyabb tápra, ha az a magasabb tápú eszköznek is biztos HIGH.", "Szokásos határ: 0,7 × tápfeszültség, 5 V-nál 3,5 V.", "Egyébként kétirányú, MOSFET-es szintillesztő kell; az osztó egyirányú."]
       },
       {
         id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "C1–C6; G3 P22–P28; G6",
-        html: "<p>Mondd végig hangosan, és közben rajzold le az öt ábrát. Rajzolással együtt nagyjából 10–12 perc, a „kimaradhat” jelű részek nélkül kb. egy perccel rövidebb. Ha ennél is kevesebb az idő, az ötödik rajzot elég szóban elmondani.</p>" +
+        html: STORY("<p>Vizsgán vagy, előtted egy üres lap. Ha elakadsz, gondolj az időjárás-állomásra, és kövesd a kérdést: <strong>„Hány fok van?”</strong> Két vezeték → senki sem hajt HIGH-ra → START → cím → ACK → adat → STOP. Aztán a három „mi van, ha”: ketten kezdik, a slave lassú, a vezeték hosszú.</p>") + "<p>Mondd végig hangosan, és közben rajzold le az öt ábrát. Rajzolással együtt nagyjából 10–12 perc, a „kimaradhat” jelű részek nélkül kb. egy perccel rövidebb. Ha ennél is kevesebb az idő, az ötödik rajzot elég szóban elmondani.</p>" +
           "<h3>1. Felépítés, működési elv, master–slave kommunikáció</h3><ul><li><strong>Működési elv:</strong> a master START-tal kezd, elküldi a címet, a megszólított slave nyugtáz, jönnek az adatbájtok nyugtával, végül STOP.</li><li>Az I²C <strong>szinkron, soros, félduplex, master–slave elvű busz</strong>, készüléken belüli rövid távra. Érzékelők, memóriák, átalakítók, kijelzők csatlakoznak így.</li><li>A <strong>master</strong> kezdeményez, címez, és adja az órajelet. A <strong>slave</strong> a saját címére válaszol. A memória mindig slave.</li><li>Az adó–vevő külön szerep: írásnál a master ad, olvasásnál a cím után a slave.</li></ul>" +
           "<h3>2. SDA, SCL, busztopológia, eszközcímzés, több master</h3><p><strong>Első rajz:</strong> a busz két felhúzó ellenállással.</p>" + FIG_BUS() +
           "<ul><li><strong>SDA:</strong> adat, kétirányú. <strong>SCL:</strong> órajel, a mastertől.</li><li>Busztopológia: minden eszköz ugyanarra a két vonalra csatlakozik, plusz közös GND.</li><li><strong>Címzés:</strong> 7 címbit, MSB elöl, és az R/W bit (0: írás, 1: olvasás). A 128 címből 16 fenntartott (0000xxx, 1111xxx), 112 osztható ki.</li><li>Van 10 bites cím is. <em>Ha kevés az idő, ez kimaradhat.</em></li><li><strong>Több master</strong> is lehet: foglalt buszon várnak, egyszerre kezdésnél arbitráció dönt.</li></ul>" +

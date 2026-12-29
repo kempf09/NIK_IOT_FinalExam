@@ -355,8 +355,8 @@
         if (window.Solid && mod.solids) stop3d = Solid.mount(body, mod.solids);
       }
       if (typeof s.widget === "function") {
-        const w = el("div", { class: "widget" });
-        article.append(w);
+        const w = el("div", { class: "widget" }), slot = article.querySelector("[data-widget]"); // a chapter may say where its interactive part belongs
+        if (slot) slot.replaceWith(w); else article.append(w);
         try {
           const ctx = { reducedMotion, onInteract: () => Tracker.activity() };
           const r = s.widget(w, ctx);
@@ -438,6 +438,7 @@
         sheet.append(el("section", null, el("h2", { text: (i + 1) + ". " + s.title }), body,
           s.keyPoints && s.keyPoints.length ? el("aside", { class: "keypoints" }, el("h4", { text: "Kulcspontok" }), el("ul", null, ...s.keyPoints.map((k) => el("li", { text: String(k) })))) : null));
       });
+      sheet.querySelectorAll("details").forEach((d) => { d.open = true; }); // answers are visible on paper
       document.body.append(sheet);
     }
     function printEnd() { if (sheet) sheet.remove(); sheet = null; }

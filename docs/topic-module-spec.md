@@ -121,6 +121,12 @@ The site shuffles option order, but option LENGTH can give the answer away. Writ
 - **Figure size** is relative and handled by the site (`.fig` in `style.css`, `sizeFigures` and `sideBySide` in `topic.js`): a drawing is limited by its column and by the height of the screen, and is never enlarged past 1.3x. Draw with a `viewBox` about 340 wide and at most about 450 high, text 13 or larger, and set no fixed width.
 - **Interactive figures**: keep the drawing (one `svg`) and its controls as direct children of one container. From 720 px the drawing stands on the left and stays in view, the controls on the right; long lists and the closing note go below. A closing note over 170 characters folds under "Mit egyszerűsít az ábra?".
 
+## A chapter as a story (topics 08 and 09)
+
+- Order: a scene (`.story`: what the learner wants to do and what goes wrong), the naive idea, why it fails, the solution, and only then its name. One example runs through the whole topic.
+- `details.think`: a question to think about, the answer opens on a tap (and is open in print). `.say`: two or three sentences to say at the exam.
+- `<div data-widget></div>` in the html puts the interactive part of the chapter there; without it the part goes to the end.
+
 ## 3D figures
 
 - `assets/solid.js` draws lit solids. A module lists its scenes in `solids: { name: spec }`; in the html a figure is `<div class="solid-fig" data-solid="name"><svg …plain sketch…></svg><p data-cap>caption</p></div>`. The sketch is required: it is shown by the "Vázlat" button, printed, and used where WebGL is missing. It should be what the learner can draw at the exam.

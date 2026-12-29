@@ -54,7 +54,7 @@ window.PARTS = {
     { t: "Felelet-vázlat", s: ["felelet-vazlat"] }
   ],
   "09": [
-    { t: "Digitális kimenetek", s: ["kimeneti-fokozatok", "totem-pole", "tri-state", "open-collector-drain"] },
+    { t: "Digitális kimenetek", s: ["ket-kapcsolo", "kimeneti-fokozatok", "totem-pole", "tri-state", "open-collector-drain"] },
     { t: "Logikai szintek és kompatibilitás", s: ["szintek-alap", "logikai-szintek", "zajtavolsag-kompatibilitas"] },
     { t: "Jelváltás és Schmitt-trigger", s: ["zajos-jel-alap", "schmitt-trigger"] },
     { t: "Jelszintillesztés", s: ["szintillesztes-alap", "szintillesztes-oszto", "szintillesztes-tranzisztor", "szintillesztes-zener", "ketiranyu-mosfet", "osszefoglalo-valasztas"] },
