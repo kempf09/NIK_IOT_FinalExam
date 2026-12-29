@@ -265,7 +265,9 @@
       });
       selector = el("label", { class: "field level-limit", for: "level-limit" }, "Milyen mélyen?", sel);
     }
-    W.append(...[selector, progText, progBar, stepper, article].filter(Boolean));
+    const side = el("div", { class: "side" }, selector, progText, progBar, stepper); // on wide screens a column that stays in place
+    W.classList.add("walk");
+    W.append(side, article);
     // mod.sources is internal review metadata; it is intentionally not shown to the learner.
 
     let idx = 0;
@@ -328,6 +330,8 @@
           el("summary", null, el("span", { class: "part-title", text: p.t }), el("span", { class: "part-count", text: ready === mine.length ? "✓ kész" : ready + " / " + mine.length })),
           el("ol", null, ...mine.map(([s, i]) => mkStep(s, i))));
       }).filter(Boolean));
+      const now = stepper.querySelector(".current"); // keep the chapter being read in sight when the list scrolls by itself
+      if (now && side.scrollHeight > side.clientHeight + 1) { const a = now.getBoundingClientRect(), b = side.getBoundingClientRect(); if (a.top < b.top + 60 || a.bottom > b.bottom - 60) side.scrollTop += a.top - b.top - side.clientHeight / 3; }
     }
 
     function mount(scroll) {
@@ -368,6 +372,7 @@
         s.keyPoints.forEach((k) => ul.append(el("li", { text: String(k) })));
         article.append(el("aside", { class: "keypoints" }, el("h4", { text: "Kulcspontok" }), ul));
       }
+      if (window.Shell) Shell.read(article);
       article.querySelectorAll(".section-html table").forEach((t) => { if (t.scrollWidth > t.clientWidth + 1) t.tabIndex = 0; });
       const isDone = d.has(s.id);
       const prev = el("button", { type: "button", class: "secondary", text: "← Előző", disabled: idx === 0 });

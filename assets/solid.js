@@ -218,13 +218,13 @@
     if (colours) return colours;
     const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), st = getComputedStyle(document.documentElement);
     const get = (v) => { c.clearRect(0, 0, 1, 1); c.fillStyle = st.getPropertyValue(v) || v; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255, 1]; };
-    const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches, hex = (x) => get(x);
+    const dark = document.documentElement.dataset.theme !== "light", hex = (x) => get(x);
     colours = { body: hex(dark ? "#b4bfcc" : "#d9dfe7"), dark: hex(dark ? "#5d6a79" : "#6b7785"), steel: hex(dark ? "#8f9cab" : "#a9b4c0"), line: hex(dark ? "#b7c2cf" : "#5b6673"), R: get("--sig1"), T: get("--sig2"), G: get("--sig3"), tcp: get("--sig4"), good: get("--good"), bad: get("--bad"), text: get("--text"), warn: get("--warn"),
       grid: hex(dark ? "#7c8a9c" : "#8b97a5"), shade: dark ? [0, 0, 0, 0.42] : [0.1, 0.14, 0.2, 0.17] };
     return colours;
   }
   const views = new Set();
-  if (window.matchMedia) { const q = matchMedia("(prefers-color-scheme: dark)"); if (q.addEventListener) q.addEventListener("change", () => { colours = null; views.forEach((v) => v.draw(true)); }); }
+  window.addEventListener("themechange", () => { colours = null; views.forEach((v) => v.draw(true)); });
 
   // ---------- one figure ----------
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };

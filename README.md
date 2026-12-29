@@ -24,6 +24,7 @@ All study content and UI text is Hungarian. Plain HTML/CSS/JS: no build step, no
 - `assets/tracker.js` – all stats storage, export and import.
 - `assets/common.js` – module loader, shared flashcard and quiz components.
 - `assets/draw.js` – "Rajz" tab: rebuild key drawings from parts in a full-screen workspace; grading, magnets, autosave, repetition.
+- `assets/shell.js` – loaded in `<head>`: dark/light theme, reading mode (word beginnings in bold, `<strong>` highlighted; chapter text only), menu in the header and hiding it while scrolling. Settings are kept in `localStorage` (`nikiot.theme`, `nikiot.read`).
 - `assets/solid.js` – small 3D renderer (WebGL, no library) for figures: lit solids, shadow, turning by hand, view buttons, movement, and the plain sketch as an alternative.
 - `assets/solid-kit.js` – robot arms, grippers, tables and coordinate frames for these figures (topics 18–20).
 - `assets/dashboard.js`, `assets/topic.js`, `assets/practice.js` – page scripts.

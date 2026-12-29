@@ -1,21 +1,23 @@
-/* IoT záróvizsga – shared styles. Colours only via the variables below; dark mode via prefers-color-scheme. */
+/* IoT záróvizsga – shared styles. Colours only via the variables below; dark is the default, light with html[data-theme="light"] (assets/shell.js). */
 :root {
+  color-scheme: dark;
+  --bg: #12161c; --surface: #1c222b; --text: #e6eaf0; --muted: #9aa5b4;
+  --accent: #5cc98a; --accent-text: #0d1117; --fig: #6aa7e0; --border: #2e3744;
+  --good: #5cc98a; --bad: #f2867d; --warn: #e6b34d;
+  --sig1: #4a9ae6; --sig2: #e0843b; --sig3: #a982ea; --sig4: #22ad9f;
+  --soft: #26332f;
+  --mark: #57490f; --bar: 56px; /* --mark: highlight of the reading mode; --bar: height of the header while it shows */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
   --bg: #f5f7fa; --surface: #fff; --text: #1b2430; --muted: #5b6675;
   --accent: #1b7043; --accent-text: #fff; --fig: #1f4e79; --border: #d8dee6;
   --good: #1c7341; --bad: #b3261e; --warn: #8a5300;
   /* signal colours for timing diagrams (>= 4.5:1 text contrast on --surface in light, >= 5:1 in dark; CVD-checked) */
   --sig1: #0b62c4; --sig2: #b0420a; --sig3: #7a3db0; --sig4: #00806a;
-  --soft: #e6ece9;
+  --soft: #e6ece9; --mark: #ffe98a;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161c; --surface: #1c222b; --text: #e6eaf0; --muted: #9aa5b4;
-    --accent: #5cc98a; --accent-text: #0d1117; --fig: #6aa7e0; --border: #2e3744;
-    --good: #5cc98a; --bad: #f2867d; --warn: #e6b34d;
-    --sig1: #4a9ae6; --sig2: #e0843b; --sig3: #a982ea; --sig4: #22ad9f;
-    --soft: #26332f;
-  }
-}
+:root.bar-off { --bar: 0px; }
 /* The site accent is green, but inside drawings green already means "right". Figures keep their own blue. */
 .section-html svg, .widget svg { --accent: var(--fig); }
 * { box-sizing: border-box; }
@@ -31,15 +33,31 @@ a { color: var(--accent); }
 .skip:focus { left: 8px; top: 8px; z-index: 10; background: var(--surface); padding: 8px 12px; border-radius: 8px; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px 0; position: sticky; top: 0; z-index: 5; }
-h1 { font-size: 1.15rem; margin: 0 0 6px; }
-header > h1, header nav { max-width: 728px; margin-left: auto; margin-right: auto; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px max(16px, 50vw - 364px); background: var(--surface); border-bottom: 1px solid var(--border); transition: transform .2s; }
+.bar-off header { transform: translateY(-101%); }
+h1 { flex: 1; font-size: 1.1rem; margin: 0; }
+/* Without JavaScript the links stay in the header; with it they sit in the menu. */
 header nav { display: flex; gap: 4px; }
-header nav a {
-  flex: 1; text-align: center; color: var(--muted); padding: 10px 4px; min-height: 44px;
-  font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent;
-}
-header nav a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
+header nav a { display: flex; align-items: center; min-height: 44px; padding: 4px 10px; color: var(--text); font-weight: 600; text-decoration: none; border-radius: 10px; }
+header nav a[aria-current] { color: var(--accent); background: var(--soft); }
+.js header > nav { visibility: hidden; }
+.menu-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text); font-weight: 600; cursor: pointer; }
+.menu-icon, .menu-icon::before, .menu-icon::after { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; }
+.menu-icon { position: relative; } .menu-icon::before, .menu-icon::after { content: ""; position: absolute; left: 0; transition: transform .2s, top .2s; } .menu-icon::before { top: -6px; } .menu-icon::after { top: 6px; }
+.menu-btn[aria-expanded="true"] .menu-icon { background: none; } .menu-btn[aria-expanded="true"] .menu-icon::before { top: 0; background: var(--text); transform: rotate(45deg); } .menu-btn[aria-expanded="true"] .menu-icon::after { top: 0; background: var(--text); transform: rotate(-45deg); }
+.menu { position: absolute; top: calc(100% + 6px); right: max(12px, 50vw - 364px); width: min(320px, 100vw - 24px); max-height: calc(100vh - 76px); overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / .3); }
+.menu nav { flex-direction: column; }
+.menu-set { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.switch { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font-weight: 600; text-align: left; cursor: pointer; }
+.switch-text { flex: 1; line-height: 1.3; } .switch-note { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.switch-dot { flex: none; position: relative; width: 44px; height: 26px; border: 2px solid var(--muted); border-radius: 13px; } .switch-dot::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s; }
+.switch[aria-checked="true"] .switch-dot { border-color: var(--accent); background: var(--accent); } .switch[aria-checked="true"] .switch-dot::after { background: var(--accent-text); transform: translateX(18px); }
+@media (hover: hover) { .menu a:hover, .switch:hover, .menu-btn:hover { background: var(--soft); } }
+/* Reading mode: word beginnings in bold; what is bold otherwise gets a highlighter mark instead. */
+.wb { font-weight: 700; }
+[data-read] .section-html :is(strong, b:not(.wb)):not(:is(svg, .solid, .eq, .official-tag) *) { padding: .05em .2em; border-radius: 4px; background: var(--mark); font-weight: 400; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+[data-read] .section-html, [data-read] .keypoints { line-height: 1.7; }
+
 main { max-width: 760px; margin: 0 auto; padding: 16px; }
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 24px 16px 40px; }
 footer a, .block-link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -180,6 +198,18 @@ summary { list-style: none; }
 .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 
 /* Outline: subtopics, and in the open one its chapters. */
+/* Wide screens: the chapter list stays on the left while the chapter scrolls. */
+@media (min-width: 1020px) {
+  .topic-page, .topic-page ~ footer { max-width: 1120px; }
+  body:has(.topic-page) > header { padding-left: max(16px, 50vw - 544px); padding-right: max(16px, 50vw - 544px); } body:has(.topic-page) .menu { right: max(12px, 50vw - 544px); }
+  .topic-page [role="tabpanel"]:not(.walk) { max-width: 760px; margin: 0 auto; }
+  .walk { display: grid; grid-template-columns: 296px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .walk > .side { grid-row: 1 / span 2; position: sticky; top: calc(var(--bar) + 12px); max-height: calc(100vh - var(--bar) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; transition: top .2s; }
+  .walk > :not(.side) { grid-column: 2; }
+  .side .level-limit { display: block; } .side .level-limit select { width: 100%; margin-top: 4px; }
+  .side .step { align-items: flex-start; font-size: .9rem; } .side .step-title { padding-top: 4px; } .side .level-badge { margin-top: 5px; }
+  .side .outline { margin-bottom: 0; }
+}
 .outline { margin: 0 0 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .part + .part { border-top: 1px solid var(--border); }
 .part > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
@@ -200,7 +230,7 @@ summary { list-style: none; }
 .step.current .step-num { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .step-title { flex: 1; min-width: 0; }
 .step .level-badge { flex: none; margin: 0; }
-.section { scroll-margin-top: 104px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.section { scroll-margin-top: 68px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .section-title { margin: 0 0 14px; font-size: 1.25rem; line-height: 1.3; text-wrap: balance; outline: none; }
 .section-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 6px; }
 .section-part { font-size: .85rem; font-weight: 700; color: var(--accent); } .section-meta .level-badge { margin: 0; } .section-meta .section-num { margin-left: auto; }
@@ -245,7 +275,7 @@ svg.fig {
 @media (min-width: 720px) {
   .fig-side { display: grid; grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); grid-template-rows: repeat(var(--n), auto) 1fr; column-gap: 18px; align-items: start; }
   .fig-side > * { grid-column: 2; min-width: 0; }
-  .fig-side > .fig-main { grid-column: 1; grid-row: 1 / span calc(var(--n) + 1); position: sticky; top: 104px; }
+  .fig-side > .fig-main { grid-column: 1; grid-row: 1 / span calc(var(--n) + 1); position: sticky; top: calc(var(--bar) + 12px); transition: top .2s; }
   .fig-side > .fig-wide { grid-column: 1 / -1; }
   .fig-side > ul.fig-wide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .fig-side > .fig-stack svg.fig { width: min(100%, max(var(--k) * .85, (50vh - 80px) * var(--w) / var(--h))) !important; }
@@ -282,7 +312,7 @@ svg.fig {
 .is-structured > h3:first-child { margin-top: 6px; }
 .as-is { text-transform: none; }
 /* What the official question asks for word by word. The side margins cancel the frame, so the text keeps its width on a phone. */
-.official { scroll-margin-top: 110px; border: 2px solid var(--accent); border-radius: 12px; margin: 18px -10px; padding: 0 8px 10px; }
+.official { scroll-margin-top: 68px; border: 2px solid var(--accent); border-radius: 12px; margin: 18px -10px; padding: 0 8px 10px; }
 .section-html > .official:first-child { margin-top: 8px; }
 .official-tag { margin: 0 -8px 12px; padding: 7px 10px; border-radius: 9px 9px 0 0; background: var(--accent); color: var(--accent-text); font-size: .85rem; line-height: 1.4; }
 .official-tag strong { text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
@@ -498,7 +528,8 @@ svg.fig {
 
 /* ---------- printing: the whole topic on paper (built by topic.js), always in the light colours ---------- */
 @media print {
-  :root {
+  :root, :root[data-theme] {
+    color-scheme: light; --mark: #ffe98a;
     --bg: #fff; --surface: #fff; --text: #111; --muted: #444; --accent: #1b7043; --accent-text: #fff; --fig: #1f4e79; --border: #bbb;
     --good: #1e7a46; --bad: #b3261e; --warn: #8a5300; --sig1: #0b62c4; --sig2: #b0420a; --sig3: #7a3db0; --sig4: #00806a; --soft: #eef2f0;
   }
