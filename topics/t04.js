@@ -761,23 +761,77 @@
     return [pid, digital, analog];
   }
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, D2R = Math.PI / 180;
+    // arm with a spring load: step to 1, at tz a push. Returns positions over N points
+    function sim(kp, ki, kd, tEnd, tz) { var N = 240, o = [], x = 0, v = 0, I = 0, dt = tEnd / N / 20, k, i, e = 1, pe = 1; for (k = 0; k <= N; k++) { o.push(x); for (i = 0; i < 20; i++) { var t = (k + i / 20) * tEnd / N; e = 1 - x; I += e * dt; var u = kp * e + ki * I + kd * -v, z = tz && t > tz && t < tz + 0.5 ? -7 : 0; v += (9 * (u - x + z * 0.25) - 1.6 * v) * dt; x += v * dt; } } return o; }
+    var R3 = [["P", sim(3, 0, 0, 7), K.BAD, "leng, és nem éri el"], ["PI", sim(0.5, 0.55, 0, 7), "var(--sig2)", "eléri, de lassan"], ["PID", sim(4, 3, 1.1, 7), K.HI, "gyors és pontos"]], SV = sim(3.2, 2.4, 1.6, 7, 3.25);
+    function arm(x, y, a, r, col, w) { return L([[x, y], [x + r * Math.cos(a), y - r * Math.sin(a)]], col, w || 6) + K.C(x, y, 6, K.ON, "var(--surface)"); }
+    return {
+      race: { h: 292, secs: 12, still: 0.7, label: "P, PI és PID szabályozó ugyanazzal a célugrással: a P leng és hibája marad, a PI lassan éri el, a PID gyorsan és pontosan.",
+        steps: [[0, "Rajt! A cél mindháromnak ugyanaz (szaggatott vonal). A P nagyot lendül."], [0.3, "A P még mindig hintázik. A PID már alig mozog, a D időben lefékezte."], [0.6, "A PI és a PID elérte a célt. A P megállt alatta: ez a maradó hiba, és magától már sosem tűnik el."]],
+        draw: function (u) {
+          var k = Math.round(K.clamp(u / 0.88, 0, 1) * 240), o = "";
+          R3.forEach(function (q, i) {
+            var y0 = 86 + i * 92, Y = function (v) { return y0 - v * 52; }, X = function (j) { return 118 + j * 210 / 240; };
+            o += L([[118, y0], [328, y0]], "var(--border)", 1) + L([[118, Y(1)], [328, Y(1)]], K.HI, 1.4, "stroke-dasharray:5 4;") + L(q[1].map(function (v, j) { return [X(j), Y(v)]; }), "var(--border)", 1.5) + L(q[1].slice(0, k + 1).map(function (v, j) { return [X(j), Y(v)]; }).concat([[X(k), Y(q[1][k])]]), q[2], 3) + K.DOT(X(k), Y(q[1][k]), q[2], 5);
+            o += T(8, y0 - 46, q[0], K.fc(q[2]) + "font-size:17px;", "start") + arm(38, y0 - 4, q[1][k] * 60 * D2R, 34, q[2]) + L([[38 + 38 * Math.cos(60 * D2R), y0 - 4 - 38 * Math.sin(60 * D2R)], [38 + 46 * Math.cos(60 * D2R), y0 - 4 - 46 * Math.sin(60 * D2R)]], K.HI, 3) + (u > 0.6 ? T(328, y0 - 8, q[3], K.fc(q[2]), "end") : "");
+          });
+          return o + T(328, 288, "idő", K.MUT, "end");
+        } },
+      servo: { h: 226, secs: 12, still: 0.52, label: "Szervo: a kar beáll a célra, meglökik, és magától visszatér.",
+        steps: [[0, "Új cél! A mért pozíció messze van tőle: nagy a hiba, a motor erősen hajt."], [0.2, "Beállt. A hiba nulla, a kar a helyén marad."], [0.45, "Valaki meglöki! Az érzékelő azonnal észreveszi, hogy eltért a céltól."], [0.56, "A motor visszaviszi. Senki sem szólt neki, a visszacsatolás miatt tudta."]],
+        draw: function (u, s) {
+          var k = Math.round(K.clamp(u - 0.02, 0, 1) * 240), v = SV[k], e = 1 - v, a = v * 120 * D2R, x = 86, y = 122, g = 120 * D2R, o = "", push = u > 0.475 && u < 0.56;
+          o += L([[x, y], [x + 78 * Math.cos(g), y - 78 * Math.sin(g)]], K.HI, 2.5, "stroke-dasharray:6 4;") + T(x + 84 * Math.cos(g) - 8, y - 84 * Math.sin(g) - 4, "cél", K.fc(K.HI)) + K.R(x - 26, y - 10, 52, 40, K.ON, "var(--surface)", 6) + T(x, y + 48, "szervo", K.B) + arm(x, y, a, 68, K.ELE, 9);
+          if (push) o += L([[8, 88], [34, 88]], K.BAD, 4) + K.HEAD(44, 88, "r", K.BAD) + T(4, 78, "lökés", K.fc(K.BAD), "start");
+          [["hiba", K.clamp(e, -1, 1), K.BAD], ["motor", K.clamp(e * 1.6 + (u > 0.44 && u < 0.62 ? 0.1 : 0), -1, 1), K.LO]].forEach(function (q, i) { var Y = 44 + i * 44, m = 250; o += T(184, Y + 5, q[0], K.fc(q[2]), "end") + K.R(192, Y - 9, 136, 18, "var(--border)", "var(--bg)", 4, 1.5) + L([[m + 10, Y - 12], [m + 10, Y + 12]], K.OFF, 1.5) + K.R(q[1] >= 0 ? m + 10 : m + 10 + q[1] * 64, Y - 6, Math.abs(q[1]) * 64, 12, q[2], q[2], 2, 0); });
+          var X = function (j) { return 176 + j * 152 / 240; }, YY = function (w) { return 186 - w * 56; };
+          o += L([[176, YY(1)], [328, YY(1)]], K.HI, 1.3, "stroke-dasharray:5 4;") + L([[176, 186], [328, 186]], "var(--border)", 1) + L(SV.map(function (w, j) { return [X(j), YY(w)]; }), "var(--border)", 1.5) + L(SV.slice(0, k + 1).map(function (w, j) { return [X(j), YY(w)]; }).concat([[X(k), YY(v)]]), K.ELE, 3) + K.DOT(X(k), YY(v), K.ELE, 5) + T(328, 204, "idő", K.MUT, "end") + T(176, 204, "a pozíció", K.MUT, "start");
+          return o;
+        } },
+      enc: { h: 262, secs: 14, still: 0.3, label: "Kétfázisú jeladó: a réselt tárcsa forgásakor két eltolt négyszögjel keletkezik, a sorrendjük mutatja az irányt.",
+        steps: [[0, "Előre forog. Az 1. jel siet: mindig ő vált előbb. A számláló minden résnél eggyel nő."], [0.5, "Irányt vált. Most a 2. jel siet, ezért a számláló visszafelé számol."]],
+        draw: function (u, s) {
+          var fw = u < 0.5, ph = fw ? u * 16 : (1 - u) * 16, x = 82, y = 84, R = 62, NS = 12, o = K.C(x, y, R, K.ON, "var(--surface)"), i, a0 = ph * 2 * Math.PI / NS;
+          for (i = 0; i < NS; i++) { var a = a0 + i * 2 * Math.PI / NS, w = Math.PI / NS / 2; o += L([[x + 44 * Math.cos(a - w), y + 44 * Math.sin(a - w)], [x + 56 * Math.cos(a - w), y + 56 * Math.sin(a - w)], [x + 56 * Math.cos(a + w), y + 56 * Math.sin(a + w)], [x + 44 * Math.cos(a + w), y + 44 * Math.sin(a + w)], [x + 44 * Math.cos(a - w), y + 44 * Math.sin(a - w)]], K.OFF, 1.5, "fill:var(--bg);"); }
+          function lit(q, off) { var f = ((q + off) % 1 + 1) % 1; return f < 0.5 ? 1 : 0; } // slot in front of the sensor
+          var s1 = lit(ph, 0.25), s2 = lit(ph, 0), P = [[x + 50, y], [x + 50 * Math.cos(-Math.PI * 2 / NS * 1.75), y + 50 * Math.sin(-Math.PI * 2 / NS * 1.75)]];
+          [[P[0], s1, K.ELE, "1", 16, 5], [P[1], s2, K.LO, "2", 14, -6]].forEach(function (q) { o += K.C(q[0][0], q[0][1], 6, q[2], q[1] ? q[2] : "var(--bg)", 2.5) + T(q[0][0] + q[4] + 6, q[0][1] + q[5], q[3], K.fc(q[2]) + "font-size:15px;"); });
+          o += K.C(x, y, 7, K.ON, "var(--bg)") + T(x, 166, fw ? "előre ↻" : "hátra ↺", K.B);
+          var X = function (k) { return 172 + k * 156 / 120; }, tr = function (off, yy, col) { var A = [], pr = null; for (i = 0; i <= 120; i++) { var q = (fw ? 1 : -1) * (i - 120) / 120 * 3 + ph, v = lit(q, off), Y = yy - v * 26; if (pr !== null && Y !== pr) A.push([X(i), pr]); A.push([X(i), Y]); pr = Y; } return L(A, col, 2.5); };
+          o += tr(0.25, 66, K.ELE) + tr(0, 112, K.LO) + T(164, 58, "1", K.fc(K.ELE), "end") + T(164, 104, "2", K.fc(K.LO), "end") + T(328, 132, "most", K.MUT, "end") + L([[328, 32], [328, 118]], K.OFF, 1.2, "stroke-dasharray:3 3;");
+          return o + K.R(150, 178, 178, 62, K.OFF, null, 10) + T(239, 200, "számláló", K.MUT) + T(239, 228, String(100 + Math.floor(ph)), K.fc(K.HI) + "font-size:24px;") + T(82, 214, fw ? "az 1. siet" : "a 2. siet", K.fc(fw ? K.ELE : K.LO) + "font-size:15px;");
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["04"] = {
     id: "04",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-visszacsatolas", level: "alap", src: "C3; G9 K64",
-        title: "Mérj, hasonlíts, javíts!",
+        title: "A zuhany, amelyik mindent megtanít",
         html:
-          "<p>Zuhanyozni készülsz. Kézzel megérzed, milyen a víz, összeveted azzal, amilyet szeretnél, és tekersz egyet a csapon. Aztán újra megnézed. Ha még hideg, tovább tekersz, ha túl meleg lett, visszaveszel. (Ez hasonlat, de a lépések ugyanazok, mint egy gépben.)</p>" +
-          "<p>Ez a <strong>szabályozás</strong>. Három lépés ismétlődik:</p>" +
+          STORY(`<p>Zuhanyozni készülsz. Kézzel megérzed, milyen a víz: hideg. Tekersz a csapon. Újra megérzed: még mindig hideg. Tekersz megint. Most forró! Vissza egy kicsit. Végre jó.</p><p>Gratulálok, az előbb <strong>szabályozóként működtél</strong>. A tempomat, a drón és a robotkar is pontosan ezt csinálja, csak másodpercenként több százszor.</p>`) +
+          `<h3>Három lépés, újra meg újra</h3><p>Ez a <strong>szabályozás</strong>. Figyeld meg, mit csináltál a zuhany alatt:</p>` +
           "<ol><li><strong>Mérés:</strong> mennyi most az érték?</li><li><strong>Összevetés:</strong> mennyire tér el a céltól? Ez az eltérés a <strong>hiba</strong>.</li><li><strong>Javítás:</strong> olyan beavatkozás, amely csökkenti a hibát.</li></ol>" +
           FIG_BASIC +
-          "<p>A mért érték visszajut az elejére, és hat a következő javításra. Ezt hívják <strong>visszacsatolásnak</strong>. Az ilyen kör neve <strong>zárt hurok</strong>.</p>" +
-          "<p>Visszacsatolás nélkül a gép vakon dolgozik. Ha közben valami megzavarja, például hidegebb víz jön a csőből, nem veszi észre.</p>" +
+          `<p>A mért érték visszajut az elejére, és hat a következő javításra. Ezt hívják <strong>visszacsatolásnak</strong>. Az ilyen kör neve <strong>zárt hurok</strong>. Visszacsatolás nélkül olyan volnál, mint aki csukott szemmel, kesztyűben állítja a csapot: ha közben hidegebb víz jön a csőből, észre sem veszed.</p>` +
           "<h3>Mit jelent a hiba?</h3>" +
-          "<p>A hiba itt nem meghibásodás, csak egy különbség:</p><div class='eq' role='math' aria-label='hiba egyenlő cél mínusz tényleges érték'>hiba = cél − tényleges érték</div><ul class='eq-parts'><li><strong>hiba</strong>: ennyi van még hátra</li><li><strong>cél</strong>: amit el akarunk érni</li><li><strong>tényleges érték</strong>: amit az érzékelő most mér</li></ul><p>Ha a kar célja 90 fok, és most 60 foknál áll, a hiba 30 fok.</p>",
+          "<p>A hiba itt nem meghibásodás, csak egy különbség:</p><div class='eq' role='math' aria-label='hiba egyenlő cél mínusz tényleges érték'>hiba = cél − tényleges érték</div><ul class='eq-parts'><li><strong>hiba</strong>: ennyi van még hátra</li><li><strong>cél</strong>: amit el akarunk érni</li><li><strong>tényleges érték</strong>: amit az érzékelő most mér</li></ul><p>Ha a kar célja 90 fok, és most 60 foknál áll, a hiba 30 fok.</p>" +
+          THINK(`A kenyérpirító három percig pirít, aztán kikapcsol. Szabályozás ez?`, `<strong>Nem</strong>, mert nem nézi meg, milyen lett a kenyér. Nincs mérés, nincs visszacsatolás. Ha a kenyér fagyasztott volt, sápadt marad.`) +
+          SAY(`A szabályozás zárt hurokban működik: mérjük a tényleges értéket, összevetjük a célértékkel, és a különbség, vagyis a hiba alapján beavatkozunk. A mért érték visszajut a bemenetre, ez a visszacsatolás.`),
         keyPoints: [
           "Szabályozás: mérés, összevetés a céllal, javítás, majd elölről.",
           "Visszacsatolás: a mért érték visszatér a bemenetre, így a kör zárt.",
@@ -786,15 +840,14 @@
       },
       {
         id: "alap-harom-tag", level: "alap", src: "C3; G9 K64–K65",
-        title: "Három kérdés a hibáról: P, I és D",
+        title: "Három tanácsadó: P, I és D",
         html:
-          "<p>Mekkorát javítsunk? Ha a legkisebb eltérésre is teljes erővel hajtjuk a motort, túlszalad a célon, visszafordul, megint túlszalad, és ide-oda leng. Ha óvatosan, kis erővel hajtjuk, nagyon lassú lesz.</p>" +
-          "<p>A <strong>PID-szabályozó</strong> ezért három kérdést tesz fel a hibáról. A három válasz egy-egy <strong>tag</strong>, és az összegük adja a javítást:</p>" +
-          "<ul><li><strong>P, arányos tag:</strong> mekkora a hiba <em>most</em>? Nagy hibára erősen, kis hibára gyengén javít.</li>" +
-          "<li><strong>I, integráló tag:</strong> mióta és mennyi hiba gyűlt össze? Olyan, mint egy persely: amíg van hiba, egyre több kerül bele. A kicsi, de makacs hibát is legyőzi.</li>" +
-          "<li><strong>D, differenciáló tag:</strong> milyen gyorsan <em>változik</em> a hiba? Ha a kar gyorsan közeledik a célhoz, a D fékez, hogy ne szaladjon túl.</li></ul>" +
+          STORY(`Vezetsz, és 90-nel szeretnél menni. Mennyire nyomd a gázt? Ha a legkisebb eltérésre is padlógázt adsz, rángatni fog az autó. Ha csak hozzáérsz, sosem éred el a 90-et. Jó volna pár tanácsadó az anyósülésre.`) +
+          `<h3>A három tanácsadó</h3><p>A <strong>PID-szabályozó</strong> három kérdést tesz fel a hibáról. A három válasz egy-egy <strong>tag</strong>, és az összegük adja a beavatkozást:</p><ul><li><strong>P, arányos tag: „Mekkora a hiba most?”</strong> Ő a jelenben él. Nagy hibára erősen, kis hibára gyengén javít.</li><li><strong>I, integráló tag: „Mióta tart ez már?”</strong> Ő a múltra emlékszik. Olyan, mint egy persely: amíg van hiba, egyre több kerül bele. A kicsi, de makacs hibát is legyőzi.</li><li><strong>D, differenciáló tag: „Milyen gyorsan közeledünk?”</strong> Ő a jövőbe néz. Ha túl gyorsan rohansz a cél felé, fékezni kezd, hogy ne szaladj túl.</li></ul>` +
           FIG_THREE +
-          "<p>Lent egy hiba görbéjét látod. A P a görbe <em>magasságát</em> nézi, az I a görbe alatti <em>területet</em>, a D pedig azt, milyen <em>meredek</em> a görbe.</p>",
+          TRY(`Lent egy hiba görbéjét látod. A P a görbe magasságát nézi, az I a görbe alatti területet, a D pedig azt, milyen meredek a görbe. Húzd végig az időt:`) +
+          THINK(`85-tel mész, a cél 90, és percek óta nem gyorsulsz. Melyik tanácsadó kezd el türelmetlenkedni?`, `Az <strong>I</strong>. A P mindig ugyanazt a kis javítást kéri, a D szerint nem változik semmi. Az I perselye viszont egyre telik, és egyre több gázt követel.`) +
+          SAY(`A PID-szabályozó három tag összege. A P a pillanatnyi hibával arányos, az I a hiba eddigi összegével, a D a hiba változásának sebességével. A P hajt a cél felé, az I megszünteti a maradó hibát, a D csillapít.`),
         widget: errorWidget,
         keyPoints: [
           "P: mekkora a hiba most.",
@@ -805,16 +858,19 @@
       },
       {
         id: "alap-szervo", level: "alap", src: "C2",
-        title: "Mi az a szervomotor?",
+        title: "A motor, amelyik tudja, hol áll",
         html:
-          "<p>Egy egyszerű motor csak forog, amíg feszültséget kap. Nem tudja, hol áll. A <strong>szervomotornak</strong> viszont megmondhatjuk, hogy <em>hová</em> forduljon: „állj 90 fokra!” Odafordul, megáll, és ott is marad. Ha meglökik, visszatér.</p>" +
-          "<p>Ehhez három dolog kell: egy motor, egy érzékelő, amely méri a tengely állását, és egy elektronika, amely összeveti a mért értéket a céllal. A tengely állását <strong>pozíciónak</strong> nevezzük.</p>" +
+          STORY(`Mondd egy sima motornak: „Fordulj 90 fokra!” Pörögni kezd, és soha nem áll meg. Fogalma sincs, hol tart. A <strong>szervomotor</strong> viszont odafordul, megáll, és ha meglököd, dacosan visszatér.`) +
+          `<h3>Mitől okos?</h3><p>Nem a motor okosabb. Csak kapott egy <strong>szemet</strong> és egy <strong>agyat</strong>: egy érzékelőt, amely méri a tengely állását, vagyis a <strong>pozíciót</strong>, és egy elektronikát, amely ezt összeveti a céllal.</p>` +
           FIG_SERVO +
-          "<p>Ismerős? Ez ugyanaz a kör, mint a zuhanynál: mérés, összevetés, javítás.</p>" +
+          `<p>Ismerős? Ez megint a zuhany: mérés, összevetés, javítás. Nézd, mi történik, ha valaki meglöki:</p>` +
+          LOOP("servo", `A kék kar a tengely állása, a szaggatott vonal a cél. A folyamatot lassítva látod.`) +
           "<h3>Kétféleképpen lehet elkészíteni</h3>" +
           "<ul><li><strong>Analóg szervo:</strong> a pozíciót egy <em>feszültség</em> mutatja. Ha a tengely elfordul, a feszültség folyamatosan változik, nem lépésekben.</li>" +
           "<li><strong>Digitális szervo:</strong> a pozíciót egy <em>szám</em> mutatja. Forgás közben az érzékelő apró jeleket ad, és ezeket számoljuk.</li></ul>" +
-          "<p>Szervomotor mozgatja például a modellrepülők kormánylapjait, a drónok és a robotok egyes részeit, és a szerszámgépeket.</p>",
+          "<p>Szervomotor mozgatja például a modellrepülők kormánylapjait, a drónok és a robotok egyes részeit, és a szerszámgépeket.</p>" +
+          THINK(`Fogod a szervo karját, és elfordítod. Miért zümmög, és miért fáraszt el?`, `Mert a szervo <strong>méri</strong>, hogy elmozdítottad, és áramot ad a motornak, hogy visszavigye. Amíg fogod, van hiba, tehát folyamatosan dolgozik ellened.`) +
+          SAY(`A szervomotor motorból, pozícióérzékelőből és vezérlő elektronikából áll, zárt hurokban. Beáll a megadott pozícióba, és külső erő ellenében is megtartja. Analóg változatban feszültség, digitálisban szám mutatja a pozíciót.`),
         keyPoints: [
           "Szervomotor = motor + pozícióérzékelő + vezérlő elektronika, zárt hurokban.",
           "Beáll a megadott pozícióba, és meg is tartja.",
@@ -824,16 +880,21 @@
       // ============================== HALADO
       {
         id: "pid-blokkvazlat", level: "halado", src: "G9 K64; C3",
-        title: "A PID-szabályozó blokkvázlata",
+        title: "A rajz, amit biztosan kérnek: a blokkvázlat",
         html:
-          "<p>A <strong>blokkvázlat</strong> dobozokkal és nyilakkal mutatja, melyik jel honnan hová megy. A vizsgán ezt kell felrajzolni, ezért minden nyílnak tudd a nevét!</p>" +
+          STORY(`A vizsgán ez a mondat szinte biztosan elhangzik: „Rajzolja fel a PID-szabályozó blokkvázlatát!” Nem kell bemagolni. Elég végigkövetni <strong>egy jel útját</strong> a tempomatban.`) +
+          `<h3>A jel útja</h3><p>Beállítod a 90-et: ez a <strong>célérték</strong>. A sebességmérő 85-öt mutat. A kettő különbsége 5, ez a <strong>hiba</strong>. A három tanácsadó megmondja a véleményét, összeadjuk őket: ez a <strong>beavatkozó jel</strong>. Megy a gáz, gyorsul az autó, és a mérő új értéket küld vissza. Kör bezárva.</p>` +
+          TRY(`Lépkedj végig a jel útján, és mondd ki hangosan minden nyíl nevét:`) +
+          `<p>Ugyanez a hivatalos nevekkel:</p>` +
           "<ul><li><strong>Célérték (alapjel):</strong> amit el akarunk érni.</li>" +
           "<li><strong>Hiba (rendelkező jel):</strong> célérték − mért érték. A különbségképző állítja elő.</li>" +
           "<li><strong>Beavatkozó jel:</strong> a P, az I és a D ág összege, a szabályozó kimenete.</li>" +
           "<li><strong>Zavarás:</strong> külső hatás, például egy nyomaték (forgató hatás), amely elmozdítja a tengelyt.</li>" +
           "<li><strong>Szabályozott jellemző:</strong> amit irányítunk, a szervónál a pozíció.</li>" +
           "<li><strong>Ellenőrző jel:</strong> az érzékelő által mért érték, amely visszatér a különbségképzőhöz.</li></ul>" +
-          "<p>A dobozok közül kettő szorul magyarázatra. A <strong>beavatkozó szerv</strong> adja a motornak a teljesítményt, ez a motorvezérlő. A <strong>szabályozott szakasz</strong> az, amit irányítunk: a motor a terhelésével.</p>",
+          "<p>A dobozok közül kettő szorul magyarázatra. A <strong>beavatkozó szerv</strong> adja a motornak a teljesítményt, ez a motorvezérlő. A <strong>szabályozott szakasz</strong> az, amit irányítunk: a motor a terhelésével.</p>" +
+          THINK(`Emelkedőhöz érsz. A blokkvázlat melyik pontján lép be az emelkedő?`, `<strong>Zavarásként</strong>, a szabályozott szakasznál, vagyis az autónál. A szabályozó nem látja magát az emelkedőt, csak azt veszi észre, hogy csökken a sebesség.`) +
+          SAY(`A célértékből kivonjuk a mért értéket, ez a hiba. A hibát párhuzamosan megkapja a P, az I és a D ág, az összegük a beavatkozó jel. Ez a beavatkozó szerven át hat a szabályozott szakaszra, az érzékelő pedig negatív előjellel csatolja vissza a mért értéket. A zavarás a szakaszra hat.`),
         widget: blockWidget,
         keyPoints: [
           "Célérték → különbségképző → hiba → P, I, D ág → összegző → beavatkozó jel → motorvezérlő → szakasz → pozíció.",
@@ -844,20 +905,25 @@
       },
       {
         id: "p-tag", level: "halado", src: "C3 (P, H1, H2); G9 K65",
-        title: "Az arányos (P) tag",
+        title: "P: minél messzebb, annál erősebben",
         html:
+          STORY(`Egy gumiszalaggal húzol egy játékautót egy pont felé. Ha messze van, a gumi nagyon feszül, erősen húz. Közel hozzá már alig. A P tag egy <strong>láthatatlan gumiszalag</strong> a cél és a mostani állás között.`) +
+          `<h3>A szabály</h3>` +
           "<p>A P tag kimenete a hiba szorozva egy állandóval. Az állandó neve <strong>erősítés</strong>, jele " + KP + ".</p>" +
           "<div class='eq' role='math' aria-label='U P egyenlő k p szorozva e'><i>U</i><sub>P</sub> = <i>k</i><sub>p</sub> · <i>e</i></div><ul class='eq-parts'><li><strong>U<sub>P</sub></strong>: a P tag kimenete</li><li><strong>k<sub>p</sub></strong>: az arányos tag erősítése</li><li><strong>e</strong>: a hiba, vagyis a cél mínusz a tényleges érték</li></ul>" +
           "<p>Kétszer akkora hibára kétszer akkora jelet ad.</p>" +
+          TRY(`Állítsd a kp-t, és figyeld a görbét. Mikor kezd el lengeni?`) +
           "<h3>Mit látunk, ha a cél ugrik?</h3>" +
           "<ul><li><strong>Felfutás:</strong> milyen gyorsan jut a kimenet először a végérték közelébe, vagyis oda, ahol végül megáll.</li>" +
           "<li><strong>Túllövés:</strong> a pozíció átmenetileg nagyobb lesz annál az értéknél, ahol végül megáll.</li>" +
           "<li><strong>Beállási idő:</strong> ennyi idő múlva marad tartósan a végérték közelében.</li>" +
           "<li><strong>Maradó hiba (offset):</strong> megállt, de nem a célon. A végső pozíció és a cél közti különbség.</li>" +
           "<li><strong>Gerjedés:</strong> a rendszer magától leng, és a lengés nem hal el, vagy egyre nagyobb.</li></ul>" +
-          "<h3>A P tag előnye és gyengéi</h3>" +
+          `<h3>A P tag előnye és gyengéi</h3>` +
           "<p>Egyszerű. Nagyobb " + KP + " mellett gyorsabban indul el a pozíció, és kisebb a maradó hiba, de nagyobb a túllövés és több a lengés. Túl nagy értéknél gerjedés lép fel. Egy P-vel működő, rosszul beállított tempomat emiatt „rángatja” az autót.</p>" +
-          "<p>A maradó hiba oka: a célhoz közel kicsi a hiba, ezért a P kis jelet ad, és az már nem elég a terhelés ellen.</p>",
+          `<p>És itt a legfontosabb gyengéje. Képzeld el a tempomatot emelkedőn: a 90 tartásához <strong>gáz kell</strong>. A P viszont csak akkor ad gázt, ha van hiba. Ha elérné a 90-et, elvenné a gázt, és visszaesne. Ezért megáll valahol 87-nél, ahol a hiba épp elég a gázhoz. Ez a <strong>maradó hiba</strong>.</p>` +
+          THINK(`Kétszeresére növeled a kp-t. Eltűnik a maradó hiba?`, `<strong>Nem</strong>, csak kisebb lesz. Most kisebb hiba is elég ugyanahhoz a gázhoz, de nulla hibához nulla gáz tartozik. Ráadásul nő a túllövés.`) +
+          SAY(`A P tag a hibával arányos jelet ad. Nagyobb erősítésnél gyorsabb a felfutás és kisebb a maradó hiba, de nő a túllövés, túl nagy értéknél gerjedés lép fel. Gyengéje a maradó hiba: a tartáshoz jel kell, a P azt csak hibából tudja adni.`),
         widget: pidWidget({ gains: ["kp"], start: 1, presets: [["kp = 1", 1, 0, 0], ["kp = 2", 2, 0, 0], ["kp = 5", 5, 0, 0], ["kp = 10", 10, 0, 0]] }),
         keyPoints: [
           "P tag jele = kp · e: a jelenlegi hibával arányos.",
@@ -868,18 +934,23 @@
       },
       {
         id: "d-tag", level: "halado", src: "C3 (D, H1); G9 K65",
-        title: "A differenciáló (D) tag",
+        title: "D: a fék, amelyik előre néz",
         html:
+          STORY(`Piros lámpa 100 méterre. Nem a lámpánál kezdesz fékezni, hanem már előtte, mert <strong>látod, milyen gyorsan közeledik</strong>. A P ezt nem tudja: ő csak a távolságot nézi. Ezért szalad túl.`) +
+          `<h3>A szabály</h3>` +
           "<p>A D tag a hiba változásának sebességét szorozza a " + KD + " erősítéssel. A változás sebességét <strong>deriváltnak</strong> hívják. A görbén ez a meredekség. A gép egyszerűen kivonja az előző hibát a mostaniból:</p>" +
           "<div class='eq' role='math' aria-label='U D egyenlő k d szorozva (e most mínusz e előző)'><i>U</i><sub>D</sub> = <i>k</i><sub>d</sub> · (<i>e</i><sub>most</sub> − <i>e</i><sub>előző</sub>)</div><ul class='eq-parts'><li><strong>U<sub>D</sub></strong>: a D tag kimenete</li><li><strong>k<sub>d</sub></strong>: a differenciáló tag erősítése</li><li><strong>e<sub>most</sub></strong>: a mostani hiba</li><li><strong>e<sub>előző</sub></strong>: az előző mérésnél kapott hiba</li></ul>" +
           "<p>Példa: a hiba az előbb 5 fok volt, most 3 fok. A különbség 3 − 5 = −2, tehát a D tag <em>negatív</em>. A P tag közben pozitív, hiszen még van hiba. A kettő egymás ellen dolgozik: a D fékez.</p>" +
+          TRY(`Növeld a kd-t, és nézd meg, mi lesz a túllövéssel:`) +
           "<h3>Hatása</h3>" +
           "<ul><li><strong>Csillapít:</strong> mérsékli a túllövést és a lengést, ezért a rendszer hamarabb beáll.</li>" +
           "<li><strong>Előre tekint:</strong> abból, merre tart a hiba, a várható jövőre reagál.</li></ul>" +
           "<h3>Gyengéi</h3>" +
           "<ul><li>Állandó hibára 0-t ad, ezért a maradó hibát <strong>nem szünteti meg</strong>.</li>" +
           "<li>A mérési <strong>zajt</strong> (apró, véletlenszerű ugrásokat) felerősíti, mert a zaj gyors változás.</li></ul>" +
-          "<p>Általában a P taggal együtt használjuk. Ez a <strong>PD-szabályozó</strong>.</p>",
+          "<p>Általában a P taggal együtt használjuk. Ez a <strong>PD-szabályozó</strong>.</p>" +
+          THINK(`A kar megállt 3 fokkal a cél előtt. Mit mond a D tag?`, `<strong>Nullát.</strong> A hiba nem változik, tehát szerinte minden rendben. Az álló hibát nem látja, ahhoz az I kell.`) +
+          SAY(`A D tag a hiba változásának sebességével arányos. A célhoz közeledve ellentétes előjelű a P taggal, ezért fékez: csökkenti a túllövést és a lengést. A maradó hibát nem szünteti meg, és a mérési zajt felerősíti.`),
         widget: pidWidget({ gains: ["kp", "kd"], start: 1, presets: [["kd = 0 (csak P)", 5, 0, 0], ["kd = 1", 5, 0, 1], ["kd = 3", 5, 0, 3]] }),
         keyPoints: [
           "D tag jele = kd · (mostani hiba − előző hiba): a változás sebességére reagál.",
@@ -890,16 +961,21 @@
       },
       {
         id: "i-tag", level: "halado", src: "C3 (I); G9 K65",
-        title: "Az integráló (I) tag",
+        title: "I: a persely, amelyik nem felejt",
         html:
+          STORY(`A tempomat 87-nél megállt, és elégedett. Te nem. Minden másodpercben bedobsz egy érmét egy perselybe: „még mindig nincs 90”. Amikor már sok érme gyűlt össze, valaki végre rálép a gázra. Ez az I tag.`) +
+          `<h3>A szabály</h3>` +
           "<p>Az I tag folyamatosan összeadja a hibát, és az összeget szorozza a " + KI + " erősítéssel. A folytonos összegzés neve <strong>integrálás</strong>. A görbén ez a görbe alatti terület. Az összegzés jele Σ (szigma):</p>" +
           "<div class='eq' role='math' aria-label='U I egyenlő k i szorozva összeg e'><i>U</i><sub>I</sub> = <i>k</i><sub>i</sub> · Σ<i>e</i></div><ul class='eq-parts'><li><strong>U<sub>I</sub></strong>: az I tag kimenete</li><li><strong>k<sub>i</sub></strong>: az integráló tag erősítése</li><li><strong>Σe</strong>: az eddigi hibák összege</li></ul>" +
-          "<p>Amíg a hiba pozitív, az összeg nő, és vele nő a beavatkozó jel is. Csak akkor áll meg, ha a hiba nulla. Ilyenkor az I tag nem nullázódik: megtartja azt a jelet, amely a pozíció megtartásához kell.</p>" +
+          `<p>Amíg a hiba pozitív, az összeg nő, és vele nő a beavatkozó jel is. Csak akkor áll meg, ha a hiba nulla. És most a lényeg: ilyenkor az I tag <strong>nem nullázódik</strong>. A persely tele marad, és pont annyi gázt ad tovább, amennyi a 90 tartásához kell.</p>` +
+          TRY(`Adj hozzá ki-t, és figyeld, hogy a végén eléri-e a célt:`) +
           "<h3>Hatása</h3>" +
           "<ul><li><strong>Megszünteti a maradó hibát.</strong> A maradó hiba pozitív és negatív is lehet, attól függően, honnan indult a rendszer. Az I tag mindkettőt összegzi, előjelesen.</li></ul>" +
           "<h3>Gyengéi</h3>" +
           "<ul><li>A P taggal együtt (<strong>PI-szabályozó</strong>) a beállás lassú: idő kell, mire a hiba összegyűlik.</li>" +
-          "<li>Túl nagy " + KI + " túllövést, lengést, végül gerjedést okoz: az összeg a cél elérésekor is nagy, ezért továbbhajtja a motort.</li></ul>",
+          "<li>Túl nagy " + KI + " túllövést, lengést, végül gerjedést okoz: az összeg a cél elérésekor is nagy, ezért továbbhajtja a motort.</li></ul>" +
+          THINK(`Miért szalad túl a cél fölé, ha túl nagy a ki?`, `Mert a cél elérésekor a persely még <strong>tele van</strong>. Hiába nulla a hiba, az I tovább nyomja a gázt, és csak akkor kezd ürülni, amikor már túlszaladtál.`) +
+          SAY(`Az I tag a hiba összegével, vagyis integráljával arányos. Amíg van hiba, nő a jele, ezért megszünteti a maradó hibát, és nulla hibánál is megtartja a szükséges jelet. A beállás viszont lassabb, túl nagy erősítésnél pedig túllövés és gerjedés jön.`),
         widget: pidWidget({ gains: ["kp", "ki"], start: 1, presets: [["ki = 0 (csak P)", 2, 0, 0], ["ki = 0,3", 2, 0.3, 0], ["ki = 1", 2, 1, 0], ["ki = 2,5", 2, 2.5, 0]] }),
         keyPoints: [
           "I tag jele = ki · Σe: a múltban összegyűlt hibára reagál.",
@@ -910,9 +986,11 @@
       },
       {
         id: "pid-osszevetes", level: "halado", src: "C3; G9 K65",
-        title: "P, PD, PI és PID egymás mellett",
+        title: "Verseny: P, PD, PI és PID",
         html:
-          "<p>A tagokat a feladat szerint kombináljuk. A teljes PID mindhármat használja: a P hajt, a D csillapít, az I eltünteti a maradó hibát.</p>" +
+          STORY(`Négy sofőr, ugyanaz az autó, ugyanaz az emelkedő. Mindnek 90-re kell gyorsulnia. Fogadj, ki ér oda először, és ki áll be pontosan!`) +
+          `<h3>Ki nyer?</h3><p>A P hajt, a D csillapít, az I eltünteti a maradó hibát. Nézd meg a három jellegzetes viselkedést egymás alatt:</p>` +
+          LOOP("race", `Három szabályozó ugyanazt a terhelt kart állítja a célra. A görbék egyszerűsített modell számításai.`) +
           table(["Típus", "Beállás", "Maradó hiba", "Megjegyzés"], [
             ["<strong>P</strong>", "lengés után", "van", "egyszerű"],
             ["<strong>PD</strong>", "gyors", "van", "kisebb lengés"],
@@ -921,7 +999,9 @@
           ], true) +
           "<p>A táblázat jól beállított szabályozókra vonatkozik.</p>" +
           "<p>Miért ennyire elterjedt a PID? Sok a tapasztalat vele, a működése érthető, és könnyen megvalósítható.</p>" +
-          "<p>Az ábrán mindegyik típusnál " + KP + " = 3. Figyeld meg, melyik vonal tartja a jelet a végén! Kapcsold be a zavarást is!</p>",
+          TRY(`Most te próbáld ki. Az ábrán mindegyik típusnál kp = 3. Figyeld meg, melyik vonal tartja a jelet a végén, és kapcsold be a zavarást is!`) +
+          THINK(`Olyan feladatod van, ahol a kis maradó hiba nem baj, de lengeni nem szabad. Melyiket választod?`, `A <strong>PD-t</strong>. Gyors, nyugodt, és csak két erősítést kell beállítani.`) +
+          SAY(`A P egyszerű, de van maradó hibája, és leng. A PD gyorsan, kis lengéssel áll be, de a maradó hiba megmarad. A PI-nél nincs maradó hiba, de lassabb. A PID gyors és pontos, cserébe három erősítést kell beállítani.`),
         widget: pidWidget({ gains: ["kp", "ki", "kd"], start: 3, presets: [["P", 3, 0, 0], ["PD", 3, 0, 2], ["PI", 3, 0.5, 0], ["PID", 3, 0.8, 2]] }),
         keyPoints: [
           "P: egyszerű, de van maradó hibája.",
@@ -932,16 +1012,21 @@
       },
       {
         id: "szervo-analog", level: "halado", src: "C2 (analóg)",
-        title: "Pozíciószabályozott szervo analóg megvalósítása",
+        title: "Két gomb, egy motor: az analóg szervo",
         html:
+          STORY(`Két hangerőszabályzó gomb. Az egyiket te tekered, a másikat egy motor. Mit csinál a motor? Addig forgatja a sajátját, amíg <strong>ugyanott nem áll, ahol a tied</strong>. Kész is van az analóg szervo.`) +
+          `<h3>Két feszültség versenye</h3>` +
           "<p>A <strong>potenciométer</strong> forgatható ellenállás három kivezetéssel. Ha a két szélső kivezetésére feszültséget kapcsolunk, a középsőn a forgatás szögével arányos feszültséget kapunk.</p>" +
           "<p>Az analóg szervóban két potenciométer van:</p>" +
           "<ul><li>Az egyiket <strong>kézzel</strong> állítjuk. Ennek feszültsége a célpozíció, vagyis a referenciajel.</li>" +
           "<li>A másikat a <strong>motor tengelye</strong> forgatja, közvetlenül vagy fogaskerekeken át. Ennek feszültsége a tényleges pozíció.</li></ul>" +
           FIG_ANA +
+          TRY(`Tekerd el a célt, vagy lökd meg a tengelyt, és nézd, mit csinál a motor:`) +
           "<p>A <strong>komparátor</strong> olyan áramkör, amely két feszültséget hasonlít össze. Itt egy műveleti erősítő (feszültségek különbségét erősítő áramkör) látja el a feladatot. A motorvezérlő háromféle utasítást kap:</p>" +
           table(["Mit mér?", "Utasítás"], [["a célfeszültség nagyobb", "<strong>előre</strong>"], ["a kettő egyenlő", "<strong>stop</strong>"], ["a célfeszültség kisebb", "<strong>hátra</strong>"]]) +
-          "<p>A motor addig forog, amíg a két feszültség újra egyenlő nem lesz. Ugyanez történik, ha a célt állítjuk át, vagy ha külső erő mozdítja el a tengelyt. A szervo tehát <strong>ellentart</strong> a külső erőnek.</p>",
+          "<p>A motor addig forog, amíg a két feszültség újra egyenlő nem lesz. Ugyanez történik, ha a célt állítjuk át, vagy ha külső erő mozdítja el a tengelyt. A szervo tehát <strong>ellentart</strong> a külső erőnek.</p>" +
+          THINK(`Miért áll meg a motor pont a jó helyen? Senki sem mondja neki, hogy „most állj”.`, `Mert forgás közben a <strong>saját potenciométerét</strong> is viszi. Amikor a két feszültség egyenlő lesz, a komparátor kimenete „stop”.`) +
+          SAY(`Az analóg szervóban két potenciométer van: az egyik a célpozíciót, a másik a tengely tényleges pozícióját adja feszültségként. A komparátor összehasonlítja a kettőt, és előre, stop vagy hátra utasítást ad. A motor addig forog, amíg a két feszültség egyenlő nem lesz.`),
         widget: servoWidget("a"),
         keyPoints: [
           "Két potenciométer: az egyik a cél, a másik a tengely pozíciója.",
@@ -952,10 +1037,14 @@
       },
       {
         id: "szervo-digitalis", level: "halado", src: "C2 (digitális); C1",
-        title: "Pozíciószabályozott szervo digitális megvalósítása",
+        title: "Számoljuk a réseket: a digitális szervo",
         html:
+          STORY(`Sötét szobában mész végig a folyosón. Nem látod, hol vagy, de <strong>számolod a lépéseidet</strong>. Tíz lépés: itt az ajtó. A digitális szervo is így tudja, hol áll. Egy baj van csak: honnan indultál?`) +
+          `<h3>A réselt tárcsa</h3>` +
           "<p>Itt a tengelyen potenciométer helyett <strong>inkrementális jeladó</strong> (enkóder) van. Ez egy réselt tárcsa: egyik oldalán fényforrás, a másikon fényérzékelő. Forgás közben a rések felvillanó fényt adnak, és ebből <strong>impulzusok</strong>, rövid jelek lesznek. Az „inkrementális” jelentése: lépésenként növekvő.</p>" +
           FIG_DIG +
+          `<p>Így születnek az impulzusok, és így derül ki belőlük az irány is:</p>` +
+          LOOP("enc", `Két érzékelő negyed periódussal eltolva. A sorrend árulja el az irányt, a számláló a pozíciót.`) +
           "<ol><li>A jeladó impulzusait a <strong>számláló</strong> számolja. A jeladó két, egymáshoz képest eltolt jelet ad, ezek sorrendje mutatja a forgásirányt. Egyik irányban felfelé, a másikban lefelé számol.</li>" +
           "<li>A számláló értéke (A szám) a tényleges pozíció, kettes számrendszerben.</li>" +
           "<li>A <strong>digitális összehasonlító</strong> összeveti a célpozíció számával (B szám). Három kimenete van: A&nbsp;&gt;&nbsp;B, A&nbsp;=&nbsp;B, A&nbsp;&lt;&nbsp;B.</li>" +
@@ -963,7 +1052,9 @@
           "<h3>Referenciapont</h3>" +
           "<p>A számláló csak <em>elmozdulást</em> számol. Bekapcsoláskor nem tudja, hol áll a tengely. Ezért kell egy, és csak egy <strong>referenciapont</strong>: egy ismert hely, ahol a számláló nullázódik. Bekapcsolás után ezt meg kell keresni.</p>" +
           "<p>A számlálót, az összehasonlítót és a vezérlést rendszerint egyetlen <strong>mikrovezérlő</strong> (kis, programozható számítógép egy tokban) valósítja meg.</p>" +
-          "<p>Az ábra bekapcsolás utáni állapotból indul. Előbb keresd meg a referenciapontot!</p>",
+          TRY(`Az ábra bekapcsolás utáni állapotból indul. Előbb keresd meg a referenciapontot!`) +
+          THINK(`Miért forgatja körbe a szerszámgép minden tengelyét, amikor reggel bekapcsolod?`, `A <strong>referenciapontot</strong> keresi. A számláló kikapcsoláskor elfelejtette, hol tartott, és csak elmozdulást tud számolni.`) +
+          SAY(`A digitális szervóban inkrementális jeladó van a tengelyen. Az impulzusait számláló számolja, ez a tényleges pozíció. A digitális összehasonlító a célszámmal veti össze, és előre, stop vagy hátra jelet ad a motorvezérlőnek. Bekapcsolás után egy referenciapontot kell keresni.`),
         widget: servoWidget("d"),
         keyPoints: [
           "Inkrementális jeladó → számláló → digitális összehasonlító → motorvezérlő → motor.",
@@ -974,17 +1065,21 @@
       },
       {
         id: "szervo-kis", level: "halado", src: "C2 (kis szervo, H3); A2 (PWM)",
-        title: "A kis (modellező) szervo és a vezérlőjele",
+        title: "A gyufásdoboznyi szervo és a titkos jele",
         html:
+          STORY(`A modellrepülő szárnyában egy gyufásdoboznyi szervo ül, három vezetékkel. Kettő a táp. Egyetlen vezeték marad arra, hogy megmondd neki: „állj 37 fokra”. Hogyan?`) +
+          `<h3>Mi van a dobozban?</h3>` +
           "<p>A kis szervóban egy tokban van a motor, a fogaskerekek, a potenciométer és a vezérlő. Pozíciótartó üzemben működik: beáll a kért szögbe, és tartja. Analóg és digitális változatban is készül.</p>" +
           "<p>Három vezetéke van: <strong>GND</strong> (0 V, közös pont), <strong>+5 V</strong> (táp) és <strong>PWM</strong> (a célpozíció).</p>" +
           "<h3>Mi a PWM?</h3>" +
           "<p>A <strong>PWM</strong> (pulse width modulation) magyarul impulzusszélesség-moduláció. A jel csak magas vagy alacsony lehet. Azonos időnként, vagyis állandó <strong>periódusidővel</strong> ismétlődik, és a magas szakasz hossza változik. A <strong>kitöltési tényező</strong> megmutatja, hogy a periódus hányad része magas.</p>" +
-          "<h3>A szervo különleges PWM-jele</h3>" +
-          "<p>A periódusidő 20 ms, de csak egy rövid szakasz hordoz információt. Az <em>impulzus szélessége</em> mondja meg a célszöget:</p>" +
+          `<h3>A szervo különleges PWM-jele</h3><p>A trükk: <strong>nem az számít, milyen erős a jel, hanem az, meddig tart</strong>. A periódusidő 20 ms, de csak egy rövid szakasz hordoz információt. Az impulzus szélessége mondja meg a célszöget:</p>` +
           table(["Impulzus", "Pozíció", "Kitöltés"], [["0,5 ms", "−90° (vagy 0°)", "2,5 %"], ["1,5 ms", "0° (vagy 90°)", "7,5 %"], ["2,5 ms", "+90° (vagy 180°)", "12,5 %"]]) +
           "<p>A zárójeles érték ugyanaz a hely, ha a tartományt 0-tól 180 fokig számozzuk.</p>" +
-          "<p>Ne keverd össze a motorok fordulatszámát állító PWM-mel! Ott a kitöltési tényező a jel középértékét, így a motor sebességét változtatja. A kis szervónál az impulzus szélessége <em>célpozíciót</em> üzen.</p>",
+          TRY(`Állítsd az impulzus szélességét, és nézd, hová fordul a kar:`) +
+          "<p>Ne keverd össze a motorok fordulatszámát állító PWM-mel! Ott a kitöltési tényező a jel középértékét, így a motor sebességét változtatja. A kis szervónál az impulzus szélessége <em>célpozíciót</em> üzen.</p>" +
+          THINK(`Kétszer olyan széles impulzust küldesz: 0,75 ms helyett 1,5 ms-ot. Gyorsabban forog?`, `<strong>Nem</strong>, hanem máshová áll: középre, 0 fokra. A kis szervónál az impulzus szélessége pozíciót jelent, nem sebességet.`) +
+          SAY(`A kis szervónak három vezetéke van: föld, 5 volt és a PWM-jel. A periódusidő 20 milliszekundum, az impulzus szélessége adja meg a célpozíciót: 0,5 milliszekundum az egyik szélső állás, 1,5 a közép, 2,5 a másik szélső állás.`),
         widget: pwmWidget,
         keyPoints: [
           "Egy tokban: motor, fogaskerekek, potenciométer, vezérlő.",
@@ -996,10 +1091,13 @@
       // ============================== INTENZIV
       {
         id: "pid-keplet", level: "intenziv", src: "C3 (H1); G9 K64–K65",
-        title: "A PID képlete és a maradó hiba oka",
+        title: "A három tanácsadó képletben",
         html:
+          STORY(`Eddig meséltünk róluk, most írjuk le őket. Meg fogsz lepődni: a rettegett PID-képlet <strong>három összeadott mondat</strong>, amelyeket már ismersz.`) +
+          `<h3>A teljes képlet</h3>` +
           "<p>A teljes képlet a három tag összege:</p>" +
           "<div class='eq' role='math' aria-label='U(t) egyenlő k p szorozva e(t) plusz k i szorozva integrál e(t) dt plusz k d szorozva de(t), osztva: dt'><i>U</i>(<i>t</i>) = <i>k</i><sub>p</sub> · <i>e</i>(<i>t</i>) + <i>k</i><sub>i</sub> · ∫<i>e</i>(<i>t</i>) dt + <i>k</i><sub>d</sub> · <span class='fr'><span>de(<i>t</i>)</span><span>dt</span></span></div><ul class='eq-parts'><li><strong>U(t)</strong>: a beavatkozó jel, vagyis a szabályozó kimenete</li><li><strong>e(t)</strong>: a hiba: célérték mínusz tényleges érték</li><li><strong>k<sub>p</sub>, k<sub>i</sub>, k<sub>d</sub></strong>: a három tag erősítése</li><li><strong>∫e(t) dt</strong>: az eddigi hiba összege (integrál)</li><li><strong>de(t)/dt</strong>: a hiba változásának sebessége (derivált)</li></ul>" +
+          `<p>Olvasd így: <em>„ennyi a hiba most”, meg „ennyi gyűlt össze”, meg „így változik”</em>. A három időre is gondolhatsz: jelen, múlt, jövő.</p>` +
           table(["Tag", "Melyik időre néz?", "Fő szerepe", "Gyengéje"], [
             ["<strong>P</strong>", "jelen", "hajt a cél felé", "maradó hiba"],
             ["<strong>I</strong>", "múlt", "maradó hiba megszüntetése", "lassít, túllövés"],
@@ -1014,7 +1112,9 @@
           "<p>A maradó hiba oka: a terhelés megtartásához tartós beavatkozó jel kell, azt pedig a P tag csak hibából tudja adni. Ha a hiba nulla lenne, a jel is nulla lenne, és a terhelés, például egy rugó vagy a súly, elhúzná a tengelyt. Egy ideális, terheletlen motornál, amely jel nélkül is helyben marad, ez az ok nem áll fenn.</p>" +
           "<p>Ha 1 egységnyi jel 1 egységnyi pozíciót tart meg, és a cél 1, akkor a végérték:</p><div class='eq' role='math' aria-label='végérték egyenlő k p, osztva: 1 plusz k p'>végérték = <span class='fr'><span><i>k</i><sub>p</sub></span><span>1 + <i>k</i><sub>p</sub></span></span></div><ul class='eq-parts'><li><strong>végérték</strong>: ahol a kimenet megáll; a cél itt 1</li><li><strong>k<sub>p</sub></strong>: az arányos tag erősítése; minél nagyobb, annál közelebb kerül a végérték az 1-hez</li></ul>" +
           table(["kp", "Végérték", "Maradó hiba"], [["1", "0,5", "0,5"], ["2", "0,67", "0,33"], ["5", "0,83", "0,17"]]) +
-          "<p>Nagyobb " + KP + " tehát csökkenti a hibát, de nem tünteti el. Az I tag eltünteti, mert nulla hiba mellett is megtartja az összegyűlt jelet.</p>",
+          "<p>Nagyobb " + KP + " tehát csökkenti a hibát, de nem tünteti el. Az I tag eltünteti, mert nulla hiba mellett is megtartja az összegyűlt jelet.</p>" +
+          THINK(`kp = 2, ki = 0,5, kd = 1. A hibák eddig: 4, majd 2. Mennyi most a kimenet?`, `P = 2 · 2 = 4. I = 0,5 · (4 + 2) = 3. D = 1 · (2 − 4) = −2. Összesen <strong>5</strong>. Figyeld meg, hogy a D itt is fékez.`) +
+          SAY(`A beavatkozó jel egyenlő kp-szer a hiba, plusz ki-szer a hiba integrálja, plusz kd-szer a hiba deriváltja. Mikrovezérlőben mintavételesen számoljuk: az integrál helyett a hibák összegét, a derivált helyett a mostani és az előző hiba különbségét vesszük.`),
         keyPoints: [
           "U = kp · e + ki · ∫e dt + kd · de/dt, ahol e = célérték − tényleges érték.",
           "Mintavételes alak: ki-vel az összeg, kd-vel a mostani és az előző hiba különbsége szorzódik.",
@@ -1024,8 +1124,10 @@
       },
       {
         id: "pid-hangolas", level: "intenziv", src: "C3 (hangolás); G9 K66",
-        title: "Az erősítések hatása és a hangolás",
+        title: "Három gomb hangolása",
         html:
+          STORY(`Három gomb előtted: kp, ki, kd. Tekersz az egyiken, jobb lesz valami, és elromlik valami más. Mint egy erősítő hangszínszabályzója. Van benne rendszer?`) +
+          `<h3>Mit csinál a három gomb?</h3>` +
           "<p>A <strong>hangolás</strong> a három erősítés beállítása. A <strong>felfutás</strong> azt mutatja, milyen gyorsan jut a kimenet először a végérték közelébe, vagyis oda, ahol végül megáll.</p>" +
           table(["Növeljük", "Felfutás", "Túllövés", "Beállási idő"], [
             ["<strong>" + KP + "</strong>", "gyorsabb", "nő", "nem egyértelmű*"],
@@ -1036,10 +1138,13 @@
           "<p>* Kis " + KP + "-ről indulva a beállás gyorsul, nagy " + KP + "-nél a lengés miatt ismét hosszabb.</p>" +
           "<p>A táblázat <strong>irányelv</strong>, nem minden rendszerre érvényes szabály. Egyetlen erősítés növelését mutatja, a másik kettő közben változatlan. Az ábrán is találsz kivételt: nagyon kis " + KI + " mellett a pozíció lassan kúszik a cél felé, ezért a " + KI + " növelése eleinte rövidíti a beállást.</p>" +
           "<p>Bármelyik erősítés túl nagy értéke <strong>gerjedést</strong> okozhat.</p>" +
+          TRY(`Hangold be te! Próbáld elérni, hogy gyors legyen, de ne lengjen:`) +
           "<h3>Milyen egy jó szervo?</h3>" +
           "<p>Három jellemzőt nézünk: a <strong>beállás pontosságát</strong>, a <strong>beállás sebességét</strong> és a <strong>pozíciótartás erejét</strong>. A sebesség és a lengésmentesség egymás ellen dolgozik, ezért a hangolás kompromisszum.</p>" +
           "<h3>Több, egymásra ható szabályozó</h3>" +
-          "<p>Egy robotrepülőn külön PID szabályozza a magasságot, a sebességet, az irányt és a dőlést. Ezek egymásra is hatnak: ha a gép megdől, a magassága is változhat. Az egyik hangolása elronthatja a másikat, ezért az ilyen rendszert nehéz jól beállítani.</p>",
+          "<p>Egy robotrepülőn külön PID szabályozza a magasságot, a sebességet, az irányt és a dőlést. Ezek egymásra is hatnak: ha a gép megdől, a magassága is változhat. Az egyik hangolása elronthatja a másikat, ezért az ilyen rendszert nehéz jól beállítani.</p>" +
+          THINK(`A kar szépen beáll, de előtte háromszor túllendül. Melyik gombhoz nyúlsz?`, `A <strong>kd-t</strong> növeled: fékez, csökkenti a túllövést. Ha ez kevés, a kp-t vagy a ki-t csökkented.`) +
+          SAY(`A kp növelése gyorsít, és csökkenti a maradó hibát, de nő a túllövés. A ki megszünteti a maradó hibát, de növeli a túllövést és a beállási időt. A kd csökkenti a túllövést és a beállási időt. Ez irányelv, és bármelyik túl nagy értéke gerjedést okozhat.`),
         widget: pidWidget({ gains: ["kp", "ki", "kd"], start: 0, goal: true, presets: [["Kiindulás", 5, 0, 0], ["Túl nagy ki", 3, 2.5, 0], ["Egy megoldás", 3, 0.8, 2]] }),
         keyPoints: [
           "kp növelése: gyorsabb, nagyobb túllövés, kisebb maradó hiba.",
@@ -1051,8 +1156,9 @@
       },
       {
         id: "szervo-kulonbseg", level: "intenziv", src: "C1 (H7); C2 (H8); C3; A2",
-        title: "Jeladók részletesen; az analóg és a digitális szervo különbsége",
+        title: "Analóg vagy digitális szervo? A részletek",
         html:
+          STORY(`Megkérdezik: „És mi a különbség a kettő között?” Itt azok a részletek jönnek, amelyekkel jeles lesz a felelet: honnan tudja az irányt, és mit felejt el éjszakára.`) +
           "<h3>Irány két jelből</h3>" +
           "<p>Az egyfázisú jeladónak egy jele van: ebből sebesség és út számolható, irány nem. A <strong>kétfázisú jeladó</strong> két jelet ad azonos frekvenciával, negyed periódussal (90°-kal) eltolva. A két jelet gyakran A-nak és B-nek hívják; itt 1. és 2. jel a nevük, hogy ne keveredjenek az összehasonlító A és B számával.</p>" +
           FIG_QUAD +
@@ -1071,8 +1177,10 @@
             ["<strong>Hátrány</strong>", "a zaj közvetlenül rontja a feszültséget", "a referenciapontot meg kell keresni"]
           ], true) +
           "<p>A két megvalósítás <strong>működése egyenértékű</strong>: mér, összevet, hajt. A digitális olcsóbb, mert a számlálót és az összehasonlítót egy mikrovezérlő programja adja, és a pozíciót eleve számként kapja. Ha a két potenciométer jelét csupán számmá alakítjuk, az nem biztos, hogy jó út: a legegyszerűbb felépítésre érdemes törekedni.</p>" +
-          "<h3>Hol van a szervóban a PID?</h3>" +
-          "<p>Az előre / stop / hátra döntés csak az irányt adja meg. Ha a motor a legkisebb eltérésre is teljes feszültséget kap, túlfut és lengeni kezd. Ezért a puszta összehasonlítás helyett kivonjuk a célból a tényleges pozíciót, és ezt a hibát PID-szabályozóba vezetjük: ennek a jele az <em>irány</em> mellett a <em>mértéket</em> is megadja. A motort ezzel PWM-en át hajthatjuk, a célhoz közeledve kisebb kitöltéssel.</p>",
+          `<h3>Hol van a szervóban a PID?</h3><p>Az előre / stop / hátra döntés olyan, mint a zuhany, amelyiknek csak két állása van: jéghideg és forró. Ha a motor a legkisebb eltérésre is teljes feszültséget kap, túlfut, és lengeni kezd.</p>` +
+          "<p>Az előre / stop / hátra döntés csak az irányt adja meg. Ha a motor a legkisebb eltérésre is teljes feszültséget kap, túlfut és lengeni kezd. Ezért a puszta összehasonlítás helyett kivonjuk a célból a tényleges pozíciót, és ezt a hibát PID-szabályozóba vezetjük: ennek a jele az <em>irány</em> mellett a <em>mértéket</em> is megadja. A motort ezzel PWM-en át hajthatjuk, a célhoz közeledve kisebb kitöltéssel.</p>" +
+          THINK(`Gray-kódnál a tárcsa pont két pozíció határán áll, és az érzékelő rosszul olvas. Mekkora a hiba?`, `Legfeljebb <strong>egy pozíció</strong>, mert a szomszédos kódok egyetlen bitben térnek el. Bináris kódnál akár a fél tartományt is tévedheti.`) +
+          SAY(`A kétfázisú jeladó két, negyed periódussal eltolt jelének sorrendje adja az irányt. Az inkrementális jeladóhoz referenciapont kell, az abszolút kódtárcsához nem. Az analóg szervo potenciométert, feszültséget és komparátort használ, a digitális jeladót, számlálót és digitális összehasonlítót.`),
         keyPoints: [
           "Kétfázisú jeladó: negyed periódussal eltolt két jel, a sorrendjük adja az irányt.",
           "Inkrementális jeladóhoz referenciapont kell, az abszolút kódtárcsához nem.",
@@ -1085,6 +1193,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "C1–C3; G9 K64–K66",
         title: "Felelet-vázlat: a teljes tétel sorrendben",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a <strong>zuhanyra</strong> (mérés, összevetés, javítás), a <strong>három tanácsadóra</strong> (most, múlt, jövő) és a <strong>két gombra</strong>, amelyek közül az egyiket a motor tekeri.`) +
           "<p>Két rajzot tudj fejből: a <strong>PID blokkvázlatát</strong> és a <strong>digitális szervo vázlatát</strong>. Az analóg szervót a másodikból származtasd: a tengelyen jeladó és számláló helyett potenciométer van, a célpozíciót is potenciométer adja, számok helyett feszültségeket hasonlítunk össze, a digitális összehasonlító helyén komparátor (műveleti erősítő) áll, a nullázás és a mikrovezérlő kerete pedig elmarad.</p>" +
           "<h3>1. A PID felépítése és működési elve (1. rajz)</h3>" +
           FIG_BLOCK +

@@ -39,11 +39,11 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "04": [
-    { q: "PID-szabályozó felépítését és működési elvét blokkvázlat segítségével", in: {"alap-visszacsatolas":["Mit jelent a hiba?"],"pid-blokkvazlat":[""],"pid-keplet":["","Ahogy a mikrovezérlő számolja"]} },
-    { q: "arányos (P), integráló (I) és differenciáló (D) tagok szerepét", in: {"alap-harom-tag":[""],"p-tag":[""],"d-tag":[""],"i-tag":[""],"pid-osszevetes":[""],"pid-keplet":[""]} },
-    { q: "szabályozási folyamatra gyakorolt hatásukat", in: {"p-tag":["Mit látunk, ha a cél ugrik?","A P tag előnye és gyengéi"],"d-tag":["Hatása","Gyengéi"],"i-tag":["Hatása","Gyengéi"],"pid-osszevetes":[""],"pid-keplet":["Miért marad hiba a P-szabályozónál?"],"pid-hangolas":[""]} },
-    { q: "pozíciószabályozott szervomotor működését", in: {"alap-szervo":[""],"szervo-analog":[""],"szervo-digitalis":["","Referenciapont"],"szervo-kis":[""]} },
-    { q: "analóg és digitális megvalósítások jellemzőire és különbségeire", in: {"alap-szervo":["Kétféleképpen lehet elkészíteni"],"szervo-analog":[""],"szervo-digitalis":["","Referenciapont"],"szervo-kulonbseg":["Irány két jelből","Referenciapont vagy abszolút kódtárcsa","A két szervo összevetése"]} },
+    { q: "PID-szabályozó felépítését és működési elvét blokkvázlat segítségével", in: {"alap-visszacsatolas":["Mit jelent a hiba?"],"pid-blokkvazlat":["A jel útja"],"pid-keplet":["A teljes képlet","Ahogy a mikrovezérlő számolja"]} },
+    { q: "arányos (P), integráló (I) és differenciáló (D) tagok szerepét", in: {"alap-harom-tag":["A három tanácsadó"],"p-tag":["A szabály"],"d-tag":["A szabály"],"i-tag":["A szabály"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["A teljes képlet"]} },
+    { q: "szabályozási folyamatra gyakorolt hatásukat", in: {"p-tag":["Mit látunk, ha a cél ugrik?","A P tag előnye és gyengéi"],"d-tag":["Hatása","Gyengéi"],"i-tag":["Hatása","Gyengéi"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["Miért marad hiba a P-szabályozónál?"],"pid-hangolas":["Mit csinál a három gomb?"]} },
+    { q: "pozíciószabályozott szervomotor működését", in: {"alap-szervo":["Mitől okos?"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kis":["Mi van a dobozban?"]} },
+    { q: "analóg és digitális megvalósítások jellemzőire és különbségeire", in: {"alap-szervo":["Kétféleképpen lehet elkészíteni"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kulonbseg":["Irány két jelből","Referenciapont vagy abszolút kódtárcsa","A két szervo összevetése"]} },
     { q: "*", in: {"felelet-vazlat":["","1. A PID felépítése és működési elve (1. rajz)","2. A tagok szerepe és hatása","3. A pozíciószabályozott szervomotor (2. rajz)","4. Jellemzők és különbségek"]} }
   ],
   "05": [
