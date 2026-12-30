@@ -911,15 +911,90 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, PI = Math.PI;
+    function sim(D) { var o = [], x = 0, v = 0, w = 6.2, dt = 6 / 240 / 20, k, i; for (k = 0; k <= 240; k++) { o.push(x); for (i = 0; i < 20; i++) { v += (w * w * (1 - x) - 2 * D * w * v) * dt; x += v * dt; } } return o; }
+    var SM = [["gyenge fék: leng", sim(0.09), "var(--bad)"], ["pont jó: gyors és nyugodt", sim(1), "var(--good)"], ["túl erős fék: lassú", sim(4.2), "var(--sig2)"]];
+    function spring(x0, x1, y, col) { var P = [[x0, y], [x0 + 8, y]], n = 9, i, w = x1 - x0 - 16; for (i = 0; i <= n; i++) P.push([x0 + 8 + w * (i + 0.5) / (n + 1), y + (i % 2 ? 7 : -7)]); P.push([x1 - 8, y], [x1, y]); return L(P, col || K.ELE, 2.2); }
+    function wheel(x, y, r, a, col, sp) { var o = K.C(x, y, r, col, "var(--surface)", 3), i; for (i = 0; i < 3; i++) o += L([[x + (r - 4) * Math.cos(a + i * 2 * PI / 3), y + (r - 4) * Math.sin(a + i * 2 * PI / 3)], [x, y]], col, 3); return o + K.C(x, y, 5, col, col); }
+    function arc(x, y, r, dir, col) { return dir ? '<path d="M' + K.f1(x - r * 0.7) + " " + K.f1(y - r * 0.7) + " A" + r + " " + r + " 0 0 1 " + K.f1(x + r * 0.7) + " " + K.f1(y - r * 0.7) + '" style="fill:none;stroke:' + col + ';stroke-width:3"/>' + K.HEAD(K.f1(x + dir * (r * 0.7 + 3)), K.f1(y - r * 0.7 + 5), "d", col) : ""; }
+    function ch(x, y) { return [[x, y - 30], [x, y - 13], [x - 16, y - 13], [x - 16, y + 13], [x, y + 13], [x, y + 30]]; }
+    return {
+      spring: { h: 266, secs: 11, still: 0.3, label: "Rugós, fékezett tömeg három csillapítással: gyenge féknél leng, jónál gyorsan beáll, túl erősnél lassan ér oda.",
+        steps: [[0, "Elengedjük mindhármat. A rugó húzza őket a cél felé."], [0.14, "Fent túlszalad, visszajön, megint túl. Középen már a célnál áll. Lent még úton van."], [0.6, "Lent is odaért, fent még mindig rezeg. A középső a kritikus csillapítás: ezt keressük."]],
+        draw: function (u) {
+          var k = Math.round(K.clamp((u - 0.02) / 0.9, 0, 1) * 240), o = "";
+          SM.forEach(function (m, i) { var y = 48 + i * 84, x = 90 + 128 * m[1][k]; o += L([[12, y - 22], [12, y + 24]], K.ON, 4) + L([[12, y + 24], [330, y + 24]], K.OFF, 1.5) + L([[218, y - 28], [218, y + 24]], K.HI, 2, "stroke-dasharray:5 4;") + spring(14, x - 22, y - 8) + L([[14, y + 10], [(14 + x) / 2 - 20, y + 10]], K.LO, 2.2) + K.R((14 + x) / 2 - 20, y + 3, 24, 14, K.LO, "var(--bg)", 2, 2.2) + L([[(14 + x) / 2 - 6, y + 10], [x - 22, y + 10]], K.LO, 2.2) + L([[(14 + x) / 2 - 6, y + 5], [(14 + x) / 2 - 6, y + 15]], K.LO, 2.5) + K.R(x - 22, y - 20, 44, 44, m[2], "var(--surface)", 5, 3) + T(x, y + 7, "m", K.fc(m[2]) + "font-size:16px;") + T(20, y - 24, m[0], K.fc(m[2]), "start"); });
+          return o + T(218, 262, "cél", K.fc(K.HI));
+        } },
+      friction: { h: 246, secs: 13, still: 0.62, label: "Súrlódás: a PD-szabályozóval a tömeg megáll a cél előtt, a PID I tagja addig növeli az erőt, míg eléri.",
+        steps: [[0, "Mindkettő elindul a cél felé, és ahogy közeledik, a rugó egyre gyengébben húzza."], [0.24, "Megálltak a cél előtt. A kis erő nem győzi le a tapadást. Fent ez így is marad."], [0.36, "Lent az I tag gyűjti a hibát: a nyíl egyre hosszabb, pedig a tömeg áll."], [0.72, "Átlépte a határt: megindul, és eléri a célt."]],
+        draw: function (u) {
+          var o = "", st = 0.78; [["PD", 0], ["PID", 1]].forEach(function (r) {
+            var y = 62 + r[1] * 108, go = K.ease(K.clamp(u / 0.24, 0, 1)) * st, p = go + (r[1] ? (1 - st) * K.ramp(u, 0.72, 0.8) : 0), x = 60 + 190 * p, f = u < 0.24 ? 1.5 * (1 - go) + 0.05 : 0.33, lim = 0.78; if (r[1]) f = u < 0.24 ? f : u < 0.72 ? 0.33 + 0.47 * K.clamp((u - 0.36) / 0.36, 0, 1) : u < 0.8 ? 0.8 : 0.4; f = Math.min(f, 1.2);
+            o += T(8, y - 40, r[0], K.B + "font-size:16px;", "start") + L([[20, y + 20], [330, y + 20]], K.ON, 3); for (var i = 0; i < 20; i++) o += L([[24 + i * 16, y + 28], [30 + i * 16, y + 21]], K.OFF, 1.5);
+            o += L([[250, y - 38], [250, y + 20]], K.HI, 2, "stroke-dasharray:5 4;") + K.R(x - 20, y - 20, 40, 38, r[1] && u > 0.8 ? K.HI : K.ELE, "var(--surface)", 5, 3) + T(250, y - 44, "cél", K.fc(K.HI));
+            o += L([[x, y - 2], [x + 14 + 56 * f, y - 2]], K.LO, 5) + K.HEAD(K.f1(x + 22 + 56 * f), y - 2, "r", K.LO);
+            if (u > 0.24) o += T(8, y + 46, r[1] ? (u > 0.8 ? "elérte a célt" : u > 0.72 ? "megindul!" : u > 0.36 ? "az I tag gyűjt, nő az erő" : "áll") : "áll, és állva is marad", K.fc(r[1] ? (u > 0.72 ? K.HI : K.LO) : K.BAD), "start");
+            o += K.R(212, y + 36, 118, 11, K.OFF, null, 5, 1.5) + K.R(212, y + 36, 118 * Math.min(1, f), 11, K.LO, K.LO, 5, 1) + L([[212 + 118 * lim, y + 31], [212 + 118 * lim, y + 52]], K.BAD, 3);
+          }); return o + T(330, 238, "erő és a tapadás határa", K.MUT + "font-size:12px;", "end");
+        } },
+      field: { h: 226, secs: 14, still: 0.4, label: "Forgó mágneses mező: a léptetőmotor lépésenként, a szinkronmotor együtt, az aszinkronmotor kissé lemaradva követi.",
+        steps: [[0, "Léptető: a mező ugrik egyet, a forgórész utánaugrik, és ott megáll. Lépésről lépésre."], [0.34, "Kefe nélküli (szinkron): a mező egyenletesen forog, a mágnes pontosan vele együtt."], [0.67, "Aszinkron: a forgórész mindig kicsit lemarad. Éppen ez a lemaradás, a szlip kelt benne áramot."]],
+        draw: function (u, s) {
+          var o = "", hl = u < 0.34 ? 0 : u < 0.67 ? 1 : 2; [["léptető", "ugrik"], ["szinkron", "együtt fut"], ["aszinkron", "lemarad"]].forEach(function (m, i) {
+            var x = 60 + i * 110, y = 104, a, b, on = i === hl; if (i === 0) { var q = s / 0.8, k = Math.floor(q), f = q - k; a = k * PI / 4; b = (k - 1) * PI / 4 + PI / 4 * (1 - Math.exp(-f * 7) * Math.cos(f * 16)); } else { a = s * 1.7; b = i === 1 ? a : s * 1.7 * 0.88; } a -= PI / 2; b -= PI / 2;
+            o += K.C(x, y, 47, on ? K.ON : K.OFF, "var(--surface)", on ? 3.5 : 2) + K.C(x, y, 33, "var(--border)", "var(--bg)", 1.5);
+            for (var j = 0; j < (i ? 6 : 8); j++) { var c = j * 2 * PI / (i ? 6 : 8) - PI / 2, near = Math.cos(c - a) > (i ? 0.8 : 0.95); o += K.C(x + 40 * Math.cos(c), y + 40 * Math.sin(c), 5, near ? K.CUR : K.OFF, near ? K.CUR : "var(--bg)", 1.8); }
+            o += L([[x + 12 * Math.cos(a), y + 12 * Math.sin(a)], [x + 58 * Math.cos(a), y + 58 * Math.sin(a)]], K.CUR, 3) + '<g transform="rotate(' + K.f1(a * 180 / PI) + " " + K.f1(x + 60 * Math.cos(a)) + " " + K.f1(y + 60 * Math.sin(a)) + ')">' + K.HEAD(K.f1(x + 60 * Math.cos(a)), K.f1(y + 60 * Math.sin(a)), "r", K.CUR) + "</g>";
+            if (i < 2) o += L([[x, y], [x + 26 * Math.cos(b), y + 26 * Math.sin(b)]], K.BAD, 13) + L([[x, y], [x - 26 * Math.cos(b), y - 26 * Math.sin(b)]], K.ELE, 13); else { o += K.C(x, y, 24, K.ELE, "none", 3); for (j = 0; j < 6; j++) o += K.DOT(x + 24 * Math.cos(b + j * PI / 3), y + 24 * Math.sin(b + j * PI / 3), j ? K.ELE : K.BAD, j ? 4 : 6); }
+            o += T(x, 24, m[0], on ? K.fc(K.HI) + "font-size:15px;" : K.B) + T(x, 184, m[1], on ? K.B : K.MUT);
+          }); return o + T(170, 216, "narancs: az állórész mezeje", K.fc(K.CUR));
+        } },
+      bridge: { h: 288, secs: 16, still: 0.15, label: "H-híd tranzisztorokkal: A és D vezet, a motor jobbra forog; B és C vezet, balra; C és D összekötve fékez; A és C együtt rövidzár.",
+        steps: [[0, "A és D vezet. Az áram balról jobbra megy át a motoron, a motor az egyik irányba forog."], [0.3, "Átváltás: most B és C vezet. Az áram megfordul a motoron, és a motor is."], [0.6, "C és D vezet: a motor két kapcsa össze van kötve. A forgó motor saját árama lefékezi."], [0.8, "A és C együtt: rövidzár! Az áram a motort kikerülve rohan át. Ezt a vezérlés sosem engedheti."]],
+        draw: function (u, s) {
+          var m = u < 0.27 ? 1 : u < 0.31 ? 0 : u < 0.58 ? 2 : u < 0.62 ? 0 : u < 0.8 ? 3 : 4, xl = 96, xr = 262, yt = 66, yb = 178, on = { A: m === 1 || m === 4, B: m === 2, C: m === 2 || m === 3 || m === 4, D: m === 1 || m === 3 }, o = "", c4 = K.BAD, a, t = u * 16, br = K.clamp((u - 0.6) / 0.14, 0, 1);
+          a = u < 0.31 ? t * 5 : u < 0.6 ? -(t - 4.96) * 5 : -(4.64 * 5) - (t - 9.6) * 5 * (1 - br * 0.5) * (br < 1 ? 1 : 0) - (br >= 1 ? 2.24 * 2.5 : 0);
+          o += L([[xl, 20], [xr, 20]], K.ON, 3) + T(170, 14, "táp +", K.B) + L([[xl, 20], [xl, 36]]) + L([[xr, 20], [xr, 36]]) + L([[xl, 96], [xl, 148]]) + L([[xr, 96], [xr, 148]]) + L([[xl, 122], [xr, 122]]) + L([[xl, 208], [xl, 226], [xr, 226], [xr, 208]]) + K.GND(179, 226);
+          [["A", xl, yt], ["B", xr, yt], ["C", xl, yb], ["D", xr, yb]].forEach(function (q) { var bad = m === 4 && on[q[0]]; o += K.NFET(q[1], q[2], on[q[0]], bad ? K.BAD : undefined) + T(q[1] + 14, q[2] + 5, q[0], K.fc(bad ? K.BAD : on[q[0]] ? K.HI : K.OFF) + "font-size:18px;", "start"); });
+          var P1 = [[xl, 20]].concat(ch(xl, yt), [[xl, 122], [xr, 122]], ch(xr, yb), [[xr, 226], [179, 226]]), P2 = [[xr, 20]].concat(ch(xr, yt), [[xr, 122], [xl, 122]], ch(xl, yb), [[xl, 226], [179, 226]]), P3 = [[xl, 122], [xr, 122]].concat(ch(xr, yb), [[xr, 226], [xl, 226]], ch(xl, yb).reverse(), [[xl, 122]]), P4 = [[xl, 20]].concat(ch(xl, yt), ch(xl, yb), [[xl, 226], [179, 226]]);
+          if (m === 1) o += K.FLOW(P1, s, { v: 60 }); if (m === 2) o += K.FLOW(P2, s, { v: 60 }); if (m === 3 && br < 1) o += K.FLOW(P3, s, { v: 50, k: 1 - br }); if (m === 4) o += K.FLOW(P4, s, { v: 210, r: 5, gap: 13, col: K.BAD });
+          o += wheel(179, 122, 25, a, m === 1 || m === 2 ? K.ELE : K.ON) + arc(179, 122, 36, m === 1 ? 1 : m === 2 ? -1 : 0, K.ELE);
+          return o + T(170, 268, m === 1 ? "A + D: egyik irány" : m === 2 ? "B + C: másik irány" : m === 3 ? "C + D: fék" : m === 4 ? "A + C: rövidzár, TILOS!" : "váltás: egy pillanatra mind zár", K.fc(m === 4 ? K.BAD : m ? K.HI : K.ON) + "font-size:16px;");
+        } },
+      pwm: { h: 246, secs: 14, still: 0.5, label: "PWM: minél hosszabb a bekapcsolt szakasz, annál nagyobb az átlagfeszültség, és annál gyorsabban forog a motor.",
+        steps: [[0, "25 % kitöltés: rövid lökések. Átlagosan 3 V, a motor lassan forog."], [0.34, "50 %: az idő felében be van kapcsolva. Átlagosan 6 V."], [0.67, "75 %: alig van szünet. Átlagosan 9 V, gyors forgás. A periódus végig ugyanaz maradt."]],
+        draw: function (u, s) {
+          var i = u < 0.34 ? 0 : u < 0.67 ? 1 : 2, d = [0.25, 0.5, 0.75][i], per = 46, x0 = 40, W = 290, A = [], pr = null, k, ph = s * 30, o = "", Y = function (v) { return 86 - v * 54; }, t = u * 14, an = 1.6 * t * [1, 2, 3][i] + [0, -1.6 * 4.76, -1.6 * 4.76 - 1.6 * 9.38][i], I = [], cur = 0;
+          for (k = 0; k <= W; k++) { var q = (((k + ph) % per) + per) % per < per * d ? 1 : 0; if (pr !== null && q !== pr) A.push([x0 + k, Y(pr)]); A.push([x0 + k, Y(q)]); pr = q; }
+          cur = d; for (k = -120; k <= W; k++) { q = (((k + ph) % per) + per) % per < per * d ? 1 : 0; cur += (q - cur) * 0.022; if (k >= 0) I.push([x0 + k, 156 - cur * 46]); }
+          o += L([[x0, 86], [x0 + W, 86]], K.OFF, 1.2) + L(A, K.ELE, 2.5) + L([[x0, Y(d)], [x0 + W, Y(d)]], K.HI, 2.5, "stroke-dasharray:7 5;") + T(34, 38, "12 V", K.MUT, "end") + T(34, 91, "0", K.MUT, "end") + T(x0, 20, "a motor feszültsége", K.fc(K.ELE), "start") + T(x0 + W, 20, "átlag: " + 12 * d + " V", K.fc(K.HI), "end");
+          o += L([[x0, 156], [x0 + W, 156]], K.OFF, 1.2) + L(I, K.CUR, 3) + T(x0, 106, "a motor árama: kisimul", K.fc(K.CUR), "start");
+          return o + wheel(84, 204, 27, an, K.ON) + T(128, 198, "kitöltés: " + d * 100 + " %", K.B + "font-size:17px;", "start") + T(128, 220, ["lassan forog", "közepesen", "gyorsan forog"][i], K.fc(K.HI), "start");
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["17"] = {
     id: "17",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-feladat", level: "alap", src: "A2; B1; B2; C1",
-        title: "Mit kell tudnia egy robotcsuklónak?",
+        title: "A robot, amelyik kávét tölt",
         html:
+          STORY(`<p>Egy robotkar kávét visz a poharadhoz. Gyorsan odalendül, <strong>túlszalad</strong>, visszajön, megint túl, és közben a kávé fele az asztalon van. A főnök dühös. Finomabban hajtod: most meg <strong>két centivel a pohár előtt megáll</strong>, és oda önti.</p><p>Hogyan lehet elérni, hogy gyors is legyen, ne is lengjen, és pont a pohárnál álljon meg? Ez az egész tétel.</p>`) +
+          `<h3>A csukló feladata</h3>` +
           "<p>A robotkar merev darabokból áll, köztük <strong>csuklókkal</strong>. A csukló a gép ízülete: elfordul, vagy egyenesen csúszik. A feladata egyszerűen hangzik: <strong>menjen a megadott helyzetbe, és maradjon ott.</strong></p>" +
           FIG_GOAL +
           "<p>A <strong>hiba</strong> az, ami még hátravan:</p>" + "<div class='eq' role='math' aria-label='hiba egyenlő cél mínusz tényleges helyzet'>hiba = cél − tényleges helyzet</div><ul class='eq-parts'><li><strong>hiba</strong>: ennyi van még hátra</li><li><strong>cél</strong>: ahová a csuklónak mennie kell</li><li><strong>tényleges helyzet</strong>: ahol most áll, ezt az útmérő méri</li></ul>" +
@@ -927,13 +1002,16 @@
           "<ol><li>megméri, hol áll a csukló,</li><li>kiszámolja a hibát,</li><li>megmondja a motornak, merre és mekkora erővel hajtson.</li></ol>" +
           "<p>Három követelmény van: a mozgás legyen <strong>gyors</strong>, <strong>pontos</strong> és <strong>stabil</strong>, vagyis ne kezdjen el egyre jobban lengeni.</p>" +
           "<p>Ez nehezebb, mint amilyennek látszik. A karnak tömege van, tehát lendülete is: ha teljes erővel hajtjuk a célig, túlszalad rajta. Ha óvatosan toljuk, a súrlódás megállíthatja a cél előtt.</p>" +
-          "<p>Az egész témát egyetlen képpel fogjuk megérteni: a csuklót úgy képzeljük el, mint egy <strong>rugóra kötött, fékezett tömeget</strong>.</p>",
+          "<p>Az egész témát egyetlen képpel fogjuk megérteni: a csuklót úgy képzeljük el, mint egy <strong>rugóra kötött, fékezett tömeget</strong>.</p>" +
+          THINK(`A kar 90 fokon áll, a cél 60 fok. Mennyi a hiba, és mit jelent az előjele?`, `60 − 90 = <strong>−30 fok</strong>. A mínusz azt jelenti, hogy <strong>visszafelé</strong> kell hajtani.`) +
+          SAY(`A robotcsukló feladata, hogy a megadott helyzetbe menjen, és ott maradjon. A szabályozó újra és újra megméri a helyzetet, kiszámolja a hibát, vagyis a cél és a tényleges helyzet különbségét, és ez alapján hajtja a motort. Követelmény, hogy gyors, pontos és stabil legyen.`),
         keyPoints: ["A csukló feladata: a megadott helyzetbe menni és ott maradni.", "Hiba = cél − tényleges helyzet.", "A szabályozó méri a helyzetet, kiszámolja a hibát, és hajtja a motort, újra és újra.", "Követelmény: gyors, pontos, stabil."]
       },
       {
         id: "alap-rugo-csillapito", level: "alap", src: "B1; B2; H24",
-        title: "A csukló mint rugós, fékezett tömeg",
+        title: "Az ajtócsukó titka: rugó és fék",
         html:
+          STORY(`Egy irodaajtót kinyitsz, és elengeded. Ha rossz a csukója, <strong>becsapódik</strong>. Vagy ide-oda leng, mint a kocsmaajtó a westernfilmekben. A jó viszont szépen, gyorsan, hang nélkül becsukódik. Mi van benne, ami a rosszban nincs?`) +
           "<h3>A lengőajtó</h3>" +
           "<p>Sok bejárati ajtón van ajtócsukó. Kinyitod, elengeded, és magától becsukódik. Két alkatrész dolgozik benne:</p>" +
           "<ul><li>A <strong>rugó</strong> a csukott állás felé húzza az ajtót. Minél nagyobbra nyitod, annál erősebben húz.</li>" +
@@ -948,14 +1026,18 @@
           "<ul><li><strong>P tag</strong> (arányos) = a <strong>rugó</strong>. Nagy hibánál erősen, kicsinél gyengén húz a cél felé.</li>" +
           "<li><strong>D tag</strong> (differenciáló) = a <strong>csillapító</strong>. A mozgás ellen fékez.</li></ul>" +
           "<p>A kettő együtt a <strong>PD-szabályozó</strong>. Az ajtócsukó is ilyen, állandó céllal: a cél mindig a csukott állás. A robotnál a célt a program adja, és menet közben is változhat.</p>" +
-          "<p>Nézd meg, mi történik kevés és sok csillapítással! A tömeg fölötti nyilak a két erőt mutatják.</p>",
+          LOOP("spring", `Három egyforma tömeg és rugó, csak a fék erőssége más. A szaggatott vonal a cél.`) +
+          TRY(`Most te állítsd! A tömeg fölötti nyilak a két erőt mutatják.`) +
+          THINK(`A kocsmaajtóban melyik alkatrész hiányzik?`, `A <strong>csillapító</strong>. Rugója van, ezért visszajön, de semmi sem fékezi, ezért leng. A robotnál ez a D tag hiánya.`) +
+          SAY(`A robotcsuklót egyszerűsítve rugóra kötött, fékezett tömegnek képzeljük. A rugó szerepét a szabályozó P tagja játssza: a hibával arányosan húz a cél felé. A csillapítóét a D tag: a sebességgel arányosan fékez. A kettő együtt a PD-szabályozó.`),
         widget: simWidget(0),
         keyPoints: ["Modell: tömeg, rugó és csillapító, egyszerre egy csukló.", "P tag = rugó: a hibával arányosan húz a cél felé.", "D tag = csillapító: a sebességgel arányosan fékez.", "Kevés csillapítás: leng. Sok: lassú. Jó beállítás: gyors, és nem leng."]
       },
       {
         id: "alap-energia-surlodas", level: "alap", src: "B2; B4; R12; H25",
-        title: "Energia, súrlódás és a türelmes I tag",
+        title: "Miért leng, és miért áll meg túl korán?",
         html:
+          STORY(`Két bajunk volt a kávéval. Az egyik: túllendül. A másik: megáll a pohár előtt. Az elsőnek az <strong>energia</strong> az oka, a másodiknak a <strong>súrlódás</strong>. Nézzük sorban.`) +
           "<h3>Energetikai viszonyok: miért leng, és mitől áll meg?</h3>" +
           "<p>Az energia itt két alakban van jelen:</p>" +
           "<ul><li><strong>helyzeti energia</strong>: a megfeszített rugóban tárolt energia,</li><li><strong>mozgási energia</strong>: a mozgó tömeg energiája.</li></ul>" +
@@ -965,16 +1047,20 @@
           "<h3>A száraz súrlódás hatása</h3>" +
           "<p>A <strong>száraz súrlódás</strong> az egymáson csúszó, kenetlen felületek közti ellenállás. Tolj egy könyvet az asztalon: egy darabig hiába nyomod, csak egy bizonyos erő fölött indul meg.</p>" +
           "<p>A csuklóban ez bajt okoz. A célhoz közel a hiba kicsi, ezért a rugó is csak gyengén húz. Ha ez az erő nem győzi le a súrlódást, a tömeg <strong>megáll a cél előtt</strong>. Ami megmarad, az a <strong>maradó hiba</strong>.</p>" +
-          "<h3>Hogyan küszöböljük ki? Az I taggal</h3>" +
+          `<h3>Hogyan küszöböljük ki? Az I taggal</h3><p>Emlékszel a beragadt fiókra? Húzod. Nem mozdul. Húzod <strong>egyre erősebben</strong>. És egyszer csak enged. Az I tag ilyen türelmes:</p>` +
+          LOOP("friction", `Fent PD, lent PID, mindkettő súrlódással. A nyíl a szabályozó összes ereje, a piros sáv a tapadás határa.`) +
           "<p>Az <strong>I tag</strong> (integráló) összegyűjti a hibát. Olyan, mint egy türelmes ember a beragadt fióknál: amíg nem mozdul, egyre erősebben húzza. Ha a hiba kicsi, de nem tűnik el, az I tag ereje akkor is folyamatosan nő, míg a tömeg meg nem indul.</p>" +
           FIG_FRIC +
-          "<p>A P tag, az I tag és a D tag együtt a <strong>PID-szabályozó</strong>. Az I tagnak ára van: ha túl erős, lengésbe viszi a csuklót.</p>",
+          "<p>A P tag, az I tag és a D tag együtt a <strong>PID-szabályozó</strong>. Az I tagnak ára van: ha túl erős, lengésbe viszi a csuklót.</p>" +
+          THINK(`Miért nem segít a D tag a beragadt karon?`, `Mert a D csak a <strong>mozgást</strong> látja. Ha a kar áll, a sebessége nulla, a D tag is nullát mond.`) +
+          SAY(`Lengéskor a rugó helyzeti energiája és a tömeg mozgási energiája alakul egymásba, a csillapító energiát von el, ettől hal el a lengés. Száraz súrlódásnál a PD-szabályozó megállhat a cél előtt, mert a kis rugóerő nem győzi le a súrlódást. Az I tag összegyűjti a hibát, és addig növeli az erőt, míg a tömeg meg nem indul.`),
         keyPoints: ["Lengéskor a helyzeti és a mozgási energia egymásba alakul.", "A csillapító energiát von el, ezért hal el a lengés.", "Száraz súrlódásnál a PD-szabályozó megállhat a cél előtt: maradó hiba.", "Az I tag gyűjti a hibát, az ereje addig nő, míg le nem győzi a súrlódást."]
       },
       {
         id: "alap-hajtas", level: "alap", src: "C1; C2; C6",
-        title: "Mi mozgatja a csuklót? Motor, hajtómű, útmérő",
+        title: "Ki játssza el a rugót? A valódi alkatrészek",
         html:
+          STORY(`Szétszeded a robotkart, és keresed a rugót. <strong>Nincs benne.</strong> Csak egy motor, egy hajtómű, egy mérő és egy kis számítógép. Ők együtt <strong>úgy tesznek</strong>, mintha lenne ott rugó és fék.`) +
           "<p>A rugó és a csillapító csak a fejünkben létezik. A valóságban ezek a részek játsszák el a szerepüket:</p>" + FIG_CHAIN +
           "<ul><li>A <strong>vezérlő</strong> egy kis számítógép, ezen fut a szabályozó.</li>" +
           "<li>A <strong>teljesítményelektronika</strong> a vezérlő gyenge jeléből a motornak elég nagy áramot kapcsol.</li>" +
@@ -990,31 +1076,39 @@
           "<p>Az útmérő háromféleképpen csoportosítható. Az egyik legfontosabb kérdés, hogy mit tud bekapcsoláskor:</p>" +
           "<ul><li>Az <strong>abszolút</strong> útmérő azonnal megmondja a helyzetet, mint egy falióra a pontos időt.</li>" +
           "<li>Az <strong>inkrementális</strong> útmérő csak a változást számolja, mint amikor a megtett lépéseidet számolod. Tudni kell, honnan indultál.</li></ul>" +
-          "<p>A másik két szempont a jel fajtája (<strong>analóg</strong>, vagyis folytonosan változó, vagy <strong>digitális</strong>, vagyis csak két szintje van) és a mérés helye (<strong>közvetlenül</strong> a csuklón, vagy <strong>közvetve</strong>, például a motornál).</p>",
+          "<p>A másik két szempont a jel fajtája (<strong>analóg</strong>, vagyis folytonosan változó, vagy <strong>digitális</strong>, vagyis csak két szintje van) és a mérés helye (<strong>közvetlenül</strong> a csuklón, vagy <strong>közvetve</strong>, például a motornál).</p>" +
+          THINK(`A bicikli legkisebb fokozatában gyorsan tekersz, lassan haladsz, és könnyen felmész a dombra. Mi a párhuzam?`, `A <strong>hajtómű</strong>: a motor gyorsan forog, a kar lassan, cserébe megnő a forgatóerő.`) +
+          SAY(`Az aktív csukló köre: vezérlő, teljesítményelektronika, motor, hajtómű és útmérő. A motor gyors, a kar lassú, ezért áttétel kell. Szóba jövő motorok: kefés egyenáramú, léptető, kefe nélküli és aszinkron. Az útmérő lehet abszolút vagy inkrementális, analóg vagy digitális, közvetlen vagy közvetett.`),
         keyPoints: ["Az aktív csukló köre: vezérlő, teljesítményelektronika, motor, hajtómű, útmérő.", "A motor gyors, a kar lassú: áttétel kell.", "Motortípusok: kefés DC, léptető, kefe nélküli (BLDC, PMSM), aszinkron.", "Útmérő: abszolút vagy inkrementális, analóg vagy digitális, közvetlen vagy közvetett."]
       },
       {
         id: "alap-hid-pwm", level: "alap", src: "C4; C5; R17",
-        title: "Hogyan fordul meg a motor, és mitől lesz lassabb?",
+        title: "Négy kapcsoló és egy motor: a H-híd",
         html:
+          STORY(`Elemmel megforgatsz egy kis motort. Ha visszafelé akarod, <strong>megcseréled a két drótot</strong>. Jó, de ki cserélgeti a drótokat a robotban, másodpercenként többször? Négy kapcsoló.`) +
           "<p>Az egyenáramú motor iránya azon múlik, merre folyik rajta az áram. A sebessége főleg azon, mekkora feszültséget kap. A <strong>digitális hajtástechnika</strong> mindkettőt pusztán <strong>kapcsolókkal</strong> oldja meg: minden kapcsoló vagy zárva van, vagy nyitva, és egy számítógép vezérli őket.</p>" +
-          "<h3>Irány: a H-híd</h3>" +
+          `<h3>Irány: a H-híd</h3>` +
+          LOOP("bridge", `A kapcsolók itt tranzisztorok: zöld, ha vezet. A pöttyök az áram útját mutatják.`) +
           "<p>Négy kapcsoló és középen a motor: a rajz egy H betűre hasonlít, innen a <strong>H-híd</strong> név. (Zárt kapcsoló: vezeti az áramot. Nyitott: nem vezeti.) Az A, B, C, D itt csak a négy kapcsoló neve, a D kapcsolónak nincs köze a D taghoz.</p>" +
           FIG_BRIDGE +
           "<ul><li>Átlósan <strong>A és D</strong> zárva: az áram az egyik irányba folyik, a motor az egyik irányba forog.</li>" +
           "<li>Átlósan <strong>B és C</strong> zárva: az áram megfordul, és a motor is.</li>" +
           "<li><strong>A és C</strong>, illetve <strong>B és D</strong> együtt <strong>tilos</strong>: az áram a motort kikerülve, akadály nélkül rohan át. Ez a rövidzár.</li></ul>" +
-          "<h3>Sebesség: gyors ki-be kapcsolgatás</h3>" +
+          `<h3>Sebesség: gyors ki-be kapcsolgatás</h3><p>És hogyan megy lassabban? Pörgesd meg a biciklid kerekét úgy, hogy <strong>néha meglököd</strong>. Ha ritkán lököd, lassan forog, ha sűrűn, gyorsan. Közben nem áll meg, mert lendülete van.</p>` +
+          LOOP("pwm", `Erősen lassított rajz, a valóságban másodpercenként sok ezer impulzus van. 12 V-os táp.`) +
           "<p>Az átlóban a felső kapcsolót (A vagy B) kapcsolgatjuk, az alsó (D vagy C) zárva marad. Ha a felsőt másodpercenként sok ezerszer ki-be kapcsoljuk, a motor nem rángat, mert ilyen gyorsan nem tudja követni. Csak az <strong>átlagot</strong> érzi. A kikapcsolt szakaszban a motor kapcsain 0 V van, ezért ha a felső kapcsoló az idő felében zárva van, a motor olyan, mintha fele akkora feszültséget kapna. Ez az <strong>impulzusszélesség-moduláció</strong> (PWM): az impulzus, vagyis a bekapcsolt szakasz hosszát változtatjuk.</p>" +
-          "<p>Próbáld ki: fordítsd meg a motort, lassítsd le, és nézd meg a tiltott állást is!</p>",
+          TRY(`Fordítsd meg a motort, lassítsd le, és nézd meg a tiltott állást is!`) +
+          THINK(`Miért jobb kapcsolgatni, mint egy ellenállással elvenni a felesleges feszültséget?`, `Mert az ellenállás <strong>hővé égetné</strong> a maradékot. A kapcsoló vagy teljesen zárt, vagy teljesen nyitott, alig melegszik.`) +
+          SAY(`A H-híd négy kapcsolóból áll, középen a motorral. Az irányt az átló adja: A és D, vagy B és C. Azonos oldalon a kettő együtt rövidzár, ez tilos. A sebességet PWM-mel állítjuk: a felső kapcsolót gyorsan ki-be kapcsoljuk, a motor a feszültség átlagát érzi.`),
         widget: bridgeWidget(0),
         keyPoints: ["Az irányt a H-híd átlója adja: A + D vagy B + C.", "Azonos oldali két kapcsoló (A + C, B + D) együtt rövidzár, tilos.", "A sebességet a gyors kapcsolgatás aránya adja: impulzusszélesség-moduláció (PWM).", "PWM-nél az átló felső kapcsolója jár ki-be, a másik zárva marad."]
       },
       // ============================== HALADÓ
       {
         id: "modell-pd", level: "halado", src: "B1; B2; B3; H1; H6; H24",
-        title: "A modell pontosan, és a PD-szabályozó viselkedése",
+        title: "Ugyanez betűkkel: m, k, b",
         html:
+          STORY(`Eddig ajtóról beszéltünk, a vizsgán viszont <strong>képletet</strong> kérnek. Jó hír: a képletben is ugyanaz a három szereplő van, csak betűt kaptak: <strong>m</strong> a tömeg, <strong>k</strong> a rugó, <strong>b</strong> a fék.`) +
           "<p>Egy csukló kétféle lehet, ezért a modellnek két változata van. A kettő matematikailag azonos, csak a mennyiségek neve más.</p>" +
           table(["Szerep", "Csúszó csukló", "Forgó csukló"], [
             ["helyzet", "x (m)", "φ (rad)"],
@@ -1036,14 +1130,18 @@
           "<li><strong>Kevés csillapítás:</strong> van <strong>túllövés</strong> (túlmegy a célon), és sokáig leng.</li>" +
           "<li><strong>Kritikus csillapítás:</strong> éppen annyi, hogy már ne lengjen. A lengésmentes beállások közül ez a leggyorsabb.</li>" +
           "<li><strong>Túl sok csillapítás:</strong> nem leng, de lassan simul be.</li></ul>" +
-          "<p>A gyakorlatban a kritikus közelébe hangolnak. Egy alig látható túllövés többnyire még elfogadható.</p>",
+          "<p>A gyakorlatban a kritikus közelébe hangolnak. Egy alig látható túllövés többnyire még elfogadható.</p>" +
+          `<div data-widget></div>` +
+          THINK(`A tömeg éppen áthalad a célon, teljes sebességgel. Melyik erő nulla, és melyik nem?`, `A <strong>rugóerő</strong> nulla, mert nincs hiba. A <strong>csillapítóerő</strong> viszont itt a legnagyobb, mert itt a leggyorsabb. Pont jókor fékez.`) +
+          SAY(`A szabályozó ereje k-szor a hiba plusz b-szer a hiba változásának sebessége. Csak P taggal csillapítatlan lengést kapunk. Kevés csillapításnál túllövés és lengés van, túl soknál lassú a beállás. A kritikus csillapítás a leggyorsabb lengésmentes beállás. Forgó csuklónál tömeg helyett tehetetlenségi nyomaték, erő helyett nyomaték van.`),
         widget: simWidget(1),
         keyPoints: ["Csúszó csukló: m, k, b, x. Forgó csukló: J, torziós merevség, torziós csillapítás, φ.", "Rugóerő: k · hiba. Csillapítóerő: a sebességgel arányos és vele ellentétes.", "Csak P tag: csillapítatlan lengés. P és D tag: beáll.", "Kritikus csillapítás: a leggyorsabb lengésmentes beállás."]
       },
       {
         id: "energia", level: "halado", src: "B2; R12; H6",
-        title: "A rendszer energetikai viszonyai",
+        title: "Hinta: a két energia tánca",
         html:
+          STORY(`Ülj fel egy hintára. A legmagasabb ponton egy pillanatra megállsz. Alul száguldasz. Fent megint megállsz. Az energiád közben nem veszett el, csak <strong>átöltözött</strong>.`) +
           "<p>A rendszerben kétféle energia van:</p>" +
           "<p><strong>Helyzeti (potenciális) energia</strong> a rugóban; a céltól távol nagy, a célnál nulla:</p><div class='eq' role='math' aria-label='E h egyenlő fél szorozva k szorozva x e négyzet'><i>E</i><sub>h</sub> = ½ · <i>k</i> · <i>x</i><sub>e</sub><sup>2</sup></div><ul class='eq-parts'><li><strong>E<sub>h</sub></strong>: a helyzeti energia</li><li><strong>k</strong>: a rugóállandó</li><li><strong>x<sub>e</sub></strong>: a hiba, vagyis a távolság a céltól</li></ul>" +
           "<p><strong>Mozgási (kinetikus) energia</strong>; álló tömegnél nulla:</p><div class='eq' role='math' aria-label='E m egyenlő fél szorozva m szorozva x pont négyzet'><i>E</i><sub>m</sub> = ½ · <i>m</i> · <i>ẋ</i><sup>2</sup></div><ul class='eq-parts'><li><strong>E<sub>m</sub></strong>: a mozgási energia</li><li><strong>m</strong>: a tömeg</li><li><strong>ẋ</strong>: a sebesség</li></ul>" +
@@ -1052,14 +1150,18 @@
           "<h3>Csillapítóval: az összeg fogy</h3>" +
           "<p>A csillapító a mozgással ellentétes erő, ezért <strong>energiát von el</strong>, és hővé alakítja. Az ilyen erőt <strong>nem konzervatívnak</strong> hívjuk: az elvont energiát nem adja vissza. (A rugó ereje konzervatív, mert a rugó visszaadja, amit eltárolt.) A lengés akkor hal el, amikor a csillapító az induló energiát már mind elvitte.</p>" +
           "<p>Szabályozott csuklónál a rugó energiája csak számolt mennyiség, és a fékezést a motor végzi. A gondolatmenet ettől ugyanaz marad.</p>" +
-          "<p>Az ábrán a színes sávok magassága egy-egy energia. A szaggatott felső vonal az összegük: ez nem mozdul.</p>",
+          "<p>Az ábrán a színes sávok magassága egy-egy energia. A szaggatott felső vonal az összegük: ez nem mozdul.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Kétszer akkora hibával indul a lengés. Hányszor akkora az energia?`, `<strong>Négyszer</strong>, mert a hiba négyzete szerepel a képletben: ½ · k · xₑ².`) +
+          SAY(`A helyzeti energia fél k-szor a hiba négyzete, a mozgási fél m-szer a sebesség négyzete. Csillapítás nélkül az összegük állandó, ezért a lengés nem csökken. A csillapító nem konzervatív erő: a mozgásból energiát von el, és hővé alakítja, ettől áll be a rendszer.`),
         widget: energyWidget,
         keyPoints: ["Helyzeti energia: ½ · k · hiba². Mozgási energia: ½ · m · sebesség².", "Csillapítás nélkül az összegük állandó: a lengés nem csökken.", "A célon áthaladva a helyzeti energia nulla, a mozgási a legnagyobb.", "A csillapító nem konzervatív erő: a mozgásból energiát von el."]
       },
       {
         id: "surlodas-i-tag", level: "halado", src: "B4; B5; R14; H25",
-        title: "Száraz súrlódás, maradó hiba és az I tag",
+        title: "Két milliméterrel a cél előtt: a maradó hiba",
         html:
+          STORY(`A kar ott áll a cél előtt, és <strong>nem mozdul</strong>. A motor zümmög, próbálkozik, de az a kis hiba csak kis erőt ad. Mint amikor egy ujjal tolnál el egy szekrényt.`) +
           "<h3>Miben más, mint a csillapító?</h3>" +
           table(["", "Csillapító", "Száraz súrlódás"], [
             ["Nagysága", "a sebességgel nő", "nem függ a sebességtől"],
@@ -1075,16 +1177,21 @@
           "<p><strong>Az ára:</strong> az I tag úgy viselkedik, mint egy képzeletbeli energiatároló. Amikor a tömeg a célhoz ér, az összegyűlt erő még tolja tovább, ezért nő a lengésre való hajlam. Rosszul beállítva a rendszer instabil. Ezért gyakori a PD, és I tagot csak szükség esetén, korlátok között használnak.</p>" +
           "<h3>Más módszerek</h3>" +
           "<ul><li><strong>Súrlódáskompenzáció:</strong> a szabályozó a mozgás irányába előre hozzáad annyi erőt, amennyit a súrlódás elvesz.</li>" +
-          "<li><strong>Gépészeti úton:</strong> jobb csapágyazás, kenés, kisebb súrlódású hajtómű.</li></ul>",
+          "<li><strong>Gépészeti úton:</strong> jobb csapágyazás, kenés, kisebb súrlódású hajtómű.</li></ul>" +
+          `<div data-widget></div>` +
+          THINK(`Miért nem állítjuk egyszerűen nagyra a P tagot, és kész?`, `Mert a sáv csak <strong>szűkül</strong>, nem tűnik el, és túl nagy P mellett a valódi, számítógépes szabályozás instabil lesz, vagyis lengeni kezd.`) +
+          SAY(`A száraz súrlódás nagysága nem függ a sebességtől, iránya a mozgással ellentétes, és álló tömegnél tapadásként tart. PD-szabályozónál ezért maradó hiba lehet. Az I tag összegzi a hibát, és legyőzi a tapadást. Ára a nagyobb lengési hajlam. Segít még a súrlódáskompenzáció és a jobb csapágyazás.`),
         widget: frictionWidget,
         keyPoints: ["A száraz súrlódás nagysága nem függ a sebességtől, iránya a mozgással ellentétes.", "PD mellett maradó hiba lehet, mert a kis rugóerő nem győzi le a tapadást.", "Az I tag összegzi a hibát, és addig növeli az erőt, míg a tömeg meg nem indul.", "Az I tag ára: nagyobb lengési hajlam, rossz beállításnál instabilitás."]
       },
       {
         id: "motorok", level: "halado", src: "C1; C3; C6; H9; H11; H12",
-        title: "Motortípusok a robotok hajtásában",
+        title: "Négy motor, egy ötlet: mágnes kergeti a mágnest",
         html:
+          STORY(`Vegyél két mágnest. Az egyikkel <strong>húzd körbe</strong> a másikat az asztalon. Majdnem minden motor ezt csinálja. A különbség csak az, ki húz kit, és hogyan.`) +
           "<p>Minden itt tárgyalt motorban van egy álló rész (<strong>állórész</strong>, sztátor) és egy forgó rész (<strong>forgórész</strong>, rotor). A forgást mágneses erő kelti: mágneses térben az áramjárta vezetőre erő hat. A típusok abban különböznek, hol van a mágnes és hol a tekercs.</p>" +
           FIG_MOTORS +
+          LOOP("field", `A narancs nyíl az állórész mágneses mezeje, a kék–piros rész a forgórész. Lassított, egyszerűsített rajz.`) +
           "<h3>Kefés egyenáramú (DC) motor</h3>" +
           "<p>Az állórész adja a mágneses teret (állandó mágnessel vagy külön tekerccsel), a forgórészen van a tekercs. Az áramot szénkefék vezetik a <strong>kommutátorra</strong>. Ez a tengelyen ülő, részekre osztott gyűrű mindig megfordítja a tekercs áramát, ezért a nyomaték iránya állandó marad.</p>" +
           "<h3>Léptetőmotor</h3>" +
@@ -1104,13 +1211,16 @@
           ], true) +
           "<p>(Teljesítménysűrűség: mekkora teljesítmény jut egységnyi tömegre vagy térfogatra.)</p>" +
           "<h3>Szervomotor</h3>" +
-          "<p>Nem külön motorfajta: <strong>motor, mérőrendszer, szabályozó és teljesítményvezérlő</strong> együtt. Bármelyik fenti motorból készíthető. A robotokban villanymotor mellett hidraulikus és pneumatikus hajtás is előfordul, és a csuklóban <strong>fék</strong> is van, amely kikapcsoláskor tartja a kart.</p>",
+          "<p>Nem külön motorfajta: <strong>motor, mérőrendszer, szabályozó és teljesítményvezérlő</strong> együtt. Bármelyik fenti motorból készíthető. A robotokban villanymotor mellett hidraulikus és pneumatikus hajtás is előfordul, és a csuklóban <strong>fék</strong> is van, amely kikapcsoláskor tartja a kart.</p>" +
+          THINK(`3D nyomtatóba, korszerű robotkarba, liftbe. Melyik motor hová?`, `Nyomtató: <strong>léptető</strong>. Robotkar: <strong>kefe nélküli</strong> (BLDC, PMSM). Lift: <strong>aszinkron</strong>.`) +
+          SAY(`A kefés egyenáramú motor egyszerűen hajtható, de kopik a keféje. A léptető nyílt hurokban is pozicionál, de túlterhelve lépést veszít. A kefe nélküli motorban a mágnes a forgórészen van, nagy a teljesítménysűrűsége, a korszerű robotokban ez jellemző. Az aszinkron robusztus, kalickás forgórésze szlippel követi a mezőt.`),
         keyPoints: ["Kefés DC: egyszerű hajtás, kopó kefe.", "Léptető: nyílt hurokban is pozicionál, de a billenőnyomaték fölött lépést veszít.", "BLDC, PMSM: mágnes a forgórészen, nagy teljesítménysűrűség; korszerű robotok.", "Aszinkron: kalickás forgórész, szlip, frekvenciaváltó.", "Szervomotor = motor + mérés + szabályozó + teljesítményvezérlő."]
       },
       {
         id: "utmeres", level: "halado", src: "C1; C2; H13; H26",
-        title: "Útmérő rendszerek",
+        title: "Honnan tudja a kar, hol jár?",
         html:
+          STORY(`Behunyt szemmel is meg tudod érinteni az orrod hegyét. Valami megsúgja, hol a kezed. A robotnak ezt a „valamit” <strong>meg kell venni</strong>, és többféle van belőle.`) +
           "<p>A szabályozáshoz a legfontosabb mért mennyiség a helyzet. A sebességet mérhetjük közvetlenül (tachogenerátorral, amely a forgással arányos feszültséget ad), vagy kiszámoljuk a helyzet változásából.</p>" +
           "<h3>Három felosztás</h3>" +
           table(["Szempont", "Egyik", "Másik"], [
@@ -1129,14 +1239,18 @@
           "<h3>Referenciafelvétel</h3>" +
           "<p>Az inkrementális enkóder olcsó, de kikapcsolás után nem tudja, hol áll. Bekapcsoláskor ezért <strong>referenciát</strong> kell felvenni: a csukló elmegy egy ismert pontig, és ott nullázza a számlálót. Az ismert pontot végálláskapcsoló jelzi, vagy egy harmadik, <strong>index</strong> nevű csatorna, amely fordulatonként egyszer ad jelet.</p>" +
           "<p>Az <strong>abszolút</strong> enkóder tárcsáján több gyűrű van. Mindegyik egy bitet ad, együtt a helyzet kódját. A <strong>Gray-kód</strong> szomszédos helyzetei egyetlen bitben térnek el. A korszerű robotokon jellemzően abszolút enkóder van, nem kell referenciát felvenniük.</p>" +
-          "<p><strong>Ökölszabály:</strong> az útmérő egy tizedesjeggyel legyen pontosabb az elvárásnál. Ha 1 mm pontosság kell, 0,1 mm-t tudjon mérni.</p>",
+          "<p><strong>Ökölszabály:</strong> az útmérő egy tizedesjeggyel legyen pontosabb az elvárásnál. Ha 1 mm pontosság kell, 0,1 mm-t tudjon mérni.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Áramszünet van. Az egyik robot azonnal folytatja, a másik előbb végigjárja a tengelyeit. Melyikben milyen enkóder van?`, `Az elsőben <strong>abszolút</strong>, a másodikban <strong>inkrementális</strong>, annak referenciát kell keresnie.`) +
+          SAY(`Az útmérőket három szempont szerint csoportosítjuk: analóg vagy digitális, közvetlen vagy közvetett, abszolút vagy inkrementális. Az inkrementális enkóder két csatornája negyed periódussal eltolt: az élek a lépést, a sorrend az irányt adja. Bekapcsoláskor referenciafelvétel kell hozzá. Az abszolút enkóder azonnal tudja a helyzetet.`),
         widget: encoderWidget,
         keyPoints: ["Analóg vagy digitális, közvetlen vagy közvetett, abszolút vagy inkrementális.", "Két csatorna negyed periódus eltolással: az élek a lépést, a sorrend az irányt adja.", "Az inkrementális enkóderhez referenciafelvétel kell.", "Korszerű robotokon jellemző az abszolút enkóder."]
       },
       {
         id: "h-hid-pwm", level: "halado", src: "C4; C5; R17; H8",
-        title: "A H-híd állásai és a PWM",
+        title: "A H-híd minden állása, és a PWM pontosan",
         html:
+          STORY(`„Mi történik, ha A és B van zárva?” Ez a kedvenc beugratós kérdés. Ne a táblázatot idézd, hanem <strong>kövesd az ujjaddal az áramot</strong>.`) +
           "<h3>A H-híd működése</h3>" +
           "<p>A híd négy kapcsolója <strong>FET</strong> vagy <strong>IGBT</strong>: ezek elektronikusan vezérelt, teljesítményre készült félvezető kapcsolók. A bal felső az A, a jobb felső a B, a bal alsó a C, a jobb alsó a D. A motor a bal és a jobb oldal közepe közé van kötve.</p>" +
           table(["Zárva", "Mi történik?"], [
@@ -1155,15 +1269,19 @@
           "<p>Kellően nagy frekvencián a motor úgy viselkedik, mintha a tápfeszültség d / T-szeresét kapná: 12 V-os tápnál 25 % kitöltés átlagosan 3 V. Ennek két oka van:</p>" +
           "<ul><li>a tekercs <strong>induktivitása</strong> miatt az áram nem tud ugrásszerűen változni,</li><li>a forgórész <strong>tehetetlensége</strong> miatt a fordulatszám sem.</li></ul>" +
           "<p>Mire jó az analóg, folytonos szabályozással szemben? A kapcsoló vagy teljesen zárt, vagy teljesen nyitott, ezért kevésbé melegszik.</p>" +
-          "<p><strong>Összerakva:</strong> az irányt a H-híd átlója, a sebességet a PWM kitöltési tényezője adja.</p>",
+          "<p><strong>Összerakva:</strong> az irányt a H-híd átlója, a sebességet a PWM kitöltési tényezője adja.</p>" +
+          `<div data-widget></div>` +
+          THINK(`24 V-os táp, a kitöltési tényező 75 %. Mennyit érez a motor?`, `0,75 · 24 = <strong>18 V</strong> átlagosan.`) +
+          SAY(`A plusz D és B plusz C a két forgásirány. A plusz B vagy C plusz D összeköti a motor kapcsait, ez fékez. Ha egyik sem zár, a motor kifut. A plusz C és B plusz D rövidzár. PWM-nél a periódusidő állandó, a bekapcsolt szakasz hossza változik, az átlagfeszültség a kitöltési tényező és a tápfeszültség szorzata.`),
         widget: bridgeWidget(1),
         keyPoints: ["A + D és B + C: két forgásirány. A + B vagy C + D: fékezés. Egyik sem: kifutás.", "A + C vagy B + D: rövidzár, tiltott.", "PWM: állandó T, változó d; kitöltési tényező = d / T.", "Átlós állásban a felső kapcsoló jár ki-be, az alsó zárva; kikapcsolt szakaszban a motor kapcsain 0 V.", "Átlagfeszültség = kitöltési tényező · tápfeszültség.", "Az induktivitás és a tehetetlenség simítja ki."]
       },
       // ============================== INTENZÍV
       {
         id: "mozgasegyenlet", level: "intenziv", src: "B3; H2; H3; H4; H5",
-        title: "Mozgásegyenlet, normálalak és a három eset",
+        title: "A mozgásegyenlet, félelem nélkül",
         html:
+          STORY(`Ez a fejezet elsőre ijesztő: gyökök, komplex számok. Pedig egyetlen kérdésre felel: <strong>leng vagy nem leng?</strong> Ha ezt nem felejted el, a képletek is a helyükre kerülnek.`) +
           "<h3>Felírás</h3>" +
           "<p>Tegyük a célt nullára: " + Xd + " = 0. Ekkor x a céltól mért kitérés, és " + Xe + " = −x. Newton második törvénye szerint a tömeg és a gyorsulás (ẍ) szorzata az erők összege. A rugó visszahúz, a csillapító a sebesség ellen hat, ezért mindkettő előjele negatív:</p>" +
           "<div class='eq' role='math' aria-label='m szorozva x két pont egyenlő mínusz k szorozva x mínusz b szorozva x pont'><i>m</i> · <i>ẍ</i> = −<i>k</i> · <i>x</i> − <i>b</i> · <i>ẋ</i></div><ul class='eq-parts'><li><strong>m</strong>: a tömeg</li><li><strong>ẍ</strong>: a gyorsulás (x két pont)</li><li><strong>k</strong>: a rugóállandó</li><li><strong>x</strong>: a kitérés a céltól</li><li><strong>b</strong>: a csillapítási tényező</li><li><strong>ẋ</strong>: a sebesség (x pont)</li></ul>" + "<p>Egy oldalra rendezve:</p>" + "<div class='eq is-step' role='math' aria-label='m szorozva x két pont plusz b szorozva x pont plusz k szorozva x egyenlő 0'><i>m</i> · <i>ẍ</i> + <i>b</i> · <i>ẋ</i> + <i>k</i> · <i>x</i> = 0</div>" +
@@ -1181,14 +1299,18 @@
           ], true) +
           "<h3>Számpélda</h3><p>m = 2 kg, k = 200 N/m. Ekkor α = √(200 / 2) = <strong>10 rad/s</strong>. A kritikus csillapításhoz D = 1 kell, tehát b = 2 · m · α = 2 · 2 · 10 = <strong>40 N·s/m</strong>. Ha b csak 8 N·s/m, akkor D = 0,2, és a tömeg leng.</p>" +
           "<h3>Miért nem lehet a P tag erősítése akármekkora?</h3>" +
-          "<p>A képlet szerint a PD minden pozitív k és b mellett stabil. A számítógép viszont <strong>mintavételesen</strong> szabályoz: csak bizonyos időközönként mér, és két mérés között tartja a régi erőt. A P tag nagy erősítésénél a tömeg ezalatt nagyot mozdul, a szabályozó tehát elavult hibára, késve hat. Ez lengést gerjeszthet, ezért a P tag túl nagy erősítésénél a valódi rendszer instabil lehet.</p>",
+          "<p>A képlet szerint a PD minden pozitív k és b mellett stabil. A számítógép viszont <strong>mintavételesen</strong> szabályoz: csak bizonyos időközönként mér, és két mérés között tartja a régi erőt. A P tag nagy erősítésénél a tömeg ezalatt nagyot mozdul, a szabályozó tehát elavult hibára, késve hat. Ez lengést gerjeszthet, ezért a P tag túl nagy erősítésénél a valódi rendszer instabil lehet.</p>" +
+          `<div data-widget></div>` +
+          THINK(`D = 0,5. Leng? És ha D = 1,5?`, `0,5-nél <strong>igen</strong>, csillapodva. 1,5-nél <strong>nem</strong>, de lassabb, mint D = 1-nél. Az 1 a határ.`) +
+          SAY(`A mozgásegyenlet: m-szer a gyorsulás plusz b-szer a sebesség plusz k-szor a kitérés egyenlő nulla. A saját körfrekvencia gyök alatt k per m, a relatív csillapítás b per 2 m alfa. Ha D egynél kisebb, a gyökök komplexek, és a rendszer leng. Ha D egy, kritikus csillapítás van, ha nagyobb, túlcsillapított.`),
         widget: simWidget(2),
         keyPoints: ["m · ẍ + b · ẋ + k · x = 0, normálalakban ẍ + 2 · D · α · ẋ + α² · x = 0.", "α = √(k/m), D = b / (2 · m · α).", "0\u00a0< D < 1: komplex gyökpár, lengés. D = 1: két egyforma valós. D > 1: két különböző valós.", "Példa: 2 kg, 200 N/m, α = 10 rad/s, kritikus b = 40 N·s/m.", "A mintavételezés miatt a P tag erősítése nem növelhető akármeddig."]
       },
       {
         id: "torveny-hangolas", level: "intenziv", src: "B4; B5; R12; R13; R14; R67; R68; H7; H24; H25",
-        title: "Energiamérleg, súrlódási sáv, teljes PID-törvény",
+        title: "A teljes PID, és hogyan hangoljuk",
         html:
+          STORY(`Itt áll össze minden: a rugó, a fék és a türelmes harmadik. És egy új gond: mi van, ha valaki <strong>megfogja a kart</strong>? Az I tag csak gyűjt, gyűjt… és amikor elengeded, a kar repül.`) +
           "<h3>Energiamérleg képlettel</h3><p>Az összenergia a mozgási és a helyzeti energia összege:</p><div class='eq' role='math' aria-label='E egyenlő fél szorozva m szorozva x pont négyzet plusz fél szorozva k szorozva x e négyzet'><i>E</i> = ½ · <i>m</i> · <i>ẋ</i><sup>2</sup> + ½ · <i>k</i> · <i>x</i><sub>e</sub><sup>2</sup></div><ul class='eq-parts'><li><strong>E</strong>: az összenergia</li><li><strong>m</strong>: a tömeg</li><li><strong>ẋ</strong>: a sebesség</li><li><strong>k</strong>: a rugóállandó</li><li><strong>x<sub>e</sub></strong>: a hiba, vagyis a rugó megnyúlása</li></ul><p>Álló célnál, külső erő nélkül a változási sebessége:</p><div class='eq' role='math' aria-label='dE, osztva: dt, egyenlő mínusz b szorozva x pont négyzet'><span class='fr'><span>dE</span><span>dt</span></span> = −<i>b</i> · <i>ẋ</i><sup>2</sup></div><ul class='eq-parts'><li><strong>dE/dt</strong>: az energia változása másodpercenként</li><li><strong>b</strong>: a csillapítási tényező</li><li><strong>ẋ</strong>: a sebesség</li><li><strong>−</strong>: az energia csak fogyhat</li></ul>" +
           "<p>A négyzet miatt ez sosem pozitív: a csillapító minden mozgásnál fogyasztja az energiát. Ha b = 0, az energia állandó.</p>" +
           "<h3>A száraz súrlódás képlete</h3>" + "<div class='eq' role='math' aria-label='F s egyenlő mínusz μ szorozva m szorozva g szorozva sgn(x pont)'><i>F</i><sub>s</sub> = −<i>μ</i> · <i>m</i> · <i>g</i> · sgn(<i>ẋ</i>)</div><ul class='eq-parts'><li><strong>F<sub>s</sub></strong>: a súrlódási erő</li><li><strong>μ</strong>: (mű) a súrlódási együttható</li><li><strong>m · g</strong>: a tömeg súlya, ennyi erővel nyomja a felületet</li><li><strong>sgn(ẋ)</strong>: a sebesség előjele: +1 vagy −1</li><li><strong>−</strong>: az erő mindig a mozgás ellen hat</li></ul>" +
@@ -1205,13 +1327,16 @@
           "<h3>Meddig igaz a modell?</h3>" +
           "<p>A valódi kar mozgásegyenlete <strong>csatolt</strong> (a csuklók hatnak egymásra) és <strong>nem lineáris</strong> (a tehetetlenség és a súly nyomatéka a kar helyzetétől függ). A csuklónkénti modell egyszerűsítés. Nagy áttételnél ezek a hatások a motor oldalán kicsik, ezért jól használható.</p>" +
           "<h3>Kaszkád szabályozás</h3>" + FIG_CASC +
-          "<p>A korszerű csuklóban három hurok van egymásba ágyazva: kívül a <strong>pozíció</strong>, benne a <strong>sebesség</strong>, legbelül a <strong>nyomaték</strong>, amelyet az áramon át szabályoznak. Kevésbé kényes feladatnál egyetlen hurok is elég.</p>",
+          "<p>A korszerű csuklóban három hurok van egymásba ágyazva: kívül a <strong>pozíció</strong>, benne a <strong>sebesség</strong>, legbelül a <strong>nyomaték</strong>, amelyet az áramon át szabályoznak. Kevésbé kényes feladatnál egyetlen hurok is elég.</p>" +
+          THINK(`A kávéval teli kancsó nehezebb, mint üresen. Melyik tag veszi észre, hogy a kar lejjebb lóg?`, `Az <strong>I tag</strong>: a súly tartós hibát okoz, ezt összegzi, és lassan visszaemeli. A gravitációkompenzáció gyorsabb, de tudnia kell, mennyi kávé van benne.`) +
+          SAY(`A PID-törvény: k-szor a hiba, plusz az I tag erősítése szorozva a hiba integráljával, plusz b-szer a hiba változása. Hangoláskor előbb a P és a D tagot állítom a kritikus csillapítás közelébe, utána kevés I tagot adok, korlátozott összeggel. A korszerű csuklóban kaszkád van: kívül pozíció, benne sebesség, legbelül áram.`),
         keyPoints: ["dE/dt = −b · ẋ²: a csillapító fogyasztja az energiát.", "Súrlódási sáv álló tömegre: |hiba| ≤ μ · m · g / k; a példában 9,8 mm.", "PID: k · hiba + az I tag erősítése · a hiba integrálja + b · a hiba változása.", "Hangolás: előbb P és D tag, utána kevés I tag; az I tag összegét korlátozzuk (anti-windup).", "Kaszkád: pozíció, sebesség, nyomaték (áram)."]
       },
       {
         id: "hajtas-keplettel", level: "intenziv", src: "C2; C3; C4; C6; R15; R16; H8–H13; H27",
-        title: "Hajtás és mérés számokkal",
+        title: "Miért kap a motor induláskor tizenkét ampert?",
         html:
+          STORY(`Bekapcsolod a porszívót, és egy pillanatra <strong>elhalványul a lámpa</strong>. Utána visszatér. Miért éppen az első pillanatban éhes ennyire a motor? A válasz három rövid képlet.`) +
           "<h3>A kefés DC motor három egyenlete</h3>" +
           "<p>A nyomaték az árammal arányos:</p><div class='eq' role='math' aria-label='τ egyenlő k m szorozva I'><i>τ</i> = <i>k</i><sub>m</sub> · <i>I</i></div><ul class='eq-parts'><li><strong>τ</strong>: a motor nyomatéka</li><li><strong>k<sub>m</sub></strong>: a motorállandó</li><li><strong>I</strong>: a tekercs árama</li></ul>" +
           "<p>A forgó motor a szögsebességgel arányos ellenfeszültséget kelt (back-EMF):</p><div class='eq' role='math' aria-label='U ind egyenlő k m szorozva ω'><i>U</i><sub>ind</sub> = <i>k</i><sub>m</sub> · <i>ω</i></div><ul class='eq-parts'><li><strong>U<sub>ind</sub></strong>: az indukált feszültség</li><li><strong>k<sub>m</sub></strong>: a motorállandó</li><li><strong>ω</strong>: a szögsebesség (rad/s)</li></ul>" +
@@ -1228,7 +1353,10 @@
           "<h3>Kvadratúra és felbontás</h3>" + FIG_QUAD +
           "<p>Az állapotsor: <strong>00 → 10 → 11 → 01 → 00</strong>. Ebben az irányban minden lépés +1, visszafelé −1. Egyszerre egyetlen jel vált, ezért az átlós ugrás (00 ↔ 11 vagy 10 ↔ 01) hibát jelez: kimaradt egy lépés.</p>" +
           "<p>Egy periódusban a két jelnek összesen négy éle van. Egy 1000 impulzus/fordulatos enkóderrel ez 4000 lépés, tehát 360° / 4000 = <strong>0,09°</strong> a felbontás. A negyed periódusos eltolás negyed osztásnyi távolságot jelent a két kapu közt, vagy annak páratlan többszörösét.</p>" +
-          "<h3>Szlip</h3><p>Aszinkron motornál a forgórész lemarad a forgó mezőtől:</p><div class='eq' role='math' aria-label='s egyenlő n 0 mínusz n, osztva: n 0'><i>s</i> = <span class='fr'><span><i>n</i><sub>0</sub> − <i>n</i></span><span><i>n</i><sub>0</sub></span></span></div><ul class='eq-parts'><li><strong>s</strong>: a szlip, vagyis a lemaradás aránya</li><li><strong>n<sub>0</sub></strong>: a forgó mező fordulatszáma</li><li><strong>n</strong>: a forgórész fordulatszáma</li></ul><p>Példa: 1500 és 1440 1/min esetén 60 / 1500 = <strong>4 %</strong>.</p>",
+          "<h3>Szlip</h3><p>Aszinkron motornál a forgórész lemarad a forgó mezőtől:</p><div class='eq' role='math' aria-label='s egyenlő n 0 mínusz n, osztva: n 0'><i>s</i> = <span class='fr'><span><i>n</i><sub>0</sub> − <i>n</i></span><span><i>n</i><sub>0</sub></span></span></div><ul class='eq-parts'><li><strong>s</strong>: a szlip, vagyis a lemaradás aránya</li><li><strong>n<sub>0</sub></strong>: a forgó mező fordulatszáma</li><li><strong>n</strong>: a forgórész fordulatszáma</li></ul><p>Példa: 1500 és 1440 1/min esetén 60 / 1500 = <strong>4 %</strong>.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Megfogod a forgó motor tengelyét, és lefékezed állóra. Nő vagy csökken az áram?`, `<strong>Nő.</strong> Eltűnik az ellenfeszültség, ami eddig visszafogta. Ezért ég le a beszorult motor.`) +
+          SAY(`A nyomaték a motorállandó és az áram szorzata, az indukált feszültség a motorállandó és a szögsebesség szorzata, az áram a kettő különbsége osztva az ellenállással. Álló motornál nincs ellenfeszültség, ezért nagy az áram. A hídnál holtidő kell a váltáskor, és szabadonfutó dióda a tekercs áramának.`),
         widget: motorWidget,
         keyPoints: ["τ = motorállandó · I; indukált feszültség = motorállandó · ω; I = (U − indukált feszültség) / R.", "Példa: 12 V, 1 Ω, 0,05 N·m/A: állva 12 A és 0,6 N·m, terheletlenül 240 rad/s.", "Holtidő: váltáskor rövid ideig mindkét azonos oldali kapcsoló nyitva.", "Szabadonfutó dióda: továbbvezeti a tekercs áramát.", "1000 impulzus/fordulat négy éllel: 4000 lépés, 0,09°."]
       },
@@ -1236,6 +1364,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "B; C; R12–R17; R67; R68",
         title: "Felelet-vázlat: a teljes tétel sorrendben",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a kávéra: <strong>ajtócsukó</strong> (rugó, fék, PD) → <strong>hinta</strong> (energia) → <strong>beragadt fiók</strong> (súrlódás, I tag) → <strong>mágnes kergeti a mágnest</strong> (motorok) → <strong>hol jár a kar</strong> (útmérés) → <strong>négy kapcsoló</strong> (H-híd) → <strong>lökdösött kerék</strong> (PWM).`) +
           "<p>Négy rajzot tudj fejből: <strong>tömeg–rugó–csillapító</strong>, <strong>válaszgörbék</strong>, <strong>H-híd</strong>, <strong>PWM-jel</strong>.</p>" +
           "<h3>1. A robotcsukló egyszerűsített dinamikai modellje (1. rajz)</h3>" + FIG_MODEL +
           "<ul><li>Csuklónként külön vizsgáljuk. Csúszó: m, k, b, x. Forgó: J, torziós merevség, torziós csillapítás, φ. Matematikailag azonosak.</li>" +
