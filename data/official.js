@@ -47,10 +47,10 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":["","1. A PID felépítése és működési elve (1. rajz)","2. A tagok szerepe és hatása","3. A pozíciószabályozott szervomotor (2. rajz)","4. Jellemzők és különbségek"]} }
   ],
   "05": [
-    { q: "számlálóelvű", in: {"alap-szamlalo":[""],"szamlalo-tipus":["","Működés lépésről lépésre"]} },
-    { q: "FLASH", in: {"alap-flash":[""],"flash-tipus":["","Működés lépésről lépésre"]} },
-    { q: "fokozatos közelítés elvén működő (SAR)", in: {"alap-sar":[""],"sar-tipus":["","Működés lépésről lépésre"]} },
-    { q: "átalakítók felépítését és működését blokkvázlatok segítségével", in: {"szamlalo-tipus":["","Működés lépésről lépésre"],"flash-tipus":["","Működés lépésről lépésre"],"sar-tipus":["","Működés lépésről lépésre"]} },
+    { q: "számlálóelvű", in: {"alap-szamlalo":["A legtürelmesebb játékos"],"szamlalo-tipus":["A szereplők","Működés lépésről lépésre"]} },
+    { q: "FLASH", in: {"alap-flash":["Tizenöt ember, egy pillanat"],"flash-tipus":["A szereplők","Működés lépésről lépésre"]} },
+    { q: "fokozatos közelítés elvén működő (SAR)", in: {"alap-sar":["A mérleg és a négy súly"],"sar-tipus":["A szereplők","Működés lépésről lépésre"]} },
+    { q: "átalakítók felépítését és működését blokkvázlatok segítségével", in: {"szamlalo-tipus":["A szereplők","Működés lépésről lépésre"],"flash-tipus":["A szereplők","Működés lépésről lépésre"],"sar-tipus":["A szereplők","Működés lépésről lépésre"]} },
     { q: "konverziós sebességét és felbontását meghatározó tényezőket", in: {"alapfogalmak":["Sebesség","Felbontás"],"szamlalo-tipus":["Mitől függ a konverziós idő?","Mitől függ a felbontás?"],"sar-tipus":["Mitől függ a konverziós idő és a felbontás?"],"flash-tipus":["Mitől függ a konverziós idő és a felbontás?"],"szamok":["Mekkora egy lépcső?","Mennyi idő kell?"],"korlatok":["Miért nem lehet akármilyen gyors az órajel?","Mennyi a valóban használható felbontás?"]} },
     { q: "működési jellemzőik, előnyeik, hátrányaik", in: {"alap-flash":["A három módszer egymás mellett"],"osszehasonlitas":["Sebesség","Felépítés","Értékelés"]} },
     { q: "alkalmazási lehetőségeik", in: {"osszehasonlitas":["Alkalmazás","Hogyan válassz?"]} },

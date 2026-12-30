@@ -622,23 +622,74 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, n = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    function box(x, y, w, h, txt, col, on) { return K.R(x, y, w, h, col, on ? col : "var(--bg)", 6) + T(x + w / 2, y + h / 2 + 5, txt, (on ? "font-weight:700;fill:var(--bg);" : K.B)); }
+    var W4 = [8, 4, 2, 1], KEEP = [1, 0, 1, 1];
+    return {
+      count: { h: 250, secs: 11, still: 0.5, label: "Számlálóelvű átalakítás: a lépcső egyesével emelkedik, amíg el nem éri a bemenetet.",
+        steps: [[0, "Start: a számláló nulláról indul."], [0.12, "Minden órajelre egy lépcső. A bíró, vagyis a komparátor mindig ugyanazt mondja: „Még nem.”"], [0.7, "„Elérte!” A számláló megáll, és ami rajta van, az az eredmény."]],
+        draw: function (u) {
+          var c = u < 0.12 ? 0 : Math.min(11, 1 + Math.floor((u - 0.12) / 0.58 * 11)), Y = function (v) { return 150 - v * 10; }, X = function (k) { return 52 + k * 20; }, P = [[52, Y(0)]], k, o = "", done = c >= 11 && u > 0.67;
+          for (k = 0; k <= 11; k++) o += L([[44, Y(k)], [48, Y(k)]], K.OFF, 1);
+          for (k = 1; k <= c; k++) P.push([X(k), Y(k - 1)], [X(k), Y(k)]);
+          P.push([X(c) + (done ? 32 : 14), Y(c)]);
+          o += L([[48, 150], [326, 150]], K.OFF, 1.5) + L([[48, 22], [48, 150]], K.OFF, 1.5) + T(40, 27, "V", K.MUT, "end") + L([[48, Y(10.6)], [326, Y(10.6)]], K.HI, 2.5) + T(58, Y(10.6) - 8, "a bemenet", K.fc(K.HI), "start") + L(P, K.ELE, 3) + K.DOT(P[P.length - 1][0], Y(c), K.ELE, 5) + T(326, 168, "idő", K.MUT, "end");
+          o += K.R(20, 184, 130, 54, K.ELE, "var(--surface)", 8) + T(85, 202, "számláló", K.MUT) + T(85, 228, ("000" + c.toString(2)).slice(-4) + " = " + c, K.B + "font-size:18px;");
+          return o + K.R(180, 184, 146, 54, done ? K.HI : K.OFF, "var(--surface)", 8) + T(253, 202, "komparátor", K.MUT) + T(253, 227, done ? "Elérte!" : "Még nem.", K.fc(done ? K.HI : K.ON) + "font-size:17px;");
+        } },
+      weigh: { h: 268, secs: 14, still: 0.9, label: "Fokozatos közelítés mérleggel: a 8, 4, 2 és 1 kilogrammos súlyokkal megmérjük a 11 kilogrammos testet.",
+        steps: [[0, "Felteszem a 8-ast. Könnyebb a testnél, fent marad: az első bit 1."], [0.22, "Rá a 4-est: 12, ez már túl nehéz. Leveszem: a második bit 0."], [0.44, "Jön a 2-es: 10. Fent marad, a bit 1."], [0.62, "Végül az 1-es: pont 11. Egyensúly, a bit 1."], [0.82, "Kész: 1011, vagyis 8 + 2 + 1 = 11. Négy súly, négy próba."]],
+        draw: function (u) {
+          var S = [0, 0.22, 0.44, 0.62, 0.82], i, cur = 0, on = [], sum = 0, o = ""; for (i = 0; i < 4; i++) if (u >= S[i]) cur = i;
+          for (i = 0; i <= cur; i++) { var q = (u - S[i]) / (S[i + 1] - S[i]), there = KEEP[i] ? q > 0.12 : q > 0.12 && q < 0.72; if (there) { on.push(i); sum += W4[i]; } }
+          function tilt(t) { var s = 0, k; for (k = 0; k < 4; k++) { if (t < S[k]) break; var q = (t - S[k]) / (S[k + 1] - S[k]); s += W4[k] * (KEEP[k] ? K.ramp(q, 0.12, 0.4) : K.ramp(q, 0.12, 0.4) - K.ramp(q, 0.72, 0.95)); } return K.clamp((s - 11) * 0.03, -0.2, 0.13); }
+          var a = tilt(u), cx = 170, cy = 40, R = 98, lx = cx - R * Math.cos(a), ly = cy - R * Math.sin(a), rx = cx + R * Math.cos(a), ry = cy + R * Math.sin(a);
+          o += L([[cx, cy], [cx, 168]], K.ON, 5) + L([[cx - 36, 168], [cx + 36, 168]], K.ON, 5) + L([[lx, ly], [rx, ry]], K.ON, 5) + K.C(cx, cy, 6, K.ON, "var(--bg)");
+          function pan(x, y) { return L([[x - 44, y + 74], [x, y], [x + 44, y + 74]], K.OFF, 1.5) + L([[x - 50, y + 74], [x + 50, y + 74]], K.ON, 4); }
+          o += pan(lx, ly) + pan(rx, ry) + K.R(lx - 24, ly + 36, 48, 36, K.LO, "var(--surface)", 6) + T(lx, ly + 60, "11 kg", K.fc(K.LO));
+          var x = rx - 40; on.forEach(function (k) { var w = [30, 24, 19, 15][k], h = [34, 28, 23, 19][k], bad = !KEEP[k]; o += K.R(x, ry + 72 - h, w, h, bad ? K.BAD : K.ELE, bad ? K.BAD : K.ELE, 3, 1) + T(x + w / 2, ry + 72 - h / 2 + 5, W4[k], "font-weight:700;fill:var(--bg);"); x += w + 2; });
+          for (i = 0; i < 4; i++) { var known = u >= S[i] + (S[i + 1] - S[i]) * 0.72, X = 62 + i * 58; o += T(X + 20, 200, W4[i] + " kg", i === cur && u < 0.82 ? K.B : K.MUT) + box(X, 208, 40, 34, known ? KEEP[i] : "?", known ? (KEEP[i] ? K.HI : K.OFF) : i === cur ? K.ON : K.OFF, known && KEEP[i]); }
+          return o + T(170, 262, sum ? "a serpenyőben: " + sum + " kg" + (sum > 11 ? " – sok" : sum < 11 ? " – kevés" : " – pontos") : "", K.fc(sum > 11 ? K.BAD : sum === 11 ? K.HI : K.ON));
+        } },
+      flash: { h: 262, secs: 11, still: 0.36, label: "Flash átalakító: hét komparátor egyszerre figyeli a feszültséget, a kódoló a legnagyobb jelzőből számot készít.",
+        steps: [[0, "Alacsony a feszültség. Kevés komparátor mond igent."], [0.18, "Nő a feszültség: alulról sorban kigyulladnak, mint a hőmérőben a higanyszál. A szám azonnal követi."], [0.6, "Süllyed, és rögtön kialszanak. Nincs számolás, nincs várakozás, nincs órajel."]],
+        draw: function (u, s) {
+          var v = 4 - 3.3 * Math.cos((u - 0.06) * 2 * Math.PI), k, o = "", Y = function (q) { return 232 - q * 27; }, c = 0;
+          o += K.R(26, Y(7.6), 34, 7.6 * 27, K.ON, "var(--bg)", 6) + K.R(29, Y(v), 28, v * 27 - 3, K.HI, K.HI, 3, 0) + T(43, 18, "bemenet", K.B) + T(43, 252, n(Math.floor(v * 10) / 10, 1) + " V", K.fc(K.HI));
+          for (k = 1; k <= 7; k++) { var on = v > k; if (on) c = k; o += L([[60, Y(k)], [116, Y(k)]], on ? K.HI : K.OFF, on ? 2.5 : 1.5, on ? "" : "stroke-dasharray:4 4;") + T(88, Y(k) - 5, k + " V", K.MUT + "font-size:12px;") + box(118, Y(k) - 11, 34, 22, on ? "1" : "0", on ? K.HI : K.OFF, on) + L([[152, Y(k)], [200, Y(k)]], on ? K.HI : K.OFF, on ? 2.5 : 1.5); }
+          return o + T(135, 18, "komparátorok", K.B) + K.R(200, Y(7) - 12, 56, 6 * 27 + 24, K.ON, "var(--surface)", 8) + T(228, 122, "kódoló", K.B) + L([[256, 124], [272, 124]], K.ON, 2.5) + K.HEAD(280, 124, "r", K.ON) + T(310, 118, ("00" + c.toString(2)).slice(-3), K.fc(K.ELE) + "font-size:22px;") + T(310, 142, "= " + c, K.B);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["05"] = {
     id: "05",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-miert", level: "alap", src: "A1; B1",
-        title: "Miért kell A/D-átalakító?",
+        title: "„Gondoltam egy számra”: miért kell A/D-átalakító?",
         html:
-          "<p>Egy hőmérő-érzékelő feszültséget ad: melegben nagyobbat, hidegben kisebbet. Ez a feszültség folyamatosan változik, bármilyen közbülső értéke lehet. Az ilyen jel <strong>analóg</strong>.</p>" +
-          "<p>A számítógép viszont számokkal dolgozik, és a számokat 0-kból és 1-esekből rakja össze. Egy ilyen 0 vagy 1 a <strong>bit</strong>. A kettő közé fordító kell: az <strong>analóg–digitális átalakító</strong>, röviden A/D-átalakító (ADC). Feszültséget kap, és számot ad.</p>" +
+          STORY(`<p>Játsszunk! Gondoltam egy számra 0 és 15 között, te pedig kitalálod. Én csak annyit árulok el, hogy a tipped <strong>elérte-e már</strong>.</p><p>Pontosan ezt játssza az A/D-átalakító a feszültséggel. És ahány stratégia van a játékra, <strong>annyiféle átalakító</strong> van. Az egész tétel erről szól.</p>`) +
+          `<h3>Két világ, egy tolmács</h3><p>A hőmérő-érzékelő feszültséget ad: melegben nagyobbat, hidegben kisebbet, és bármilyen közbülső érték is lehet. Ez a jel <strong>analóg</strong>. A számítógép viszont csak számokat ért, nullákból és egyesekből összerakva. Egy ilyen 0 vagy 1 a <strong>bit</strong>. A kettő közé tolmács kell: az <strong>analóg–digitális átalakító</strong>, röviden A/D-átalakító (ADC). Feszültséget kap, és számot ad.</p>` +
           FIG_CHAIN +
           "<h3>Két dolog vész el közben</h3>" +
           "<ul><li><strong>Mintavétel:</strong> az átalakító nem folyamatosan néz, hanem időnként rápillant a jelre. Egy rápillantás egy <strong>minta</strong>. Ami két minta között történik, azt nem látja.</li>" +
           "<li><strong>Lépcsők:</strong> csak véges sok számot tud kiadni, ezért a feszültséget lépcsőkre kerekíti. Minél több bitje van, annál több és annál kisebb a lépcső. Ez a <strong>felbontás</strong>.</li></ul>" +
           "<p>Három bittel 8 számot lehet leírni (000-tól 111-ig), négy bittel 16-ot. Minden új bit megduplázza a lépcsők számát.</p>" +
-          "<p>Állítsd át mindkettőt az ábrán! Mikor hasonlít a lépcsős vonal a hullámra?</p>",
+          TRY(`Állítsd át mindkettőt az ábrán! Mikor hasonlít a lépcsős vonal a hullámra?`) +
+          THINK(`3 bites átalakítóból 4 biteset veszel. Hányszor finomabb lesz a mérés?`, `<strong>Kétszer.</strong> 8 lépcső helyett 16 lesz ugyanarra a tartományra. Minden új bit megduplázza a lépcsők számát.`) +
+          SAY(`Az A/D-átalakító analóg feszültségből digitális számot készít. Időben mintát vesz, értékben pedig lépcsőkre kerekít. A lépcsők számát a felbontás adja: n bit kettő az n-ediken lépcsőt jelent.`),
         widget: sampleWidget,
         keyPoints: [
           "Az A/D-átalakító analóg feszültségből számot (digitális értéket) készít.",
@@ -648,16 +699,16 @@
       },
       {
         id: "alap-epitokockak", level: "alap", src: "A2 (D/A); B1; B2",
-        title: "Két építőkocka: a komparátor és a D/A-átalakító",
+        title: "Két alkatrész a játékhoz: egy bíró és egy mesemondó",
         html:
-          "<p>Hogyan lesz a feszültségből szám? Az egyik út a találgatás: tippelünk, és minden tippet ellenőrzünk. Ehhez két alkatrész kell.</p>" +
-          "<h3>Komparátor: melyik a nagyobb?</h3>" +
-          "<p>A <strong>komparátor</strong> két feszültséget hasonlít össze. Két bemenete van, az egyik + jelű, a másik − jelű. Egyetlen kérdésre felel: nagyobb-e a + bemenet? Ha igen, a kimenete 1, ha nem, 0.</p>" +
+          STORY(`A játékhoz két szereplő kell. Valaki, aki a tippedet <strong>feszültséggé</strong> változtatja, és valaki, aki megmondja, hogy <strong>elérte-e</strong> a keresettet. Ennyi. Két alkatrész, és már lehet is mérni.`) +
+          `<h3>Komparátor: melyik a nagyobb?</h3><p>A <strong>komparátor</strong> a bíró. Két feszültséget kap, egyet a + jelű, egyet a − jelű bemenetére. Egyetlen kérdésre felel: nagyobb-e a + bemenet? Ha igen, a kimenete 1, ha nem, 0. Soha nem mondja, hogy mennyivel.</p>` +
           FIG_COMP +
-          "<h3>D/A-átalakító: számból feszültség</h3>" +
-          "<p>A <strong>digitális–analóg átalakító</strong> (D/A) az ellenkező irányba fordít: beírunk egy számot, és a számnak megfelelő feszültséget ad. Eggyel nagyobb számra egy lépcsővel nagyobb feszültséget.</p>" +
+          `<h3>D/A-átalakító: számból feszültség</h3><p>A <strong>digitális–analóg átalakító</strong> (D/A) az ellenkező irányba fordít: beírsz egy számot, és a számnak megfelelő feszültséget ad. Eggyel nagyobb számra egy lépcsővel nagyobbat.</p>` +
           FIG_DAC +
-          "<p>A kettő együtt már mérni tud. A tippet beírjuk a D/A-ba, a komparátor pedig megmondja, hogy a tipp elérte-e már a mérendő feszültséget.</p>",
+          "<p>A kettő együtt már mérni tud. A tippet beírjuk a D/A-ba, a komparátor pedig megmondja, hogy a tipp elérte-e már a mérendő feszültséget.</p>" +
+          THINK(`Csak egy komparátorod van, D/A nincs. Mit tudsz meg a feszültségről?`, `Csak annyit, hogy egy adott határnál <strong>nagyobb-e</strong>. Ez egyetlen bit. Több bithez vagy a határt kell változtatni (D/A), vagy sok komparátor kell.`) +
+          SAY(`A komparátor két feszültséget hasonlít össze, és 1-et ad, ha a plusz bemenete nagyobb. A D/A-átalakító számból állít elő feszültséget. A tippet a D/A-ba írjuk, a komparátor ellenőrzi: így lehet feszültséget mérni.`),
         keyPoints: [
           "Komparátor: 1-et ad, ha a + bemenete nagyobb, különben 0-t.",
           "D/A-átalakító: számból feszültséget állít elő.",
@@ -666,12 +717,16 @@
       },
       {
         id: "alap-szamlalo", level: "alap", src: "B2",
-        title: "Első módszer: számoljunk felfelé egyesével!",
+        title: "Első stratégia: „Egy? Kettő? Három?”",
         html:
-          "<p>Képzeld el, hogy egy polc magasságát lépcsőzve méred meg. Fellépsz az első fokra, és megnézed, elérted-e. Ha nem, jön a következő. Amikor eléred a polcot, megállsz, és a fokok száma az eredmény. (Ez hasonlat, a gépben a lépcsőfok egy-egy feszültség.)</p>" +
+          STORY(`Gondoltam a 11-re. A legegyszerűbb stratégia: „Egy?” Nem. „Kettő?” Nem. „Három?” … Biztosan eltalálod, csak <strong>unalmas és lassú</strong>. Az első átalakító pont így játszik.`) +
+          `<h3>A legtürelmesebb játékos</h3><p>Olyan, mintha egy polc magasságát lépcsőzve mérnéd meg. Fellépsz az első fokra: elérted? Nem, jön a következő. Amikor eléred a polcot, megállsz, és a fokok száma az eredmény.</p>` +
+          LOOP("count", `Fent a feszültségek, lent a számláló. A zöld vonal a mérendő feszültség, a kék lépcső a D/A kimenete.`) +
           "<p>A <strong>számlálóelvű</strong> (számláló típusú) átalakító így dolgozik. A <strong>számláló</strong> olyan áramkör, amely minden jelre eggyel nagyobb számot mutat. A számot a D/A feszültséggé alakítja, a komparátor pedig szól, amikor a lépcső elérte a bemenetet.</p>" +
           "<p>Az ütemet az <strong>órajel</strong> adja. Ez egy egyenletesen ismétlődő jel, mint a metronóm kattogása. Egy kattanás egy <strong>ütem</strong>.</p>" +
-          "<p>Játszd le kis és nagy bemenő feszültséggel is! Melyik tart tovább?</p>",
+          TRY(`Játszd le kis és nagy bemenő feszültséggel is! Melyik tart tovább?`) +
+          THINK(`Miért tart tovább a 6 V megmérése, mint a 2 V-é?`, `Mert mindig a <strong>nulláról indul</strong>, és a 6 V-ig háromszor annyi lépcső vezet.`) +
+          SAY(`A számlálóelvű átalakító nulláról indul, és órajelenként egy lépcsővel feljebb lép. A számot a D/A feszültséggé alakítja, a komparátor jelez, amikor eléri a bemenetet. A számláló állása az eredmény. A nagyobb feszültséget tovább méri.`),
         widget: counterWidget({ bits: [3], simple: true }),
         keyPoints: [
           "Nulláról indul, és ütemenként egy lépcsővel feljebb lép.",
@@ -681,14 +736,15 @@
       },
       {
         id: "alap-sar", level: "alap", src: "B3",
-        title: "Második módszer: mérjünk súlyokkal!",
+        title: "Második stratégia: „Nagyobb, mint a fele?”",
         html:
-          "<p>Van egy 8, egy 4, egy 2 és egy 1 kg-os súlyod, és egy ismeretlen test. Hogyan derül ki a tömege a legkevesebb gonddal? A legnagyobb súllyal kezdesz.</p>" +
-          "<ul><li>Felteszed. Ha a fent lévő súlyok együtt nem nehezebbek a testnél, marad. Ha nehezebbek, az utoljára feltettet leveszed.</li>" +
-          "<li>Jön a következő, feleakkora súly, ugyanezzel a szabállyal.</li></ul>" +
-          FIG_WEIGHT +
+          STORY(`Megint a 11-re gondoltam. Most okosabb vagy: „Legalább 8?” Igen. „Legalább 12?” Nem. „Legalább 10?” Igen. „Legalább 11?” Igen. <strong>Négy kérdés</strong>, és megvan. Miért ilyen gyors? Mert minden kérdés <strong>megfelezi</strong> a maradékot.`) +
+          `<h3>A mérleg és a négy súly</h3><p>Ugyanez súlyokkal: van egy 8, egy 4, egy 2 és egy 1 kg-os súlyod. Mindig a legnagyobbal kezdesz. Ha túl nehéz, leveszed. Ha nem, fent marad.</p>` +
+          LOOP("weigh", `A bal serpenyőben az ismeretlen test (11 kg), a jobb oldalon a súlyok. Lent bitenként az eredmény.`) +
           "<p>Négy súly, négy próba, és kész. Egyesével számolva 11 lépés kellett volna. (Ez hasonlat: a gépben a súly egy bit, a mérleg a komparátor.)</p>" +
-          "<p>Ez a <strong>fokozatos közelítés</strong> (successive approximation, <strong>SAR</strong>). Minden próba felezi azt a sávot, amelyben az eredmény lehet. A próbák száma mindig annyi, ahány bites az átalakító, akár kicsi, akár nagy a feszültség.</p>",
+          "<p>Ez a <strong>fokozatos közelítés</strong> (successive approximation, <strong>SAR</strong>). Minden próba felezi azt a sávot, amelyben az eredmény lehet. A próbák száma mindig annyi, ahány bites az átalakító, akár kicsi, akár nagy a feszültség.</p>" +
+          THINK(`Hány kérdés kell, ha 0 és 255 között gondoltam egy számra?`, `<strong>Nyolc</strong>, mert 256 = 2⁸. Egyesével akár 255 kérdés is lehetne. Ezért szeretik ennyire ezt a módszert.`) +
+          SAY(`A fokozatos közelítés a legnagyobb helyiértékű bittel kezd. Ha a próba nagyobb a bemenetnél, a bit nulla lesz, különben egy marad. Minden lépés felezi a lehetséges sávot, ezért n bithez mindig n lépés kell.`),
         keyPoints: [
           "A legnagyobb súlyú bittel kezd, és lefelé halad.",
           "Ha a próba nagyobb a bemenetnél, a bit 0 lesz, különben 1 marad.",
@@ -697,17 +753,21 @@
       },
       {
         id: "alap-flash", level: "alap", src: "B4; B5",
-        title: "Harmadik módszer: sok vonalzó egyszerre",
+        title: "Harmadik stratégia: mindenki egyszerre kiabál",
         html:
-          "<p>Most tegyél a tárgy mellé hét vonalzót: 1, 2, 3 … 7 egység hosszút. Egyetlen pillantással látod, melyiknél magasabb a tárgy. Nem kell próbálgatni, csak meg kell számolni. (Ez is hasonlat: a vonalzó egy ismert feszültség, és mindegyikhez saját komparátor tartozik.)</p>" +
+          STORY(`Mi van, ha nem egyedül játszol? Tizenöt barátodnak adsz egy-egy számot, és egyszerre kérdezitek: „Eléri az enyémet?” <strong>Egyetlen pillanat</strong>, és tudod a választ. Csak épp kell hozzá tizenöt barát.`) +
+          `<h3>Tizenöt ember, egy pillanat</h3>` +
+          LOOP("flash", `Három bit, hét komparátor. A feszültség emelkedik és süllyed, a komparátorok azonnal követik.`) +
+          `<p>Ez a <strong>Flash</strong> (FLASH) átalakító. Minden barát egy <strong>komparátor</strong>, saját ismert feszültséggel. Minden összehasonlítás egyszerre történik, ezért nagyon gyors. Cserébe sok alkatrész kell: 3 bithez 7 komparátor, 8 bithez már 255.</p>` +
           FIG_RULER +
-          "<p>Ez a <strong>Flash</strong> (FLASH) átalakító. Minden összehasonlítás egyszerre történik, ezért nagyon gyors. Cserébe sok alkatrész kell: 3 bithez 7 komparátor, 8 bithez már 255.</p>" +
           "<h3>A három módszer egymás mellett</h3>" +
           table(["Módszer", "Hogyan keres?", "Idő"], [
             ["<strong>Számláló</strong>", "egyesével felfelé", "nagyobb feszültségnél hosszabb"],
             ["<strong>SAR</strong>", "felezve, bitről bitre", "mindig n ütem"],
             ["<strong>Flash</strong>", "mindent egyszerre", "nagyon rövid"]
-          ]),
+          ]) +
+          THINK(`Miért nem csinálnak 16 bites Flash átalakítót?`, `65 535 komparátor kellene hozzá. <strong>Minden új bit megduplázza</strong> az alkatrészek számát, az árat és a fogyasztást.`) +
+          SAY(`A Flash átalakítóban sok komparátor egyszerre hasonlítja a bemenetet, mindegyik más ismert feszültséghez. Ezért a három közül a leggyorsabb, de n bithez kettő az n-ediken mínusz 1 komparátor kell.`),
         keyPoints: [
           "Flash: sok komparátor egyszerre hasonlít, mindegyik más ismert feszültséggel.",
           "A három közül a Flash a leggyorsabb, de ehhez kell a legtöbb komparátor.",
@@ -717,8 +777,9 @@
       // ============================== HALADO
       {
         id: "alapfogalmak", level: "halado", src: "B1; G10 K69",
-        title: "Alapfogalmak: idő, felbontás és hibák",
+        title: "Gyors, finom vagy hibás? Az alapszavak",
         html:
+          STORY(`Átalakítót választasz a boltban. A dobozon: „12 bit, 1 µs, ±1 LSB”. Melyik mit jelent, és melyik a fontos? Ez a kis szótár az összes többi fejezethez kell.`) +
           "<h3>Sebesség</h3>" +
           "<ul><li><strong>Konverziós idő:</strong> ennyi ideig tart egy érték átalakítása. Ha ez rövid, nagy a <strong>konverziós sebesség</strong>, vagyis több érték alakítható át másodpercenként.</li>" +
           "<li><strong>Nyquist–Shannon-szabály:</strong> legalább a jel legnagyobb frekvenciájának kétszeresével kell mintát venni. A <strong>frekvencia</strong> a másodpercenkénti ismétlődések száma, egysége a hertz (Hz). Egy 1 kHz-es jelhez tehát legalább 2000 minta kell másodpercenként. A konverziós idő ezért megszabja, milyen gyors jelet lehet mérni.</li></ul>" +
@@ -730,7 +791,9 @@
           FIG_ERR +
           "<ul><li><strong>Offsethiba:</strong> nulla bemenetnél nem nulla a kimenet. Csökken a kihasználható felbontás. Általában automatikusan állítható.</li>" +
           "<li><strong>Linearitás:</strong> jó átalakítónál a kimenő szám eggyel (1 LSB-vel) való változásához a teljes tartományban ugyanakkora feszültségváltozás tartozik. Ha a lépcsők szélessége eltér, linearitási hibáról beszélünk.</li>" +
-          "<li><strong>Kódkiesés (kódvesztés):</strong> egyes kódok nem jelennek meg a kimeneten. A kód a kimeneten megjelenő szám, kettes számrendszerben. Főleg akkor fordul elő, ha az átalakítót a megadottnál gyorsabban járatják.</li></ul>",
+          "<li><strong>Kódkiesés (kódvesztés):</strong> egyes kódok nem jelennek meg a kimeneten. A kód a kimeneten megjelenő szám, kettes számrendszerben. Főleg akkor fordul elő, ha az átalakítót a megadottnál gyorsabban járatják.</li></ul>" +
+          THINK(`3 kHz-es hangot akarsz felvenni. Hány minta kell másodpercenként?`, `Legalább <strong>6000</strong>, a jel legnagyobb frekvenciájának kétszerese. Ha ennél ritkábban nézel rá, egészen más hangnak látszik.`) +
+          SAY(`A konverziós idő egy érték átalakításának ideje. A Nyquist–Shannon-szabály szerint legalább a legnagyobb jelfrekvencia kétszeresével kell mintát venni. A felbontás a kimenet bitszáma. Három jellegzetes hiba: az offsethiba, a linearitási hiba és a kódkiesés.`),
         keyPoints: [
           "Konverziós idő: egy érték átalakításának ideje.",
           "Nyquist–Shannon: a mintavétel legalább a legnagyobb jelfrekvencia kétszerese.",
@@ -740,11 +803,14 @@
       },
       {
         id: "szamlalo-tipus", level: "halado", src: "B2; A2 (D/A)",
-        title: "A számláló típusú átalakító: blokkvázlat és működés",
+        title: "A számláló típusú átalakító rajza",
         html:
+          STORY(`„Rajzolja fel a számlálóelvű átalakítót!” Ne a rajzot magold. Kérdezd meg, <strong>ki csinál mit</strong> a játékban: ki számol, ki alakít feszültséggé, ki a bíró, és ki állítja le a számolást.`) +
+          `<h3>A szereplők</h3><p>A számláló számol, a D/A feszültséget csinál a számból, a komparátor a bíró. És kell még egy portás, aki beengedi vagy kizárja az órajelet: ez az <strong>ÉS kapu</strong>.</p>` +
           "<p>A <strong>blokkvázlat</strong> dobozokkal és nyilakkal mutatja, melyik jel honnan hová megy. Itt két feszültség fontos: " + VA + " a mérendő bemenet, " + VX + " a D/A kimenete.</p>" +
           FIG_CNT +
           "<p>Két új elem van rajta. Az <strong>ÉS kapu</strong> kimenete akkor 1, ha mindegyik bemenete 1; itt kapcsolóként engedi vagy tiltja az órajelet. A <strong>referencia</strong> egy stabil, ismert feszültség, ehhez méri a D/A a lépcsőit.</p>" +
+          TRY(`Léptesd végig, és mondd ki hangosan, mi történik:`) +
           "<h3>Működés lépésről lépésre</h3>" +
           "<ol><li>A <strong>Start</strong> impulzus (rövid 1-es jel) nullázza a számlálót, és amíg tart, tiltja az órajelet.</li>" +
           "<li>Utána minden órajel eggyel növeli az n bites számlálót.</li>" +
@@ -755,7 +821,9 @@
           "<h3>Mitől függ a konverziós idő?</h3>" +
           "<ul><li>Az <strong>órajeltől</strong>: gyorsabb órajellel rövidebb egy ütem.</li><li>A <strong>bitszámtól</strong>: legfeljebb 2ⁿ − 1 ütem kell, átlagosan kb. 2ⁿ⁻¹. Nyolc bitnél ez 255, illetve kb. 128. Minden további bit megduplázza.</li><li>A <strong>mért feszültségtől</strong>: nagyobb feszültségig több lépcső vezet.</li></ul>" +
           "<h3>Mitől függ a felbontás?</h3>" +
-          "<p>A számláló és a D/A bitszámától. A D/A-ban egymás után kétszereződő ellenállások (R, 2R, 4R …) vannak, bitenként egy, digitálisan vezérelt kapcsolóval. Több bithez több ellenállás és kapcsoló kell.</p>",
+          "<p>A számláló és a D/A bitszámától. A D/A-ban egymás után kétszereződő ellenállások (R, 2R, 4R …) vannak, bitenként egy, digitálisan vezérelt kapcsolóval. Több bithez több ellenállás és kapcsoló kell.</p>" +
+          THINK(`Mi történne, ha hiányozna az ÉS kapu?`, `Senki sem állítaná le a számlálót. Átszaladna az eredményen, és <strong>soha nem tudnád meg</strong>, mikor kellett volna kiolvasni.`) +
+          SAY(`A Start nullázza a számlálót. Az órajel az ÉS kapun át lépteti, a D/A lépcsőzetesen növekvő feszültséget ad. Amíg ez kisebb a bemenetnél, a komparátor kimenete 1. Eléréskor 0 lesz, leállítja az órajelet, és a számláló állása az eredmény. Legfeljebb kettő az n-ediken mínusz 1 ütem kell.`),
         widget: counterWidget({ bits: [3, 4, 8] }),
         keyPoints: [
           "Részei: komparátor, ÉS kapu, n bites számláló, D/A-átalakító, visszavezetés a komparátorra.",
@@ -767,13 +835,12 @@
       },
       {
         id: "sar-tipus", level: "halado", src: "B3",
-        title: "A SAR-átalakító: blokkvázlat és működés",
+        title: "A SAR-átalakító rajza",
         html:
-          "<p>A fokozatos közelítés elvén működő (SAR) átalakító is D/A-t és egy komparátort használ. A számláló helyén viszont okosabb rész van: egy regiszter és egy vezérlő logika.</p>" +
-          "<ul><li><strong>Regiszter:</strong> kis tároló, itt n bitet őriz. Ebbe épül fel az eredmény.</li>" +
-          "<li><strong>Vezérlő logika:</strong> az az áramkör, amely ütemenként eldönti, melyik bitet kell 1-re vagy 0-ra állítani.</li>" +
-          "<li><strong>Jeltartó</strong> (sample and hold): a mérés kezdetén megjegyzi a bemenő feszültséget, és a végéig változatlanul tartja.</li></ul>" +
+          STORY(`A SAR rajza majdnem ugyanaz, mint a számlálósé. Egyetlen szereplőt cserélünk le: a buta számláló helyére <strong>okos kérdező</strong> kerül. És kap egy fényképészt is.`) +
+          `<h3>A szereplők</h3><p>A fokozatos közelítés elvén működő (SAR) átalakító is D/A-t és egy komparátort használ. Újak benne:</p><ul><li><strong>Regiszter:</strong> a jegyzetlap. Kis tároló, n bitet őriz, ebbe épül fel az eredmény.</li><li><strong>Vezérlő logika:</strong> a kérdező. Ütemenként eldönti, melyik bitet kell 1-re vagy 0-ra állítani.</li><li><strong>Jeltartó</strong> (sample and hold): a fényképész. A mérés kezdetén megjegyzi a bemenő feszültséget, és a végéig változatlanul tartja, hogy a gondolt szám ne változhasson játék közben.</li></ul>` +
           FIG_SAR +
+          TRY(`Léptesd végig bitenként:`) +
           "<h3>Működés lépésről lépésre</h3>" +
           "<ol><li><strong>START:</strong> minden bit 0, és kezdés a legnagyobb helyiértékű bittel (MSB).</li>" +
           "<li>A vezérlő logika a bitet próbaképpen 1-re állítja. A D/A előállítja a hozzá tartozó " + VX + " próbafeszültséget.</li>" +
@@ -782,7 +849,9 @@
           "<li>Az n. ütemben az LSB is végleges. Az <strong>EOC</strong> jelez, az eredmény a regiszterben van.</li></ol>" +
           "<h3>Mitől függ a konverziós idő és a felbontás?</h3>" +
           "<ul><li><strong>Idő:</strong> n ütem. Nyolc bithez 8, tizenkettőhöz 12. Az órajeltől és a bitszámtól függ, a bemenő feszültség nagyságától nem. Egy további bit csak egy ütem.</li>" +
-          "<li><strong>Felbontás:</strong> a regiszter bitszáma adja, és ugyanennyi bites D/A kell hozzá.</li></ul>",
+          "<li><strong>Felbontás:</strong> a regiszter bitszáma adja, és ugyanennyi bites D/A kell hozzá.</li></ul>" +
+          THINK(`Az 1 V-ot vagy a 9 V-ot méri meg hamarabb?`, `<strong>Ugyanannyi ideig</strong> tart mindkettő: mindig n ütem. Ez a nagy különbség a számlálós típushoz képest.`) +
+          SAY(`A jeltartó rögzíti a bemenetet. A vezérlő logika a legnagyobb bittel kezdve próbaképpen 1-re állítja a regiszter egy bitjét, a D/A feszültséggé alakítja, a komparátor összeveti a bemenettel. Ha a próba nagyobb, a bit nulla lesz. N bit n ütem, a bemenettől függetlenül.`),
         widget: sarWidget({ bits: 4, v: 5.3 }),
         keyPoints: [
           "Részei: jeltartó, komparátor, vezérlő logika, regiszter, D/A-átalakító, visszavezetés.",
@@ -793,12 +862,15 @@
       },
       {
         id: "flash-tipus", level: "halado", src: "B4 (H5: pozitív logika)",
-        title: "A Flash-átalakító: blokkvázlat és működés",
+        title: "A Flash-átalakító rajza",
         html:
+          STORY(`Hét kiabáló barátod van, és mind egyszerre mondja: igen, igen, igen, nem, nem… Valakinek ebből <strong>egyetlen számot</strong> kell csinálnia. Kik kellenek ehhez a csapathoz?`) +
+          `<h3>A szereplők</h3>` +
           "<p>A Flash nem próbálgat lépésenként. Minden szóba jövő határhoz külön komparátora van. Az alsó ábrán a teljes blokkvázlatot látod működés közben. Három részből áll:</p>" +
           "<ul><li><strong>Ellenállásosztó</strong> (feszültségosztó): egy stabil feszültségre sorba kötött ellenállások. A leágazásain egyre kisebb, ismert feszültségek vannak. Ezek a <strong>referenciák</strong>. A példában +10 V-ról 3 kΩ, majd hét darab 1 kΩ következik, így 7, 6 … 1 V jön ki.</li>" +
           "<li><strong>Komparátorok:</strong> mindegyik a saját referenciájához hasonlítja a bemenetet. A bemenet a + lábra megy, a referencia a − lábra. A kimenet 1, ha a bemenet nagyobb a referenciánál.</li>" +
           "<li><strong>Prioritáskódoló</strong> (priority encoder): több 1-es bemenete is lehet. Megkeresi a legnagyobb sorszámút, és ezt a sorszámot adja ki kettes számrendszerben.</li></ul>" +
+          TRY(`Állítsd a bemenetet, és figyeld a hőmérőkódot:`) +
           "<h3>Működés lépésről lépésre</h3>" +
           "<ol><li>A bemenet <em>egyszerre</em> jut mindegyik komparátorra.</li>" +
           "<li>A bemenetnél kisebb referenciák komparátorai 1-et adnak. Alulról folyamatosan állnak az 1-esek, mint a hőmérőben a higanyszál. Ezért hívják <strong>hőmérőkódnak</strong>.</li>" +
@@ -807,7 +879,9 @@
           "<h3>Mitől függ a konverziós idő és a felbontás?</h3>" +
           "<ul><li><strong>Idő:</strong> a komparátorok és a kódoló kapuinak <strong>késleltetése</strong>, vagyis az az idő, amíg a kimenetük követi a bemenetet. Órajel nem kell. 20 ns alatt is lehet, gyors elemekkel néhány ns.</li>" +
           "<li><strong>Felbontás:</strong> a komparátorok száma szabja meg. n bithez 2ⁿ − 1 kell: 3 bithez 7, 8 bithez 255.</li></ul>" +
-          "<p>Jeltartó sem kell, mert nincsenek egymás utáni lépések: mindegyik összehasonlítás egyszerre történik.</p>",
+          "<p>Jeltartó sem kell, mert nincsenek egymás utáni lépések: mindegyik összehasonlítás egyszerre történik.</p>" +
+          THINK(`C1 … C4 kimenete 1, C5-től felfelé 0. Mi a kód, és mit mond ez a feszültségről?`, `A legnagyobb jelző a 4., a kód <strong>100</strong>. A feszültség 4 és 5 V között van.`) +
+          SAY(`Az ellenállásosztó ismert referenciafeszültségeket ad, mindegyikhez egy komparátor tartozik. A bemenet egyszerre jut mindre. Alulról folyamatosan állnak az egyesek, ez a hőmérőkód, ebből a prioritáskódoló készít bináris számot. Az idő csak a késleltetés.`),
         widget: flashWidget,
         keyPoints: [
           "Részei: ellenállásosztó, 2ⁿ − 1 komparátor, prioritáskódoló.",
@@ -819,8 +893,9 @@
       // ============================== INTENZIV
       {
         id: "szamok", level: "intenziv", src: "B1–B5; G10 K69–K71",
-        title: "Számoljunk: lépcső, idő, alkatrész",
+        title: "Verseny számokkal: 409 mikroszekundum vagy 1,2?",
         html:
+          STORY(`A három játékos egymás mellé áll, ugyanaz a stopper, ugyanaz az órajel. Mekkorát lépnek, mennyi idő alatt végeznek, és mennyibe kerülnek? Most jönnek a számok.`) +
           "<h3>Mekkora egy lépcső?</h3>" +
           "<div class='eq' role='math' aria-label='U LSB egyenlő U ref, osztva: 2 a(z) n'><i>U</i><sub>LSB</sub> = <span class='fr'><span><i>U</i><sub>ref</sub></span><span>2<sup><i>n</i></sup></span></span></div><ul class='eq-parts'><li><strong>U<sub>LSB</sub></strong>: egy lépcső nagysága</li><li><strong>U<sub>ref</sub></strong>: a referenciafeszültség, ez szabja meg a teljes mérési tartományt</li><li><strong>n</strong>: a bitek száma</li></ul>" +
           table(["U<sub>ref</sub> = 5 V", "Lépcsők száma", "Egy lépcső"], [["8 bit", "256", "19,5 mV"], ["12 bit", "4096", "1,22 mV"]]) +
@@ -831,7 +906,9 @@
           "<p>Az idő és a jel kapcsolata: ha egy átalakítás 25,5 µs, másodpercenként legfeljebb kb. 39 000 minta készül. A Nyquist–Shannon-szabály szerint ez legfeljebb kb. 19,6 kHz-es jelhez elég. (Csak a konverziós idővel számoltunk.)</p>" +
           "<h3>Mennyi alkatrész kell?</h3>" +
           "<p>A számláló típusban és a SAR-ban egy komparátor van. A Flashben 2ⁿ − 1: 8 bitnél 255, 12 bitnél 4095. Emiatt a Flash jellemzően legfeljebb 8 bites.</p>" +
-          "<p>Versenyeztesd meg őket! Figyeld meg, melyik idő változik a bemenettel, és melyik ugrik meg a bitszámmal!</p>",
+          TRY(`Versenyeztesd meg őket! Figyeld meg, melyik idő változik a bemenettel, és melyik ugrik meg a bitszámmal!`) +
+          THINK(`8 bitről 12-re váltasz. Hányszorosára nő a SAR ideje, és hányszorosára a számlálóé?`, `A SAR-é másfélszeresére (8 → 12 ütem). A számlálóé kb. <strong>tizenhatszorosára</strong> (255 → 4095 ütem).`) +
+          SAY(`Egy lépcső a referenciafeszültség osztva kettő az n-edikennel: 5 volt és 8 bit esetén 19,5 millivolt. 10 megahertzes órajellel a 8 bites számláló legfeljebb 25,5 mikroszekundum, a SAR 0,8, a Flash kb. 20 nanoszekundum vagy kevesebb.`),
         widget: raceWidget,
         keyPoints: [
           "Egy lépcső (1 LSB) = referenciafeszültség / 2ⁿ; 5 V-nál 8 bit: 19,5 mV, 12 bit: 1,22 mV.",
@@ -843,8 +920,9 @@
       },
       {
         id: "korlatok", level: "intenziv", src: "B1; B3; G10 K75–K77",
-        title: "Mi korlátozza a sebességet és a felbontást?",
+        title: "Miért nem mehet gyorsabban? A korlátok",
         html:
+          STORY(`Felpörgeted az órajelet a duplájára. Az átalakító vidáman ad számokat, csak épp <strong>rosszakat</strong>. A bíró dönt, mielőtt a tipp feszültsége beállt volna. Mi szabja meg a határt?`) +
           "<h3>Miért nem lehet akármilyen gyors az órajel?</h3>" +
           "<p>A számláló típusnál és a SAR-nál egy ütem alatt három dolognak kell megtörténnie, egymás után:</p>" +
           "<ol><li>a D/A kimenete beáll az új értékre (ez a <strong>beállási idő</strong>),</li><li>a komparátor dönt,</li><li>a logika feldolgozza a választ.</li></ol>" +
@@ -852,9 +930,11 @@
           "<h3>Mennyi a valóban használható felbontás?</h3>" +
           "<p>A bitszám csak a lépcsők <em>számát</em> adja meg. Azt, hogy a legkisebb lépcső is megbízható-e, ezek döntik el:</p>" +
           "<ul><li>a D/A pontossága, a Flashnél az ellenállásosztóé és a komparátoroké,</li><li>a referenciafeszültség stabilitása,</li><li>a jelre rakódó <strong>zaj</strong> (véletlenszerű ingadozás),</li><li>az offsethiba, amely szintén csökkenti a kihasználható felbontást.</li></ul>" +
-          "<h3>Miért kell a SAR-hoz jeltartó?</h3>" +
+          `<h3>Miért kell a SAR-hoz jeltartó?</h3><p>Képzeld el, hogy a barátod játék közben <strong>másik számra gondol</strong>. Az eddigi válaszai már nem igazak, te viszont azokra építesz.</p>` +
           "<p>A SAR egy már eldöntött bitre nem tér vissza. Ha a bemenet a mérés közben fél lépcsőnél többet változik, a felső bitek hibásak maradhatnak, és a kisebb bitek ezt nem tudják kijavítani. A jeltartó az induláskor rögzített feszültséget adja a komparátornak mind az n ütemben.</p>" +
-          "<p>Kapcsold ki a jeltartót, és játszd le újra! A színes sávból kilóg a bemenet, a kód mégis kész.</p>",
+          TRY(`Kapcsold ki a jeltartót, és játszd le újra! A színes sávból kilóg a bemenet, a kód mégis kész.`) +
+          THINK(`16 bites átalakítót veszel, de a jeleden akkora a zaj, mint 16 lépcső. Hány bit ér valamit?`, `Kb. <strong>12</strong>. 16 lépcső 4 bit, az alsó négy bit csak a zajt méri. A dobozra írt bitszám nem azonos a használhatóval.`) +
+          SAY(`Egy ütem alatt be kell állnia a D/A kimenetének, döntenie kell a komparátornak, és dolgoznia a logikának, ennél gyorsabb órajel hibás kódot ad. A használható felbontást a pontosság, a referencia stabilitása és a zaj korlátozza. A SAR-hoz jeltartó kell, mert az eldöntött bitre nem tér vissza.`),
         widget: sarWidget({ bits: 4, v: 5.3, hold: true }),
         keyPoints: [
           "Egy ütem legalább a D/A beállási ideje, a komparátor és a logika késleltetése együtt.",
@@ -865,16 +945,21 @@
       },
       {
         id: "sar-pelda", level: "intenziv", src: "B2; B3 (13. ábra); B4 (H5)",
-        title: "SAR-példa bitről bitre: 10110111",
+        title: "Kérdésről kérdésre: egy SAR-mérés számokkal",
         html:
+          STORY(`A vizsgáztató mond egy számot, és azt kéri: „Vezesse végig!” Ne ijedj meg, ez a felezős játék nyolc kérdéssel. Minden kérdés fele akkora lépés, mint az előző.`) +
+          `<h3>Nyolc kérdés</h3>` +
           "<p>Nyolcbites SAR, a bemenet a <strong>teljes skála</strong> (FS, full scale) 0,716-szerese. A teljes skála a mérési tartomány teljes nagysága, ennek 256-od része egy lépcső. Az MSB a fél skálát éri, minden további bit az előző felét.</p>" +
           FIG_SAR8 +
           "<ol><li>0,5: nem nagyobb a bemenetnél, a bit 1.</li><li>0,5 + 0,25 = 0,75: nagyobb, a bit 0.</li><li>0,5 + 0,125 = 0,625: marad, 1.</li><li>0,625 + 0,0625 = 0,6875: marad, 1.</li><li>0,6875 + 0,03125 = 0,71875: nagyobb, 0.</li><li>0,7031: marad, 1.</li><li>0,7109: marad, 1.</li><li>0,7148: marad, 1.</li></ol>" +
           "<p>Az eredmény <strong>10110111</strong>, vagyis 183, és 183 / 256 = 0,7148. Az utolsó három próbaszint négy tizedesre kerekített érték.</p>" +
+          TRY(`Állíts be saját bemenetet, és jósold meg a következő bitet, mielőtt továbblépsz:`) +
           "<h3>Ugyanarra a feszültségre más kód?</h3>" +
           "<p>Előfordul. A számláló típus az <em>első olyan lépcsőnél</em> áll meg, amely már eléri a bemenetet. A SAR a <em>legnagyobb olyan lépcsőt</em> tartja meg, amely még nem nagyobb nála. Két lépcső közé eső feszültségnél a két kód ezért eggyel eltér. Példa: 0,5 V-os lépcsők, 5,3 V. A számláló 11-et ad (5,5 V), a SAR 10-et (5 V).</p>" +
           "<h3>Más rajz, ugyanaz a Flash</h3>" +
-          "<p>Létezik olyan Flash-rajz, amelyen a komparátorok kimenete fordított: 1, ha a bemenet a referencia <em>alatt</em> van. Ilyenkor a prioritáskódoló negált (megfordított) bemenetű, és a 0-kat keresi. Az elv és a kimenő kód ugyanaz. A vizsgán egyféle logikát használj végig!</p>",
+          "<p>Létezik olyan Flash-rajz, amelyen a komparátorok kimenete fordított: 1, ha a bemenet a referencia <em>alatt</em> van. Ilyenkor a prioritáskódoló negált (megfordított) bemenetű, és a 0-kat keresi. Az elv és a kimenő kód ugyanaz. A vizsgán egyféle logikát használj végig!</p>" +
+          THINK(`4 bit, a teljes skála 16 V, a bemenet 6,5 V. Mi a kód?`, `8? nagyobb, 0. 4? marad, 1. 4 + 2 = 6? marad, 1. 6 + 1 = 7? nagyobb, 0. Az eredmény <strong>0110</strong>, vagyis 6.`) +
+          SAY(`A SAR bitenként próbál: először a teljes skála felét, aztán a negyedével, nyolcadával módosít. Ha a próbaszint nagyobb a bemenetnél, a bit nulla, különben egy. A végén a legnagyobb olyan lépcsőt kapom, amely nem nagyobb a bemenetnél.`),
         widget: sarWidget({ bits: 8, v: 5.73, example: true }),
         keyPoints: [
           "Próbaszintek: 0,5 → 0,75 → 0,625 → 0,6875 → 0,71875 → 0,7031 → 0,7109 → 0,7148.",
@@ -885,8 +970,9 @@
       },
       {
         id: "osszehasonlitas", level: "intenziv", src: "B4–B6 (H6); G10 K70–K74",
-        title: "Összehasonlítás és választás",
+        title: "Melyiket vegyem meg?",
         html:
+          STORY(`Három vevő áll a boltban: egy hőmérőt építő diák, egy oszcilloszkópgyártó és egy tanár, aki meg akarja mutatni az elvet. Mindegyiknek <strong>más</strong> a legjobb. Neked kell ajánlanod.`) +
           "<h3>Sebesség</h3>" +
           table(["", "Számláló", "SAR", "Flash"], [
             ["<strong>Konver&shy;ziós idő</strong>", "legfeljebb 2ⁿ − 1 ütem", "n ütem", "az elemek késleltetése"],
@@ -915,7 +1001,9 @@
           "<h3>Hogyan válassz?</h3>" +
           "<p>Két kérdést tegyél fel: <em>milyen gyors a jel</em>, és <em>mekkora lépcső fér bele a hibába</em>? Annál gyorsabbat és finomabbat nem érdemes venni, mint ami kell, mert az árak nagyon eltérnek.</p>" +
           "<ul><li>Hőmérséklet akkumulátoros adatgyűjtőben, 12 bit: SAR.</li><li>Videojel, 8 bit, nagyon sok minta: Flash.</li><li>Az elv bemutatása oktatáshoz: számláló típus.</li></ul>" +
-          "<p>Más úton jár a <strong>feszültség–frekvencia átalakító</strong>. Impulzusokat ad, és ezek frekvenciája arányos a feszültséggel. Számlálóval kiegészítve számot is ad. Nem gyors, de egyszerű, olcsó és zavarvédett.</p>",
+          "<p>Más úton jár a <strong>feszültség–frekvencia átalakító</strong>. Impulzusokat ad, és ezek frekvenciája arányos a feszültséggel. Számlálóval kiegészítve számot is ad. Nem gyors, de egyszerű, olcsó és zavarvédett.</p>" +
+          THINK(`Okosóra pulzusmérőjébe melyik típus való?`, `<strong>SAR.</strong> A pulzus lassú jel, a finom felbontás és a kis fogyasztás számít. A Flash feleslegesen gyors és falánk volna.`) +
+          SAY(`A számláló típus egyszerű, de lassú, és az ideje függ a bemenettől. A SAR állandó n ütem alatt végez, jó kompromisszum, ezért ez van a mikrovezérlőkben. A Flash a leggyorsabb, de drága, kis felbontású és nagy fogyasztású: oszcilloszkópba, videóhoz, radarhoz való.`),
         keyPoints: [
           "Számláló: egyszerű, de lassú, és az ideje függ a bemenettől. Ma már nem jellemző.",
           "SAR: állandó n ütem, kedvező kompromisszum. Mikrovezérlők, adatgyűjtők.",
@@ -927,6 +1015,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "B1–B5; G10",
         title: "Felelet-vázlat: a teljes tétel sorrendben",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a játékra: <strong>„Egy? Kettő? Három?”</strong> (számláló) → <strong>„Nagyobb, mint a fele?”</strong> (SAR) → <strong>mindenki egyszerre kiabál</strong> (Flash).`) +
           "<p>Három rajzot tudj fejből. Mindhármat a komparátorral kezdd: a bemenet a + lábra megy, a − lábra az, amivel összehasonlítjuk.</p>" +
           "<p><strong>Bevezető mondat:</strong> az A/D-átalakító illeszti az analóg szenzorjelet a digitális rendszerhez. Két fő jellemzője a konverziós idő és a felbontás (a kimenet bitszáma).</p>" +
           "<h3>1. Számlálóelvű átalakító (1. rajz)</h3>" +
