@@ -157,11 +157,11 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "13": [
-    { q: "legfontosabb szempontokat", in: {"alap-kompromisszum":[""],"tervezesi-szempontok":["","1. Műszaki kérdések","2. Energiaigény","3. Hibalehetőségek, karbantartási igény","4. Költségek – teljes birtoklási költség (TCO)","5. Kockázati és jogi kérdések","Megbízhatóság","Topológia"]} },
-    { q: "hatótávolságra, az adatátviteli sebességre, az energiafogyasztásra, a késleltetésre, a megbízhatóságra és a hálózati topológiára", in: {"alap-kompromisszum":[""],"tervezesi-szempontok":["1. Műszaki kérdések","2. Energiaigény","Megbízhatóság","Topológia"]} },
-    { q: "csoportosítását hatótávolság szerint", in: {"alap-csoportok":[""],"hatotav-terkep":[""]} },
-    { q: "PAN, LAN és WAN hálózatokra", in: {"alap-csoportok":[""],"technologiak-csoportonkent":[""]} },
-    { q: "technológiacsoportok jellemzőit", in: {"osszehasonlitas":["","Csoportok szerinti összevetés"]} },
+    { q: "legfontosabb szempontokat", in: {"alap-kompromisszum":["Három kívánság, két találat"],"tervezesi-szempontok":["A kérdőív","1. Műszaki kérdések","2. Energiaigény","3. Hibalehetőségek, karbantartási igény","4. Költségek – teljes birtoklási költség (TCO)","5. Kockázati és jogi kérdések","Megbízhatóság","Topológia"]} },
+    { q: "hatótávolságra, az adatátviteli sebességre, az energiafogyasztásra, a késleltetésre, a megbízhatóságra és a hálózati topológiára", in: {"alap-kompromisszum":["Három kívánság, két találat"],"tervezesi-szempontok":["1. Műszaki kérdések","2. Energiaigény","Megbízhatóság","Topológia"]} },
+    { q: "csoportosítását hatótávolság szerint", in: {"alap-csoportok":["Három kör"],"hatotav-terkep":["Két tengely"]} },
+    { q: "PAN, LAN és WAN hálózatokra", in: {"alap-csoportok":["Három kör"],"technologiak-csoportonkent":["A névsor"]} },
+    { q: "technológiacsoportok jellemzőit", in: {"osszehasonlitas":["A nagy táblázat","Csoportok szerinti összevetés"]} },
     { q: "energiaigényét", in: {"osszehasonlitas":["Energiaigény"]} },
     { q: "tipikus IoT-alkalmazási területeit", in: {"osszehasonlitas":["Tipikus alkalmazások"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }

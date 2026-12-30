@@ -539,22 +539,72 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, TE = [["NFC", 0.1, "10 cm", "PAN", "var(--sig1)", 0.42, "kártyás fizetés"], ["Bluetooth", 100, "100 m", "PAN", "var(--sig1)", 0.55, "okosóra"], ["Wi-Fi", 300, "néhány 100 m", "LAN", "var(--good)", 0.88, "lakáskamera"], ["LoRa", 10000, "10 km", "LPWAN", "var(--sig2)", 0.3, "Riska nyakörve"], ["LTE", 10000, "10 km", "WAN", "var(--sig3)", 0.78, "telefon"]];
+    var MS = [["2G", 700, "700 ms", "var(--bad)"], ["3G", 200, "200 ms", "var(--sig2)"], ["4G", 60, "60 ms", "var(--sig1)"], ["5G", 10, "10 ms", "var(--good)"]];
+    function node(x, y, col, r, txt) { return K.C(x, y, r || 9, col, "var(--surface)", 3) + (txt ? T(x, y + 5, txt, K.fc(col)) : ""); }
+    function onPath(P, q) { var i = Math.min(P.length - 2, Math.floor(q)), f = q - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; }
+    return {
+      range: { h: 236, secs: 15, still: 0.7, label: "Hatótávok logaritmikus skálán: NFC 10 cm, Bluetooth 100 m, Wi-Fi néhány száz méter, LoRa és LTE kb. 10 km.",
+        steps: [[0, "NFC: csak érintésközelből. Pont ezért jó a fizetéshez."], [0.2, "Bluetooth: a szobán, lakáson belül. Személyes hálózat, PAN."], [0.4, "Wi-Fi: a ház és a kert, nagyon gyorsan. Helyi hálózat, LAN."], [0.6, "LoRa: kilométerekre, kis fogyasztással, de csigalassan. LPWAN."], [0.8, "LTE: ugyanolyan messzire, és gyorsan is. Az ára: sok energia. WAN."]],
+        draw: function (u, s) {
+          var i = Math.min(4, Math.floor(u * 5)), q = K.clamp((u * 5 - i) / 0.35, 0, 1), e = TE[i], X = function (m) { return 26 + (Math.log(m) / Math.LN10 + 1) / 6 * 290; }, x1 = X(e[1]), x = 26 + (Math.max(x1, 34) - 26) * K.ease(q), o = "", k;
+          for (k = 0; k <= 6; k++) o += L([[26 + k * 290 / 6, 128], [26 + k * 290 / 6, 136]], K.OFF, 1.5) + T(k === 6 ? 336 : k ? 26 + k * 290 / 6 : 6, 153, ["10 cm", "1 m", "10 m", "100 m", "1 km", "10 km", "100 km"][k], K.MUT + "font-size:12px;", k === 6 ? "end" : k ? "middle" : "start");
+          o += L([[26, 132], [316, 132]], K.OFF, 1.5) + T(170, 24, e[0], K.fc(e[4]) + "font-size:22px;") + T(170, 44, e[6] + " · " + e[3], K.MUT);
+          for (k = 0; k < 3; k++) { var r = ((s * 0.6 + k / 3) % 1) * (x - 26); if (r > 3) o += '<path d="M' + K.f1(26 + r) + " " + K.f1(92 - Math.min(32, 6 + r * 0.16)) + " q" + K.f1(Math.min(10, r * 0.1)) + " " + K.f1(Math.min(32, 6 + r * 0.16)) + " 0 " + K.f1(2 * Math.min(32, 6 + r * 0.16)) + '" style="fill:none;stroke:' + e[4] + ';stroke-width:2.5;opacity:' + K.f1(1 - 0.7 * r / Math.max(8, x - 26)) + '"/>'; }
+          o += node(18, 92, K.ON, 7) + K.R(26, 126, Math.max(4, x - 26), 12, e[4], e[4], 3, 1) + T(Math.min(300, Math.max(40, x)), 120, q >= 1 ? e[2] : "", K.fc(e[4]), x > 250 ? "end" : "start");
+          return o + T(26, 188, "adatsebesség", K.MUT, "start") + K.R(128, 177, 188, 13, K.OFF, null, 6, 1.5) + K.R(128, 177, 188 * e[5], 13, e[4], e[4], 6, 1) + T(26, 216, "energiaigény", K.MUT, "start") + K.R(128, 205, 188, 13, K.OFF, null, 6, 1.5) + K.R(128, 205, 188 * [0.12, 0.3, 0.62, 0.25, 0.95][i], 13, K.CUR, K.CUR, 6, 1);
+        } },
+      topo: { h: 226, secs: 13, still: 0.75, label: "Csillag és mesh topológia: csillagnál mindenki a központtal beszél, meshnél a szomszédok továbbadják az üzenetet, kieső csomópontot is megkerülve.",
+        steps: [[0, "Csillag: minden eszköz közvetlenül a központnak küld. Egyszerű, de mindenkinek el kell érnie odáig."], [0.34, "Mesh: a távoli eszköz üzenetét a szomszédok adják tovább, ugrásról ugrásra."], [0.62, "Kiesik egy csomópont. A csillagnál mindegy, a mesh pedig másik utat keres."]],
+        draw: function (u, s) {
+          var o = "", ST = [[84, 40], [142, 84], [122, 154], [46, 154], [26, 84]], c = [84, 104], M = [[206, 60], [258, 40], [312, 66], [206, 124], [262, 100], [312, 130], [236, 172], [292, 178]], E = [[0, 1], [1, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5], [2, 5], [3, 6], [4, 6], [5, 7], [6, 7]], dead = u > 0.62, i;
+          o += T(84, 18, "csillag", K.B) + T(259, 18, "mesh", K.B) + L([[172, 8], [172, 200]], "var(--border)", 1.2);
+          ST.forEach(function (p) { o += L([p, c], K.OFF, 2); }); E.forEach(function (e) { var d = dead && (e[0] === 4 || e[1] === 4); o += L([M[e[0]], M[e[1]]], d ? "var(--border)" : K.OFF, 2, d ? "stroke-dasharray:3 5;" : ""); });
+          i = Math.floor(s / 1.3) % 5; if (u < 0.34 || u > 0) { var f = (s / 1.3) % 1, p = ST[i]; o += K.DOT(p[0] + (c[0] - p[0]) * f, p[1] + (c[1] - p[1]) * f, K.LO, 6); }
+          ST.forEach(function (p) { o += node(p[0], p[1], K.ELE); }); o += node(c[0], c[1], K.HI, 15) + T(c[0], c[1] + 5, "K", K.fc(K.HI));
+          M.forEach(function (p, k) { if (k === 0) o += node(p[0], p[1], K.HI, 13) + T(p[0], p[1] + 5, "K", K.fc(K.HI)); else if (k === 4 && dead) o += L([[p[0] - 8, p[1] - 8], [p[0] + 8, p[1] + 8]], K.BAD, 4) + L([[p[0] + 8, p[1] - 8], [p[0] - 8, p[1] + 8]], K.BAD, 4); else o += node(p[0], p[1], K.ELE); });
+          if (u > 0.32) { var P = (dead ? [7, 6, 3, 0] : [7, 5, 4, 1, 0]).map(function (k) { return M[k]; }), z = (s * 0.32) % 1 * (P.length - 1), a = onPath(P, z); o += L(P, K.LO, 3, "opacity:.45;") + K.DOT(a[0], a[1], K.LO, 6.5); }
+          return o + T(84, 218, "K = központ", K.MUT) + T(259, 218, dead ? "új út, megérkezik" : u > 0.32 ? "ugrásról ugrásra" : "", K.fc(dead ? K.HI : K.LO));
+        } },
+      ping: { h: 226, secs: 14, still: 0.75, label: "Késleltetés generációnként: a 2G üzenete oda-vissza 700, a 3G-é 200, a 4G-é 60, az 5G-é 10 milliszekundum.",
+        steps: [[0, "Egyszerre indul mind a négy. Az 5G szinte azonnal visszaér, pislogni sincs idő."], [0.12, "A 4G is megjött, nem sokkal utána a 3G is."], [0.32, "A 2G még mindig úton van. Ezért volt az a kínos szünet a beszélgetésekben."], [0.84, "Megérkezett ez is. 700 ezredmásodperc: hetvenszer annyi, mint az 5G-nél."]],
+        draw: function (u, s) {
+          var t = K.clamp((u - 0.04) / 0.8, 0, 1) * 700, o = T(40, 20, "telefon", K.MUT) + T(250, 20, "szerver", K.MUT);
+          MS.forEach(function (m, i) { var y = 48 + i * 42, q = K.clamp(t / m[1], 0, 1), x = 66 + 170 * (q < 0.5 ? q * 2 : 2 - q * 2), dn = q >= 1; o += T(6, y + 6, m[0], K.fc(m[3]) + "font-size:17px;", "start") + K.R(44, y - 10, 14, 22, dn ? m[3] : K.ON, dn ? m[3] : "var(--surface)", 3) + K.R(242, y - 12, 16, 26, K.ON, "var(--surface)", 3) + L([[62, y], [238, y]], "var(--border)", 2) + (dn || t <= 0 ? "" : K.DOT(x, y, m[3], 7)) + T(334, y + 6, dn ? m[2] : Math.round(t) + " ms", dn ? K.fc(m[3]) : K.MUT, "end"); });
+          return o + T(170, 216, "eltelt: " + Math.round(t) + " ms", K.B);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["13"] = {
     id: "13",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-miert-kommunikal", level: "alap", src: "01: 3, 21; 02a: 27; ZH: 1, 3",
-        title: "Miért kell egy IoT-eszköznek kommunikálnia?",
+        title: "Riska, a tehén, online",
         html:
+          STORY(`<p>Három ember kér tőled segítséget. Az egyik <strong>okosórát</strong> kötne a telefonjához. A másik <strong>kamerát</strong> tenne a lakásába. A harmadik gazda, és azt szeretné tudni, merre jár <strong>Riska</strong>, a tehene, a nyolc kilométerre lévő legelőn. A nyakörvben az elemnek évekig kell bírnia.</p><p>Mindháromhoz rádió kell. De <strong>nem ugyanaz</strong>. A tétel végére tudni fogod, melyikhez melyik.</p>`) +
+          `<h3>Miért nem elég, ha okos?</h3>` +
           "<p>Az IoT (dolgok internete, Internet of Things) olyan fizikai tárgyak hálózata, amelyekbe érzékelőket, szoftvert és más technológiát építenek azért, hogy kapcsolódjanak, és adatot cseréljenek más eszközökkel és rendszerekkel az interneten keresztül. A „dolog” (thing) bármely beágyazott elektronikával rendelkező tárgy, amely emberi beavatkozás nélkül képes adatot továbbítani hálózaton.</p>" +
           "<p>A kommunikáció kétféleképpen valósulhat meg:</p>" +
           "<ul>" +
           "<li>Egyes érzékelő- és beavatkozó eszközök <strong>maguk is képesek</strong> szabványos és biztonságos, IP-alapú kommunikációra, például Wi-Fi-n vagy GSM-en.</li>" +
           "<li>Ha az eszköz erre nem képes, mert nincs hozzá elég hardveres erőforrása (processzor, memória, energia), vagy nincs megfelelő kommunikációs infrastruktúra (például vidéki területeken), akkor egy <strong>átjáró (gateway)</strong> köti össze az eszközt az IoT-platformmal. Az átjáró az IP-világ és az eszközök saját kommunikációja (Bluetooth, BLE, Zigbee, LoRa stb.) között közvetít.</li>" +
           "</ul>" +
-          "<p>A kommunikáció tervezése ezért az IoT-rendszer tervezésének külön, fontos része: el kell dönteni, milyen kapcsolaton jut el az adat az eszköztől a rendszerig.</p>",
+          "<p>A kommunikáció tervezése ezért az IoT-rendszer tervezésének külön, fontos része: el kell dönteni, milyen kapcsolaton jut el az adat az eszköztől a rendszerig.</p>" +
+          THINK(`Riska nyakörve gombelemes, és a legelőn nincs wifi. Közvetlenül csatlakozik az internethez?`, `<strong>Nem.</strong> Se ereje, se hálózata nincs hozzá. A gazda tornyára szerelt <strong>átjáró</strong> veszi a rádiójelét, és az küldi tovább az interneten.`) +
+          SAY(`Az IoT lényege, hogy a tárgyak hálózaton adatot cserélnek. Egyes eszközök maguk is tudnak IP-alapon kommunikálni, például Wi-Fi-n vagy GSM-en. Ha ehhez kevés az erőforrásuk, vagy nincs megfelelő infrastruktúra, átjáró köti össze őket az IoT-platformmal.`),
         keyPoints: [
           "Az IoT lényege: a tárgyak hálózaton keresztül adatot cserélnek más eszközökkel és rendszerekkel.",
           "Egyes eszközök maguk is tudnak IP-alapon kommunikálni (Wi-Fi, GSM), másokat átjáró (gateway) kapcsol be.",
@@ -563,8 +613,10 @@
       },
       {
         id: "alap-kompromisszum", level: "alap", src: "ZH: 10 ábra; 02a: 26, 36, 38, 41",
-        title: "Messzire, gyorsan, kevés energiával – mindhárom nem megy egyszerre",
+        title: "Messzire, gyorsan, takarékosan: kettőt választhatsz",
         html:
+          STORY(`Futárt fogadsz. Szeretnéd, ha <strong>messzire</strong> vinne, <strong>gyorsan</strong>, és <strong>olcsón</strong>. A futár felnevet: „Válassz kettőt!” A rádiónál is így van.`) +
+          `<h3>Három kívánság, két találat</h3>` +
           "<p>Egy vezeték nélküli kapcsolatnál három dolgot szeretnénk: hogy <strong>messzire</strong> érjen (hatótáv), hogy <strong>gyors</strong> legyen (adatsebesség), és hogy <strong>kevés energiát</strong> fogyasszon. A létező technológiák ezeket különböző arányban adják:</p>" +
           "<ul>" +
           "<li>Az <strong>NFC</strong> csak kb. 10 cm-re ér el.</li>" +
@@ -573,7 +625,9 @@
           "<li>A <strong>mobilhálózat</strong> (4G, 5G) messzire is ér és gyors is. Az energiaigény nagyságrendjéhez: egy GSM mobil adó-vevő kb. 1 W-ot kér, egy Bluetooth 4 adó-vevő kb. 10 mW-ot.</li>" +
           "<li>Az <strong>LPWAN</strong>-technológiák (például Sigfox, LoRaWAN) kevés energiával nagy távolságra is elérnek: a Sigfox legfeljebb 40 km-re, a LoRaWAN legfeljebb 10 km-re. Cserébe csak nagyon lassan adnak adatot: a Sigfox 100 vagy 600 bps-sel.</li>" +
           "</ul>" +
-          "<p>Próbáld ki: kapcsold be a kívánságokat, és nézd meg, melyik technológia felel meg, és mi az ára.</p>",
+          TRY(`Kapcsold be a kívánságokat, és nézd meg, melyik technológia felel meg, és mi az ára:`) +
+          THINK(`Riska nyakörvénél a három közül melyik kívánságról mondasz le?`, `A <strong>sebességről</strong>. Egy tehén helyzete néhány bájt, elég óránként egyszer. Messzire és takarékosan kell, ez az LPWAN.`) +
+          SAY(`Három kívánság áll szemben egymással: nagy hatótáv, nagy adatsebesség és kis energiaigény. A mobilhálózat messzire és gyorsan visz, de sok energiával. Az LPWAN messzire és kevés energiával, de lassan. A tervezés első kérdése, hogy melyikre van igazán szükség.`),
         widget: tradeWidget,
         keyPoints: [
           "Három kívánság: nagy hatótáv, nagy adatsebesség, kis energiaigény.",
@@ -583,15 +637,20 @@
       },
       {
         id: "alap-csoportok", level: "alap", src: "ZH: 10 ábra; 02a: 41",
-        title: "A vezeték nélküli technológiák három nagy családja",
+        title: "Szoba, ház, ország: a három család",
         html:
+          STORY(`Suttogsz valakinek a szobában. Átkiabálsz a kertbe. Rádión üzensz a másik megyébe. Háromféle távolság, <strong>háromféle hálózat</strong>.`) +
+          `<h3>Három kör</h3><p>Nézd, meddig ér el egy-egy technológia:</p>` +
+          LOOP("range", `A távolságskála logaritmikus: minden osztás tízszeres. Az értékek közelítők.`) +
           "<p>A vezeték nélküli technológiákat a legegyszerűbb a <strong>hatótávolságuk</strong> szerint csoportosítani.</p>" +
           "<ul>" +
           "<li><strong>Személyes hálózat (PAN):</strong> néhány centimétertől néhány száz méterig. Ide tartozik például az NFC, az RFID, a Bluetooth és a Zigbee.</li>" +
           "<li><strong>Helyi hálózat (LAN):</strong> néhány kilométerig. Ez a Wi-Fi (IEEE 802.11) világa.</li>" +
           "<li><strong>Nagy kiterjedésű hálózat (WAN):</strong> akár kb. 100 km-ig. Ide tartoznak a mobilhálózatok (LTE, 5G).</li>" +
           "</ul>" +
-          "<p>A WAN-on belül külön csoport az <strong>LPWAN</strong>: nagy kiterjedésű, de kis fogyasztású és kis adatsebességű hálózatok, például a Sigfox, a LoRa és az NB-IoT.</p>",
+          "<p>A WAN-on belül külön csoport az <strong>LPWAN</strong>: nagy kiterjedésű, de kis fogyasztású és kis adatsebességű hálózatok, például a Sigfox, a LoRa és az NB-IoT.</p>" +
+          THINK(`Az okosóra, a kamera és Riska melyik családba kerül?`, `Az óra <strong>PAN</strong> (Bluetooth), a lakáskamera <strong>LAN</strong> (Wi-Fi), Riska pedig <strong>LPWAN</strong>, a nagy kiterjedésűek takarékos ága.`) +
+          SAY(`A vezeték nélküli technológiákat hatótáv szerint három családba soroljuk. A személyes hálózat, a PAN, legfeljebb néhány száz méter: NFC, RFID, Bluetooth, Zigbee. A helyi hálózat, a LAN, a Wi-Fi világa. A nagy kiterjedésű, a WAN, a mobilhálózat, ennek takarékos, lassú ága az LPWAN.`),
         keyPoints: [
           "Hatótáv szerint: személyes (PAN), helyi (LAN) és nagy kiterjedésű (WAN) hálózat.",
           "PAN: NFC, RFID, Bluetooth, Zigbee. LAN: Wi-Fi. WAN: mobilhálózatok.",
@@ -602,8 +661,10 @@
       // ============================== HALADO
       {
         id: "tervezesi-szempontok", level: "halado", src: "02a: 28–30; 01: 27; ZH: 10",
-        title: "A kommunikáció tervezési szempontjai",
+        title: "A gazda kérdései: mire figyelj tervezéskor?",
         html:
+          STORY(`Megmutatod a gazdának a kész tervet. Ő csendben végighallgat, aztán kérdezni kezd: „Eláll az esőben? Mennyibe kerül havonta? És <strong>mi lesz, ha a szolgáltató becsődöl</strong>?” A technika csak a kérdések egyik fele.`) +
+          `<h3>A kérdőív</h3>` +
           "<p>Egy IoT-rendszer kommunikációjának megtervezésekor a következő kérdéseket kell végiggondolni.</p>" +
           "<h4>1. Műszaki kérdések</h4>" +
           "<ul>" +
@@ -635,7 +696,9 @@
           "<li>A megbízhatóság növelése általában nagyobb termékköltséget és kisebb teljesítményt eredményez (replikáció, diverzifikáció).</li>" +
           "</ul>" +
           "<h4>Topológia</h4>" +
-          "<p>A technológiák hálózati topológiáját (csillag, mesh, pont–pont) az összehasonlító táblázat topológia sora adja meg.</p>",
+          "<p>A technológiák hálózati topológiáját (csillag, mesh, pont–pont) az összehasonlító táblázat topológia sora adja meg.</p>" +
+          THINK(`Riska nyakörve azt küldi: „a Holdon vagyok”. Rendelkezésre állási vagy megbízhatósági hiba?`, `<strong>Megbízhatósági</strong>: válaszolt, de rosszat. Ha három napig semmit sem küldene, az volna a rendelkezésre állás hibája.`) +
+          SAY(`A tervezéskor a műszaki kérdéseket nézem: technológia, architektúra, bővíthetőség, teljesítmény és biztonság. A teljesítmény a hatótáv, a késleltetés és a sávszélesség. Emellett az energiaigényt, a karbantartást, a teljes birtoklási költséget, valamint a jogi és kockázati kérdéseket.`),
         keyPoints: [
           "Műszaki kérdések: technológia (vezetékes vagy vezeték nélküli, működési körülmények, méret), architektúra, bővíthetőség, teljesítmény, biztonság.",
           "Teljesítmény = hatótávolság + késleltetés + sávszélesség.",
@@ -646,8 +709,10 @@
       },
       {
         id: "hatotav-terkep", level: "halado", src: "ZH: 10 ábra; 02a: 38, 41",
-        title: "Csoportosítás hatótáv és adatsebesség szerint",
+        title: "Térkép: ki lakik hol?",
         html:
+          STORY(`Képzelj el egy térképet, amelyen nem városok, hanem <strong>technológiák</strong> laknak. Jobbra haladva egyre messzebbre érnek, felfelé egyre gyorsabbak. Riska címe: jobbra lent.`) +
+          `<h3>Két tengely</h3>` +
           "<p>A vezeték nélküli technológiák egy közös térképen ábrázolhatók. A vízszintes tengely a <strong>hatótávolság</strong> (10 cm-től 100 km-ig), a függőleges az <strong>adatsebesség</strong> (10 bps-től 100 Gbps-ig). Mindkét tengely logaritmikus: a skálán az azonos távolság azonos szorzót jelent. A függőleges tengelyen a jelölések százszoros lépésekben követik egymást.</p>" +
           "<p>A térképen egymásba ágyazott tartományok vannak (a WPAN, WLAN, WWAN elején a W a vezeték nélküli, wireless szót jelöli):</p>" +
           "<ul>" +
@@ -658,7 +723,10 @@
           "<li><strong>LPWAN</strong> (jobb alul): kb. 1 km fölött, kb. 1 Mbps alatt; a Sigfox legfeljebb kb. 40 km.</li>" +
           "<li><strong>WRAN</strong> (a jobb szélen): kb. 100 km, kb. 10 Mbps.</li>" +
           "</ul>" +
-          "<p>A határok és a pontok helye közelítő: nagyságrendeket mutatnak, nem pontos adatokat. Kapcsold ki és be a rétegeket, és koppints a technológiákra!</p>",
+          "<p>A határok és a pontok helye közelítő: nagyságrendeket mutatnak, nem pontos adatokat. Kapcsold ki és be a rétegeket, és koppints a technológiákra!</p>" +
+          `<div data-widget></div>` +
+          THINK(`Miért üres a térképen a „nagyon messzire, nagyon gyorsan, gombelemről” sarok?`, `Mert ilyen <strong>nincs</strong>. A térkép nem mutatja az energiát, de a jobb felső sarok (5G) drágán fizet érte árammal.`) +
+          SAY(`A technológiák két logaritmikus tengelyen ábrázolhatók: hatótáv 10 centimétertől 100 kilométerig, adatsebesség 10 bit per szekundumtól 100 gigabitig. A WPAN balra lent van, a WLAN középen, a WWAN mindent körülvesz, az LPWAN a jobb alsó sarokban: messzire, de lassan.`),
         widget: chartWidget,
         keyPoints: [
           "Két logaritmikus tengely: hatótáv (10 cm – 100 km) és adatsebesség (10 bps – 100 Gbps).",
@@ -668,8 +736,10 @@
       },
       {
         id: "technologiak-csoportonkent", level: "halado", src: "ZH: 10 ábra",
-        title: "A fő technológiák csoportonként",
+        title: "Névsorolvasás: a fő technológiák",
         html:
+          STORY(`A vizsgáztató azt kéri: „Mondjon minden csoportból <strong>kettő-hármat</strong>, nagyságrenddel!” Nem kell az egész tábla. Válassz csoportonként egy kedvencet, és ahhoz kösd a többit.`) +
+          `<h3>A névsor</h3>` +
           "<p>A térkép alapján az egyes csoportok jellemző technológiái (minden érték közelítő):</p>" +
           "<table><tr><th>Csoport</th><th>Technológiák (≈ hatótáv, ≈ adatsebesség)</th></tr>" +
           "<tr><td><strong>WPAN / WHAN / WFAN</strong></td><td>NFC (10 cm, 100 kbps körül); RFID (10 cm, 100 bps); RFID UHF (10 m, 10 kbps); Zigbee és Z-Wave (100 m alatt, 100–300 kbps); Thread (100 m, 300 kbps); Bluetooth 5 (100 m, 1–2 Mbps)</td></tr>" +
@@ -679,7 +749,9 @@
           "<tr><td><strong>LPWAN</strong></td><td>LTE Cat M1 (1 Mbps alatt); LoRa és LTE Cat-NB1 (10 kbps körül); Weightless és NWave (100 bps); Sigfox (≈40 km, 100 bps)</td></tr>" +
           "<tr><td><strong>WRAN</strong></td><td>802.22 (100 km, 10 Mbps)</td></tr>" +
           "</table>" +
-          "<p>Figyeld meg: a WLAN-ban a 802.11 család egyre újabb változatai egyre gyorsabbak, az LPWAN-ban viszont minden technológia 1 Mbps alatt marad, akármilyen messzire ér.</p>",
+          "<p>Figyeld meg: a WLAN-ban a 802.11 család egyre újabb változatai egyre gyorsabbak, az LPWAN-ban viszont minden technológia 1 Mbps alatt marad, akármilyen messzire ér.</p>" +
+          THINK(`Melyik hármat jegyeznéd meg, ha csak három fér a fejedbe?`, `Például: <strong>Bluetooth 5</strong> (100 m, 1–2 Mbps), <strong>802.11n</strong> (500 Mbps), <strong>LoRa</strong> (kilométerek, 10 kbps körül). PAN, LAN, LPWAN, egy-egy horgony.`) +
+          SAY(`PAN: NFC, RFID, Zigbee, Z-Wave, Thread és Bluetooth 5, rövid hatótávval. WLAN: a 802.11 család egyre gyorsabb tagjai. WWAN: LTE, 5G, WiMAX. LPWAN: Sigfox, LoRa, LTE Cat M1 és NB1, ezek mind 1 megabit alatt maradnak.`),
         keyPoints: [
           "PAN: NFC, RFID, Zigbee, Z-Wave, Thread, Bluetooth 5 – rövid hatótáv, 1 Mbps körül vagy alatta.",
           "WLAN: a 802.11 család (b, a/g, n, ac, ad, p), egyre gyorsabb változatokkal.",
@@ -688,8 +760,9 @@
       },
       {
         id: "wifi", level: "halado", src: "02a: 37–40, 43; ZH: 11",
-        title: "Wi-Fi: IP-alapú kommunikáció, és miért jó az IoT-nek",
+        title: "A kamera hálózata: Wi-Fi, és egy meglepő rokon",
         html:
+          STORY(`A lakáskamerához a válasz könnyű: Wi-Fi. Ott a router, van konnektor. De tudtad, hogy létezik olyan Wi-Fi is, amely <strong>egy kilométerre</strong> elér, átmegy a falon, és <strong>gombelemről</strong> megy?`) +
           "<h4>A Wi-Fi előnyei</h4>" +
           "<ul>" +
           "<li>Széles körben elterjedt, komoly támogatással.</li>" +
@@ -713,7 +786,9 @@
           "<ul>" +
           "<li>Üzemmódok: <strong>infrastruktúra</strong> (hozzáférési pont, access point és Wi-Fi-kliens) és <strong>ad-hoc</strong>.</li>" +
           "<li>Biztonsági megoldások: WEP; WPA (3) – PSK; WPA (3) – Enterprise, EAP-pal (Extensible Authentication Protocol, például RADIUS).</li>" +
-          "</ul>",
+          "</ul>" +
+          THINK(`Miért jut messzebbre és át a falon a HaLow, ha ugyanúgy Wi-Fi?`, `Mert <strong>1 GHz alatti</strong> frekvencián dolgozik. A mélyebb rádióhullám jobban áthatol az akadályokon, ahogy a szomszédból is a basszust hallod.`) +
+          SAY(`A Wi-Fi elterjedt, szabványos, és folyamatosan fejlődik. IoT-hez az 1 gigahertz alatti változatai érdekesek, a White-Fi és a Wi-Fi HaLow. A HaLow kb. 1 kilométerre elér, áthatol a falakon, natív IP-támogatású, gombelemmel hónapokig vagy évekig működhet, és nem kell hozzá gyártóspecifikus hub.`),
         keyPoints: [
           "Wi-Fi: elterjedt, szabványos (IEEE 802.11), folyamatosan fejlődik, több frekvenciasávot támogat.",
           "IoT-hez az 1 GHz alatti változatok érdekesek a fogyasztás miatt: White-Fi (802.11af) és Wi-Fi HaLow (802.11ah, 900 MHz).",
@@ -725,8 +800,12 @@
       // ============================== INTENZIV
       {
         id: "osszehasonlitas", level: "intenziv", src: "02a: 26, 38–41; 01: 21; ZH: 10",
-        title: "A technológiák összehasonlítása: jellemzők, energiaigény, alkalmazások",
+        title: "A nagy döntés: melyik eszközhöz melyik rádió?",
         html:
+          STORY(`Itt az idő: óra, kamera, tehén. Mielőtt a táblázathoz nyúlsz, egy fontos szó, a <strong>topológia</strong>: kivel beszél közvetlenül egy eszköz? Csak a központtal, vagy a szomszédok is továbbadják az üzenetet?`) +
+          `<h3>Csillag vagy háló?</h3>` +
+          LOOP("topo", `Balra csillag, jobbra mesh. A lila pont ugyanazt az üzenetet jelöli.`) +
+          `<h3>A nagy táblázat</h3>` +
           "<p>Az IoT-ben gyakori technológiákat hat tulajdonság mentén érdemes összevetni: frekvencia, adatsebesség, hatótáv, kell-e előfizetés, támogatja-e a TCP/IP-t (az internetet), és milyen a hálózati topológia.</p>" +
           "<table><tr><th>Technológia</th><th>Frekvencia</th><th>Adatseb. (bps)</th><th>Hatótáv</th><th>Előfizetés</th><th>TCP/IP</th><th>Topológia</th></tr>" +
           "<tr><td>Wi-Fi HaLow</td><td>1 GHz alatt</td><td>150 k – 86,7 M</td><td>&gt; 1 km</td><td>nem</td><td>igen</td><td>csillag / relék</td></tr>" +
@@ -758,7 +837,10 @@
           "<li>Wi-Fi 4: mindennapi, kis sávszélességű igények; Wi-Fi 6: a legfejlettebb alkalmazások; WiGig: rendkívül nagy felbontás, virtuális valóság.</li>" +
           "<li>5G: mezőgazdaság, biztosítás, szórakoztatás, egészségügy, közlekedés, gyártás, közbiztonság, ellátási lánc; az 5G LPWA a tömeges IoT (massive IoT) területe.</li>" +
           "</ul>" +
-          "<p>Próbáld ki a szűrőt: melyik technológia felel meg egy adott igénynek?</p>",
+          "<p>Próbáld ki a szűrőt: melyik technológia felel meg egy adott igénynek?</p>" +
+          `<div data-widget></div>` +
+          THINK(`Húsz okosizzót kötsz be egy hosszú folyosón. Csillag vagy mesh?`, `<strong>Mesh</strong> (Zigbee, Z-Wave): az izzók egymásnak adják tovább az üzenetet, így a folyosó végére is eljut, pedig egy-egy ugrás csak pár tíz méter.`) +
+          SAY(`Az összevetés szempontjai: frekvencia, adatsebesség, hatótáv, előfizetés, TCP/IP és topológia. A rövid hatótávú BLE, Z-Wave és Zigbee mesh hálózatot alkothat, előfizetés nélkül. Az LPWAN messzire elér kis fogyasztással, de lassú, csillag topológiájú és előfizetéses. A mobilhálózat gyors és messze ér, de sokat fogyaszt.`),
         widget: tableWidget,
         keyPoints: [
           "Összevetési szempontok: frekvencia, adatsebesség, hatótáv, előfizetés, TCP/IP, topológia.",
@@ -769,8 +851,11 @@
       },
       {
         id: "mobil-evolucio", level: "intenziv", src: "02a: 32–36",
-        title: "A mobilhálózatok fejlődése 2G-től 5G-ig, és az IoT-ág",
+        title: "2G-től 5G-ig: egyre rövidebb szünet",
         html:
+          STORY(`Emlékszel a régi mobilos beszélgetésekre, amikor kérdeztél, és <strong>csend</strong> volt, mire a másik válaszolt? Az a szünet a késleltetés. Minden generáció megrövidítette.`) +
+          `<h3>Négy generáció</h3>` +
+          LOOP("ping", `Négy üzenet indul egyszerre, oda és vissza. A mozgás kb. tizenhatszorosan lassított; a jellemző tartományok felső felével számol.`) +
           "<p>A mobilhálózatok generációról generációra gyorsabbak, és a késleltetésük csökken:</p>" +
           "<table><tr><th>Generáció</th><th>Késleltetés</th><th>Technológiák és sebesség</th></tr>" +
           "<tr><td>2G (1990)</td><td>700–400 ms</td><td>GSM, GPRS, EDGE, CDMA: 56 kbps</td></tr>" +
@@ -796,7 +881,10 @@
           "<li>5G-modullal tervezve: nagyobb hő, nagyobb teljesítményigény, új tanúsítási folyamat, különleges antennakezelés, USB3 helyett PCI Express, további biztonsági kötelezettségek.</li>" +
           "<li>5G-router telepítésekor: nagyobb hő, nagyobb teljesítményigény, 4×4 downlink MIMO-antenna, nagy sebességű Ethernet, az 5G-hez illő Wi-Fi 6.</li>" +
           "</ul>" +
-          "<p>Ez kapcsolódik a tervezési szempontok közül az időtállósághoz: a 4G LPWA-ról 5G LPWA-ra frissítés olcsó, a mmWave-re váltás drága.</p>",
+          "<p>Ez kapcsolódik a tervezési szempontok közül az időtállósághoz: a 4G LPWA-ról 5G LPWA-ra frissítés olcsó, a mmWave-re váltás drága.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Riskának miért nem 5G-s nyakörvet adunk? Az a legmodernebb.`, `Mert neki <strong>nem kell</strong> gyorsaság, viszont az 5G-modul melegszik, sokat fogyaszt, és drága. A modern és a megfelelő nem ugyanaz. Az 5G-nek is van viszont takarékos ága, az LPWA.`) +
+          SAY(`A 2G késleltetése 700–400, a 3G-é 200–75, a 4G-é 60–15, az 5G-é 10–0,2 milliszekundum. Közben a sebesség 56 kilobitről több gigabitre nőtt. Külön, takarékos IoT-ág az LPWA, vagyis az LTE-M és az NB-IoT. 4G LPWA-ról 5G LPWA-ra elég a firmware-frissítés.`),
         widget: timelineWidget,
         keyPoints: [
           "Késleltetés: 2G 700–400 ms, 3G 200–75 ms, 4G 60–15 ms, 5G 10–0,2 ms.",
@@ -809,6 +897,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "02a: 26, 28–43; 01: 21; ZH: 10–11",
         title: "Felelet-vázlat a szóbeli vizsgára",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a három ügyfélre: <strong>óra, kamera, tehén</strong>. → <strong>„válassz kettőt!”</strong> (kompromisszum, szempontok) → <strong>szoba, ház, ország</strong> (PAN, LAN, WAN) → <strong>csillag vagy háló</strong> → <strong>melyikhez melyik?</strong> (összehasonlítás).`) +
           "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
           "<ol>" +
           "<li><strong>A tervezés legfontosabb szempontjai.</strong> Műszaki kérdések: technológia (vezetékes vagy vezeték nélküli; működési körülmények: zaj, elektromosság, rálátás; méret), architektúra, bővíthetőség és módosíthatóság, teljesítmény, biztonság (CIA). Továbbá: energiaigény; hibalehetőségek és karbantartási igény; költségek (TCO: kialakítás, bővítés, működtetés); kockázati és jogi kérdések (engedélyek, időtállóság 2G, 3G, 4G …, szolgáltatófüggés és garanciák).</li>" +
