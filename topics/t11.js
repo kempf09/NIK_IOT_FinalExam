@@ -477,23 +477,75 @@
   }
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, n = function (v) { return v.toFixed(1).replace(".", ","); };
+    function house(x, y, w, open, hot) { var h = w * 0.62, r = w * 0.34, c = K.ON, a = open * 0.7; return K.R(x, y, w, h, c, hot ? "var(--warn-soft, var(--soft))" : "var(--soft)", 3, 2.5) + L([[x - 4, y], [x + w / 2, y - r], [x + w + 4, y]], c, 3) + L([[x + w / 2, y - r], [x + w / 2 + (w / 2) * Math.cos(-0.6 + a * 1.4) * 0.9, y - r - (w / 2) * Math.sin(-0.6 + a * 1.4) * 0.9]], K.ELE, open > 0.05 ? 4 : 0.01) + [0.22, 0.5, 0.78].map(function (q) { return L([[x + w * q, y + h], [x + w * q, y + h * 0.45]], K.HI, 2.5) + K.C(x + w * q - 5, y + h * 0.62, 4, K.BAD, K.BAD, 1) + K.C(x + w * q + 5, y + h * 0.78, 4, K.BAD, K.BAD, 1); }).join(""); }
+    function box(x, y, w, h, a, b, col, on) { return K.R(x, y, w, h, on ? col : K.OFF, on ? "var(--soft)" : "var(--surface)", 8, on ? 3 : 2) + T(x + w / 2, y + (b ? h / 2 - 3 : h / 2 + 5), a, K.B) + (b ? T(x + w / 2, y + h / 2 + 14, b, K.MUT + "font-size:12px;") : ""); }
+    function cloud(x, y, col) { return '<path transform="translate(' + x + " " + y + ')" d="M-30 14 h58 a13 13 0 0 0 2 -26 a20 20 0 0 0 -37 -8 a15 15 0 0 0 -25 9 a13 13 0 0 0 2 25 z" style="fill:var(--surface);stroke:' + col + ';stroke-width:2.5"/>'; }
+    return {
+      cycle: { h: 262, secs: 14, still: 0.55, label: "Az IoT alapköre az üvegházban: mérés, kiértékelés, beavatkozás, majd a hőmérséklet visszaesik.",
+        steps: [[0, "Süt a nap, melegszik az üvegház. A szenzor folyamatosan mér és küldi az adatot."], [0.32, "A központ kiértékel: 30 fok felett van. Szabály: ablakot kell nyitni."], [0.5, "Beavatkozás: a motor kinyitja az ablakot. Adatból fizikai hatás lett."], [0.66, "Hűl a levegő. A szenzor ezt is látja, a kör bezárult. 25 fok alatt az ablak becsukódik."]],
+        draw: function (u, s) {
+          var t = u < 0.42 ? 24 + 10 * (u / 0.42) : u < 0.56 ? 34 : 34 - 10 * K.clamp((u - 0.56) / 0.38, 0, 1), open = K.ramp(u, 0.5, 0.56) - K.ramp(u, 0.93, 0.98), ph = u < 0.32 ? 0 : u < 0.5 ? 1 : u < 0.66 ? 2 : 0, o = house(24, 78, 106, open, t > 30);
+          o += T(77, 170, n(t) + " °C", K.fc(t > 30 ? K.BAD : K.HI) + "font-size:19px;") + T(77, 190, open > 0.5 ? "ablak nyitva" : "ablak zárva", K.MUT);
+          o += box(206, 18, 126, 46, "mérés", "fizikai jel → adat", K.HI, ph === 0) + box(206, 92, 126, 46, "kiértékelés", t > 30 ? t.toFixed(0) + " > 30: túl meleg" : "rendben", K.ELE, ph === 1) + box(206, 166, 126, 46, "beavatkozás", "adat → fizikai jel", K.LO, ph === 2);
+          o += L([[136, 92], [168, 92], [168, 41], [198, 41]], K.HI, 2.5) + K.HEAD(204, 41, "r", K.HI) + L([[269, 64], [269, 84]], K.ELE, 2.5) + K.HEAD(269, 90, "d", K.ELE) + L([[269, 138], [269, 158]], K.LO, 2.5) + K.HEAD(269, 164, "d", K.LO) + L([[206, 189], [168, 189], [168, 120], [144, 120]], K.LO, 2.5) + K.HEAD(137, 120, "l", K.LO);
+          if (ph === 0) o += K.FLOW([[136, 92], [168, 92], [168, 41], [200, 41]], s, { col: K.HI }); if (ph === 1) o += K.FLOW([[269, 64], [269, 90]], s, { col: K.ELE }); if (ph === 2) o += K.FLOW([[269, 138], [269, 164]], s, { col: K.LO }) + K.FLOW([[206, 189], [168, 189], [168, 120], [140, 120]], s, { col: K.LO });
+          return o + T(170, 246, "a kör ember nélkül fut", K.MUT);
+        } },
+      path: { h: 272, secs: 14, still: 0.3, label: "Az adat útja: végberendezés, átjáró, IoT-platform, alkalmazás; a parancs ugyanezen az úton megy vissza.",
+        steps: [[0, "A hőmérő mér, és kis fogyasztású rádión (LoRa) elküldi. Internetet nem ismer."], [0.18, "Az átjáró lefordítja: ami rádión jött, interneten (IP) megy tovább."], [0.36, "A platform fogadja, eltárolja, és továbbadja az alkalmazásnak. Nagypapa a telefonján látja: 34 °C."], [0.58, "„Ablakot nyit!” A parancs ugyanezen az úton megy vissza a motorig."]],
+        draw: function (u, s) {
+          var Y = [14, 80, 146, 212], N = [["végberendezés", "hőmérő, ablaknyitó"], ["átjáró", "rádió ↔ internet"], ["IoT-platform", "fogad, tárol, irányít"], ["alkalmazás", "nagypapa telefonja"]], o = "", i;
+          var p = u < 0.06 ? 0 : u < 0.5 ? K.clamp((u - 0.06) / 0.4, 0, 1) * 3 : u < 0.6 ? 3 : 3 - K.clamp((u - 0.6) / 0.34, 0, 1) * 3, back = u >= 0.58, k = Math.floor(p), f = p - k, z = p >= 3 ? 3 : k + (f < 0.45 ? 0 : (f - 0.45) / 0.55), at = Math.round(z);
+          if (back) { var q = 3 - p, kk = Math.floor(q), ff = q - kk; z = q >= 3 ? 0 : 3 - (kk + (ff < 0.45 ? 0 : (ff - 0.45) / 0.55)); at = Math.round(z); }
+          for (i = 0; i < 4; i++) o += box(96, Y[i], 176, 46, N[i][0], N[i][1], back ? K.LO : K.HI, at === i);
+          for (i = 0; i < 3; i++) o += L([[176, Y[i] + 46], [176, Y[i + 1]]], K.OFF, 2.5) + T(284, Y[i] + 61, ["LoRa", "IP", "IP"][i], K.MUT, "start");
+          var y = 37 + z * 66, col = back ? K.LO : K.HI, w = back ? 62 : 50; o += L([[92, y], [82, y]], col, 2.5) + K.R(82 - w - 8, y - 14, w + 6, 28, col, col, 6, 1) + T(82 - w / 2 - 5, y + 5, back ? "nyisd!" : "34 °C", "font-weight:700;fill:var(--bg);") ;
+          return o + K.HEAD(300, back ? 100 : 180, back ? "u" : "d", "none");
+        } },
+      local: { h: 262, secs: 13, still: 0.7, label: "Megszakad az internet: ha a felhő dönt, az ablak zárva marad, ha az átjáró dönt, kinyílik.",
+        steps: [[0, "Minden rendben. Bal oldalon a felhő dönt, jobb oldalon helyben, az átjáró."], [0.3, "Megszakad az internet, és közben egyre melegebb van."], [0.55, "Bal: hiába mér, nem jön válasz, az ablak zárva marad. Jobb: az átjáró maga dönt, és ablakot nyit."]],
+        draw: function (u, s) {
+          var cut = u > 0.3, o = ""; [[84, "a felhő dönt", 0], [256, "az átjáró dönt", 1]].forEach(function (r) {
+            var x = r[0], open = r[2] ? K.ramp(u, 0.56, 0.62) : 0, t = u < 0.3 ? 26 : 26 + 8 * K.clamp((u - 0.3) / 0.26, 0, 1); t += u > 0.6 ? (r[2] ? -7 : 10) * K.clamp((u - 0.6) / 0.3, 0, 1) : 0;
+            o += T(x, 18, r[1], K.B) + cloud(x, 56, r[2] ? K.OFF : K.ELE) + T(x, 60, "felhő", r[2] ? K.MUT : K.fc(K.ELE)) + L([[x, 74], [x, 98]], cut ? K.OFF : K.HI, 2.5, cut ? "stroke-dasharray:3 6;" : "") + (cut ? L([[x - 8, 78], [x + 8, 94]], K.BAD, 4) + L([[x + 8, 78], [x - 8, 94]], K.BAD, 4) : K.FLOW([[x, 98], [x, 74]], s, { col: K.HI }));
+            o += box(x - 40, 100, 80, 28, "átjáró", "", K.ELE, r[2] === 1) + L([[x, 128], [x, 150]], K.HI, 2.5) + K.FLOW(r[2] || !cut ? [[x, 128], [x, 150]] : [[x, 150], [x, 128]], s, { col: K.HI });
+            o += house(x - 34, 178, 68, open, t > 30) + T(x, 242, t.toFixed(0) + " °C", K.fc(t > 30 ? K.BAD : K.HI) + "font-size:17px;"); if (u > 0.66) o += T(x + (r[2] ? 40 : 40), 200, "", K.B) + T(x, 258, r[2] ? "működik" : "megfő a termés", K.fc(r[2] ? K.HI : K.BAD));
+          }); return o + L([[170, 10], [170, 256]], "var(--border)", 1.2);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["11"] = {
     id: "11",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ===================================================== ALAP
       {
         id: "alap-mi-az-iot", level: "alap", src: "01: 3, 5–6, 20",
-        title: "Mi az IoT? Egyszerűen",
+        title: "Nagypapa üvegháza felhív telefonon",
         html:
+          STORY(`<p>Nagypapa paradicsomot nevel egy üvegházban, a falu szélén. Júliusban, délben ötven fok lehet benne, és ha senki sem nyitja ki az ablakot, estére megfő a termés. Nagypapa viszont a városban ül a fogorvosnál.</p><p>Mi lenne, ha az üvegház <strong>magától észrevenné</strong>, hogy meleg van, magától ablakot nyitna, és még üzenne is? Ez az IoT.</p>`) +
+          `<h3>Tárgyak, amelyek maguktól beszélnek</h3>` +
           "<p>Az <strong>IoT (Internet of Things)</strong>, magyarul a <em>dolgok internete</em>, olyan fizikai tárgyak hálózata, amelyekbe érzékelőket, szoftvert és más technológiákat építettek, hogy más eszközökkel és rendszerekkel az interneten adatot cseréljenek. Ezek a „dolgok” emberi közreműködés nélkül küldenek adatot.</p>" +
-          "<p><strong>Hasonlat:</strong> képzeld el, hogy a lakásod tárgyai „beszélni” tanulnak. A hőmérő jelzi, hogy hideg van, a villanyóra jelenti, mennyit fogyasztottál.</p>" +
+          `<p>Az üvegházban négy szereplő kell hozzá:</p>` +
           "<ul><li><strong>Érzékelő (szenzor):</strong> a „szem és fül”. A fizikai jelből (például hőmérsékletből) elektromos jelet, adatot készít.</li>" +
           "<li><strong>Beavatkozó (aktuátor):</strong> a „kéz”. Az adatból fizikai hatást hoz létre, például kinyit egy szelepet.</li>" +
           "<li><strong>Hálózat:</strong> ezen jut el az adat a feldolgozó rendszerhez.</li>" +
           "<li><strong>Feldolgozó rendszer:</strong> az „agy”. Összegyűjti és kiértékeli az adatokat, és dönt.</li></ul>" +
           "<p><strong>Egy kis történelem:</strong> az első IoT eszköznek egy 1982-es kólaautomatát tartanak a Carnegie Mellon egyetemen, amely az ARPANET hálózatra volt kötve. Az „IoT” kifejezés keresettsége 2014 után ugrott meg, és azóta is magas.</p>" +
-          "<p><strong>Rokon fogalmak:</strong> az <em>M2M</em> (gép–gép kommunikáció) autonóm eszközök közötti, emberi közreműködés nélküli kommunikáció. A <em>SCADA</em> ipari vezérlő eszközökből álló felügyeleti és adatgyűjtő rendszer, tipikusan PLC-alapon. A különbségek a jellemzők fejezetében jönnek.</p>",
+          "<p><strong>Rokon fogalmak:</strong> az <em>M2M</em> (gép–gép kommunikáció) autonóm eszközök közötti, emberi közreműködés nélküli kommunikáció. A <em>SCADA</em> ipari vezérlő eszközökből álló felügyeleti és adatgyűjtő rendszer, tipikusan PLC-alapon. A különbségek a jellemzők fejezetében jönnek.</p>" +
+          THINK(`A konyhai digitális hőmérő kiírja a fokot a kijelzőjére. IoT-eszköz?`, `<strong>Nem.</strong> Mér, de nem küld adatot senkinek. Attól lesz „dolog”, hogy hálózaton, emberi segítség nélkül adatot cserél.`) +
+          SAY(`Az IoT olyan fizikai tárgyak hálózata, amelyekbe érzékelőket, szoftvert és kommunikációt építettek, hogy emberi közreműködés nélkül adatot cseréljenek az interneten. Az érzékelő mér, a beavatkozó cselekszik, a hálózat továbbít, a feldolgozó rendszer kiértékel és dönt.`),
         keyPoints: [
           "IoT = érzékelőkkel, szoftverrel és hálózati kapcsolattal felszerelt fizikai tárgyak hálózata.",
           "A „dolgok” emberi közreműködés nélkül cserélnek adatot.",
@@ -503,14 +555,20 @@
       },
       {
         id: "alap-lanc", level: "alap", src: "01: 18; 02a: 2, 8",
-        title: "Az alapkör: mérés → kiértékelés → beavatkozás",
+        title: "A kör: megmér, eldönt, megtesz",
         html:
+          STORY(`Dél van, az üvegházban 34 fok. Kövessük végig, mi történik a következő percekben, úgy, hogy <strong>senki sem ér hozzá semmihez</strong>.`) +
+          `<h3>Az alapkör</h3>` +
+          LOOP("cycle", `A hőmérséklet és az idő csak szemléltetés. A kör egy valódi rendszerben folyamatosan fut.`) +
           "<p>Az IoT-rendszer legegyszerűbb, „nulladik közelítésű” architektúrája egyetlen kör:</p>" +
           "<ol><li><strong>Mérés:</strong> a <strong>világból</strong> mérés érkezik; a fizikai jelből adat lesz.</li>" +
           "<li><strong>Kiértékelés:</strong> a központi rendszer elvégzi az <em>adat kiértékelését, az adat elemzését, levonja a következtetést, és akciót</em> indít.</li>" +
           "<li><strong>Beavatkozás:</strong> az adatból újra fizikai jel lesz, ami visszahat a világra. Ez szögletes zárójelben, „[beavatkozás]” alakban szerepel a központ feladatai között.</li></ol>" +
           "<p>A központ a <strong>világ egy modelljével</strong> dolgozik. A modell a világ egy nézete, a megoldandó problémához, feladathoz igazodik, és <strong>domain tudás</strong> kell hozzá. A központ tárolja a beállításokat (<em>Config</em>) és a korábbi adatokat (<em>History</em>), és kétirányú kapcsolatban áll a felhasználóval és más rendszerekkel.</p>" +
-          "<p><strong>Okosotthon-példa:</strong> a nappali hőmérője megméri a hőmérsékletet (mérés). A rendszer kiértékeli, hogy hideg van-e (kiértékelés). Ha igen, kinyitja a radiátorszelepet (beavatkozás). Próbáld ki lent!</p>",
+          "<p><strong>Okosotthon-példa:</strong> a nappali hőmérője megméri a hőmérsékletet (mérés). A rendszer kiértékeli, hogy hideg van-e (kiértékelés). Ha igen, kinyitja a radiátorszelepet (beavatkozás). Próbáld ki lent!</p>" +
+          `<div data-widget></div>` +
+          THINK(`A „világ modellje” az üvegháznál mi lehet?`, `Például ez a mondat: „paradicsomnak 18–28 fok a jó, és nyitott ablaknál percenként kb. egy fokot hűl”. Ezt nem az informatikus tudja, hanem <strong>nagypapa</strong>. Ez a domain tudás.`) +
+          SAY(`Az IoT-rendszer alapköre: a világból mérés érkezik, a központ kiértékeli, elemzi, következtetést von le és akciót indít, majd a beavatkozás visszahat a világra. A központ a világ egy modelljével dolgozik, ehhez domain tudás kell, és tárolja a beállításokat meg a korábbi adatokat.`),
         widget: loopWidget,
         keyPoints: [
           "Nulladik közelítés: Világ → Mérés → kiértékelés, elemzés, következtetés, akció → [Beavatkozás] → Világ.",
@@ -521,8 +579,10 @@
       },
       {
         id: "alap-teruletek", level: "alap", src: "01: 7–15",
-        title: "Hol találkozol vele? Néhány alkalmazási terület",
+        title: "Ha már tud üvegházat, mit tud még?",
         html:
+          STORY(`Cseréld ki az üvegházat bármi másra: lakásra, gyárra, kórházra, városra. <strong>Ugyanaz a kör</strong> marad: megmér, eldönt, beavatkozik. Csak a szenzor más.`) +
+          `<h3>Ugyanaz az ötlet, hét helyen</h3>` +
           "<p>Az IoT sokféle területen jelenik meg. Néhány hétköznapi példa:</p>" +
           "<ul><li><strong>Otthon:</strong> okosotthon (biztonság, fűtés-szellőzés-légkondicionálás, okos világítás, öntözés), okosóra.</li>" +
           "<li><strong>Gyár:</strong> megelőző karbantartás a gép használata és elhasználódása alapján.</li>" +
@@ -531,7 +591,9 @@
           "<li><strong>Mezőgazdaság:</strong> okos öntözés és trágyázás, élőállatok egészségének monitorozása.</li>" +
           "<li><strong>Energia:</strong> okos mérők (elektromosság, gáz, víz).</li>" +
           "<li><strong>Szállítás:</strong> flottakövetés, hűtött szállítmányok követése.</li></ul>" +
-          "<p>A következő fejezet mind a kilenc területet sorra veszi.</p>",
+          "<p>A következő fejezet mind a kilenc területet sorra veszi.</p>" +
+          THINK(`Mit mér, mit dönt el és mit tesz egy okos parkoló?`, `Méri, <strong>áll-e autó</strong> a helyen. Eldönti, mi szabad. Kiírja a táblára vagy az appba. Ha egy példát erre a három kérdésre felbontasz, bármelyik területről tudsz beszélni.`) +
+          SAY(`Az IoT az otthontól az iparig terjed. Tipikus példák: okosotthon, megelőző karbantartás a gyárban, idősek felügyelete, okos parkoló, okos öntözés, okos mérők és flottakövetés.`),
         keyPoints: [
           "Tipikus példák: okosotthon, megelőző karbantartás, okos mérő, flottakövetés, okos öntözés.",
           "Az IoT a fogyasztói eszközöktől az ipari, egészségügyi és városi rendszerekig terjed."
@@ -540,8 +602,10 @@
       // ===================================================== HALADÓ
       {
         id: "definiciok", level: "halado", src: "01: 3–4",
-        title: "Az IoT definíciói",
+        title: "Három ember, három definíció",
         html:
+          STORY(`Három embert kérdezel meg az üvegházról. A kereskedő: „okos tárgyak hálózata”. A villanyszerelő: „doboz, benne elektronika, és magától küld adatot”. Az informatikus: „infrastruktúra, amely összeköti és kezeli őket”. <strong>Mindhármuknak igaza van.</strong>`) +
+          `<h3>Három nézőpont</h3>` +
           "<p>Az IoT-nak nincs egyetlen definíciója. Három gyakori megfogalmazás, mindegyik más szempontból:</p>" +
           "<table><thead><tr><th>Szempont</th><th>Definíció</th></tr></thead><tbody>" +
           "<tr><td>Az Oracle meghatározása: tárgyak hálózata</td><td>Az IoT olyan fizikai tárgyak („dolgok”) hálózata, amelyekbe érzékelőket, szoftvert és más technológiákat építettek, azzal a céllal, hogy más eszközökkel és rendszerekkel az interneten kapcsolódjanak és adatot cseréljenek. Az eszközök köre a hétköznapi háztartási tárgyaktól a kifinomult ipari eszközökig terjed.</td></tr>" +
@@ -549,7 +613,9 @@
           "<tr><td>Egy IEEE-publikáció meghatározása: infrastruktúrák együttese</td><td>Az IoT infrastruktúrák együttese, amely összeköti az összekapcsolt objektumokat (connected objects), és lehetővé teszi azok menedzsmentjét, az adatbányászatot és a keletkező adatokhoz való hozzáférést.</td></tr>" +
           "</tbody></table>" +
           "<p><strong>Összekapcsolt objektum (connected object):</strong> egy vagy több érzékelő és/vagy beavatkozó, amely egy konkrét funkciót lát el, és más berendezésekkel kommunikálni tud. Egy olyan infrastruktúra része, amely a keletkező adatok szállítását, tárolását, feldolgozását és a felhasználók vagy más rendszerek általi elérését biztosítja.</p>" +
-          "<p><strong>Nagyságrend:</strong> az első definícióhoz tartozó becslés szerint a megfogalmazás idején több mint 7 milliárd csatlakoztatott IoT eszköz működött, és 2020-ra 10, 2025-re 22 milliárdot vártak.</p>",
+          "<p><strong>Nagyságrend:</strong> az első definícióhoz tartozó becslés szerint a megfogalmazás idején több mint 7 milliárd csatlakoztatott IoT eszköz működött, és 2020-ra 10, 2025-re 22 milliárdot vártak.</p>" +
+          THINK(`Melyik definíció beszél arról is, hogy az eszközöket kezelni és az adatokat elérni is kell?`, `A harmadik, amelyik <strong>infrastruktúrák együtteseként</strong> írja le az IoT-t. Az első kettő magára a tárgyra figyel.`) +
+          SAY(`Az IoT-nak nincs egyetlen definíciója. Az egyik szerint érzékelőkkel és szoftverrel felszerelt tárgyak hálózata. A másik szerint a dolog bármely tárgy, amely beágyazott elektronikával, emberi közreműködés nélkül küld adatot. A harmadik szerint infrastruktúrák együttese, amely összeköti és kezeli az összekapcsolt objektumokat.`),
         keyPoints: [
           "Tárgyak hálózata: beépített érzékelők és szoftver, adatcsere más eszközökkel és rendszerekkel az interneten.",
           "„Dolog”: beágyazott elektronikájú tárgy, amely emberi közreműködés nélkül továbbít adatot hálózaton.",
@@ -559,8 +625,9 @@
       },
       {
         id: "jellemzok", level: "halado", src: "01: 3, 6, 20–21, 25, 27–30",
-        title: "Alapvető jellemzők; M2M, IoT és SCADA",
+        title: "Miről ismered fel? Jellemzők és rokonok",
         html:
+          STORY(`Nagypapa szomszédja azt mondja: „Nekem ilyen már húsz éve van a gyárban, SCADA a neve.” Igaza van? Részben. <strong>Rokonok</strong>, de nem ugyanazok.`) +
           "<h4>Alapvető jellemzők</h4>" +
           "<ul><li><strong>Kapcsolat a fizikai világgal:</strong> a végberendezések érzékelőkkel és beavatkozókkal fizikai jelet alakítanak adattá, és viszont.</li>" +
           "<li><strong>Emberi közreműködés nélküli adatcsere:</strong> a „dolgok” maguktól küldenek adatot.</li>" +
@@ -574,7 +641,9 @@
           "<tr><td><strong>M2M</strong> (gép–gép kommunikáció)</td><td>Autonóm eszközök közötti kommunikáció, humán közreműködés nélkül.</td><td>Az eszközök közötti kommunikáció rendszerfüggő, és könnyen lehet, hogy valamilyen IP-től eltérő megoldást használ.</td></tr>" +
           "<tr><td><strong>IoT</strong></td><td>Az eszközök adatait egy központi rendszerbe aggregáljuk.</td><td>A végponti eszközök használhatnak nem-IP protokollt, de ekkor átjárókon keresztül mégis kapcsolódnak az internethez.</td></tr>" +
           "<tr><td><strong>SCADA</strong> (felügyeleti vezérlés és adatgyűjtés)</td><td>Ipari vezérlő eszközök, tipikusan PLC-alapon.</td><td>Egészen a közelmúltig nem volt jellemző rájuk a hálózati kapcsolat; a kommunikáció egyedi megoldásokon alapult (pl. ModBus).</td></tr>" +
-          "</tbody></table>",
+          "</tbody></table>" +
+          THINK(`Két gép kábelen egyeztet egymással, senki más nem látja. M2M vagy IoT?`, `<strong>M2M.</strong> IoT-vé akkor válik, ha az adataikat egy központi rendszerbe gyűjtjük, az interneten át.`) +
+          SAY(`Az IoT jellemzői: kapcsolat a fizikai világgal, ember nélküli adatcsere, központi adatgyűjtés, sokféle és korlátos erőforrású eszköz, nagy darabszám, és fontos a biztonság. Az M2M gépek közvetlen kommunikációja, a SCADA pedig PLC-alapú ipari felügyelet, amely sokáig nem volt hálózatra kötve.`),
         keyPoints: [
           "Jellemzők: kapcsolat a fizikai világgal, ember nélküli adatcsere, központi aggregálás, heterogén és korlátos erőforrású eszközök, nagy darabszám.",
           "M2M: autonóm eszközök közti, rendszerfüggő, akár nem-IP kommunikáció.",
@@ -585,8 +654,10 @@
       },
       {
         id: "alkalmazasi-teruletek", level: "halado", src: "01: 7–17",
-        title: "A kilenc alkalmazási terület",
+        title: "A kilenc terület",
         html:
+          STORY(`Kilenc területet fejben tartani sok. De ha megfigyeled, <strong>ugyanaz a négy ötlet</strong> tér vissza mindenhol. Azt jegyezd meg, a példák maguktól jönnek.`) +
+          `<h3>Kilenc terület, négy minta</h3><p>A négy minta: <strong>javítsd meg, mielőtt elromlik</strong> (megelőző karbantartás), <strong>tudd, hol van</strong> (követés), <strong>nézd messziről</strong> (távoli monitorozás), <strong>csak akkor, ha kell</strong> (igény alapú működés). Keresd meg őket a táblázatban!</p>` +
           "<p>Az IoT legfontosabb alkalmazási területei kilenc csoportba sorolhatók.</p>" +
           "<table><thead><tr><th>Terület</th><th>Példák</th></tr></thead><tbody>" +
           "<tr><td>Ipari</td><td>megelőző karbantartás (használat, elhasználódás); igények valós idejű kezelése; energiafelhasználás hatékonyságának növelése; biztonsági rendszerek (problémák detektálása); szakértői rendszerek</td></tr>" +
@@ -599,7 +670,9 @@
           "<tr><td>Okos városok</td><td>légszennyezettség mérése; mikroklíma alapú előrejelzés; igény alapú szemétszállítás és közvilágítás; okos közlekedési lámpák; okos úttisztítás; okos parkolók; okos kamerák; infrastruktúra (utak, hidak) állapotkövetése</td></tr>" +
           "<tr><td>Fegyveres erők és kormányzat</td><td>terrorfenyegetés azonosítása mozgási minták alapján; tömegmonitorozás drónokkal; robbanóanyag-érzékelők; katonák valós idejű követése; veszélyes területek megfigyelése; vízszint- és áramlásszenzorok (árvíz)</td></tr>" +
           "</tbody></table>" +
-          "<p><strong>Példa: városi hősziget-hatás.</strong> Budapest 2010-es nyári hőtérképein a belváros melegebb a környezeténél: nappal erősen (a −6…6 eltérés-skálán kb. +4…+6), éjjel kevésbé (kb. +2…+4).</p>",
+          "<p><strong>Példa: városi hősziget-hatás.</strong> Budapest 2010-es nyári hőtérképein a belváros melegebb a környezeténél: nappal erősen (a −6…6 eltérés-skálán kb. +4…+6), éjjel kevésbé (kb. +2…+4).</p>" +
+          THINK(`Az „igény alapú szemétszállítás” melyik két mintát egyesíti?`, `A <strong>távoli monitorozást</strong> (a kuka jelzi, mennyire van tele) és az <strong>igény alapú működést</strong> (csak oda megy az autó, ahol kell).`) +
+          SAY(`Kilenc alkalmazási terület van: ipari, fogyasztói, kereskedelem, egészségügy, szállítás és logisztika, mezőgazdaság, energia, okos városok, valamint fegyveres erők és kormányzat. Visszatérő minták a megelőző karbantartás, a követés, a távoli monitorozás és az igény alapú működés.`),
         keyPoints: [
           "Kilenc terület: ipari, fogyasztói, kereskedelem, egészségügy, szállítás/logisztika, mezőgazdaság, energia, okos városok, fegyveres erők és kormányzat.",
           "Visszatérő minták: megelőző karbantartás, követés, távoli monitorozás, igény alapú működés.",
@@ -608,8 +681,11 @@
       },
       {
         id: "referencia-architektura", level: "halado", src: "01: 19–23",
-        title: "A referenciaarchitektúra: végberendezések, átjárók, platform, alkalmazások",
+        title: "Négy szereplő: az üvegháztól a telefonig",
         html:
+          STORY(`Az üvegházban nincs wifi. A kis hőmérő gombelemről megy, internetre csatlakozni nem tud. Nagypapa telefonja mégis kiírja a fokot, húsz kilométerről. <strong>Kiken megy át közben az adat?</strong>`) +
+          `<h3>A négy elem</h3><p>Kövesd végig a mérést odafelé, a parancsot visszafelé:</p>` +
+          LOOP("path", `Zöld: mért adat. Lila: parancs. A LoRa kis fogyasztású, nagy hatótávú rádiós átvitel.`) +
           "<p>Egy IoT-rendszert „távolról” nézve négy egymás melletti elemre bonthatunk:</p>" +
           "<ol><li><strong>Végberendezések (devices, things):</strong> az IoT megoldások kulcsfontosságú elemei, ezek adják a kapcsolatot a fizikai világgal. Fizikai érzékelők és beavatkozók, amelyek fizikai jeleket alakítanak elektromos jellé, adattá, és viszont.</li>" +
           "<li><strong>Átjárók (gateways):</strong> a végberendezések és az IoT-platform közötti kapcsolatot biztosítják, ha erre az eszköz maga nem képes. Átjárnak az IP világ és az eszköz-kommunikáció (BT, BLE, ZigBee, LoRa stb.) között. Opcionálisan peremszámítási (edge computing) képességeik is vannak.</li>" +
@@ -617,7 +693,9 @@
           "<li><strong>Alkalmazások (applications):</strong> az üzleti logika megvalósítása, sok esetben nagyvállalati alkalmazásokhoz (ERP, HIS) kapcsolódva; felhasználói felület, az adatok érthető megjelenítése.</li></ol>" +
           "<p><strong>Mikor kell átjáró?</strong> Egyes eszközök önmagukban képesek szabványos és biztonságos IP-alapú kommunikációra (WiFi, GSM stb.). Átjáró akkor kell, ha az eszközön nincs elegendő hardvererőforrás (CPU, memória, energia), vagy nincs megfelelő kommunikációs infrastruktúra (például vidéki területeken).</p>" +
           "<p><strong>Klasszikus vagy okos szenzor?</strong> A „klasszikus” szenzort egy mikrovezérlőhöz (MCU) kell illeszteni, az „okos” szenzor önmagában képes kapcsolódni a rendszerhez.</p>" +
-          "<p>Koppints lent az elemekre: kiemelődik az elem, a feladatai és a szomszédai.</p>",
+          TRY(`Koppints az elemekre: kiemelődik az elem, a feladatai és a szomszédai.`) +
+          THINK(`Az okostévé közvetlenül csatlakozik a wifihez. Kell neki átjáró?`, `<strong>Nem.</strong> Van elég erőforrása a szabványos IP-kommunikációhoz. Átjáró akkor kell, ha az eszköz ehhez gyenge, vagy nincs a helyszínen megfelelő hálózat.`) +
+          SAY(`A referenciaarchitektúra négy eleme: a végberendezések mérnek és beavatkoznak; az átjárók összekötik az IP-re nem képes eszközöket a platformmal; az IoT-platform irányít, gyűjt, tárol és eszközöket menedzsel; az alkalmazások megvalósítják az üzleti logikát, és érthetően megjelenítik az adatokat.`),
         widget: layerWidget,
         keyPoints: [
           "Négy elem: végberendezések (devices) → átjárók (gateways) → IoT-platform → alkalmazások (applications).",
@@ -630,20 +708,25 @@
       // ===================================================== INTENZÍV
       {
         id: "retegek-kapcsolatai", level: "intenziv", src: "01: 19–24, 26; 02a: 2, 8–9",
-        title: "A rétegek feladatai és kapcsolatai részletesen",
+        title: "Elmegy a net. Ki nyitja ki az ablakot?",
         html:
+          STORY(`Július, dél, 38 fok. És <strong>elmegy az internet</strong>. Ha a döntés a felhőben születik, az ablak zárva marad, és oda a termés. Kié legyen hát a döntés?`) +
+          `<h3>A négy réteg feladatai</h3>` +
           "<table><thead><tr><th>Réteg</th><th>Feladatai</th><th>Kapcsolatai</th></tr></thead><tbody>" +
           "<tr><td><strong>Végberendezések</strong></td><td>mérés (fizikai jel → adat) és beavatkozás (adat → fizikai jel); választásukat befolyásolja az igénybevétel (fogyasztói, ipari, katonai), a pontosság, a megbízhatóság, a méret és a fogyasztás</td><td>a fizikai világ; az átjáró eszköz-kommunikációval (BT, BLE, ZigBee, LoRa); ha az eszköz képes szabványos IP-kommunikációra (WiFi, GSM), átjáró nélkül a platform</td></tr>" +
           "<tr><td><strong>Átjárók</strong></td><td>a végberendezések és a platform összekötése; átjárás az IP világ és az eszköz-kommunikáció között; opcionálisan edge computing</td><td>az eszközök felé az eszköz-kommunikáció, a platform felé az IP világ</td></tr>" +
           "<tr><td><strong>IoT-platform</strong></td><td>a teljes megoldás irányítása; kommunikáció a végpontokkal; adatáramlás; nyers adatok gyűjtése, tárolása; végponti eszközök menedzsmentje</td><td>kétirányú kapcsolat a végberendezésekkel, az alkalmazásokkal és más rendszerekkel</td></tr>" +
           "<tr><td><strong>Alkalmazások</strong></td><td>üzleti logika; felhasználói felület, érthető megjelenítés</td><td>a platform; a felhasználó; nagyvállalati rendszerek (ERP, HIS)</td></tr>" +
           "</tbody></table>" +
-          "<h4>Hol szülessen a döntés?</h4>" +
+          `<h4>Hol szülessen a döntés?</h4>` +
+          LOOP("local", `Balra a felhő dönt, jobbra az átjáró. Mindkettő ugyanazt a meleget méri.`) +
           "<p>A beavatkozásról dönthet a <strong>központ</strong>, dönthetnek a <strong>végek</strong>, esetleg a kettő között egy köztes elem. Szempontok: <em>idő (késleltetés)</em>, <em>rendelkezésre álló adatok</em>, <em>rendelkezésre álló erőforrások</em> és <em>függés</em>. Kérdés az <em>autonóm működés</em> is, akár csökkentett módban, és az, hogy mi történik hiba esetén.</p>" +
           "<p>Nagy rendszerekben a szolgáltatás és/vagy az adat központosított lehet. A rendszer összes adata alapján születő központi döntés lenne a legoptimálisabb, de a gyűjtés túl sok kommunikációt igényel. A decentralizált algoritmusokkal szembeni elvárások:</p>" +
           "<ul><li>nincs teljes információ a rendszer állapotáról;</li><li>a döntéseket helyi információk alapján hozzuk;</li><li>egyetlen gép meghibásodása miatt sem állhat meg az algoritmus;</li><li>nincs globális óra.</li></ul>" +
           "<h4>Felelősségek szétosztása és együttműködés</h4>" +
-          "<p>A rendszert alkotóelemekre bontva a feladatokat és felelősségeket szét kell osztani (egységen belül a hardver és a szoftver között, és az egységek között is), úgy, hogy semmi ne maradjon ki. Az együttműködésben egyértelműnek kell lennie az adatok és parancsok értelmezésének. Intő példa a Mars Climate Orbiter (1999): a vizsgálat szerint a navigációs hibát az okozta, hogy a Földről angolszász mértékegységben (fontszekundum) küldött parancsokat nem váltották át metrikus egységre (newtonszekundum).</p>",
+          "<p>A rendszert alkotóelemekre bontva a feladatokat és felelősségeket szét kell osztani (egységen belül a hardver és a szoftver között, és az egységek között is), úgy, hogy semmi ne maradjon ki. Az együttműködésben egyértelműnek kell lennie az adatok és parancsok értelmezésének. Intő példa a Mars Climate Orbiter (1999): a vizsgálat szerint a navigációs hibát az okozta, hogy a Földről angolszász mértékegységben (fontszekundum) küldött parancsokat nem váltották át metrikus egységre (newtonszekundum).</p>" +
+          THINK(`Akkor miért nem dönt mindig az átjáró?`, `Mert ő csak a <strong>saját üvegházát</strong> látja. A platform ismeri az időjárás-előrejelzést és a másik húsz üvegházat is. A jó megoldás sokszor kettős: okos döntés fent, egyszerű vészterv lent.`) +
+          SAY(`A végberendezés mér és beavatkozik, az átjáró az eszköz-kommunikáció és az IP világ között közvetít, a platform irányít és tárol, az alkalmazás az üzleti logikát adja. A döntés helye a késleltetéstől, az elérhető adatoktól, az erőforrásoktól és a függéstől függ. A helyi döntés akkor is működik, ha a kapcsolat megszakad.`),
         keyPoints: [
           "Végberendezés ↔ átjáró: eszköz-kommunikáció (BT, BLE, ZigBee, LoRa); IP-képes eszköz (WiFi, GSM) átjáró nélkül kapcsolódik.",
           "Átjáró ↔ platform: IP; az átjáró az IP világ és az eszköz-kommunikáció között biztosít átjárást, és edge computingot végezhet.",
@@ -654,8 +737,10 @@
       },
       {
         id: "platform-pelda", level: "intenziv", src: "01: 24",
-        title: "Az IoT-platform belseje: egy példa",
+        title: "Mi van a platform dobozában?",
         html:
+          STORY(`Eddig a „platform” egy doboz volt. Nyissuk ki! Képzeld el, mint egy <strong>postahivatalt</strong>: beérkezik a levél, valaki szétosztja, valaki iktatja, és valaki megnézi, kell-e riasztani.`) +
+          `<h3>A nyolc blokk</h3><p>A postahivatalban a <strong>Message Router</strong> a szétosztó, a <strong>Time-series Storage</strong> az irattár időrendben, a <strong>Rule Engine</strong> a szabálykönyv („ha 30 fok felett van, nyiss ablakot”), a <strong>Device Manager</strong> pedig az eszközök nyilvántartója.</p>` +
           "<p>Egy IoT-platform belső felépítésére példa az alábbi ábra. Egy nagy keret a platform; alatta külön sáv: <strong>végberendezések (Devices / Things), alkalmazások (Applications), más rendszerek (Other Systems)</strong>. A platform és a sáv között három kétirányú nyíl fut.</p>" +
           "<p><strong>A platform 8 blokkja:</strong></p>" +
           "<ul><li>bal oldalon <em>Microservices</em>;</li>" +
@@ -675,7 +760,10 @@
           "<li>Message Router ↔ Edge Interface;</li>" +
           "<li>ReST API és Edge Interface: két ellentétes irányú nyíl;</li>" +
           "<li>Edge Interface → Application and User Management.</li></ul>" +
-          "<p>A lenti ábra telefonra 3×3-as rácsba rendezi a blokkokat: felül Time-series Storage, Rule Engine, Device Manager; középen Microservices, Message Router és a két sort átfogó Application and User Management; alul ReST API és Edge Interface. A párhuzamos külön nyilakat (pl. Message Router → Time-series Storage) egy vonal jelöli. Koppints egy blokkra, és lásd a kapcsolatait!</p>",
+          "<p>A lenti ábra telefonra 3×3-as rácsba rendezi a blokkokat: felül Time-series Storage, Rule Engine, Device Manager; középen Microservices, Message Router és a két sort átfogó Application and User Management; alul ReST API és Edge Interface. A párhuzamos külön nyilakat (pl. Message Router → Time-series Storage) egy vonal jelöli. Koppints egy blokkra, és lásd a kapcsolatait!</p>" +
+          `<div data-widget></div>` +
+          THINK(`Megjön a „34 fok” üzenet. Melyik három blokkon megy át, mire parancs lesz belőle?`, `Message Router (szétosztja) → <strong>Rule Engine</strong> (szabály: túl meleg) → Device Manager (tudja, melyik eszköz az ablaknyitó). Közben az adat a Time-series Storage-ba is bekerül.`) +
+          SAY(`Egy IoT-platform központi eleme az üzenetirányító, a Message Router, neki van a legtöbb kapcsolata. Mellette idősoros tároló, szabálymotor, eszközkezelő, mikroszolgáltatások, ReST API, edge-interfész, valamint alkalmazás- és felhasználókezelés van. Kétirányú kapcsolatban áll az eszközökkel, az alkalmazásokkal és más rendszerekkel.`),
         widget: platformWidget,
         keyPoints: [
           "8 blokk: Microservices, Time-series Storage, Rule Engine, Device Manager, Message Router, ReST API, Edge Interface/Message Broker/Bus, Application and User Management.",
@@ -686,8 +774,10 @@
       },
       {
         id: "adatfolyam", level: "intenziv", src: "01: 18, 21–23; 02a: 2–8",
-        title: "Adatgyűjtés, adatfeldolgozás, vezérlés",
+        title: "A 34 fok útja: adatgyűjtés, feldolgozás, vezérlés",
         html:
+          STORY(`A szenzor azt mondja: 34 fok. A következő percben: 34,1. Aztán: <strong>−127</strong>. Az üvegház nem fagyott meg, csak kilazult egy vezeték. Ha a rendszer vakon hisz, télen kinyitja az ablakot.`) +
+          `<h3>Három szakasz</h3>` +
           "<p>Az alapkör (mérés → kiértékelés → beavatkozás) most részletesen.</p>" +
           "<h4>1. Adatgyűjtés (mérés)</h4>" +
           "<ul><li><strong>Fizikai jel → adat.</strong> Közvetlen mérés analóg szenzorral: analóg jel (ellenállás, feszültség) vagy impulzus (impulzusszám, impulzusszélesség). Digitális kimenetű szenzornál már adatot (digitális jelet) kapunk: RS-232, RS-485, I2C, SPI, CAN busz, 1Wire.</li>" +
@@ -703,7 +793,10 @@
           "<ul><li><strong>Adatból fizikai jel:</strong> két állapotú, diszkrét vagy folytonos(nak tekinthető) kimenet. Megvalósítás: bináris kimenet, PWM, DAC, illetve digitális parancsok.</li>" +
           "<li>A döntés alapja a mért adat, opcionálisan egyéb információ.</li>" +
           "<li>Helye: központban vagy a végeken, esetleg a kettő között (késleltetés, adatok, erőforrások, függés).</li>" +
-          "<li>Autonóm működés, akár csökkentett módban; működés hiba esetén.</li></ul>",
+          "<li>Autonóm működés, akár csökkentett módban; működés hiba esetén.</li></ul>" +
+          `<div data-widget></div>` +
+          THINK(`Miért kell minden mérés mellé az időpont is?`, `Mert az adat <strong>megöregszik</strong>. A tegnapi 34 fok gyűjtésnek jó, de vezérelni már nem szabad belőle.`) +
+          SAY(`Adatgyűjtéskor fizikai jelből adat lesz, ellenőrizzük, hogy hihető-e, és meddig érvényes. Feldolgozáskor a rendszer a modell és a domain tudás alapján kiértékel és következtet. Vezérléskor az adatból fizikai jel lesz, például bináris kimenettel, PWM-mel vagy D/A-átalakítóval. A döntés lehet központi vagy helyi.`),
         widget: measureWidget,
         keyPoints: [
           "Adatgyűjtés: fizikai jel → adat (analóg: ellenállás, feszültség, impulzus; digitális: RS-232/485, I2C, SPI, CAN, 1Wire), hihetőségvizsgálat, érvényességi idő.",
@@ -716,6 +809,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "01: 3–30; 02a: 2–9",
         title: "Felelet-vázlat a szóbeli vizsgára",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj nagypapa üvegházára: <strong>mi ez?</strong> (fogalom, jellemzők) → <strong>hol van még ilyen?</strong> (kilenc terület) → <strong>kiken megy át az adat?</strong> (a négy elem) → <strong>megmér, eldönt, megtesz</strong> (a folyamat).`) +
           "<p>A tétel minden kérdése, és hogy mit mondj hozzá.</p>" +
           "<table><thead><tr><th>A tétel kérdése</th><th>Mit mondj (sorrendben)</th></tr></thead><tbody>" +
           "<tr><td>1. Az IoT fogalma</td><td>Fizikai tárgyak hálózata beépített érzékelőkkel és szoftverrel, adatcsere az interneten. A „dolog” emberi közreműködés nélkül küld adatot. Infrastruktúra-szemlélet: összekapcsolt objektumok (érzékelő/beavatkozó, funkció, kommunikáció, adat-infrastruktúra része). Első eszköz: kólaautomata, 1982.</td></tr>" +

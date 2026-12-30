@@ -135,13 +135,13 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":["","1. Fizikai felépítés és működési elv","2. Controller és transceiver","3. Differenciális jelátvitel, domináns és recesszív állapot","4. Topológia, lezárás, sebesség és hossz","5. Az adatkeret, a mezők és az azonosítók","6. Prioritásalapú buszarbitráció","7. CRC és ACK","8. Hibakeret és túlterhelési keret"]} }
   ],
   "11": [
-    { q: "Internet of Things (IoT) fogalmát", in: {"alap-mi-az-iot":[""],"definiciok":[""]} },
+    { q: "Internet of Things (IoT) fogalmát", in: {"alap-mi-az-iot":["Tárgyak, amelyek maguktól beszélnek"],"definiciok":["Három nézőpont"]} },
     { q: "alapvető jellemzőit", in: {"jellemzok":["Alapvető jellemzők"]} },
-    { q: "legfontosabb alkalmazási területeit", in: {"alap-teruletek":[""],"alkalmazasi-teruletek":[""]} },
-    { q: "IoT-rendszer referenciaarchitektúráját", in: {"referencia-architektura":[""]} },
-    { q: "végberendezések (Devices), az átjárók (Gateways), az IoT-platformok (Platforms) és az alkalmazások (Applications) szerepére", in: {"referencia-architektura":[""]} },
-    { q: "egyes rétegek feladatait, kapcsolatait", in: {"retegek-kapcsolatai":["","Felelősségek szétosztása és együttműködés"]} },
-    { q: "adatgyűjtés, az adatfeldolgozás és a vezérlés folyamatát", in: {"alap-lanc":[""],"adatfolyam":["","1. Adatgyűjtés (mérés)","2. Adatfeldolgozás (kiértékelés)","3. Vezérlés (beavatkozás)"]} },
+    { q: "legfontosabb alkalmazási területeit", in: {"alap-teruletek":["Ugyanaz az ötlet, hét helyen"],"alkalmazasi-teruletek":["Kilenc terület, négy minta"]} },
+    { q: "IoT-rendszer referenciaarchitektúráját", in: {"referencia-architektura":["A négy elem"]} },
+    { q: "végberendezések (Devices), az átjárók (Gateways), az IoT-platformok (Platforms) és az alkalmazások (Applications) szerepére", in: {"referencia-architektura":["A négy elem"]} },
+    { q: "egyes rétegek feladatait, kapcsolatait", in: {"retegek-kapcsolatai":["A négy réteg feladatai","Felelősségek szétosztása és együttműködés"]} },
+    { q: "adatgyűjtés, az adatfeldolgozás és a vezérlés folyamatát", in: {"alap-lanc":["Az alapkör"],"adatfolyam":["Három szakasz","1. Adatgyűjtés (mérés)","2. Adatfeldolgozás (kiértékelés)","3. Vezérlés (beavatkozás)"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "12": [
