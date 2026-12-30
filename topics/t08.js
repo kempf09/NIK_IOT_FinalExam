@@ -590,6 +590,7 @@
   function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + t + "</div>"; }
   function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + a + "</div></details>"; }
   function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap) : ""; } // figure that repeats by itself, assets/loop.js
   function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
 
   // ---------------------------------------------------------------- figure: separate wires against the bus
@@ -949,12 +950,14 @@
       {
         id: "open-drain", level: "halado", title: "A trükk belülről: egy tranzisztor és egy ellenállás", src: "C3; G3 P27, G4 P31; H7",
         html: STORY(`<p>Eddig „lehúzta” meg „elengedte”. De mi az a kéz, amelyik húz, és mi az a rugó? Nyissuk ki az egyik eszközt. Ezt a rajzot a vizsgán is kérik.</p>`) +
-          `<h3>A kéz: egy N-csatornás FET</h3><p>A FET elektronikus kapcsoló három lábbal. Gondolj egy vízcsapra:</p><ul><li><strong>gate</strong>: a csap fogantyúja, ezt forgatja az eszköz belső jele;</li><li><strong>source</strong>: a lefolyó, a földre van kötve;</li><li><strong>drain</strong>: a cső a vonal felől, az SDA-ra vagy az SCL-re van kötve.</li></ul>` + FIG_FET +
+          `<h3>A kéz: egy N-csatornás FET</h3><p>A FET elektronikus kapcsoló három lábbal. Gondolj egy vízcsapra:</p><ul><li><strong>gate</strong>: a csap fogantyúja, ezt forgatja az eszköz belső jele;</li><li><strong>source</strong>: a lefolyó, a földre van kötve;</li><li><strong>drain</strong>: a cső a vonal felől, az SDA-ra vagy az SCL-re van kötve.</li></ul><p>Így néz ki belülről, amikor a gate kinyitja:</p>` + LOOP("fet", "N-csatornás MOSFET keresztmetszete, egyszerűsítve. A gate-et vékony szigetelő választja el a kristálytól, ezért áram nem folyik bele.") +
+          `<p>És ez a kapcsolási rajza, két állapotban:</p>` + FIG_FET +
           `<h3>Vigyázat, fordítva jár</h3>` +
           table(["A gate", "A FET", "A vonal"], [["<strong>HIGH</strong>", "vezet, a vonalat a földre köti", "<strong>LOW</strong>"], ["<strong>LOW</strong>", "zár, vagyis elengedi", "<strong>HIGH</strong>, ha más sem húzza"]]) +
+          LOOP("opendrain", "A pöttyök az áramot jelképezik. Figyeld a különbséget: a vonal gyorsan esik, de lassan emelkedik.") +
           `<p>Az első sorban az áramot a felhúzó ellenállás korlátozza. A másodikban ugyanez az ellenállás viszi fel a vonalat a tápra.</p><p>A felhúzó az eszközökön <strong>kívül</strong> van, vonalanként egy. Tipikus értéke <strong>4,7 kΩ</strong>, a pontos érték a rendszertől függ.</p>` +
           THINK("Miért kell ellenállás? Miért nem kötjük a vonalat egyenesen a tápra?", `<p>Mert akkor minden lehúzás <strong>rövidzár</strong> volna: a FET a tápot kötné a földre. A 4,7 kΩ miatt lehúzáskor csak nagyjából 3,3 V / 4,7 kΩ = 0,7 mA folyik.</p>`) +
-          `<h3>Huzalozott ÉS (wired-AND)</h3><p>A közös vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további eszköz elengedi. Ez egy ÉS művelet, pedig nincs is ott logikai áramkör: maga a <strong>vezeték</strong> számolja ki. Erre épül a nyugtázás, a buszarbitráció és az órajelnyújtás is.</p>` +
+          `<h3>Huzalozott ÉS (wired-AND)</h3><p>A közös vonal csak akkor 1, ha az első <strong>és</strong> a második <strong>és</strong> minden további eszköz elengedi. Ez egy ÉS művelet, pedig nincs is ott logikai áramkör: maga a <strong>vezeték</strong> számolja ki. Nézd végig a négy esetet:</p>` + LOOP("wiredand", "A=1 azt jelenti, hogy az A elengedi a vonalat. Lent a négy lehetséges eset, kiemelve az éppen látható.") + `<p> Erre épül a nyugtázás, a buszarbitráció és az órajelnyújtás is.</p>` +
           `<p>Egy elromlott eszköz addig nem zavarja a többit, amíg elengedi a vonalakat. Ha viszont beragad, és LOW-on tartja az SDA-t vagy az SCL-t, az egész busz megbénul.</p>` +
           SAY("A kimenet egy N-csatornás FET. A gate-jét a belső jel vezérli, a source-a a földön, a drainje a vonalon van. Ha a FET vezet, a vonal LOW. Ha minden FET zár, a felhúzó ellenállás HIGH-ra viszi. Ezt hívjuk huzalozott ÉS-nek."),
         keyPoints: ["FET: gate = belső jel, source = föld, drain = SDA vagy SCL.", "Gate HIGH: vezet, a vonal LOW. Gate LOW: zár, a felhúzó HIGH-ra viszi.", "Huzalozott ÉS: a vonal csak akkor 1, ha mindenki elengedte.", "Tipikus felhúzó: 4,7 kΩ."]

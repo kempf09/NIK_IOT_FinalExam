@@ -272,7 +272,7 @@
 
     let idx = 0;
     let pendingNote = "";
-    let cleanup = null, stop3d = null;
+    let cleanup = null, stop3d = null, stopLoops = null;
     let fromHash = "";
     try { fromHash = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* malformed hash, e.g. #%ZZ */ }
     const doneSet = () => (Tracker.getSummary().perTopic[topic.id] || { sections: new Set() }).sections;
@@ -296,6 +296,8 @@
       cleanup = null;
       if (stop3d) stop3d();
       stop3d = null;
+      if (stopLoops) stopLoops();
+      stopLoops = null;
       article.replaceChildren();
     }
 
@@ -353,6 +355,7 @@
         sizeFigures(body);
         article.append(body);
         if (window.Solid && mod.solids) stop3d = Solid.mount(body, mod.solids);
+        if (window.Loop) stopLoops = Loop.mount(body, mod.loops, () => Tracker.activity());
       }
       if (typeof s.widget === "function") {
         const w = el("div", { class: "widget" }), slot = article.querySelector("[data-widget]"); // a chapter may say where its interactive part belongs

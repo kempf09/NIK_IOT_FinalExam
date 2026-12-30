@@ -127,6 +127,12 @@ The site shuffles option order, but option LENGTH can give the answer away. Writ
 - `details.think`: a question to think about, the answer opens on a tap (and is open in print). `.say`: two or three sentences to say at the exam.
 - `<div data-widget></div>` in the html puts the interactive part of the chapter there; without it the part goes to the end.
 
+## Loops: figures that repeat by themselves
+
+- `assets/loop.js`: `Loop.html("name", "caption")` in the html of a chapter. Common circuit loops are in `Loop.lib` (fet, npn, opendrain, wiredand, totem, tristate, npnshift, zener, bidir, schmitt); a module may add its own in `loops: { name: spec }` and pass them as the third argument.
+- `{ h, secs, still, label, steps: [[start, text], …], draw(u, s) }`: u is the place in the loop (0…1), s the seconds since the start. `Loop.kit` has the symbols, moving dots (`FLOW`) and traces (`SCOPE`).
+- The player adds pause and one button per step (holds and repeats that step). It stops off the screen and stands still with reduced motion; print shows the `still` moment.
+
 ## 3D figures
 
 - `assets/solid.js` draws lit solids. A module lists its scenes in `solids: { name: spec }`; in the html a figure is `<div class="solid-fig" data-solid="name"><svg …plain sketch…></svg><p data-cap>caption</p></div>`. The sketch is required: it is shown by the "Vázlat" button, printed, and used where WebGL is missing. It should be what the learner can draw at the exam.

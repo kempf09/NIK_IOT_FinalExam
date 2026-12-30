@@ -11,7 +11,7 @@
   root.classList.add("js"); theme(get("nikiot.theme")); mode(get("nikiot.read"));
 
   // ---------- reading mode ----------
-  const SKIP = "svg,style,button,code,pre,h3,h4,th,sub,sup,.solid,.solid-fig,.eq,.fr,.rt,.mx,.official-tag,.widget,.wb";
+  const SKIP = "svg,style,button,code,pre,h3,h4,th,sub,sup,.solid,.solid-fig,.loop-fig,.eq,.fr,.rt,.mx,.official-tag,.widget,.wb";
   const start = (n) => (n < 4 ? Math.ceil(n / 2) : Math.ceil(n * 0.4)); // letters in bold out of n
   let page = null; // the chapter on the screen
   function wrap(box) {
