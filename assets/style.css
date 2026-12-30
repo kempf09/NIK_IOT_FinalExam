@@ -326,6 +326,7 @@ svg.fig {
 .loop-bar button { min-width: 44px; min-height: 44px; margin: 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
 .loop-bar .loop-play { min-width: 104px; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .loop-step.is-now { border-color: var(--accent); color: var(--accent); } .loop-step[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+@media (max-width: 480px) { .loop-bar .loop-play { flex: 1 0 100%; } }
 /* A chapter as a story: the scene, a question to think about, the sentence for the exam. */
 .story { margin: 6px 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--soft); }
 .story > :last-child, .say > :last-child, .think > div > :last-child { margin-bottom: 0; }
