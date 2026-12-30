@@ -490,19 +490,70 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L;
+    function phone(x, y, on, t) { return K.R(x - 24, y - 42, 48, 84, on ? K.HI : K.ON, "var(--surface)", 9, 3) + K.R(x - 18, y - 34, 36, 62, "var(--border)", "var(--bg)", 3, 1.2) + (t ? T(x, y + 2, t, K.fc(K.HI)) : ""); }
+    function strap(x, y, on, s) { var b = on ? 1 + 0.12 * Math.max(0, Math.sin(s * 7)) : 1; return L([[x - 44, y - 6], [x - 22, y], [x + 22, y], [x + 44, y - 6]], K.OFF, 7) + K.R(x - 24, y - 18, 48, 36, K.ON, "var(--surface)", 10, 3) + '<path transform="translate(' + x + " " + (y - 3) + ") scale(" + K.f1(b * 10) / 10 + ')" d="M0 0 c-4 -9 -16 -5 -10 4 l10 11 l10 -11 c6 -9 -6 -13 -10 -4 z" style="fill:var(--bad)"/>'; }
+    var LY = [["GATT / ATT", "var(--sig1)"], ["L2CAP", "var(--sig3)"], ["Link Layer", "var(--sig2)"], ["LE PHY", "var(--good)"]];
+    return {
+      stack: { h: 262, secs: 15, still: 0.3, label: "A mért érték útja: a pántban lefelé minden réteg becsomagolja, rádión átmegy, a telefonban felfelé minden réteg kicsomagolja.",
+        steps: [[0, "A pánt alkalmazása átadja a számot: 72."], [0.1, "Lefelé minden réteg hozzáteszi a maga borítékját: cím, darabolás, időzítés."], [0.42, "A fizikai réteg rádióhullámmá alakítja, és átrepül a levegőn."], [0.56, "A telefonban felfelé mindegyik réteg leveszi a sajátját. Felül megint csak annyi marad: 72."]],
+        draw: function (u, s) {
+          var o = T(78, 18, "pulzuspánt", K.B) + T(262, 18, "telefon", K.B), Y = [66, 112, 158, 204], i, cl = K.clamp, d = cl((u - 0.08) / 0.32, 0, 1) * 4, up = cl((u - 0.56) / 0.32, 0, 1) * 4, air = cl((u - 0.42) / 0.14, 0, 1), x, y, w;
+          for (i = 0; i < 4; i++) { var a1 = u < 0.42 && Math.round(d - 0.4) === i && u > 0.08, a2 = u > 0.56 && Math.round(3.6 - up) === i; [[78, a1], [262, a2]].forEach(function (c) { o += K.R(c[0] - 62, Y[i] - 17, 124, 36, c[1] ? LY[i][1] : K.OFF, c[1] ? "var(--soft)" : "var(--surface)", 6, c[1] ? 3 : 1.8) + T(c[0] + (c[0] < 170 ? -56 : 56), Y[i] + 6, LY[i][0], K.fc(LY[i][1]) + "font-size:12px;", c[0] < 170 ? "start" : "end"); }); }
+          if (u < 0.42) { y = d <= 0 ? 38 : 38 + (d < 1 ? d * 28 : 28 + (d - 1) * 46); y = Math.min(y, 204); x = 114; w = Math.floor(d + 0.35); } else if (u < 0.56) { x = 114 + 112 * air; y = 204 + 5 * Math.sin(air * Math.PI); w = 4; } else { x = 226; y = 204 - (up < 3 ? up * 46 : 138 + (up - 3) * 28); w = 4 - Math.floor(up + 0.35); } w = cl(w, 0, 4);
+          for (i = w - 1; i >= 0; i--) o += K.R(x - 13 - (i + 1) * 3.4, y - 9 - (i + 1) * 2.6, 26 + (i + 1) * 6.8, 18 + (i + 1) * 5.2, LY[i][1], "var(--bg)", 4, 2.2); o += K.R(x - 12, y - 8, 24, 16, K.ON, K.ON, 3, 1) + T(x, y + 5, "72", "font-weight:700;font-size:13px;fill:var(--bg);");
+          if (u > 0.42 && u < 0.56) o += [0, 1, 2].map(function (k) { var q = ((s * 1.2 + k / 3) % 1); return '<path d="M' + K.f1(146 + q * 46) + ' 192 q8 12 0 24" style="fill:none;stroke:var(--good);stroke-width:2.5;opacity:' + K.f1(1 - q) + '"/>'; }).join("");
+          return o + T(170, 254, u < 0.08 ? "az adat" : u < 0.42 ? "becsomagolás" : u < 0.56 ? "rádió, 2,4 GHz" : u < 0.88 ? "kicsomagolás" : "megérkezett: 72", K.fc(u >= 0.88 ? K.HI : K.ON));
+        } },
+      adv: { h: 236, secs: 14, still: 0.3, label: "Hirdetés és kapcsolódás: a pulzusmérő időnként hirdet, a telefon meghallja, kapcsolatot kér, és onnantól adatot kap.",
+        steps: [[0, "A pánt pár tizedmásodpercenként kikiáltja: „Itt vagyok!” Közben alszik. Nem tudja, hallja-e valaki."], [0.3, "A telefon keresni kezd, és meghallja. Kiírja a nevét."], [0.5, "Rákoppintasz: a telefon kapcsolatot kér, a pánt elfogadja."], [0.68, "Kész a kapcsolat. A pánt többé nem hirdet, csak a telefonnak beszél."]],
+        draw: function (u, s) {
+          var con = u > 0.66, o = strap(74, 104, con, s) + phone(272, 104, u > 0.3, con ? "♥ 72" : u > 0.42 ? "pánt" : u > 0.3 ? "?" : "") + T(74, 146, con ? "slave" : "hirdető", K.B) + T(272, 168, con ? "master" : u > 0.3 ? "kereső" : "", K.B), k;
+          if (u < 0.56) { var f = (s / 1.4) % 1; if (f < 0.55) { for (k = 0; k < 3; k++) { var r = 34 + f * 190 - k * 14; if (r > 32) o += '<path d="M' + K.f1(74 + r * 0.92) + " " + K.f1(100 - r * 0.38) + " a" + K.f1(r) + " " + K.f1(r) + " 0 0 1 0 " + K.f1(r * 0.76) + '" style="fill:none;stroke:var(--good);stroke-width:2.5;opacity:' + K.f1(1 - f * 1.3) + '"/>'; } o += T(74, 70, "„Itt vagyok!”", K.fc(K.HI)); } else o += T(74, 70, "alszik", K.MUT); }
+          if (u > 0.5 && !con) { var q = K.clamp((u - 0.51) / 0.07, 0, 1), z = K.clamp((u - 0.585) / 0.07, 0, 1); if (q < 1) o += K.R(236 - 118 * q - 34, 92, 68, 24, K.ELE, K.ELE, 5, 1) + T(236 - 118 * q, 109, "kérem", "font-weight:700;fill:var(--bg);"); else o += K.R(120 + 100 * z - 26, 92, 60, 24, K.HI, K.HI, 5, 1) + T(124 + 100 * z, 109, "rendben", "font-weight:700;font-size:13px;fill:var(--bg);"); }
+          if (con) o += L([[122, 104], [244, 104]], K.HI, 3) + K.FLOW([[122, 104], [244, 104]], s, { col: K.BAD, gap: 30, v: 60 });
+          return o + T(170, 216, con ? "kapcsolat: kétirányú, titkosítható" : u < 0.5 ? "hirdetés: egyirányú, nincs visszajelzés" : "kapcsolódás", K.fc(con ? K.HI : K.ON));
+        } },
+      notify: { h: 252, secs: 14, still: 0.7, label: "Olvasás és értesítés összehasonlítása: olvasásnál minden értékhez kérdés kell, értesítésnél a szerver magától küldi.",
+        steps: [[0, "Fent a telefon minden egyes értékért kérdez, a pánt válaszol. Két üzenet egyetlen számért."], [0.34, "Lent a telefon egyszer beír a CCCD leíróba: „szólj, ha változik”."], [0.5, "Onnantól a pánt magától küldi az új értéket. Fent közben tovább megy a kérdezgetés."]],
+        draw: function (u, s) {
+          var o = "", V = [71, 72, 74, 73, 75, 78, 76], i, C1 = 0, C2 = 0;
+          [[62, "olvasás"], [174, "értesítés"]].forEach(function (r) { o += T(6, r[0] - 36, r[1], K.B, "start") + K.R(8, r[0] - 20, 30, 46, K.ON, "var(--surface)", 5) + K.R(302, r[0] - 14, 32, 32, K.BAD, "var(--surface)", 8) + L([[44, r[0] + 2], [296, r[0] + 2]], "var(--border)", 2); });
+          o += T(23, 108, "kliens", K.MUT + "font-size:12px;") + T(318, 100, "szerver", K.MUT + "font-size:12px;");
+          function msg(q, dir, y, txt, c) { var x = dir > 0 ? 70 + 200 * q : 270 - 200 * q; return K.R(x - 20, y - 9, 40, 22, c, c, 5, 1) + T(x, y + 7, txt, "font-weight:700;font-size:13px;fill:var(--bg);"); }
+          var P = 1 / 7; i = Math.floor(u / P); var f = (u - i * P) / P; o += f < 0.45 ? msg(f / 0.45, 1, 62, "?", K.ELE) : f < 0.95 ? msg((f - 0.45) / 0.5, -1, 62, V[i % 7], K.BAD) : ""; C1 = i * 2 + (f >= 0.45 ? 2 : 1);
+          if (u > 0.34 && u < 0.5) o += msg((u - 0.34) / 0.16, 1, 174, "szólj", K.LO); if (u > 0.34) C2 = 1; if (u >= 0.5) { var j = Math.floor(u / P), g = (u - j * P) / P; if (g > 0.45 && g < 0.95) o += msg((g - 0.45) / 0.5, -1, 174, V[j % 7], K.BAD); for (var h = 3; h <= j; h++) if (h < j || g > 0.45) C2++; }
+          return o + T(170, 108, C1 + " üzenet", K.fc(K.BAD)) + T(170, 220, C2 + " üzenet", K.fc(K.HI)) + T(170, 244, "kevesebb rádiózás = hosszabb élet az elemnek", K.MUT);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["15"] = {
     id: "15",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-mire-valo", level: "alap", src: "BLE: 2–3; 02a: 41; 01: 21; ZH: 10, 13",
-        title: "Mire való a Bluetooth, és mi a BLE?",
+        title: "A pulzusmérő, amelyik két évig bírja",
         html:
+          STORY(`<p>Futni indulsz. A mellkasodon egy pánt méri a pulzusodat, és folyamatosan küldi a telefonodnak. A pántban egy gombelem van, és <strong>két évig</strong> bírja. A fülhallgatódat viszont, amely szintén Bluetooth, <strong>minden este</strong> töltened kell.</p><p>Mindkettő Bluetooth. Hogyan lehet ekkora a különbség?</p>`) +
+          `<h3>Két testvér, két természet</h3><p>A fülhallgató klasszikus Bluetooth: folyton beszél. A pánt BLE: egész nap alszik, másodpercenként egyszer felébred, mond egy számot, és visszaalszik.</p>` +
           "<p>A <strong>Bluetooth</strong> vezeték nélküli kommunikációs technológia. Az első változat (1.0) 1999-ben jelent meg, kb. 0,7 Mbps sebességgel és kb. 10 m hatótávval; a későbbi verziók gyorsabbak lettek és messzebbre értek. A hatótáv–sebesség ábrán a Bluetooth 5 a WPAN / WHAN / WFAN csoportba esik (kb. 100 m, 1–2 Mbps).</p>" +
           "<p>A <strong>Bluetooth 4.0</strong> hozta be a <strong>Low Energy</strong>, azaz „alacsony energiás” változatot: ez a <strong>BLE</strong> (Bluetooth Low Energy). A neve szerint a kis energiafelhasználás a célja: egy Bluetooth 4 adó-vevő teljesítményigénye kb. 10 mW, ami még az energia-betakarítással (energy harvesting) elérhető tartományon belül van. Szabványos technológia, a 2,4 GHz-es sávban működik.</p>" +
           "<p>Az IoT-ban sok végeszköz (szenzor, beavatkozó) nem képes önmagában IP-alapú kommunikációra, mert ehhez nincs elég erőforrása (CPU, memória, energia). Ilyenkor egy <strong>átjáró (gateway)</strong> köti össze az IP-világot és az eszközök saját kommunikációját, például a Bluetooth-t vagy a BLE-t.</p>" +
-          "<p>Fontos: a BLE <strong>nem</strong> a klasszikus Bluetooth „könnyített” változata (BLE ≠ Bluetooth Light). Saját, a klasszikustól eltérő protokollveremre épül.</p>",
+          "<p>Fontos: a BLE <strong>nem</strong> a klasszikus Bluetooth „könnyített” változata (BLE ≠ Bluetooth Light). Saját, a klasszikustól eltérő protokollveremre épül.</p>" +
+          THINK(`Miért nem jó a BLE egy hagyományos zenehallgató kapcsolathoz?`, `Mert a zene <strong>folyamatos</strong> adatfolyam, a BLE pedig rövid, ritka üzenetekre született. (A zenét is tudó LE Audio csak később, az 5.2-es verzióban jött.)`) +
+          SAY(`A Bluetooth vezeték nélküli technológia a 2,4 gigahertzes sávban, a személyes hálózatok közé tartozik. A BLE, a Bluetooth Low Energy a 4.0-s verzióval jelent meg, célja a kis fogyasztás: egy adó-vevő kb. 10 milliwattot igényel. Nem könnyített Bluetooth, hanem saját protokollverme van.`),
         keyPoints: [
           "Bluetooth: vezeték nélküli technológia; a hatótáv–sebesség ábrán a WPAN / WHAN / WFAN csoportba esik.",
           "A BLE célja a kis fogyasztás: egy Bluetooth 4 adó-vevő kb. 10 mW-ot igényel.",
@@ -513,15 +564,19 @@
       },
       {
         id: "alap-harom-fajta", level: "alap", src: "BLE: 3; ZH: 13",
-        title: "A Bluetooth három fajtája",
+        title: "Aki az egyiket beszéli, aki a másikat, és aki mindkettőt",
         html:
+          STORY(`A telefonod beszél a fülhallgatóval is, meg a pánttal is. A pánt és a fülhallgató viszont <strong>nem érti egymást</strong>. A telefon a tolmács: ő mindkét nyelvet tudja.`) +
+          `<h3>Három fajta eszköz</h3>` +
           "<p>Háromféle Bluetooth-eszközt különböztetünk meg aszerint, hogy melyik protokollverem fut rajtuk:</p>" +
           "<table><thead><tr><th>Név</th><th>Más néven</th><th>A verem rétegei alulról felfelé</th></tr></thead><tbody>" +
           "<tr><td>Bluetooth (klasszikus)</td><td>BR/EDR</td><td>BR/EDR PHY → Link Manager → L2CAP → RFCOMM → SPP</td></tr>" +
           "<tr><td>Bluetooth Smart Ready</td><td>kettős mód (dual mode), BR/EDR/LE</td><td>BR/EDR + LE PHY → Link Manager és Link Layer → L2CAP → RFCOMM, illetve SMP és ATT → SPP, illetve GAP és GATT</td></tr>" +
           "<tr><td>Bluetooth Smart</td><td>egyszeres mód (single mode), BLE</td><td>LE PHY → Link Layer → L2CAP → SMP és ATT → GAP és GATT</td></tr>" +
           "</tbody></table>" +
-          "<p>A <strong>Smart Ready</strong> eszköz verme tehát mindkét ágat tartalmazza: a klasszikus és az alacsony energiás részt is. A <strong>Smart</strong> (BLE) eszköz csak a LE ágat. Egyetlen közös elem az <strong>L2CAP</strong> réteg mindhárom veremben.</p>",
+          "<p>A <strong>Smart Ready</strong> eszköz verme tehát mindkét ágat tartalmazza: a klasszikus és az alacsony energiás részt is. A <strong>Smart</strong> (BLE) eszköz csak a LE ágat. Egyetlen közös elem az <strong>L2CAP</strong> réteg mindhárom veremben.</p>" +
+          THINK(`A pánt, a fülhallgató és a telefon közül melyik a Smart, a Smart Ready és a klasszikus?`, `A pánt <strong>Smart</strong> (csak BLE), a telefon <strong>Smart Ready</strong> (mindkettő), a hagyományos fülhallgató <strong>klasszikus</strong> (BR/EDR).`) +
+          SAY(`Háromféle Bluetooth-eszköz van. A klasszikus, más néven BR/EDR. A Smart Ready, vagyis kettős módú, amelyben a klasszikus és az alacsony energiás ág is megvan. És a Smart, az egyszeres módú, ez maga a BLE. Mindhárom veremben megvan az L2CAP réteg.`),
         keyPoints: [
           "Klasszikus Bluetooth = BR/EDR.",
           "Smart Ready = kettős mód (dual mode): klasszikus és LE ág együtt.",
@@ -531,9 +586,12 @@
       },
       {
         id: "alap-hirdet-kapcsolodik", level: "alap", src: "BLE: 5, 11, 14, 17",
-        title: "Hirdetés és kapcsolódás – egy hétköznapi hasonlattal",
+        title: "„Itt vagyok, friss alma!”",
         html:
+          STORY(`Felcsatolod a pántot, megnyitod az appot, és a telefon pár másodperc múlva kiírja: „Pulzusmérő megtalálva”. Honnan tudta? <strong>Ki szólított meg kit?</strong>`) +
+          `<h3>A piaci árus</h3>` +
           "<p><em>Hasonlat:</em> képzelj el egy piaci árust, aki időnként bekiabálja: „Itt vagyok, friss alma!”. Nem tudja, hallja-e valaki. Egy vevő sétál a piacon, figyeli a kiáltásokat, és ha érdekli valami, odamegy az árushoz, és beszélgetni kezd vele.</p>" +
+          LOOP("adv", `Balra a pulzusmérő (hirdető), jobbra a telefon (kereső). A hirdetések ritkák, közben a rádió alszik.`) +
           "<p>A BLE-ben ugyanez történik:</p>" +
           "<ul>" +
           "<li>Egy eszköz (például egy szenzor) <strong>hirdetési (advertising) csomagokkal</strong> jelzi, hogy elérhető. Ez a <strong>hirdető (advertiser)</strong>.</li>" +
@@ -541,7 +599,9 @@
           "<li>Ha a telefon kiválasztja az eszközt, <strong>kapcsolatot kezdeményez</strong>; a hirdető elfogadja a kérést, és kiépül a kapcsolat.</li>" +
           "<li>A kapcsolaton a telefon adatot kérhet a szenzortól: ő a <strong>kliens</strong>, a szenzor, amely tárolja az adatot és válaszol, a <strong>szerver</strong>.</li>" +
           "</ul>" +
-          "<p>Létezik kapcsolat nélküli eset is: az eszköz csak kiküldi a hirdetést kevés (legfeljebb 31 byte) adattal, és bárki, aki figyel, leolvashatja – visszajelzés nélkül.</p>",
+          "<p>Létezik kapcsolat nélküli eset is: az eszköz csak kiküldi a hirdetést kevés (legfeljebb 31 byte) adattal, és bárki, aki figyel, leolvashatja – visszajelzés nélkül.</p>" +
+          THINK(`Miért a pánt hirdet, és a telefon keres, nem fordítva?`, `Mert hirdetni <strong>olcsóbb</strong>: egy rövid kiáltás, aztán alvás. Keresni viszont folyamatosan hallgatózni kell, ez energiaigényes. A telefonnak nagyobb az akkumulátora.`) +
+          SAY(`A hirdető eszköz advertising csomagokkal jelzi, hogy elérhető. A kereső figyeli ezeket, és ha kiválaszt egyet, kapcsolatot kezdeményez, a hirdető pedig elfogadja. A kapcsolatban a kliens adatot kér, a szerver tárolja az adatot és válaszol. Kapcsolat nélkül is lehet adatot küldeni, legfeljebb 31 bájtot.`),
         keyPoints: [
           "Hirdető (advertiser): advertising csomagokkal jelzi, hogy elérhető.",
           "Kereső (scanner): figyeli a hirdetési csomagokat.",
@@ -552,8 +612,10 @@
       // ============================== HALADO
       {
         id: "halado-verziok", level: "halado", src: "BLE: 2; 02a: 41; ZH: 10",
-        title: "A Bluetooth verziói és jellemzőik",
+        title: "Húsz év öt sorban",
         html:
+          STORY(`Ne akard az egész táblázatot megjegyezni. Három pillanat elég: <strong>mikor lett gyorsabb, mikor lett takarékos, mikor ért messzebbre</strong>.`) +
+          `<h3>A verziók</h3><p>2.0: gyorsabb (EDR). 4.0: takarékos (BLE). 5: messzebbre ér, és a BLE is megduplázza a sebességét.</p>` +
           "<table><thead><tr><th>Verzió (év)</th><th>Adatsebesség</th><th>Jellemző max. hatótáv</th><th>Főbb újdonságok</th></tr></thead><tbody>" +
           "<tr><td>1.0 (1999)</td><td>0,7 Mbps</td><td>~10 m</td><td>–</td></tr>" +
           "<tr><td>2.0 (2004)</td><td>1 Mbps alap; 3 Mbps EDR-rel</td><td>~30 m</td><td>Enhanced Data Rate (EDR); Secure Simple Pairing (2.1)</td></tr>" +
@@ -562,7 +624,9 @@
           "<tr><td>5 (2017)</td><td>3 Mbps EDR-rel; 2 Mbps Low Energy</td><td>~240 m</td><td>Slot Available Masking (SAM); LE Long Range; Core Specification Addenda 6 (5.1); LE Audio (5.2)</td></tr>" +
           "</tbody></table>" +
           "<p>Más IoT-rádiókkal összevetve a BLE jellemzői: 2,4 GHz-es sáv, 125 kbps – 2 Mbps adatsebesség, 100 m alatti hatótáv (az összevetés szerint), nem kell hozzá előfizetés, közvetlen TCP/IP (internet) támogatása nincs, topológiája pont-pont (P2P) vagy háló (mesh). A hatótáv–sebesség ábrán a Bluetooth 5 kb. 100 m-rel és kb. 1–2 Mbps-mal a WPAN / WHAN / WFAN csoportban szerepel.</p>" +
-          "<p><em>Megjegyzés:</em> a két összevetés eltérő hatótávot ad: a verziótáblázat a Bluetooth 5-re ~240 m jellemző maximális hatótávot, az IoT-rádiók összevetése pedig < 100 m-t.</p>",
+          "<p><em>Megjegyzés:</em> a két összevetés eltérő hatótávot ad: a verziótáblázat a Bluetooth 5-re ~240 m jellemző maximális hatótávot, az IoT-rádiók összevetése pedig < 100 m-t.</p>" +
+          THINK(`A dobozon: „Bluetooth 3.0 HS”. Tud BLE-t?`, `<strong>Nem.</strong> A Low Energy csak a 4.0-val jött. A HS nagy sebességet jelent, kis fogyasztást nem.`) +
+          SAY(`A 2.0-s verzió hozta az EDR-t, 3 megabittel. A 3.0-s a High Speedet. A 4.0-s a Low Energyt, 1 megabittel. Az 5-ös verzióban a BLE 2 megabites, és megjelent a Long Range. A BLE 2,4 gigahertzen működik, pont–pont vagy mesh topológiával, előfizetés és közvetlen TCP/IP nélkül.`),
         keyPoints: [
           "A Low Energy a 4.0-val jelent meg (1 Mbps LE), a Bluetooth 5-ben 2 Mbps LE.",
           "EDR: 2.0 (3 Mbps); HS: 3.0 (24 Mbps 802.11 kapcsolaton).",
@@ -572,8 +636,11 @@
       },
       {
         id: "halado-protokollverem", level: "halado", src: "BLE: 3–9",
-        title: "A BLE protokollverme",
+        title: "Egy szám útja lefelé és felfelé: a verem",
         html:
+          STORY(`A pánt azt akarja mondani: „72”. Ez a szám nem ugrik át csak úgy a levegőn. <strong>Emeletről emeletre</strong> lefelé megy, mindenhol kap egy borítékot, átrepül, aztán odaát felfelé mindenhol levesznek róla egyet.`) +
+          `<h3>A csomagolás</h3>` +
+          LOOP("stack", `Egyszerűsítve: csak az adat útjába eső rétegek. A színes keretek az egyes rétegek „borítékai”.`) +
           "<p>A BLE (Bluetooth Smart) verem rétegei alulról felfelé:</p>" +
           "<ol>" +
           "<li><strong>LE PHY</strong> – fizikai réteg (Physical Layer): az analóg kommunikációért felel – az analóg jelek kódolása és dekódolása, a digitális jelek előállítása; 2,4 GHz-es ISM (Industrial, Scientific, and Medical) sáv.</li>" +
@@ -582,7 +649,10 @@
           "<li><strong>SMP</strong> (Security Manager) – kulcsalapú megoldás: kapcsolattitkosítás és a felek megbízható azonosítása. Mellette az <strong>ATT</strong> (Attribute Protocol): kliens–szerver protokoll attribútumok kezelésére; a szerver UUID-val azonosított attribútumokban tárolja az adatokat, a kliens írást és olvasást kezdeményezhet.</li>" +
           "<li><strong>GAP</strong> (Generic Access Profile) – meghatározza, hogyan kommunikálnak az eszközök alacsony szinten: szolgáltatás-felderítés (service discovery), kapcsolat (connection), biztonsági műveletek stb. Mellette a <strong>GATT</strong> (Generic Attribute Profile): az ATT-re épülő magasabb szintű elem; szolgáltatásokat definiál, amelyekhez adatok tartoznak, és meghatározza az adatok szervezését és cseréjét.</li>" +
           "</ol>" +
-          "<p>Az ábrán a kettős módú és a klasszikus vermet is megnézheted, és összevetheted a BLE-vel.</p>",
+          "<p>Az ábrán a kettős módú és a klasszikus vermet is megnézheted, és összevetheted a BLE-vel.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Melyik réteg nem engedheti meg magának, hogy késsen?`, `A <strong>Link Layer</strong>. Ő figyel arra, hogy a rádió pontosan akkor ébredjen, amikor a másik is. Ezért ő az egyetlen szigorúan valós idejű réteg.`) +
+          SAY(`A BLE verme alulról felfelé: a fizikai réteg a rádiójelekért felel. A Link Layer szigorúan valós idejű, ő hirdet, keres és tart kapcsolatot. Az L2CAP multiplexel, darabol és összeilleszt. Az SMP titkosít és azonosít, az ATT attribútumokat kezel. Legfelül a GAP a kapcsolódást, a GATT az adatok szervezését határozza meg.`),
         widget: stackWidget,
         keyPoints: [
           "Rétegek alulról: LE PHY → Link Layer → L2CAP → SMP + ATT → GAP + GATT.",
@@ -593,8 +663,10 @@
       },
       {
         id: "halado-protokoll-profil", level: "halado", src: "BLE: 4",
-        title: "Protokollok és profilok",
+        title: "Hozzávalók és recept",
         html:
+          STORY(`A konyhában van liszt, tojás és tej. Ettől még nincs palacsinta. Kell egy <strong>recept</strong> is, amely megmondja, mit mikor használj. A protokoll a hozzávaló, a profil a recept.`) +
+          `<h3>Mi a különbség?</h3>` +
           "<p>A BLE két fajta építőelemből áll:</p>" +
           "<ul>" +
           "<li><strong>Protokoll</strong>: a BLE-megoldások szabványos építőköve. <em>Vízszintes rétegek</em>, amelyek az adatcseréhez szükséges elemeket adják: csomagformátumok, útvonalválasztás (routing), multiplexelés, kódolás és dekódolás (encoding/decoding).</li>" +
@@ -605,7 +677,9 @@
           "<li><strong>Generikus profilok</strong>: ezeket maga a szabvány definiálja – ilyen a <strong>GAP</strong> és a <strong>GATT</strong>.</li>" +
           "<li><strong>Felhasználási esethez szükséges profilok</strong>: egy részüket a Bluetooth SIG definiálja vagy fogadja el, mások gyártóspecifikusak.</li>" +
           "</ul>" +
-          "<p>A BLE-veremben tehát a LE PHY, a Link Layer, az L2CAP, az SMP és az ATT protokoll, a verem tetején álló GAP és GATT pedig profil.</p>",
+          "<p>A BLE-veremben tehát a LE PHY, a Link Layer, az L2CAP, az SMP és az ATT protokoll, a verem tetején álló GAP és GATT pedig profil.</p>" +
+          THINK(`Az „edzőóra küldjön pulzust” leírás protokoll vagy profil?`, `<strong>Profil</strong>: egy konkrét feladathoz mondja meg, hogyan használd az ATT-t, a GATT-ot és a többit. Új csomagformátumot nem talál ki.`) +
+          SAY(`A protokoll vízszintes réteg, szabványos építőkő: csomagformátum, multiplexelés, kódolás. A profil függőleges szelet: azt adja meg, hogyan kell a protokollokat egy adott feladathoz használni. A generikus profilokat, a GAP-ot és a GATT-ot a szabvány definiálja, a többit részben a Bluetooth SIG, részben a gyártók.`),
         keyPoints: [
           "Protokoll: vízszintes réteg, szabványos építőkő (csomagformátum, routing, multiplexelés, kódolás).",
           "Profil: függőleges szelet – hogyan használjuk a protokollokat egy feladathoz.",
@@ -615,8 +689,10 @@
       },
       {
         id: "halado-megvalositas", level: "halado", src: "BLE: 21–22; 02a: 26",
-        title: "Megvalósítás, tesztelés és fogyasztás",
+        title: "Egy chip vagy kettő?",
         html:
+          STORY(`Megépíted a pántot. Egyetlen kis chipbe teszed az egészet, vagy a már meglévő processzorod mellé veszel egy rádiósat? <strong>Olcsó és apró</strong>, vagy <strong>rugalmas</strong>: ez itt a kérdés.`) +
+          `<h3>Három felépítés</h3>` +
           "<p>A BLE-eszköz háromféleképpen épülhet fel; a verem <strong>host</strong> és <strong>controller</strong> részre bontható, a controller kapcsolódik a rádióhoz.</p>" +
           "<ul>" +
           "<li><strong>SoC</strong> (System on Chip): az alkalmazás, a host és a controller egyetlen chipben van, a controller kapcsolódik a rádióhoz.</li>" +
@@ -624,7 +700,9 @@
           "<li><strong>Kétchipes megoldás összekötő eszközzel</strong> (Dual IC, connectivity device): a fő CPU csak az alkalmazást futtatja, a host és a controller a külön összekötő eszközben van; a kettő között saját (proprietary) protokoll szerepel.</li>" +
           "</ul>" +
           "<p><strong>Fejlesztés és tesztelés:</strong> mobilalkalmazásokkal (iOS és Android egyaránt) vagy BLE snifferrel (és protokollelemzővel). A sniffer nem éppen olcsó; olcsóbb példa egy kb. 25 dolláros BLE sniffer Wireshark mellé, de ehhez érteni is kell.</p>" +
-          "<p><strong>Fogyasztás:</strong> egy Bluetooth 4 adó-vevő teljesítményigénye kb. 10 mW. Ez a vezeték nélküli szenzor és az FM adó-vevő (kb. 1 mW) fölött, a GPS (kb. 100 mW) alatt van, és még az „energia-betakarítással elérhető” tartományon belül esik.</p>",
+          "<p><strong>Fogyasztás:</strong> egy Bluetooth 4 adó-vevő teljesítményigénye kb. 10 mW. Ez a vezeték nélküli szenzor és az FM adó-vevő (kb. 1 mW) fölött, a GPS (kb. 100 mW) alatt van, és még az „energia-betakarítással elérhető” tartományon belül esik.</p>" +
+          THINK(`A pántba melyiket választanád?`, `Az <strong>SoC-t</strong>: egyetlen chip, kicsi, olcsó, keveset fogyaszt. A kétchipes megoldás inkább oda való, ahol már van egy erős fő processzor, például egy laptopba.`) +
+          SAY(`BLE-eszközt háromféleképpen építhetünk. SoC-vel, amikor az alkalmazás, a host és a controller egy chipben van. Két chippel, HCI-n át, UART-tal vagy USB-vel. Vagy külön összekötő eszközzel, amelyben a host és a controller is benne van. Teszteléshez mobilalkalmazás vagy BLE sniffer való.`),
         keyPoints: [
           "Megvalósítás: SoC, vagy kétchipes (fő CPU: alkalmazás + host; külön controller, HCI köti össze UART/USB-n).",
           "Harmadik változat: a host és a controller külön összekötő eszközben, saját protokollal.",
@@ -634,8 +712,10 @@
       },
       {
         id: "halado-gap", level: "halado", src: "BLE: 9–16; ZH: 13",
-        title: "GAP: szerepek, üzemmódok, eljárások",
+        title: "GAP: ki milyen szerepet játszik?",
         html:
+          STORY(`Egy bolti jeladó egész nap annyit mond: „akció a harmadik sorban”. Nem kapcsolódik senkihez. A pántod viszont kapcsolódni akar. <strong>Más szerep, más szabályok.</strong> Ezeket írja le a GAP.`) +
+          `<h3>Négy dolog, amit a GAP leír</h3>` +
           "<p>A <strong>GAP</strong> (Generic Access Profile) az eszközök közötti kommunikáció négy dimenzióját definiálja:</p>" +
           "<ul>" +
           "<li><strong>Szerepek (roles)</strong>: négyféle szerep, amely meghatározza, hogyan kapcsolódik be az eszköz a kommunikációba;</li>" +
@@ -675,7 +755,10 @@
           "<tr><td>Connection parameter update</td><td>peripheral, central</td><td>–</td></tr>" +
           "<tr><td>Terminate connection</td><td>peripheral, central</td><td>–</td></tr>" +
           "</tbody></table>" +
-          "<p>A kapcsolatot a central kezdeményezi: figyeli a hirdetési üzeneteket, és csatlakozást kezdeményez a kiválasztott eszközhöz. A táblázatok az üzemmódokat és az eljárásokat párosítják (pl. any connectable ↔ any connection establishment). A kapcsolat paramétereit bármelyik fél frissítheti, és bármelyik bonthatja. Az ábra lépésenként mutatja a két esetet.</p>",
+          "<p>A kapcsolatot a central kezdeményezi: figyeli a hirdetési üzeneteket, és csatlakozást kezdeményez a kiválasztott eszközhöz. A táblázatok az üzemmódokat és az eljárásokat párosítják (pl. any connectable ↔ any connection establishment). A kapcsolat paramétereit bármelyik fél frissítheti, és bármelyik bonthatja. Az ábra lépésenként mutatja a két esetet.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Sorold be: bolti jeladó, a jeladót olvasó app, pulzuspánt, telefon!`, `Jeladó: <strong>broadcaster</strong>. Olvasó app: <strong>observer</strong>. Pánt: <strong>peripheral</strong>. Telefon: <strong>central</strong>. Az első kettő kapcsolat nélkül működik.`) +
+          SAY(`A GAP négy dolgot definiál: szerepeket, üzemmódokat, eljárásokat és biztonságot. A broadcaster és az observer kapcsolat nélkül működik. A central kezdeményezi a kapcsolatot, a peripheral hirdet, és elfogadja. A felfedezéshez discoverable, a kapcsolódáshoz connectable üzemmód kell.`),
         widget: gapWidget,
         keyPoints: [
           "GAP dimenziói: szerepek, üzemmódok, eljárások, biztonság.",
@@ -688,8 +771,10 @@
       // ============================== INTENZIV
       {
         id: "intenziv-gatt", level: "intenziv", src: "BLE: 8, 17–20",
-        title: "GATT: kliens, szerver, attribútumok, service, characteristic, descriptor",
+        title: "A fiókos szekrény: GATT",
         html:
+          STORY(`Megvan a kapcsolat. A telefon most tudni akarja a pulzust. De hol van az a pántban? Képzelj el egy <strong>fiókos szekrényt</strong>: a szekrény polcain fiókok, a fiókokban papír, a papíron felirat.`) +
+          `<h3>A fiókos szekrény</h3><p>A <strong>service</strong> egy polc: „pulzusmérés”. A <strong>characteristic</strong> egy fiók rajta: „pulzusszám”. A <strong>descriptor</strong> a fiókra ragasztott cédula: „szólj, ha változik”. Minden kis darabnak sorszáma van, ez a <strong>handle</strong>.</p>` +
           "<p>A <strong>GATT</strong> (Generic Attribute Profile) az ATT-re épül, és kliens–szerver alapon működik:</p>" +
           "<ul>" +
           "<li><strong>Kliens (client)</strong>: adatot kér a szervertől (vagy adatot frissít rajta);</li>" +
@@ -720,7 +805,10 @@
           "<tr><td>2. characteristic – deklaráció</td><td>0x002A</td><td>CHAR</td><td>READ</td><td>RD|0x002C|BSL</td></tr>" +
           "<tr><td>2. characteristic – érték</td><td>0x002C</td><td>BSL</td><td>READ</td><td>finger</td></tr>" +
           "</tbody></table>" +
-          "<p>A példában mindkét karakterisztika egy <em>deklarációval</em> (UUID: CHAR) kezdődik, amelynek értéke a tulajdonság (NOT = notify, RD = read), az érték handle-je és az érték típusa; ezt követi maga az <em>érték</em>. Az 1. karakterisztikában még egy leíró (CCCD) is van. Az 1. karakterisztika csak értesítés (Notify Only), a 2. olvasható.</p>",
+          "<p>A példában mindkét karakterisztika egy <em>deklarációval</em> (UUID: CHAR) kezdődik, amelynek értéke a tulajdonság (NOT = notify, RD = read), az érték handle-je és az érték típusa; ezt követi maga az <em>érték</em>. Az 1. karakterisztikában még egy leíró (CCCD) is van. Az 1. karakterisztika csak értesítés (Notify Only), a 2. olvasható.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Miért használnak 16 bites rövid azonosítót a 128 bites helyett?`, `Mert egy csomagban csak <strong>27 bájt</strong> hasznos hely van, a teljes UUID pedig 16 bájt. A csomag fele elmenne a névre.`) +
+          SAY(`A GATT az ATT-re épül: a kliens kér, a szerver végrehajt és válaszol. Az attribútum a legkisebb önállóan címezhető adategység: handle, UUID típus, jogosultság és érték. A service összetartozó attribútumok csoportja, a characteristic adatkonténer az értékkel, a descriptor pedig a characteristicet írja le.`),
         widget: gattWidget,
         keyPoints: [
           "GATT: kliens kér, szerver végrehajt és válaszol; az ATT-re épül.",
@@ -732,8 +820,11 @@
       },
       {
         id: "intenziv-olvas-ir-ertesit", level: "intenziv", src: "BLE: 5, 8, 17–20",
-        title: "Olvasás, írás, jogosultságok és értesítések",
+        title: "Kérdezd meg, vagy majd szól?",
         html:
+          STORY(`A telefon másodpercenként megkérdezhetné: „Mennyi a pulzus?” De ha a pánt <strong>magától szól</strong>, amikor új érték van, a rádió közben alhat. Emlékszel a két évig bíró elemre?`) +
+          `<h3>Olvasás és írás</h3>` +
+          LOOP("notify", `Általános összevetés. Fent egy olvasható érték: mindig kérdés kell hozzá. Lent értesítés: egyszer feliratkozik, utána magától jön.`) +
           "<p>Az ATT szerint a <strong>kliens kezdeményez</strong> írási és olvasási műveleteket, a <strong>szerver végrehajtja</strong> őket és válaszol. Hogy egy attribútummal mit lehet tenni, azt a <strong>jogosultságai (permissions)</strong> szabják meg. Példák egy attribútumtáblából:</p>" +
           "<table><thead><tr><th>Handle</th><th>Típus</th><th>Jogosultság</th><th>Érték</th><th>Hossz</th></tr></thead><tbody>" +
           "<tr><td>0x0201</td><td>UUID1 (16 bit)</td><td>csak olvasható, biztonság nélkül</td><td>0x180A</td><td>2</td></tr>" +
@@ -746,7 +837,9 @@
           "<p>A jogosultság tehát megmondja, hogy az attribútum olvasható, írható vagy mindkettő, és milyen biztonsági feltétel kell hozzá (nincs, engedélyezés, hitelesített titkosítás). Az UUID1 kétszer is szerepel: ugyanaz a típus több attribútumnál is előfordulhat, a handle viszont egyedi.</p>" +
           "<h4>Értesítés (notification)</h4>" +
           "<p>Az olvasásnál a kliens kérdez. A pulzusmérő mért értéke (HRM) azonban <strong>nem olvasható közvetlenül</strong> (jogosultsága NONE): a karakterisztika deklarációjában a NOT (notify) tulajdonság áll, vagyis az érték <strong>csak értesítéssel</strong> jut el a klienshez: csak értesítés (Notify Only).</p>" +
-          "<p>Ehhez a karakterisztikához egy <strong>CCCD</strong> leíró (descriptor) tartozik, amely írható és olvasható, értéke a példában 0x0001. Az értesítés mechanizmusáról a példa ennél többet nem mond. A fenti ábrán az értékek értesítésként érkeznek a szerverről a klienshez; a bpm-számok csak példák.</p>",
+          "<p>Ehhez a karakterisztikához egy <strong>CCCD</strong> leíró (descriptor) tartozik, amely írható és olvasható, értéke a példában 0x0001. Az értesítés mechanizmusáról a példa ennél többet nem mond. A fenti ábrán az értékek értesítésként érkeznek a szerverről a klienshez; a bpm-számok csak példák.</p>" +
+          THINK(`A telefon közvetlenül el akarja olvasni a pulzusértéket, és hibát kap. Miért?`, `Mert a jogosultsága <strong>NONE</strong>, csak értesítéssel érhető el. A telefonnak előbb a CCCD leíróba kell írnia, ezzel kéri az értesítéseket.`) +
+          SAY(`Olvasást és írást mindig a kliens kezdeményez, a szerver hajtja végre. A jogosultság mondja meg, hogy egy attribútum olvasható, írható vagy mindkettő, és milyen biztonsági feltétellel. Az értesítésnél a szerver magától küldi az új értéket. Ehhez a characteristic mellett CCCD leíró tartozik.`),
         keyPoints: [
           "Olvasást és írást a kliens kezdeményez, a szerver hajtja végre.",
           "Jogosultság: olvasható / írható / mindkettő + biztonsági feltétel (nincs, engedélyezés, hitelesített titkosítás).",
@@ -756,8 +849,10 @@
       },
       {
         id: "intenziv-link-layer", level: "intenziv", src: "BLE: 5, 6, 11, 12; ZH: 13",
-        title: "A Link Layer állapotai és a szerepek kapcsolata",
+        title: "Három szereposztás, egy előadás",
         html:
+          STORY(`Advertiser, slave, peripheral, szerver. Négy szó, és mind a <strong>te pántodról</strong> szól. Nem elírás: négy különböző nézőpontból kapott nevet. Rakjuk rendbe!`) +
+          `<h3>Ki kicsoda melyik szinten?</h3>` +
           "<p>A BLE-ben háromféle szerepkészlet létezik, és ezek könnyen összekeverhetők:</p>" +
           "<table><thead><tr><th>Szint</th><th>Szerepek</th></tr></thead><tbody>" +
           "<tr><td>Link Layer – nincs aktív kapcsolat (alapállapot, idle)</td><td><strong>Advertiser</strong>: elérhetőségét advertising csomagokkal hirdető eszköz. <strong>Scanner</strong>: eszközöket (advertising csomagokat) kereső eszköz.</td></tr>" +
@@ -766,7 +861,9 @@
           "<tr><td>GAP</td><td><strong>Broadcaster</strong>, <strong>Observer</strong>, <strong>Central</strong> (link szintű master), <strong>Peripheral</strong> (link szintű slave).</td></tr>" +
           "</tbody></table>" +
           "<p>Az átmenet: a hirdető (advertiser) eszköz a kapcsolódási kérés elfogadása után <em>slave</em> lesz, a kereső (scanner), amely a kapcsolatot kezdeményezte, <em>master</em>. A hirdetést, a keresést és a kapcsolat létrehozását, fenntartását a Link Layer végzi.</p>" +
-          "<p><strong>Fontos:</strong> a link szintű és az attribútumszintű szerepek függetlenek egymástól. A master és a slave is lehet kliens vagy szerver, vagy egyszerre mindkettő.</p>",
+          "<p><strong>Fontos:</strong> a link szintű és az attribútumszintű szerepek függetlenek egymástól. A master és a slave is lehet kliens vagy szerver, vagy egyszerre mindkettő.</p>" +
+          THINK(`A telefon pontos időt ad az okosórának, az óra pedig pulzust ad a telefonnak. Ki a szerver?`, `<strong>Mindkettő.</strong> Az időnél a telefon, a pulzusnál az óra tárolja az adatot. A master–slave szerep közben nem változik.`) +
+          SAY(`Kapcsolat nélkül advertiser és scanner van. Kapcsolatban a kezdeményező a master, a hirdető a slave. A GAP nyelvén ezek a central és a peripheral. Az attribútumszintű szerepek, a kliens és a szerver, ettől függetlenek: a master és a slave is lehet bármelyik, akár egyszerre mindkettő.`),
         keyPoints: [
           "Kapcsolat nélkül (idle): advertiser és scanner.",
           "Kapcsolatban: master (kezdeményező, több erőforrás) és slave (hirdetett, elfogadta a kérést).",
@@ -778,6 +875,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "BLE: 2–20; 02a: 41; 01: 21; ZH: 10, 13",
         title: "Felelet-vázlat",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a futásra: <strong>két évig bírja</strong> (BLE) → <strong>emeletről emeletre</strong> (a verem) → <strong>hozzávaló és recept</strong> (protokoll, profil) → <strong>„friss alma!”</strong> (GAP, hirdetés, kapcsolódás) → <strong>fiókos szekrény</strong> (GATT) → <strong>majd szól</strong> (értesítés).`) +
           "<p>A szóbeli felelet a tétel minden pontjára:</p>" +
           "<table><thead><tr><th>Tételpont</th><th>Mit mondj el</th></tr></thead><tbody>" +
           "<tr><td>Bluetooth és BLE alapvető jellemzői</td><td>Vezeték nélküli technológia (az ábrán WPAN / WHAN / WFAN csoport). Verziók: 1.0 (0,7 Mbps, ~10 m) → 5 (2 Mbps LE, ~240 m). Low Energy: egy Bluetooth 4 adó-vevő kb. 10 mW. A BLE a 4.0-val jelent meg; 2,4 GHz, 125 kbps – 2 Mbps, < 100 m (IoT-összevetés), P2P / mesh, nincs TCP/IP. Szabványos.</td></tr>" +
