@@ -521,22 +521,81 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L;
+    function box(x, y, w, h, a, b, col, on) { return K.R(x, y, w, h, on ? col : K.OFF, on ? "var(--soft)" : "var(--surface)", 8, on ? 3 : 2) + T(x + w / 2, y + (b ? h / 2 - 2 : h / 2 + 5), a, K.B) + (b ? T(x + w / 2, y + h / 2 + 14, b, K.MUT + "font-size:12px;") : ""); }
+    function letter(x, y, col, t) { return K.R(x - 17, y - 11, 34, 22, col, col, 4, 1) + T(x, y + 5, t || "21°", "font-weight:700;font-size:13px;fill:var(--bg);"); }
+    // legs of the three lanes: [direction, label, lost, delivered]
+    var LG = [[[1, "üzenet", 1, 0]], [[1, "üzenet", 0, 1], [-1, "nyugta", 1, 0], [1, "újra", 0, 1], [-1, "nyugta", 0, 0]], [[1, "üzenet", 0, 1], [-1, "megjött", 1, 0], [1, "újra", 0, 0], [-1, "megjött", 0, 0], [1, "jó, zárd", 0, 0], [-1, "kész", 0, 0]]], ST = [0, 0.2, 0.54, 1];
+    return {
+      pubsub: { h: 262, secs: 12, still: 0.62, label: "Publish/subscribe: a hőmérő a brokernek küld, a broker a feliratkozott telefonnak és fűtésnek továbbítja, a kamerának nem.",
+        steps: [[0, "A telefon és a fűtés feliratkozott a „kert/hőm” témára, a kamera a „kert/mozgás” témára."], [0.25, "A hőmérő publikál. Csak a brokert ismeri, neki küldi el."], [0.5, "A broker megnézi a témát, és mindkét feliratkozónak ad egy-egy másolatot. A kamera nem kap semmit."]],
+        draw: function (u, s) {
+          var o = "", Y = [18, 98, 178], N = [["telefon", "kert/hőm"], ["fűtés", "kert/hőm"], ["kamera", "kert/mozgás"]], p = K.clamp((u - 0.28) / 0.16, 0, 1), q = K.clamp((u - 0.54) / 0.2, 0, 1), i;
+          o += L([[82, 121], [124, 121]], K.HI, 2.5) + K.HEAD(130, 121, "r", K.HI); for (i = 0; i < 3; i++) o += L([[210, 121], [226, 121], [226, Y[i] + 23], [236, Y[i] + 23]], i < 2 ? K.ELE : K.OFF, i < 2 ? 2.5 : 1.8, i < 2 ? "" : "stroke-dasharray:4 5;");
+          o += box(4, 98, 78, 46, "hőmérő", "publisher", K.HI, u > 0.25 && u < 0.46) + K.R(132, 76, 78, 90, u > 0.4 && u < 0.6 ? K.LO : K.ON, "var(--surface)", 10, 3) + T(171, 118, "broker", K.B) + T(171, 135, "a gondnok", K.MUT + "font-size:12px;");
+          for (i = 0; i < 3; i++) o += box(240, Y[i], 96, 46, N[i][0], N[i][1], K.ELE, i < 2 && (q >= 1 || u < 0.22 && Math.floor(s * 1.4) % 2 === 0));
+          if (p > 0 && p < 1) o += letter(82 + 50 * p, 121, K.HI); if (p >= 1 && q <= 0) o += letter(171, 151, K.HI);
+          if (q > 0 && q < 1) [0, 1].forEach(function (k) { var y2 = Y[k] + 23, a = q < 0.7 ? q / 0.7 : 1, b = q < 0.7 ? 0 : (q - 0.7) / 0.3; o += letter(k ? 218 + 0 + 20 * q : 226 + 14 * b, 121 + (y2 - 121) * a, K.ELE); });
+          if (q >= 1) o += T(288, 82, "21 °C megjött", K.fc(K.HI) + "font-size:12px;") + T(288, 162, "21 °C megjött", K.fc(K.HI) + "font-size:12px;") + T(288, 242, "nem érdekli", K.MUT + "font-size:12px;");
+          return o + T(43, 162, "nem tudja,", K.MUT + "font-size:12px;") + T(43, 177, "ki olvassa", K.MUT + "font-size:12px;");
+        } },
+      qos: { h: 262, secs: 18, still: 0.99, label: "QoS-szintek csomagvesztéssel: QoS 0-nál az üzenet elveszhet, QoS 1-nél megismétlődhet, QoS 2-nél pontosan egyszer érkezik meg.",
+        steps: [[0, "QoS 0: elküldi, és elfelejti. Ha útközben elvész, senki sem veszi észre."], [0.2, "QoS 1: nyugtát vár. Itt a nyugta vész el, ezért újraküldi, és az üzenet kétszer érkezik meg."], [0.54, "QoS 2: a fogadó megjegyzi, hogy ezt már látta, és a végén mindketten lezárják. Pontosan egyszer."]],
+        draw: function (u) {
+          var o = T(66, 18, "küldő", K.MUT) + T(246, 18, "fogadó", K.MUT) + T(306, 18, "hányszor?", K.MUT);
+          LG.forEach(function (lane, i) {
+            var y = 58 + i * 76, q = K.clamp((u - ST[i]) / (ST[i + 1] - ST[i] - 0.03), 0, 1) * lane.length, k = Math.min(lane.length - 1, Math.floor(q)), f = q - k, act = u >= ST[i] && u < ST[i + 1], got = 0, j, lbl = "";
+            for (j = 0; j < lane.length; j++) if (lane[j][3] && q >= j + 0.9) got++;
+            o += T(6, y - 20, "QoS " + i, K.fc(act ? K.HI : K.ON) + "font-size:15px;", "start") + K.R(54, y - 12, 20, 32, act ? K.HI : K.ON, "var(--surface)", 4) + K.R(236, y - 12, 20, 32, act ? K.HI : K.ON, "var(--surface)", 4) + L([[80, y + 4], [230, y + 4]], "var(--border)", 2);
+            if (act && q > 0 && q < lane.length) { var e = lane[k], lim = e[2] ? Math.min(f, 0.5) : Math.min(1, f / 0.9), x = e[0] > 0 ? 92 + 126 * lim : 218 - 126 * lim, c = e[0] > 0 ? K.ELE : K.LO; if (e[2] && f > 0.5) o += L([[147, y - 4], [163, y + 12]], K.BAD, 4) + L([[163, y - 4], [147, y + 12]], K.BAD, 4); else o += K.R(x - 12, y - 6, 24, 20, c, c, 4, 1) + K.HEAD(K.f1(x + e[0] * 20), y + 4, e[0] > 0 ? "r" : "l", c); lbl = e[1] + (e[2] && f > 0.5 ? ": elveszett!" : e[1] === "újra" && f > 0.9 && i === 2 ? ": ezt már láttam" : ""); o += T(155, y + 34, lbl, e[2] && f > 0.5 ? K.fc(K.BAD) : K.MUT); }
+            var done = u >= ST[i + 1] - 0.03; if (done || act) o += T(306, y + 10, got + "×", K.fc(done ? (i === 0 ? K.BAD : i === 1 ? "var(--sig2)" : K.HI) : K.ON) + "font-size:22px;");
+            if (done && !act || done) o += T(155, y + 34, ["elveszett, senki sem tudja", "megjött, de kétszer", "pontosan egyszer"][i], K.fc(i === 0 ? K.BAD : i === 1 ? "var(--sig2)" : K.HI));
+          });
+          return o;
+        } },
+      will: { h: 246, secs: 14, still: 0.8, label: "Keep-alive és Last Will: amikor a hőmérő életjele elmarad, a broker elküldi a hőmérő előre letett utolsó üzenetét.",
+        steps: [[0, "Csatlakozáskor a hőmérő letesz egy borítékot a brokernél: „Ha eltűnnék, mondd meg nekik!” Ez a Last Will."], [0.2, "Közben rendszeresen életjelet ad: „megvagyok”. Ez a keep-alive."], [0.5, "Kiesett. Nincs több életjel, a broker vár egy darabig."], [0.72, "Lejárt az idő. A broker felbontja a borítékot, és szétküldi: „a hőmérő kiesett”."]],
+        draw: function (u, s) {
+          var dead = u > 0.5, fire = u > 0.72, o = box(6, 76, 84, 50, "hőmérő", dead ? "" : "él", K.HI, !dead) + (dead ? L([[14, 82], [82, 120]], K.BAD, 4) + L([[82, 82], [14, 120]], K.BAD, 4) : "") + K.R(136, 56, 84, 92, fire ? K.BAD : K.ON, "var(--surface)", 10, 3) + T(178, 78, "broker", K.B) + box(262, 24, 74, 42, "telefon", "", K.ELE, fire && u > 0.82) + box(262, 134, 74, 42, "kijelző", "", K.ELE, fire && u > 0.82);
+          o += L([[90, 101], [136, 101]], dead ? K.OFF : K.HI, 2.5, dead ? "stroke-dasharray:4 5;" : "") + L([[220, 101], [240, 101], [240, 45], [262, 45]], K.OFF, 2) + L([[240, 101], [240, 155], [262, 155]], K.OFF, 2);
+          function env(x, y, c) { return K.R(x - 15, y - 10, 30, 20, c, "var(--bg)", 3, 2.5) + L([[x - 15, y - 9], [x, y + 3], [x + 15, y - 9]], c, 2); }
+          if (u < 0.14) o += env(90 + 60 * K.clamp(u / 0.12, 0, 1), 101, K.LO); if (u >= 0.14 && !fire) o += env(178, 101, K.LO); if (u > 0.2 && !dead) { var f = (s * 0.9) % 1; o += '<path transform="translate(' + K.f1(94 + 34 * f) + ' 92)" d="M0 0 c-3 -6 -11 -3 -7 3 l7 8 l7 -8 c4 -6 -4 -9 -7 -3 z" style="fill:var(--bad)"/>'; }
+          var w = dead ? K.clamp((u - 0.5) / 0.22, 0, 1) : 0; o += K.R(146, 124, 64, 10, K.OFF, null, 5, 1.5) + K.R(146, 124, Math.max(1, 64 * (1 - w)), 10, w > 0.7 ? K.BAD : K.HI, w > 0.7 ? K.BAD : K.HI, 5, 1) + T(178, 166, dead ? (fire ? "lejárt!" : "vár…") : "keep-alive óra", dead ? K.fc(fire ? K.BAD : K.ON) : K.MUT);
+          if (fire) { var q = K.clamp((u - 0.73) / 0.1, 0, 1); if (q < 1) o += env(228 + 26 * q, 101 - 56 * q, K.BAD) + env(228 + 26 * q, 101 + 54 * q, K.BAD); else o += T(299, 84, "„kiesett!”", K.fc(K.BAD)) + T(299, 194, "„kiesett!”", K.fc(K.BAD)); }
+          return o + T(170, 226, u < 0.2 ? "a boríték: Last Will" : dead ? (fire ? "a broker szól a feliratkozóknak" : "a hőmérő elhallgatott") : "megvagyok, megvagyok…", K.fc(fire ? K.BAD : dead ? K.ON : u < 0.2 ? K.LO : K.HI));
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["14"] = {
     id: "14",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-miert-uzenetkuldes", level: "alap", src: "MQ: 2, 4, 10; 02a: 44",
-        title: "Miért kell az IoT-nek üzenetküldő protokoll?",
+        title: "„Van már új adat? És most? És most?”",
         html:
+          STORY(`<p>A kertedben ül egy hőmérő. Az adatára kíváncsi a telefonod, a fűtés, a nappali kijelzője, és jövő héten talán még valaki. Ha a hőmérőnek mindegyiket ismernie kellene, minden új eszköznél <strong>át kellene írni a programját</strong>.</p><p>A másik ötlet, hogy mindenki percenként megkérdezi: „Van új adat?” Olyan ez, mint a gyerek a hátsó ülésen: <strong>„Ott vagyunk már?”</strong></p>`) +
+          `<h3>A folyton kérdezősködő</h3>` +
           "<p>Egy IoT-rendszerben akár több ezer vagy millió eszköz küld adatot egy központi szervernek. Egy ilyen rendszer nem egyetlen nagy (monolit) program, hanem többé-kevésbé független építőkockákból áll. Ezek eltérő technológiával készülnek, más-más fejlesztők írják őket, és eltérő az életciklusuk.</p>" +
           "<p>A kézenfekvő megoldás a <strong>távoli szolgáltatás elérése</strong> (például REST vagy gRPC): a szerver szabványos interfészen szolgáltatásokat kínál, a kliens pedig meghívja őket. Ennek két gyengéje van:</p>" +
           "<ul>" +
           "<li>A kliensnek <strong>ismernie kell a szervert</strong>: a résztvevők szorosan össze vannak kötve.</li>" +
           "<li>A szerver szempontjából ez alapvetően <strong>lekérdezéses (poll)</strong> modell. Ha a szerver felől kellene értesítést küldeni, azt rendszeres lekérdezéssel vagy egy visszirányú szolgáltatással lehet kiváltani.</li>" +
           "</ul>" +
-          "<p>A cél ezért a <strong>laza csatolás</strong>: fejlesztéskor nem is tudjuk, ki fogja igénybe venni a szolgáltatásunkat, és az adat „termelője” nem tudja (nem is érdekli), ki lesz a „fogyasztója”. Ezt egy közvetítő szereplővel lehet elérni. Az IoT-ben erre szolgál például az <strong>MQTT</strong>.</p>",
+          "<p>A cél ezért a <strong>laza csatolás</strong>: fejlesztéskor nem is tudjuk, ki fogja igénybe venni a szolgáltatásunkat, és az adat „termelője” nem tudja (nem is érdekli), ki lesz a „fogyasztója”. Ezt egy közvetítő szereplővel lehet elérni. Az IoT-ben erre szolgál például az <strong>MQTT</strong>.</p>" +
+          THINK(`A hőmérséklet óránként egyszer változik, te percenként kérdezed. A kérdéseid hány százaléka felesleges?`, `Hatvanból ötvenkilenc, kb. <strong>98 %</strong>. Gombelemről élő eszköznél ez luxus. Jobb volna, ha a hőmérő szólna, amikor van miről.`) +
+          SAY(`Az IoT-ben sok független eszköz cserél adatot. Közvetlen hívásnál a kliensnek ismernie kell a szervert, és folyton le kell kérdeznie. A cél a laza csatolás: a termelő nem tudja, ki lesz a fogyasztó. Ezt egy közvetítővel érjük el, erre szolgál az MQTT.`),
         keyPoints: [
           "Sok, egymástól független eszköz és szolgáltatás cserél adatot.",
           "Közvetlen hívásnál a kliensnek ismernie kell a szervert (szoros csatolás), és a működés lekérdezéses (poll).",
@@ -545,9 +604,12 @@
       },
       {
         id: "alap-kozvetito", level: "alap", src: "MQ: 6; 02a: 45–46",
-        title: "A közvetítő ötlete: publish/subscribe",
+        title: "A gondnok és a hirdetőtábla",
         html:
+          STORY(`A társasház földszintjén van egy hirdetőtábla rovatokkal, és egy gondnok, aki mindent tud. Mi lenne, ha a hőmérő <strong>csak neki</strong> szólna, és ő vinné tovább mindenkinek, akit érdekel?`) +
+          `<h3>A hirdetőtábla</h3>` +
           "<p><em>Hasonlat:</em> képzelj el egy hirdetőtáblát, amely rovatokra van osztva, és egy gondnokot, aki kezeli. Aki hirdetni akar, odaadja a hirdetését a gondnoknak, és megmondja, melyik rovatba való. Nem kell tudnia, ki fogja olvasni. Aki egy rovat iránt érdeklődik, szól a gondnoknak, hogy arra a rovatra „előfizet”. Ettől kezdve a gondnok minden új hirdetést eljuttat hozzá. Az érdeklődőnek sem kell tudnia, ki tette ki a hirdetést.</p>" +
+          LOOP("pubsub", `A hőmérő nem tudja, hányan figyelik. A kamera más témára iratkozott fel, ezért nem kapja meg.`) +
           "<p>Ez a <strong>közzététel–feliratkozás (publish/subscribe)</strong> modell. A gondnok szerepét a <strong>broker</strong> (közvetítő szerver) tölti be:</p>" +
           "<ul>" +
           "<li>A küldő és a fogadó teljesen független, nem is kell ismerniük egymást. Mindenkinek csak a brokert kell ismernie.</li>" +
@@ -555,7 +617,9 @@
           "<li>A küldőt és a fogadót <strong>időben is szétválasztja</strong>: amit valaki közzétett, arra az előfizető bármikor reagálhat.</li>" +
           "<li>Mivel a résztvevők között nincs sem fizikai, sem időbeli kötés, a modell nagyon jól skálázható, akár extrém nagy méretig.</li>" +
           "</ul>" +
-          "<p>A hasonlat egy ponton sántít. Ha egy rovatra senki sem fizetett elő, a broker alapesetben nem teszi el a hirdetést: azt egyszerűen figyelmen kívül hagyja, és az elvész. (Egy kivételt, a megőrzött, retained üzenetet, később látunk.)</p>",
+          "<p>A hasonlat egy ponton sántít. Ha egy rovatra senki sem fizetett elő, a broker alapesetben nem teszi el a hirdetést: azt egyszerűen figyelmen kívül hagyja, és az elvész. (Egy kivételt, a megőrzött, retained üzenetet, később látunk.)</p>" +
+          THINK(`Jövő héten veszel egy új kijelzőt. Mit kell átállítani a hőmérőn?`, `<strong>Semmit.</strong> Az új kijelző feliratkozik a brokernél, és kész. A hőmérő észre sem veszi. Ez a laza csatolás haszna.`) +
+          SAY(`A publish/subscribe modellben a küldő egy témába publikál, a fogadó témára iratkozik fel, köztük a broker közvetít. A két fél nem ismeri egymást, csak a brokert, és időben is szét vannak választva. Ezért a modell nagyon jól skálázható.`),
         keyPoints: [
           "Publish/subscribe: a küldő témába publikál, a fogadó témára iratkozik fel, köztük a broker közvetít.",
           "A küldő és a fogadó nem ismeri egymást, csak a brokert; időben is szét vannak választva.",
@@ -565,8 +629,10 @@
       },
       {
         id: "alap-topic", level: "alap", src: "MQ: 6, 22; 02a: 46, 49",
-        title: "Mi az a topic?",
+        title: "A rovat neve: a topic",
         html:
+          STORY(`A gondnok asztalán ezer cetli. Honnan tudja, melyik kinek kell? Mindegyik tetején ott a <strong>rovat neve</strong>. Olyan, mint egy mappa elérési útja a gépeden.`) +
+          `<h3>A cím, mint egy mappa</h3>` +
           "<p>A <strong>topic</strong> (téma) az a „rovat”, amelybe a küldő az üzenetet teszi, és amelyre a fogadó feliratkozik. Minden közzétett üzenetnek tartalmaznia kell egy topicot. A broker ez alapján dönti el, hogy az üzenetet kinek továbbítja, vagy figyelmen kívül hagyja.</p>" +
           "<p>A topic perjelekkel tagolt, faszerkezetű név, hasonlóan egy mappa elérési útjához. Egy kerti mérőrendszer egyik topicja például:</p>" +
           "<p><code>v1/sensors/garden/air/ground/temp</code></p>" +
@@ -578,7 +644,9 @@
           "<li><code>ground</code>: a mérési magasság (talajszint; a 2 m-es magasság <code>h2m</code>);</li>" +
           "<li><code>temp</code>: a mért mennyiség (hőmérséklet; a relatív páratartalom <code>rh</code>).</li>" +
           "</ul>" +
-          "<p>A kliensek topicokra és egész topic-ágakra iratkozhatnak fel, így nem kapnak több adatot, mint amennyit akarnak. Az üzenet tartalma (payload) bármilyen adat lehet, leggyakrabban JSON szöveg vagy bináris adat. A küldőnek és a fogadónak meg kell egyeznie az adatformátumban.</p>",
+          "<p>A kliensek topicokra és egész topic-ágakra iratkozhatnak fel, így nem kapnak több adatot, mint amennyit akarnak. Az üzenet tartalma (payload) bármilyen adat lehet, leggyakrabban JSON szöveg vagy bináris adat. A küldőnek és a fogadónak meg kell egyeznie az adatformátumban.</p>" +
+          THINK(`Csak a kert adatai érdekelnek, az üvegházé nem. Kell mindegyik szenzorra külön feliratkozni?`, `<strong>Nem.</strong> Elég a kert ágára (v1/sensors/garden/…) feliratkozni, helyettesítő karakterrel. Minden megjön, ami alatta van.`) +
+          SAY(`A topic az üzenet témája, perjelekkel tagolt, faszerkezetű név. Minden közzétett üzenetnek van topicja, a broker ez alapján dönti el, kinek továbbítja. Feliratkozni egyes topicokra vagy egész ágra is lehet. A tartalom formátuma szabad, leggyakrabban JSON vagy bináris adat.`),
         keyPoints: [
           "A topic az üzenet „címkéje”: minden közzétett üzenetnek van topicja.",
           "A topic perjelekkel tagolt fa, pl. v1/sensors/garden/air/ground/temp.",
@@ -589,8 +657,10 @@
       // ============================== HALADÓ
       {
         id: "halado-mqtt-jellemzok", level: "halado", src: "02a: 44–46; MQ: 15, 17, 21; ZH: 12",
-        title: "Az MQTT célja és alapvető jellemzői",
+        title: "Mire találták ki az MQTT-t?",
         html:
+          STORY(`Olajvezeték a sivatagban, műholdas kapcsolattal. Drága, lassú, és <strong>folyton megszakad</strong>. Ilyen helyre kellett egy protokoll, amely minden bájttal spórol, és nem omlik össze, ha elmegy a vonal.`) +
+          `<h3>A legrosszabb vonalra tervezve</h3>` +
           "<p>Az <strong>MQTT</strong> neve az MQ Telemetry Transport rövidítése (másik kifejtésben Message Queuing Telemetry Transport). Publish/subscribe elvű, rendkívül egyszerű és könnyű (lightweight) üzenetküldő protokoll.</p>" +
           "<p><strong>Célja:</strong> korlátozott erőforrású eszközök kommunikációja <strong>kis sávszélességű, nagy késleltetésű vagy megbízhatatlan</strong> hálózatokon. Ezért robusztus. Eredetileg gép–gép (M2M) kommunikációra készült.</p>" +
           "<p><strong>Háttér:</strong> az MQTT sokáig az IBM belső, zárt protokollja volt, 2010-ben jogdíjmentes lett. Az OASIS konzorcium szabványosította (MQTT 3.1.1 és MQTT 5), a 3.1.1-es változat ISO szabvány is. Az internetes (TCP/IP) protokollok között szerepel, a HTTP-alapú protokollok, a WebSocket és a CoAP mellett; maga az MQTT TCP fölött fut.</p>" +
@@ -617,7 +687,9 @@
           "<tr><td>Biztonság</td><td>TLS, hitelesítés, ACL</td></tr>" +
           "<tr><td>Helyettesítő karakterek (wildcard)</td><td>rugalmas topicszűrés</td></tr>" +
           "<tr><td>Könnyű protokoll</td><td>IoT-, mobil és beágyazott rendszerekhez optimalizálva</td></tr>" +
-          "</tbody></table>",
+          "</tbody></table>" +
+          THINK(`Miért jó, hogy az MQTT-t nem érdekli, mi van az üzenetben?`, `Mert így <strong>bármit</strong> küldhetsz vele: egy számot, JSON-t vagy képet. Ára is van: a feleknek maguknak kell megegyezniük a formátumban.`) +
+          SAY(`Az MQTT egyszerű, könnyű, publish/subscribe elvű üzenetküldő protokoll. Célja a korlátozott erőforrású eszközök kommunikációja kis sávszélességű, nagy késleltetésű vagy megbízhatatlan hálózaton. TCP fölött fut. Leválasztja egymásról a feleket, időben független, jól skálázható és adatformátum-független.`),
         keyPoints: [
           "MQTT: egyszerű, könnyű publish/subscribe protokoll korlátozott eszközökhöz és kis sávszélességű, nagy késleltetésű, megbízhatatlan hálózatokhoz.",
           "Eredetileg M2M-re készült; IBM-protokoll, 2010 óta jogdíjmentes, OASIS- és ISO-szabvány; TCP/IP fölött fut.",
@@ -627,8 +699,10 @@
       },
       {
         id: "halado-szereplok", level: "halado", src: "02a: 45–46, 49; MQ: 6, 10, 21–23; ZH: 12",
-        title: "Publisher, subscriber, broker és a topicok",
+        title: "Ki kicsoda? Publisher, subscriber, broker",
         html:
+          STORY(`A nappali kijelzője mutatja a kerti hőmérsékletet. De van rajta egy gomb is, amellyel a fűtést kapcsolod. Akkor most ő <strong>hallgató vagy beszélő</strong>?`) +
+          `<h3>A három szerep</h3>` +
           "<p>A brokeren kívül minden résztvevő <strong>kliens</strong> (publisher vagy subscriber); a kommunikáció közepén a <strong>broker</strong> áll, amely a kliensek összekapcsolásáért és az adatok szűréséért felel.</p>" +
           "<ul>" +
           "<li><strong>Publisher</strong> (közzétevő, termelő, producer): az a kliens, amely üzenetet küld.</li>" +
@@ -667,7 +741,9 @@
           "<tr><td>Címkék a grafikus felülethez</td><td><code>v1/meta/&lt;helyszín&gt;/display_name</code></td></tr>" +
           "</tbody></table>" +
           "<p>A helyettesítő karakterek (wildcard) rugalmas topicszűrést tesznek lehetővé.</p>" +
-          "<p>Próbáld ki: válaszd ki, melyik szenzor publikáljon, állítsd be a feliratkozásokat, és kövesd, kihez jut el az üzenet.</p>",
+          TRY(`Válaszd ki, melyik szenzor publikáljon, állítsd be a feliratkozásokat, és kövesd, kihez jut el az üzenet:`) +
+          THINK(`Mi hát a kijelző: publisher vagy subscriber?`, `<strong>Mindkettő.</strong> Amikor a hőmérsékletet kapja, subscriber, amikor a gombnyomást küldi, publisher. A szerep nem a dobozra van írva, hanem a pillanatra.`) +
+          SAY(`A publisher üzenetet küldő, a subscriber üzenetet kapó kliens, és ugyanaz a kliens lehet mindkettő. Középen a broker áll: összekapcsolja a klienseket, és szűri az adatokat. A szűrés lehet téma, tartalom vagy típus szerinti. Az utóbbit maga a kliens végzi.`),
         widget: pubsubWidget,
         keyPoints: [
           "Publisher: üzenetet küldő kliens; subscriber: üzenetet kapó kliens; ugyanaz a kliens lehet mindkettő.",
@@ -678,15 +754,21 @@
       },
       {
         id: "halado-qos", level: "halado", src: "02a: 47; MQ: 18–19, 21",
-        title: "A QoS-szintek",
+        title: "Sima levél, ajánlott levél, aláírt átvétel",
         html:
+          STORY(`Három dolgot postázol. Egy képeslapot: ha elveszik, <strong>kit érdekel</strong>. Egy számlát: <strong>muszáj</strong> odaérnie, akkor is, ha kétszer kapja meg. És egy átutalást: annak <strong>pontosan egyszer</strong> szabad megérkeznie.`) +
+          `<h3>Három szint</h3><p>Nézd meg, mi történik, ha útközben elvész valami:</p>` +
+          LOOP("qos", `Egyszerűsített rajz. A piros X az útközben elveszett csomag. Jobbra: hányszor jutott el az üzenet az alkalmazáshoz.`) +
           "<p>A <strong>szolgáltatásminőség (Quality of Service, QoS)</strong> szintje az üzenetkézbesítés megbízhatósági fokozatát adja meg. Az MQTT-ben három szint van:</p>" +
           "<table><thead><tr><th>Szint</th><th>Garancia</th><th>Működés</th></tr></thead><tbody>" +
           "<tr><td><strong>QoS 0</strong><br>nem garantált átvitel</td><td>legfeljebb egyszer (at most once)</td><td>A minimális szint. Legjobb szándékú (best effort) kézbesítés: a fogadó nem nyugtázza az üzenetet, a küldő nem próbálkozik újra.</td></tr>" +
           "<tr><td><strong>QoS 1</strong><br>garantált átvitel</td><td>legalább egyszer (at least once)</td><td>Garantálja, hogy az üzenet legalább egyszer megérkezik a fogadóhoz.</td></tr>" +
           "<tr><td><strong>QoS 2</strong><br>garantált szolgáltatás</td><td>pontosan egyszer (exactly once)</td><td>A legmagasabb szint: biztosítja, hogy az üzenet helyesen átment, és erről a küldő és a fogadó is tudomást szerez. Ritkábban használják, lassabb.</td></tr>" +
           "</tbody></table>" +
-          "<p><strong>Miért fontos?</strong> A szint megválasztása kompromisszum. A QoS 0 a legegyszerűbb, de nem garantál semmit. A QoS 1 nem veszít üzenetet, viszont ugyanaz az üzenet többször is megérkezhet. A QoS 2 a legbiztosabb, de a leglassabb. Az MQTT nyugtázási és újraküldési mechanizmusa egyszerű, kliensoldali.</p>",
+          "<p><strong>Miért fontos?</strong> A szint megválasztása kompromisszum. A QoS 0 a legegyszerűbb, de nem garantál semmit. A QoS 1 nem veszít üzenetet, viszont ugyanaz az üzenet többször is megérkezhet. A QoS 2 a legbiztosabb, de a leglassabb. Az MQTT nyugtázási és újraküldési mechanizmusa egyszerű, kliensoldali.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Melyik szintet adnád: a) percenkénti hőmérséklet, b) „nyisd a kaput” parancs, c) „tűz van” riasztás?`, `a) <strong>QoS 0</strong>, jön helyette a következő. b) <strong>QoS 2</strong>, ha a kétszeri nyitás bajt okoz. c) <strong>QoS 1</strong>: inkább kétszer, mint egyszer sem.`) +
+          SAY(`A QoS 0 legfeljebb egyszer kézbesít, nyugta és újraküldés nélkül. A QoS 1 legalább egyszer: nem vész el, de ismétlődhet. A QoS 2 pontosan egyszer: a legbiztosabb, de a leglassabb. A választás kompromisszum a megbízhatóság és a sebesség között.`),
         widget: qosWidget,
         keyPoints: [
           "QoS 0: legfeljebb egyszer; nincs nyugtázás, nincs újraküldés (best effort).",
@@ -697,8 +779,10 @@
       },
       {
         id: "halado-mqtt-vs-mq", level: "halado", src: "02a: 45; MQ: 3, 6, 9, 15, 17–20",
-        title: "MQTT és a klasszikus üzenetsor",
+        title: "A rádióadás és a sorszámos pult",
         html:
+          STORY(`A rádióban bemondják a híreket: <strong>mindenki</strong> hallja, aki épp bekapcsolta. A postán sorszámot húzol: téged <strong>egyetlen</strong> ügyintéző szolgál ki, és addig vársz, amíg sorra kerülsz. Az MQTT a rádió, a klasszikus üzenetsor a posta.`) +
+          `<h3>Nem ugyanaz a sor</h3>` +
           "<p>Az MQTT üzenetsoron alapuló kommunikáció, de <strong>nem klasszikus üzenetsor (message queue, MQ)</strong>. A klasszikus üzenetsor egy FIFO típusú sor. Ilyen rendszer például a RabbitMQ, a Kafka, a Redis MQ, a ZeroMQ és az IBM MQ. Ezek természetüknél fogva tárolják az üzeneteket. Az MQTT alapesetben nem: ha egy topicra senki sem iratkozott fel, az üzenetet a broker figyelmen kívül hagyja, és az elvész.</p>" +
           "<ul>" +
           "<li><strong>MQTT:</strong> könnyű, IoT-eszközökhöz való, valós idejű publish/subscribe protokoll.</li>" +
@@ -715,7 +799,9 @@
           "<tr><td>Nyugtázás, újraküldés</td><td>egyszerű, kliensoldali</td><td>összetett (tranzakció, nyugta, DLQ)</td></tr>" +
           "<tr><td>Tipikus felhasználás</td><td>IoT, szenzoradatok, okoseszközök, mobil kliensek; eszköz → szerver adatküldés (telemetria)</td><td>mikroszolgáltatások, backend rendszerek, banki és vállalati folyamatok; szolgáltatás → szolgáltatás feldolgozás (üzleti logika)</td></tr>" +
           "</tbody></table>" +
-          "<p>A DLQ (dead letter queue) a kézbesíthetetlen üzenetek sora: ha egy üzenet feldolgozása hibás, a klasszikus MQ újra kézbesíti, vagy ebbe a sorba teszi.</p>",
+          "<p>A DLQ (dead letter queue) a kézbesíthetetlen üzenetek sora: ha egy üzenet feldolgozása hibás, a klasszikus MQ újra kézbesíti, vagy ebbe a sorba teszi.</p>" +
+          THINK(`Webáruház: minden rendelést pontosan egy raktárosnak kell összekészítenie. MQTT vagy klasszikus üzenetsor?`, `<strong>Klasszikus üzenetsor.</strong> Egy üzenetet egy fogyasztó dolgoz fel, és semmi sem veszhet el. MQTT-nél minden raktáros megkapná ugyanazt.`) +
+          SAY(`Az MQTT könnyű, IoT-re szánt publish/subscribe protokoll: minden előfizető megkapja az üzenetet, a tárolás átmeneti és opcionális. A klasszikus üzenetsor tartósan tárol, és egy üzenetet egy fogyasztó dolgoz fel. Az MQTT tipikusan telemetriára, az üzenetsor szerveroldali feldolgozásra való.`),
         keyPoints: [
           "Az MQTT üzenetsoron alapul, de nem klasszikus MQ: könnyű, IoT-re szánt publish/subscribe protokoll.",
           "MQTT: topic-alapú, minden előfizető megkapja; klasszikus MQ: sor-alapú, egy fogyasztó dolgozza fel.",
@@ -726,9 +812,12 @@
       // ============================== INTENZÍV
       {
         id: "intenziv-kapcsolatkezeles", level: "intenziv", src: "02a: 47–48; MQ: 19, 21",
-        title: "Kapcsolatkezelés: keep-alive, Last Will, retained üzenet, munkamenet",
+        title: "Mi van, ha a hőmérő egyszer csak elhallgat?",
         html:
+          STORY(`Három órája 21 fok van a kijelzőn. Szép idő? Vagy a hőmérő <strong>három órája halott</strong>? A csend a legveszélyesebb üzenet. A gondnoknak ezért van néhány trükkje.`) +
+          `<h3>A kapcsolat élete</h3>` +
           "<p>Egy kliens kapcsolata három lépésből áll: <strong>csatlakozás (Connect)</strong>, ezalatt <strong>publikálás (Publish)</strong> és <strong>feliratkozás (Subscribe)</strong>, végül <strong>lekapcsolódás (Disconnect)</strong>.</p>" +
+          LOOP("will", `Az életjel ritmusa csak szemléltetés, a valóságban beállítható.`) +
           "<h4>Keep-alive</h4>" +
           "<p>Bár az MQTT TCP-re épül, a kapcsolat megszakadhat, különösen vezeték nélküli szenzorhálózatban. Ezért az MQTT keep-alive (életjel-) rendszert használ. Ha a keep-alive időkorlátja lejár, az nem szabályos lekapcsolódásnak számít.</p>" +
           "<h4>Last Will (utolsó akarat, Last Will and Testament, LWT)</h4>" +
@@ -751,7 +840,9 @@
           "<li><strong>Lekapcsolódva → kapcsolódva:</strong> Connect cleanStart = false beállítással. A kliens a meglévő munkamenetét folytatja, a broker válasza SessionPresent = true.</li>" +
           "<li><strong>Lekapcsolódva → új munkamenet:</strong> Connect cleanStart = true beállítással. A régi munkamenet megszűnik, és új jön létre. A broker ekkor küldi el a Will üzenetet, <em>ha a Will a munkamenet lejáratához van kötve</em>.</li>" +
           "</ol>" +
-          "<p>Próbáld ki az állapotgépet, majd alul a retained üzenetet.</p>",
+          TRY(`Próbáld ki az állapotgépet, majd alul a retained üzenetet:`) +
+          THINK(`Bekapcsolsz egy új kijelzőt. A hőmérő csak óránként küld. Üres lesz a képernyő egy órán át?`, `Nem, ha az utolsó mérés <strong>retained</strong>. A broker megőrizte, és a feliratkozás pillanatában átadja.`) +
+          SAY(`A kapcsolat csatlakozásból, publikálásból vagy feliratkozásból és lekapcsolódásból áll. A keep-alive kideríti, ha megszakadt. A Last Will egy előre megadott üzenet, amelyet a broker nem szabályos lekapcsolódáskor küld el. A retained üzenetet az új feliratkozó azonnal megkapja. A tartós munkamenet újracsatlakozáskor folytatódik.`),
         widget: lifeWidget,
         keyPoints: [
           "A kapcsolat: Connect → Publish/Subscribe → Disconnect; a keep-alive segít kideríteni, ha a kapcsolat megszakadt.",
@@ -762,8 +853,9 @@
       },
       {
         id: "intenziv-megbizhatosag-biztonsag", level: "intenziv", src: "02a: 45, 47–49; MQ: 18–19, 21",
-        title: "A kézbesítés megbízhatósága és a biztonság",
+        title: "Megbízhatok benne? És ki olvashatja?",
         html:
+          STORY(`Két kérdés, amelyet könnyű összekeverni. Az egyik: <strong>megérkezik-e</strong> az üzenet? A másik: <strong>ki láthatja</strong>, és ki küldhet? Ha a szomszéd is tud „nyisd a kaput” üzenetet küldeni, hiába megbízható a kézbesítés.`) +
           "<h4>Mitől megbízható a kézbesítés?</h4>" +
           "<p>Az MQTT-t megbízhatatlan hálózatokra tervezték, ezért több eszköze is a megbízható kézbesítést szolgálja:</p>" +
           "<ul>" +
@@ -783,7 +875,9 @@
           "<li><strong>Hozzáférés-szabályozás:</strong> ACL (access control list).</li>" +
           "</ul>" +
           "<h4>Tartalom szerinti szűrés</h4>" +
-          "<p>Ez a biztonsági megoldásoktól külön szempont: a broker a közzétett adatot megvizsgálhatja és szűrheti, de a tartalom szerinti szűréshez az adatnak olvashatónak, vagyis <strong>nem titkosítottnak</strong> kell lennie.</p>",
+          "<p>Ez a biztonsági megoldásoktól külön szempont: a broker a közzétett adatot megvizsgálhatja és szűrheti, de a tartalom szerinti szűréshez az adatnak olvashatónak, vagyis <strong>nem titkosítottnak</strong> kell lennie.</p>" +
+          THINK(`TLS-t bekapcsoltad, jelszó van, de bárki, aki belépett, bármelyik topicra írhat. Mi hiányzik?`, `Az <strong>ACL</strong>, vagyis a hozzáférés-szabályozás. A TLS elrejti az adatot, a hitelesítés megmondja, ki vagy, az ACL pedig azt, hogy <strong>mit szabad</strong> neked.`) +
+          SAY(`A megbízhatóságot a TCP-alap, a keep-alive, a QoS-szintek, a retained üzenet, a tartós munkamenet és a Last Will szolgálja. Korlát, hogy feliratkozó nélkül az üzenet alapesetben elvész. A biztonság három eleme: TLS-titkosítás, hitelesítés és hozzáférés-szabályozás ACL-lel.`),
         keyPoints: [
           "Megbízhatóság: TCP, keep-alive, QoS 0/1/2, retained üzenet, tartós munkamenet, Last Will.",
           "Korlát: a tárolás átmeneti és opcionális; feliratkozó nélkül az üzenet alapesetben elvész (kivétel a retained üzenet, amelyet a broker megőriz, és a később feliratkozóknak elküld); egyszerű, kliensoldali nyugtázás.",
@@ -793,8 +887,10 @@
       },
       {
         id: "intenziv-alkalmazasok", level: "intenziv", src: "02a: 45–47; MQ: 10, 14, 20–23",
-        title: "Tipikus IoT-alkalmazások",
+        title: "Hol dolgozik a gondnok?",
         html:
+          STORY(`Most fordítsd meg: nem az eszközhöz keresel szót, hanem a <strong>feladathoz eszközt</strong>. „Tudnom kell, ha kiesik.” „Az új képernyő se legyen üres.” Melyik szolgáltatás a válasz?`) +
+          `<h3>Öt tipikus helyzet</h3>` +
           "<ul>" +
           "<li><strong>Szenzoradatok gyűjtése (telemetria):</strong> több ezer vagy millió eszköz küld adatot egy központi szervernek. A szenzorok MQTT-n publikálnak, például <code>/sensor/temperature</code> topicokra. A broker (pl. EMQX, Mosquitto, RabbitMQ MQTT-bővítmény) átveszi az üzeneteket, majd egy backend feldolgozó olvassa őket. A közvetítés célja, hogy ne vesszen el adat, ha a szerver túlterhelt.</li>" +
           "<li><strong>Okoseszközök és mobil kliensek:</strong> az MQTT jellemző felhasználási területe az IoT, a szenzoradatok, az okoseszközök és a mobil kliensek; az adat jellemzően eszközről szerverre megy.</li>" +
@@ -802,7 +898,9 @@
           "<li><strong>Állapot és kiesés jelzése:</strong> a retained üzenettel egy új kliens (pl. egy kijelző) azonnal megkapja a legutóbbi állapotot. A Last Will üzenettel a többiek értesülnek, ha egy eszköz váratlanul kiesett.</li>" +
           "<li><strong>Terheléselosztás:</strong> megosztott feliratkozással több feldolgozó felváltva kapja az üzeneteket.</li>" +
           "</ul>" +
-          "<p><strong>Példa:</strong> egy kerti és üvegházi mérőrendszerben a levegő hőmérsékletét és páratartalmát talajszinten és 2 m-en, a talaj hőmérsékletét és nedvességét több mélységben mérik. Minden mérés saját topicra kerül (<code>v1/sensors/…</code>). Az eszközök állapota a <code>v1/status/…</code> ágon, a leíró adatok (helyszín, mértékegység, kalibráció, megjelenítési név) a <code>v1/meta/…</code> ágon érhetők el.</p>",
+          "<p><strong>Példa:</strong> egy kerti és üvegházi mérőrendszerben a levegő hőmérsékletét és páratartalmát talajszinten és 2 m-en, a talaj hőmérsékletét és nedvességét több mélységben mérik. Minden mérés saját topicra kerül (<code>v1/sensors/…</code>). Az eszközök állapota a <code>v1/status/…</code> ágon, a leíró adatok (helyszín, mértékegység, kalibráció, megjelenítési név) a <code>v1/meta/…</code> ágon érhetők el.</p>" +
+          THINK(`Tíz feldolgozó program ugyanazt a témát figyeli, és mind a tíz feldolgozza ugyanazt az adatot. Mi a megoldás?`, `A <strong>megosztott feliratkozás</strong> (MQTT 5): a csoport tagjai felváltva kapják az üzeneteket, így megoszlik a terhelés.`) +
+          SAY(`Az MQTT fő területe a telemetria: a szenzorok publikálnak, a broker átveszi, a háttérrendszer feldolgozza. Használják okoseszközökben és mobil kliensekben is. A legutóbbi állapothoz retained üzenetet, a kiesés jelzéséhez Last Willt, terheléselosztáshoz megosztott feliratkozást használunk.`),
         keyPoints: [
           "Fő terület: szenzoradatok, telemetria eszközről szerverre; okoseszközök, mobil kliensek.",
           "Szenzorok publikálnak, a broker átveszi, a backend feldolgozó olvassa.",
@@ -813,6 +911,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "02a: 44–49; MQ: 6, 10, 15, 17–23; ZH: 12",
         title: "Felelet-vázlat",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a gondnokra: <strong>„van már új adat?”</strong> (miért kell) → <strong>hirdetőtábla</strong> (broker, publisher, subscriber) → <strong>rovat</strong> (topic) → <strong>képeslap, ajánlott, átutalás</strong> (QoS) → <strong>ha elhallgat</strong> (keep-alive, Last Will, retained) → <strong>ki láthatja?</strong> (TLS, hitelesítés, ACL).`) +
           "<ol>" +
           "<li><strong>Cél és jellemzők:</strong> MQ Telemetry Transport; egyszerű, könnyű publish/subscribe protokoll korlátozott eszközökhöz, kis sávszélességű, nagy késleltetésű, megbízhatatlan hálózatokra; eredetileg M2M. IBM, 2010-től jogdíjmentes; OASIS- és ISO-szabvány; TCP/IP fölött. Leválasztja a feleket, időben független, jól skálázható, adatformátum-független (JSON, bináris).</li>" +
           "<li><strong>Működési elv, publish/subscribe:</strong> a küldő és a fogadó nem ismeri egymást, csak a brokert. A küldő topicra publikál, a fogadó topicra iratkozik fel. Feliratkozó nélkül az üzenet alapesetben elvész; kivétel a retained üzenet, amelyet a broker megőriz, és a később feliratkozóknak elküld.</li>" +

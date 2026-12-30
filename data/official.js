@@ -167,16 +167,16 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "14": [
-    { q: "MQTT protokoll célját", in: {"alap-miert-uzenetkuldes":[""],"halado-mqtt-jellemzok":[""]} },
+    { q: "MQTT protokoll célját", in: {"alap-miert-uzenetkuldes":["A folyton kérdezősködő"],"halado-mqtt-jellemzok":["A legrosszabb vonalra tervezve"]} },
     { q: "alapvető jellemzőit és működési elvét", in: {"halado-mqtt-jellemzok":["Alapvető jellemzők","Az MQTT legfontosabb szolgáltatásai"]} },
-    { q: "publish/subscribe kommunikációs modellt", in: {"alap-kozvetito":[""]} },
-    { q: "broker, a publisher és a subscriber szerepét", in: {"halado-szereplok":[""]} },
-    { q: "topicok alkalmazását az üzenetek továbbításában", in: {"alap-topic":[""],"halado-szereplok":["A szűrés három fajtája","Egy topicstruktúra a gyakorlatban"]} },
-    { q: "QoS-szintek jelentőségére", in: {"halado-qos":[""]} },
-    { q: "kapcsolatkezelés", in: {"intenziv-kapcsolatkezeles":["","Keep-alive","Last Will (utolsó akarat, Last Will and Testament, LWT)","Retained (megőrzött) üzenet","Munkamenet (session) és állapotai az MQTT 5-ben"]} },
-    { q: "üzenetkézbesítés megbízhatósági kérdéseire", in: {"halado-qos":[""],"intenziv-megbizhatosag-biztonsag":["Mitől megbízható a kézbesítés?"]} },
+    { q: "publish/subscribe kommunikációs modellt", in: {"alap-kozvetito":["A hirdetőtábla"]} },
+    { q: "broker, a publisher és a subscriber szerepét", in: {"halado-szereplok":["A három szerep"]} },
+    { q: "topicok alkalmazását az üzenetek továbbításában", in: {"alap-topic":["A cím, mint egy mappa"],"halado-szereplok":["A szűrés három fajtája","Egy topicstruktúra a gyakorlatban"]} },
+    { q: "QoS-szintek jelentőségére", in: {"halado-qos":["Három szint"]} },
+    { q: "kapcsolatkezelés", in: {"intenziv-kapcsolatkezeles":["A kapcsolat élete","Keep-alive","Last Will (utolsó akarat, Last Will and Testament, LWT)","Retained (megőrzött) üzenet","Munkamenet (session) és állapotai az MQTT 5-ben"]} },
+    { q: "üzenetkézbesítés megbízhatósági kérdéseire", in: {"halado-qos":["Három szint"],"intenziv-megbizhatosag-biztonsag":["Mitől megbízható a kézbesítés?"]} },
     { q: "hitelesítésre, a hozzáférés-szabályozásra és a titkosított kommunikációra", in: {"intenziv-megbizhatosag-biztonsag":["Biztonság"]} },
-    { q: "tipikus IoT-alkalmazási eseteit", in: {"intenziv-alkalmazasok":[""]} },
+    { q: "tipikus IoT-alkalmazási eseteit", in: {"intenziv-alkalmazasok":["Öt tipikus helyzet"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "15": [
