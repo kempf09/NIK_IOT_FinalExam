@@ -225,11 +225,11 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":["","1. A csukló-, lineáris és körinterpolációs robotmozgások közötti különbségek","2. A mozgásutasítások legfontosabb paraméterei","3. Az egyes mozgástípusok gyakorlati alkalmazási lehetőségei"]} }
   ],
   "20": [
-    { q: "pick-and-place feladat programozásának lépéseit", in: {"elokeszites":["","1. A feladat elemzése és a megfogó","2. TCP: [0; 0; 100; 0; 0; 0]","3. Terhelési adatok (Payload)","4. Melyik keretben adjuk meg a pontokat?"],"program-lepesei":["","Felkészülés","Felvétel","Lerakás"],"beallitasok":[""]} },
-    { q: "robotpozíciók meghatározására", in: {"alap-pontok":[""],"robotpoziciok":["A póz hat szám","Az öt pont a feladatban","Három mód a megadásra","Eltolás: Base-ben +100, szerszámkeretben −100"]} },
+    { q: "pick-and-place feladat programozásának lépéseit", in: {"elokeszites":["A feladat","1. A feladat elemzése és a megfogó","2. TCP: [0; 0; 100; 0; 0; 0]","3. Terhelési adatok (Payload)","4. Melyik keretben adjuk meg a pontokat?"],"program-lepesei":["Két mozgás, egy minta","Felkészülés","Felvétel","Lerakás"],"beallitasok":["A két mozgás beállításai"]} },
+    { q: "robotpozíciók meghatározására", in: {"alap-pontok":["Az öt pont"],"robotpoziciok":["A póz hat szám","Az öt pont a feladatban","Három mód a megadásra","Eltolás: Base-ben +100, szerszámkeretben −100"]} },
     { q: "megközelítési és eltávolodási mozgásokra", in: {"alap-pontok":["Miért kell a megközelítési pont?","Kétféle mozgás"],"megkozelites":["Miért lineáris a le és a fel?","Miért csuklómozgás a két hely között?","Milyen magas legyen a megközelítési pont?"]} },
-    { q: "megfogó vezérlésére", in: {"alap-megfogo":["","Honnan tudja a robot, hogy megvan a tárgy?"],"megfogo-vezerlese":["","1. Kapcsolás digitális kimenettel","2. Várakozás","3. Terhelésváltás"]} },
-    { q: "biztonságos végrehajtás szempontjaira", in: {"alap-biztonsag":["","1. Mi védi az embert?","2. Mi véd az ütközéstől?","3. Mi történik, ha valami nem sikerül?"],"biztonsag":["1. A cella biztonsága","2. A program biztonsága","3. A megfogó biztonsága","A program kipróbálása lépésről lépésre"],"hibakezeles":["","Négy szabály"]} },
+    { q: "megfogó vezérlésére", in: {"alap-megfogo":["Zár, vár, indul","Honnan tudja a robot, hogy megvan a tárgy?"],"megfogo-vezerlese":["Mindig ebben a sorrendben","1. Kapcsolás digitális kimenettel","2. Várakozás","3. Terhelésváltás"]} },
+    { q: "biztonságos végrehajtás szempontjaira", in: {"alap-biztonsag":["Három kérdés","1. Mi védi az embert?","2. Mi véd az ütközéstől?","3. Mi történik, ha valami nem sikerül?"],"biztonsag":["1. A cella biztonsága","2. A program biztonsága","3. A megfogó biztonsága","A program kipróbálása lépésről lépésre"],"hibakezeles":["A négy tipikus baj","Négy szabály"]} },
     { q: "*", in: {"felelet-vazlat":["","1. Az ipari robottal megvalósított pick-and-place feladat programozásának lépései","2. A robotpozíciók meghatározása","3. Megközelítési és eltávolodási mozgások","4. A megfogó vezérlése","5. A biztonságos végrehajtás szempontjai"]} }
   ]
 };
