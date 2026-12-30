@@ -13,7 +13,7 @@
   const C = (x, y, r, col, fill, w) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" style="fill:${fill || "var(--surface)"};stroke:${col || ON};stroke-width:${w || 2}"/>`;
   const DOT = (x, y, col, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r || 4}" style="fill:${col || ON}"/>`;
   const B = "font-weight:700;", MUT = "fill:var(--muted);", fc = (c) => B + "fill:" + c + ";";
-  const HEAD = (x, y, d, col) => { const p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d]; return `<polygon points="${x},${y} ${x + p[0]},${y + p[1]} ${x + p[2]},${y + p[3]}" style="fill:${col || ON}"/>`; };
+  const HEAD = (x, y, d, col) => { x = +x; y = +y; const p = { r: [-9, -5, -9, 5], l: [9, -5, 9, 5], u: [-5, 9, 5, 9], d: [-5, -9, 5, -9] }[d]; return `<polygon points="${x},${y} ${x + p[0]},${y + p[1]} ${x + p[2]},${y + p[3]}" style="fill:${col || ON}"/>`; };
   const RES = (x, y, col) => R(x - 6, y, 12, 28, col || ON, "var(--bg)", 0), RESH = (x, y, col) => R(x, y - 6, 28, 12, col || ON, "var(--bg)", 0);
   const GND = (x, y) => L([[x - 10, y], [x + 10, y]]) + L([[x - 6, y + 4], [x + 6, y + 4]]) + L([[x - 2, y + 8], [x + 2, y + 8]]);
   const VCC = (x, y, t, side) => L([[x - 14, y], [x + 14, y]], ON, 3) + T(side === "l" ? x - 20 : x + 20, y + 4, t, B, side === "l" ? "end" : "start");

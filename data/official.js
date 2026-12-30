@@ -17,15 +17,15 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "02": [
-    { q: "fény mérésére alkalmazható érzékelőket", in: {"alap-fenyerzekelo":["","A négy szereplő egy-egy mondatban"],"fenyerzekelok-osszevetese":["","Összefoglaló táblázatok"]} },
-    { q: "fotocella", in: {"fotocella-fotoellenallas":["","Fotocella: az elektron kilép az anyagból"],"foton-kuszob":["A fotocella küszöbe"]} },
-    { q: "fotoellenállás", in: {"fotocella-fotoellenallas":["","Fotoellenállás: az elektron az anyagon belül szabadul fel"]} },
+    { q: "fény mérésére alkalmazható érzékelőket", in: {"alap-fenyerzekelo":["Az egyetlen közös trükk","A négy szereplő egy-egy mondatban"],"fenyerzekelok-osszevetese":["Ugyanaz a fény, három válasz","Összefoglaló táblázatok"]} },
+    { q: "fotocella", in: {"fotocella-fotoellenallas":["Fotocella: az elektron kilép az anyagból"],"foton-kuszob":["A fotocella küszöbe"]} },
+    { q: "fotoellenállás", in: {"fotocella-fotoellenallas":["Fotocella: az elektron kilép az anyagból","Fotoellenállás: az elektron az anyagon belül szabadul fel"]} },
     { q: "félvezetős fényérzékelők", in: {"fotodioda-fototranzisztor":["Fotodióda","Fototranzisztor","Fényérzékelő integrált áramkörben"],"foton-kuszob":["A szilícium küszöbe","A fotodióda két üzemmódja"]} },
-    { q: "emberi szem által érzékelhető fény hullámhossztartományát", in: {"lathato-feny":["","A színek sorrendje"]} },
-    { q: "elektromágneses spektrum felépítését", in: {"alap-feny":["Egyetlen hosszú skála"],"em-spektrum":[""]} },
-    { q: "legfontosabb sugárzási tartományokat, és jellemezze azok tulajdonságait", in: {"em-spektrum":["","Miért hősugárzás az infravörös?"],"ionizalo":["","Röntgen vagy gamma?"]} },
+    { q: "emberi szem által érzékelhető fény hullámhossztartományát", in: {"lathato-feny":["A mi kis ablakunk","A színek sorrendje"]} },
+    { q: "elektromágneses spektrum felépítését", in: {"alap-feny":["Egyetlen hosszú skála"],"em-spektrum":["Két képlet az egész skálára","Séta a skálán"]} },
+    { q: "legfontosabb sugárzási tartományokat, és jellemezze azok tulajdonságait", in: {"em-spektrum":["Két képlet az egész skálára","Séta a skálán","Miért hősugárzás az infravörös?"],"ionizalo":["Hol a határ?","Röntgen vagy gamma?"]} },
     { q: "rádiófrekvenciás (radaralapú) távolságmérés működési elvét", in: {"alap-radar":["Távolság: visszhanggal"],"radar-elv":["Távolság a futásidőből"]} },
-    { q: "Doppler-effektuson alapuló sebességmérés módszerét", in: {"alap-radar":["Sebesség: hangmagassággal"],"radar-elv":["Sebesség a frekvenciából: a Doppler-hatás"],"doppler-keplet":["","Honnan jön a kettes szorzó?"]} },
+    { q: "Doppler-effektuson alapuló sebességmérés módszerét", in: {"alap-radar":["Sebesség: hangmagassággal"],"radar-elv":["Sebesség a frekvenciából: a Doppler-hatás"],"doppler-keplet":["A képlet","Honnan jön a kettes szorzó?"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "03": [

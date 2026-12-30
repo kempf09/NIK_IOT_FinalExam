@@ -740,26 +740,86 @@
   }
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, YEL = "var(--warn)", LY = "var(--sig2)", n = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    function ray(x1, y1, x2, y2, s, k) { // wavy light ray with moving photons
+      var N = 26, P = [], i, len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len, ny = (x2 - x1) / len; for (i = 0; i <= N; i++) { var t = i / N, w = Math.sin(t * len / 7 - s * 14) * 4; P.push([x1 + (x2 - x1) * t + nx * w, y1 + (y2 - y1) * t + ny * w]); }
+      return '<g style="opacity:' + K.f1(k) + '">' + L(P, YEL, 2.5) + K.DOT(x2, y2, YEL, 4) + "</g>";
+    }
+    return {
+      doppler: { h: 214, secs: 11, still: 0.55, label: "Doppler-hatás: a mozgó forrás előtt sűrűbbek, mögötte ritkábbak a hullámok.",
+        steps: [[0, "A mentő áll. A hullámok minden irányban egyforma távolságra követik egymást: mindketten ugyanazt a hangot halljátok."], [0.3, "Elindul jobbra. Minden újabb hullámot kicsit előrébb ad ki: elöl összetorlódnak, magasabb a hang."], [0.62, "Hátul ugyanezek a hullámok széthúzódnak: ott mélyebb a hang. A forrás közben végig egyenletesen szirénázott."]],
+        draw: function (u, s) {
+          var t = u * 11, X = function (q) { return 170 + Math.max(0, Math.min(q, 11) - 3.3) * 11 - (q > 3.3 ? 0 : 0) - 34 * (q > 3.3 ? 1 : 0) * Math.min(1, (q - 3.3)); }, c = 26, o = "", k, q;
+          X = function (q) { return q < 3.3 ? 130 : 130 + (q - 3.3) * 13; };
+          for (k = Math.floor(t / 0.55); k >= 0 && k > t / 0.55 - 14; k--) { q = k * 0.55; var r = (t - q) * c; if (r < 190) o += '<circle cx="' + K.f1(X(q)) + '" cy="96" r="' + K.f1(r) + '" style="fill:none;stroke:var(--sig1);stroke-width:2;opacity:' + K.f1(Math.max(0.12, 1 - r / 200)) + '"/>'; }
+          var x = X(t), mv = t > 3.3; o = '<g style="clip-path:inset(0)">' + o + "</g>" + K.R(x - 17, 88, 34, 16, K.BAD, "var(--surface)", 4, 2.5) + L([[x - 6, 96], [x + 6, 96]], K.BAD, 3) + L([[x, 90], [x, 102]], K.BAD, 3) + (mv ? L([[x + 21, 96], [x + 33, 96]], K.BAD, 3) + K.HEAD(K.f1(x + 40), 96, "r", K.BAD) : "");
+          [[22, "mögötte", mv ? "mélyebb" : "ugyanaz"], [318, "előtte", mv ? "magasabb" : "ugyanaz"]].forEach(function (e, i) { o += K.C(e[0], 96, 11, K.ON, "var(--bg)") + K.DOT(e[0] - 4, 94, K.ON, 1.6) + K.DOT(e[0] + 4, 94, K.ON, 1.6) + T(i ? 334 : 6, 176, e[1], K.B, i ? "end" : "start") + T(i ? 334 : 6, 194, e[2] + (mv ? " hang" : " a hang"), mv ? K.fc(i ? K.HI : K.LO) : K.MUT, i ? "end" : "start"); });
+          return o;
+        } },
+      photocell: { h: 248, secs: 11, still: 0.6, label: "Fotocella: a fény elektronokat üt ki a katódból, az anód összegyűjti őket, és áram folyik.",
+        steps: [[0, "Sötét van. A katódból nem lép ki elektron, az áramkörben nem folyik áram."], [0.24, "Gyenge fény: néhány foton kiüt egy-egy elektront. A pozitív anód magához vonzza őket."], [0.58, "Erősebb fény: több foton, több elektron, nagyobb áram. A kettő arányos."]],
+        draw: function (u, s) {
+          var k = u < 0.24 ? 0 : u < 0.58 ? 1 : 2, o = K.R(76, 36, 188, 92, K.OFF, "var(--bg)", 40), i, N = k === 2 ? 9 : k ? 3 : 0;
+          o += L([[112, 56], [112, 108]], LY, 7) + L([[228, 56], [228, 108]], K.ON, 4) + T(112, 50, "katód", K.B) + T(228, 50, "anód", K.B) + T(96, 87, "−", K.B + "font-size:18px;") + T(246, 87, "+", K.fc(K.HI) + "font-size:18px;") + T(170, 122, "légüres cső", K.MUT);
+          for (i = 0; i < (k === 2 ? 4 : k ? 2 : 0); i++) o += ray(6 + i * 4, 28 + i * 14, 110, 64 + i * 12, s + i, 0.9);
+          for (i = 0; i < N; i++) { var f = (s * 0.55 + i / N) % 1; o += K.DOT(118 + 104 * f * f, 62 + (i * 37 % 42) + 0, K.ELE, 4); }
+          o += L([[112, 108], [112, 176], [146, 176]]) + L([[228, 108], [228, 176], [206, 176]]) + L([[146, 164], [146, 188]], K.ON, 3) + L([[154, 158], [154, 194]], K.ON, 3) + L([[154, 176], [172, 176]]) + K.C(189, 176, 17, K.ON, "var(--surface)") + T(189, 181, "A", K.B) + T(150, 212, "táp", K.MUT);
+          if (k) o += K.FLOW([[228, 112], [228, 176], [206, 176]], s, { col: K.ELE, gap: k === 2 ? 12 : 30, v: 40 }) + K.FLOW([[172, 176], [112, 176], [112, 112]], s, { col: K.ELE, gap: k === 2 ? 12 : 30, v: 40 });
+          return o + K.R(238, 196, 92, 12, K.OFF, null, 6, 1.5) + K.R(238, 196, k * 44 + 3, 12, K.HI, K.HI, 6, 1.5) + T(284, 228, "áram", K.fc(K.HI)) + T(8, 18, k === 0 ? "nincs fény" : k === 1 ? "gyenge" : "erős", K.fc(YEL), "start");
+        } },
+      pn: { h: 232, secs: 11, still: 0.62, label: "Fotodióda: a fény a pn-átmenetben elektron–lyuk párt kelt, a belső tér szétválasztja őket, fényáram folyik.",
+        steps: [[0, "Sötétben nincs szabad töltés az átmenetben. Áram nem folyik."], [0.22, "Beérkezik egy foton, és kiszakít egy elektront. Elektron–lyuk pár születik."], [0.42, "A belső tér, mint egy lejtő, azonnal szétrántja őket: az elektron az n, a lyuk a p réteg felé fut."], [0.62, "A külső körön át áram indul. Folyamatos fényben folyamatos a fényáram."]],
+        draw: function (u, s) {
+          var o = K.R(50, 46, 96, 76, K.OFF, "var(--surface)", 0) + K.R(146, 46, 48, 76, K.OFF, "var(--soft)", 0) + K.R(194, 46, 96, 76, K.OFF, "var(--surface)", 0) + T(84, 66, "p réteg", K.B) + T(256, 66, "n réteg", K.B) + T(170, 140, "pn-átmenet", K.MUT), i, on = u > 0.42, f;
+          o += L([[186, 112], [154, 112]], K.OFF, 2) + K.HEAD(152, 112, "l", K.OFF) + T(170, 105, "tér", K.MUT + "font-size:12px;");
+          function pair(x, y) { return K.DOT(x[0], y, K.ELE, 5) + K.C(x[1], y, 5, LY, "var(--bg)", 2.5); }
+          if (u > 0.2 && u < 0.62) { o += u < 0.36 ? ray(150, 4, 170, 72, s, 1) : ""; if (u > 0.27) { f = u < 0.42 ? 0 : K.ramp(u, 0.42, 0.62); o += pair([174 + 90 * f, 164 - 90 * f], 82); } }
+          if (u >= 0.62) { o += ray(140, 4, 160, 70, s, 1) + ray(168, 4, 182, 76, s + 1, 1); for (i = 0; i < 6; i++) { f = (s * 0.5 + i / 6) % 1; o += pair([172 + 96 * f, 168 - 96 * f], 76 + (i % 3) * 14); } }
+          o += L([[290, 84], [322, 84], [322, 186], [188, 186]]) + L([[50, 84], [18, 84], [18, 186], [152, 186]]) + K.C(170, 186, 18, K.ON, "var(--surface)") + T(170, 191, "A", K.B);
+          if (u > 0.6) o += K.FLOW([[290, 84], [322, 84], [322, 186], [188, 186]], s, { col: K.ELE }) + K.FLOW([[152, 186], [18, 186], [18, 84], [50, 84]], s, { col: K.ELE });
+          return o + K.DOT(56, 222, K.ELE, 5) + T(66, 226, "elektron", "", "start") + K.C(146, 222, 5, LY, "var(--bg)", 2.5) + T(156, 226, "lyuk", "", "start") + T(326, 226, u > 0.6 ? "fényáram folyik" : "nincs áram", K.fc(u > 0.6 ? K.HI : K.OFF), "end");
+        } },
+      ptr: { h: 244, secs: 10, still: 0.6, label: "Fototranzisztor: a fény kelti a bázisáramot, a tranzisztor pedig sokszorosára erősíti.",
+        steps: [[0, "Sötétben nincs bázisáram, a tranzisztor zár."], [0.3, "Fény éri a bázist, és kis áramot kelt benne. Olyan, mintha valaki megnyomná a gombot."], [0.46, "A tranzisztor kinyit: a kollektor és az emitter között kb. százszor nagyobb áram folyik."]],
+        draw: function (u, s) {
+          var lit = u > 0.3 && u < 0.92, on = u > 0.46 && u < 0.94, x = 190, o = K.VCC(x, 18, "táp") + L([[x, 18], [x, 34]]) + K.RES(x, 34) + L([[x, 62], [x, 90]]) + L([[x, 76], [300, 76]], on ? K.LO : K.HI, 3) + K.DOT(x, 76, on ? K.LO : K.HI) + T(304, 66, on ? "kimenet: LOW" : "kimenet: HIGH", K.fc(on ? K.LO : K.HI), "end");
+          o += K.NPN(x, 120, on) + '<rect x="' + (x - 40) + '" y="114" width="20" height="12" style="fill:var(--bg)"/>' + L([[x, 150], [x, 192]]) + K.GND(x, 192) + K.C(x - 8, 120, 32, K.OFF, "none", 1.5) + T(x + 32, 124, on ? "vezet" : "zár", K.fc(on ? K.HI : K.OFF), "start") + T(96, 160, "bázis: nincs vezeték,", K.MUT) + T(96, 176, "fény vezérli", K.MUT);
+          if (lit) { [0, 1, 2].forEach(function (i) { o += ray(66 + i * 6, 62 + i * 16, x - 22, 112 + i * 7, s + i * 0.7, 1); }); o += K.FLOW([[x - 18, 120], [x, 137], [x, 190]], s, { gap: 34, r: 2.8, col: K.ELE }); }
+          if (on) o += K.FLOW([[x, 20], [x, 103], [x - 17, 114], [x - 17, 126], [x, 137], [x, 190]], s, { v: 60, gap: 11, r: 4 });
+          return o + T(48, 54, lit ? "fény" : "sötét", K.fc(YEL)) + K.DOT(28, 230, K.ELE, 3) + T(38, 234, "kis bázisáram", "", "start") + K.DOT(180, 230, K.CUR, 4.5) + T(192, 234, "nagy áram", "", "start");
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["02"] = {
     id: "02",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-feny", level: "alap", src: "E1; G5 K36–K37, K39",
-        title: "Mi a fény, és mi az elektromágneses spektrum?",
+        title: "Mi közös a napfényben és a wifiben?",
         html:
-          "<p>A fény <strong>elektromágneses hullám</strong>: elektromos és mágneses hatás, amely hullámként terjed. Nem kell hozzá anyag, az űrön is átjut. Három szóval lehet leírni:</p>" +
+          STORY(`<p>Este hazafelé bringázol. Magától felgyullad az utcai lámpa. A bolt ajtaja kinyílik előtted. Az út mellett egy tábla kiírja: „18 km/h”. Senki sem nyomott meg semmit, a gépek <strong>láttak téged</strong>.</p><p>Hogyan lát egy gép, és mit lát, amit mi nem? Erről szól a tétel.</p>`) +
+          `<h3>Hullámok, amelyek üres térben is mennek</h3><p>A fény <strong>elektromágneses hullám</strong>. Nem kell hozzá anyag, az űrön is átjut. Képzeld el, hogy a tengerparton ülsz, és nézed a hullámokat. Három dolgot vehetsz észre rajtuk, és ugyanez a három jellemzi a fényt is:</p>` +
           "<ul><li><strong>Hullámhossz:</strong> két szomszédos hullámhegy távolsága. Fénynél nanométerben (nm) adjuk meg; 1 nm a milliméter milliomod része.</li>" +
           "<li><strong>Frekvencia:</strong> hány hullámhegy érkezik egy másodperc alatt. Mértékegysége a hertz (Hz).</li>" +
           "<li><strong>Energia:</strong> a fény apró adagokban adja át az energiáját. Egy ilyen adag neve <strong>foton</strong>.</li></ul>" +
           FIG_WAVE +
-          "<p>A három összetartozik: <strong>rövidebb hullám = nagyobb frekvencia = nagyobb energiájú foton</strong>.</p>" +
-          "<p>Hasonlat: a tengerparton ülve számolod a hullámokat. Ha ugyanolyan gyorsan jönnek, de sűrűbben követik egymást, percenként többet számolsz. Ez csak hasonlat, a fény nem víz.</p>" +
-          "<h3>Egyetlen hosszú skála</h3>" +
-          "<p>A rádióhullám, a látható fény és a röntgensugárzás ugyanaz a jelenség, csak más hullámhosszal. A teljes skála az <strong>elektromágneses spektrum</strong>. Hét tartományra szokás osztani:</p>" +
+          `<p>A három összetartozik, és ezt az egy mondatot vidd magaddal a vizsgára: <strong>rövidebb hullám = nagyobb frekvencia = nagyobb energiájú foton</strong>. Ha a hullámok sűrűbben jönnek, másodpercenként több ér a partra.</p><h3>Egyetlen hosszú skála</h3><p>És most a meglepetés: a rádióhullám, a látható fény és a röntgen <strong>ugyanaz a jelenség</strong>. Csak a hullámhosszuk más. Olyanok, mint a zongora billentyűi: ugyanaz a hangszer, mély hangoktól a magasakig. A teljes skála az <strong>elektromágneses spektrum</strong>, hét tartományra szokás osztani:</p>` +
           FIG_LADDER +
-          "<p>A szemünk ennek csak egy keskeny sávját látja. A többit érzékelőkkel tudjuk megmérni.</p>",
+          "<p>A szemünk ennek csak egy keskeny sávját látja. A többit érzékelőkkel tudjuk megmérni.</p>" +
+          THINK(`A wifi vagy a röntgen fotonjának nagyobb az energiája?`, `A <strong>röntgené</strong>, mert sokkal rövidebb a hullámhossza. Ezért hatol át a testen, a wifi pedig ezért nem ionizál.`) +
+          SAY(`A fény elektromágneses hullám, amelyet a hullámhossza, a frekvenciája és a fotonjainak energiája jellemez. Minél rövidebb a hullám, annál nagyobb a frekvencia és a fotonenergia. A spektrum hét tartománya a hosszútól a rövid hullámig: rádió, mikrohullám, infravörös, látható, ultraibolya, röntgen, gamma.`),
         keyPoints: [
           "A fény elektromágneses hullám; hullámhossz, frekvencia és fotonenergia jellemzi.",
           "Rövidebb hullámhossz: nagyobb frekvencia és nagyobb fotonenergia.",
@@ -768,19 +828,21 @@
       },
       {
         id: "alap-fenyerzekelo", level: "alap", src: "E2; G4 K21, K25, K29, K33",
-        title: "Mit csinál egy fényérzékelő?",
+        title: "Hogyan lát egy gép? A fényérzékelők",
         html:
-          "<p>A <strong>fényérzékelő</strong> a ráeső fényből villamos jelet készít: áramot indít, vagy megváltozik az ellenállása. Ebből tudja meg a gép, hogy világos van-e, és mennyire.</p>" +
+          STORY(`Az utcai lámpa nem nézi az órát. Azt „látja”, hogy sötétedik. De hol a szeme? Egy pár milliméteres alkatrész az, és belül mindegyik ugyanazt a trükköt használja.`) +
+          `<h3>Az egyetlen közös trükk</h3><p>A <strong>fényérzékelő</strong> a ráeső fényből villamos jelet csinál. A trükk: a becsapódó foton átadja az energiáját egy <strong>elektronnak</strong>, és kimozdítja a helyéről. Mint amikor egy biliárdgolyó meglök egy másikat. Az elmozduló elektronokból lesz az áram.</p>` +
           FIG_LCHAIN +
-          "<p>Mindegyik típus ugyanarra épül: a foton átadja az energiáját egy <strong>elektronnak</strong>, vagyis az áramot szállító apró részecskék egyikének. A fény így elektronokat mozdít ki a helyükről.</p>" +
-          "<p>A <strong>félvezető</strong> olyan anyag (például a szilícium), amely magától gyengén vezeti az áramot, de fény hatására jobban.</p>" +
+          `<p>A <strong>félvezető</strong> (például a szilícium) erre különösen jó: magától gyengén vezeti az áramot, de fény hatására jobban.</p>` +
           "<h3>A négy szereplő egy-egy mondatban</h3>" +
           portrait(IC_CELL, "Fotocella", "Légüres üvegcső: a fény elektronokat üt ki egy lemezből, és ezek átrepülnek a másikhoz.") +
           portrait(IC_LDR, "Fotoellenállás", "Olyan ellenállás, amely fényben jobban vezeti az áramot.") +
           portrait(IC_PD, "Fotodióda", "Kis félvezető lapka, amelyben a fény gyorsan követhető, kis áramot indít.") +
           portrait(IC_PTR, "Fototranzisztor", "Hasonló a fotodiódához, de az áramot rögtön fel is erősíti.") +
           "<h3>Hol találkozol velük?</h3>" +
-          "<p>Az utcai lámpa este magától felgyullad: fényérzékelő figyeli a sötétedést. A tévé fényérzékelővel veszi a távirányító láthatatlan, infravörös villogását.</p>",
+          "<p>Az utcai lámpa este magától felgyullad: fényérzékelő figyeli a sötétedést. A tévé fényérzékelővel veszi a távirányító láthatatlan, infravörös villogását.</p>" +
+          THINK(`Miért nem vezet jól a félvezető sötétben?`, `Mert az elektronjai <strong>le vannak kötve</strong>. A foton energiája kell ahhoz, hogy kiszabaduljanak, és szállíthassák az áramot.`) +
+          SAY(`A fényérzékelő a fényből mérhető villamos jelet ad. Mindegyik azon alapul, hogy a foton energiája elektront szabadít fel. Négy fő típusa a fotocella, a fotoellenállás, a fotodióda és a fototranzisztor.`),
         keyPoints: [
           "A fényérzékelő a fényből mérhető villamos jelet ad.",
           "Közös alap: a foton energiája elektront mozdít ki a helyéről.",
@@ -789,17 +851,18 @@
       },
       {
         id: "alap-radar", level: "alap", src: "D2, D3; G6 K41, K43",
-        title: "Hogyan mér a radar távolságot és sebességet?",
+        title: "Visszhang és sziréna: hogyan mér a radar?",
         html:
-          "<h3>Távolság: visszhanggal</h3>" +
-          "<p>Kiáltasz egy sziklafal felé, és megméred, mikor hallod vissza. Ha tudod, milyen gyors a hang, kiszámolhatod, milyen messze a fal. A <strong>radar</strong> hasonlóan mér, csak hang helyett rádióhullámot küld. (A visszhang itt hasonlat: a radar jele nem hang.)</p>" +
+          STORY(`„18 km/h” – írja ki rólad a tábla az út szélén. Nem ért hozzád, nem is láttad, hogy bármit csinált volna. Mégis tudja. Két hétköznapi jelenség kell hozzá: egy <strong>visszhang</strong> és egy <strong>sziréna</strong>.`) +
+          `<h3>Távolság: visszhanggal</h3><p>Kiáltasz egy sziklafal felé, és számolod a másodperceket, amíg visszahallod. Ha tudod, milyen gyors a hang, tudod azt is, milyen messze a fal. A <strong>radar</strong> pontosan így mér, csak hang helyett rádióhullámmal.</p>` +
           FIG_ECHO +
           "<p>A jel kibocsátása és a visszhang megérkezése közti idő a <strong>futásidő</strong>. A radar ezt méri meg.</p>" +
           "<p>A rádióhullám fénysebességgel megy, másodpercenként kb. 300 000 km-t. A visszhang ezért nagyon hamar megjön: 150 méterről egy milliomod másodperc alatt.</p>" +
-          "<h3>Sebesség: hangmagassággal</h3>" +
-          "<p>Figyeld meg a szirénázó mentőt! Amíg közeledik, magasabb a hangja, amikor elhaladt és távolodik, mélyebb. A mozgás összesűríti, illetve széthúzza a hullámokat. Ez a <strong>Doppler-hatás</strong> (más néven Doppler-effektus).</p>" +
-          FIG_SIREN +
-          "<p>A sebességmérő radar ugyanezt használja. Ismert frekvenciájú hullámot küld, és megméri, milyen frekvenciával jön vissza. Minél nagyobb a különbség, annál gyorsabban közeledik vagy távolodik a tárgy.</p>",
+          `<h3>Sebesség: hangmagassággal</h3><p>Figyeld meg a szirénázó mentőt! Amíg közeledik, magasabb a hangja. Abban a pillanatban, amikor elhalad melletted, mélyebb lesz. Pedig a sziréna végig ugyanazt fújja. A mozgás maga előtt <strong>összetolja</strong>, maga mögött <strong>széthúzza</strong> a hullámokat:</p>` +
+          LOOP("doppler", `Felülnézet: a körök a kiadott hullámok hegyei. A forrás végig egyenletes ütemben ad.`) +
+          `<p>Ez a <strong>Doppler-hatás</strong> (más néven Doppler-effektus). A sebességmérő radar ezt használja: ismert frekvenciájú hullámot küld, és megnézi, milyen frekvenciával jön vissza. Minél nagyobb a különbség, annál gyorsabban közeledik vagy távolodik a tárgy.</p>` +
+          THINK(`A visszhang 1 milliomod másodperc múlva jön meg. 300 vagy 150 méterre van a tárgy?`, `<strong>150 méterre.</strong> A jel ennyi idő alatt 300 métert tesz meg, de oda <strong>és</strong> vissza.`) +
+          SAY(`A radar rádióhullámot küld ki. A távolságot a futásidőből kapja, vagyis abból, mennyi idő alatt ér vissza a visszhang. A sebességet a Doppler-hatásból: a közeledő tárgyról nagyobb, a távolodóról kisebb frekvenciájú hullám verődik vissza.`),
         keyPoints: [
           "Távolság: a radar a futásidőt, vagyis a kibocsátás és a visszhang közti időt méri.",
           "A jel oda-vissza megy, ezért az útja a távolság kétszerese.",
@@ -809,23 +872,23 @@
       // ============================== HALADO
       {
         id: "fotocella-fotoellenallas", level: "halado", src: "G4 K21–K28",
-        title: "Fotocella és fotoellenállás",
+        title: "Kiütött elektronok: fotocella és fotoellenállás",
         html:
-          "<p>Mindkettő a <strong>fényelektromos hatást</strong> használja: a foton energiája elektront szabadít fel. A különbség az, hogy hová kerül az elektron.</p>" +
-          "<h3>Fotocella: az elektron kilép az anyagból</h3>" +
-          "<p>A <strong>külső fényelektromos hatásnál</strong> a fotonok elektronokat ütnek ki a fényérzékeny <strong>katódból</strong> (negatív elektróda). A pozitív <strong>anód</strong> összegyűjti őket, így a körben áram folyik.</p>" +
-          FIG_CELL +
+          STORY(`A foton elindít egy elektront. De <strong>hová</strong> kerül? Két lehetőség van: vagy kirepül az anyagból, vagy bent marad, csak szabadon mozog. Az egyikből lett a fotocella, a másikból a fotoellenállás.`) +
+          `<h3>Fotocella: az elektron kilép az anyagból</h3><p>Légüres üvegcsőben ül egy fényérzékeny lemez, a <strong>katód</strong> (negatív elektróda). A fotonok elektronokat ütnek ki belőle, a pozitív <strong>anód</strong> pedig magához vonzza őket. Ez a <strong>külső fényelektromos hatás</strong>:</p>` +
+          LOOP("photocell", `A kék pontok az elektronok. Az anód azért vonzza őket, mert pozitív. Több fény több elektront üt ki.`) +
           "<ul><li><strong>Előny:</strong> gyors, és adott hullámhosszon az árama arányos a fény erősségével.</li>" +
           "<li><strong>Hátrány:</strong> nagy, törékeny, kicsi az árama, és külön feszültségforrás kell hozzá.</li>" +
           "<li><strong>Használat:</strong> ma nagyrészt félvezetők váltották fel. Erősített változata a <strong>fotoelektron-sokszorozó</strong>.</li></ul>" +
           "<p>Vigyázat a szóval: a hétköznapokban „fotocellának” hívják a fénysorompót és az alkonykapcsolót is. Ezekben ma félvezetős érzékelő van.</p>" +
-          "<h3>Fotoellenállás: az elektron az anyagon belül szabadul fel</h3>" +
-          "<p>A <strong>fotoellenállás</strong> (LDR, light dependent resistor) a <strong>belső fényelektromos hatást</strong> használja. A fény a félvezetőben <strong>elektron–lyuk párokat</strong> kelt: kiszakít egy elektront a kötéséből, a helyén maradt hiány a lyuk. Mindkettő szállítja az áramot, a lyuk úgy, mintha pozitív részecske volna. Több töltéshordozó jobb vezetést jelent, tehát az ellenállás <strong>csökken</strong>.</p>" +
+          `<h3>Fotoellenállás: az elektron az anyagon belül szabadul fel</h3><p>A <strong>fotoellenállás</strong> (LDR, light dependent resistor) a <strong>belső fényelektromos hatást</strong> használja. Itt az elektron nem repül ki, csak elszabadul a kötéséből. A helyén maradt hiány a <strong>lyuk</strong>, amely úgy viselkedik, mintha pozitív részecske volna. Minden foton egy ilyen <strong>elektron–lyuk párt</strong> kelt. Több szabad töltés jobban vezet, tehát fényben az ellenállás <strong>csökken</strong>.</p>` +
           FIG_LDR +
           "<p>Tipikus anyaga a kadmium-szulfid (CdS). Passzív szenzor: magától nem ad jelet, ezért feszültségosztóban mérjük. Ez két sorba kötött ellenállás; a közös pontjuk feszültsége jelzi a fényt.</p>" +
           "<ul><li><strong>Előny:</strong> olcsó, egyszerű, és a látható tartományban, 500–600 nm körül a legérzékenyebb, így jól közelíti a szem érzékenységét.</li>" +
           "<li><strong>Hátrány:</strong> lassú (tíz–száz ms nagyságrend), nem lineáris (kétszer annyi fényre nem fele az ellenállása), nagy a gyártási szórása (két azonos típusú darab ellenállása is jócskán eltérhet), és függ a hőmérséklettől. A kadmium miatt az EU korlátozza (RoHS).</li>" +
-          "<li><strong>Használat:</strong> alkonykapcsoló, durva megvilágításmérés.</li></ul>",
+          "<li><strong>Használat:</strong> alkonykapcsoló, durva megvilágításmérés.</li></ul>" +
+          THINK(`Miért gyullad fel este a lámpa, ha fotoellenállás figyeli az eget?`, `Sötétedéskor <strong>nő az ellenállása</strong>. Feszültségosztóban emiatt megváltozik a közös pont feszültsége, és ha átlép egy határt, a vezérlés bekapcsolja a lámpát.`) +
+          SAY(`A fotocellában külső fényelektromos hatás van: a fény elektronokat üt ki a katódból, az anód összegyűjti őket. A fotoellenállásban belső: a fény elektron–lyuk párokat kelt a félvezetőben, ezért az ellenállás csökken. Az utóbbi olcsó, de lassú és nem lineáris.`),
         keyPoints: [
           "Fotocella: külső fényelektromos hatás, a fény elektront üt ki a katódból, az anód összegyűjti.",
           "Fotocella: gyors és arányos, de nagy, törékeny, kis áramú, feszültségforrás kell hozzá.",
@@ -835,25 +898,26 @@
       },
       {
         id: "fotodioda-fototranzisztor", level: "halado", src: "E2 (o. 8, 16, 31, 47); G4 K29, K31–K33; H13, H18",
-        title: "Fotodióda és fototranzisztor",
+        title: "Gyors és erős: fotodióda és fototranzisztor",
         html:
-          "<h3>Fotodióda</h3>" +
-          "<p>A dióda félvezetője két, eltérően kezelt részből áll: a p és az n rétegből. A határuk a <strong>pn-átmenet</strong>, amelyben állandó belső elektromos tér van. A fény az átmenet környezetében elektron–lyuk párokat kelt, a belső tér pedig szétválasztja őket. Így <strong>fényáram</strong> folyik.</p>" +
-          FIG_PN +
+          STORY(`A tévé távirányítója másodpercenként több tízezerszer villog. A fotoellenállás ezt észre sem venné, olyan lassú. Kell valami, ami <strong>milliomod másodperc</strong> alatt reagál.`) +
+          `<h3>Fotodióda</h3><p>A fotoellenállásban az elszabadult elektron csak bolyong. A fotodiódában viszont <strong>lejtő</strong> van: két, eltérően kezelt réteg, a p és az n határán, a <strong>pn-átmenetben</strong> állandó belső elektromos tér uralkodik. Amint a fény létrehoz egy elektron–lyuk párt, a tér azonnal szétrántja őket. Ebből lesz a <strong>fényáram</strong>:</p>` +
+          LOOP("pn", `Kék: elektron, narancs: lyuk. A középső sáv a pn-átmenet, itt van a belső tér.`) +
           "<ul><li><strong>Előny:</strong> gyors, a válaszideje ns–µs nagyságrendű (a nanoszekundum a másodperc milliárdod, a mikroszekundum a milliomod része). Széles tartományban lineáris: kétszer annyi fényre kétszer akkora áramot ad.</li>" +
           "<li><strong>Hátrány:</strong> kicsi az árama, jellemzően µA, ezért erősíteni kell.</li>" +
           "<li><strong>Használat:</strong> pontos fénymérés, gyors fényjelek vétele, például a távirányító vevőjében.</li></ul>" +
           "<p>A szilícium fotodióda kb. 400–1100 nm között érzékel, 850–950 nm körüli csúccsal. A legérzékenyebb sávja tehát a szemünknek láthatatlan közeli infravörösben van, vagyis az infravörösnek a láthatóval szomszédos részében.</p>" +
-          "<h3>Fototranzisztor</h3>" +
-          "<p>A <strong>tranzisztor</strong> olyan félvezető alkatrész, amelyben egy kis vezérlőáram (a bázisáram) nagyobb áramot szabályoz. A fototranzisztorban a fény helyettesíti a bázisáramot, és a tranzisztor ezt fel is erősíti.</p>" +
-          FIG_PT +
+          `<h3>Fototranzisztor</h3><p>A fotodióda gyors, de az árama hajszálnyi. Mi lenne, ha rögtön fel is erősítenénk? A <strong>tranzisztorban</strong> egy kis vezérlőáram (a bázisáram) nagy áramot szabályoz. A fototranzisztorban a bázishoz <strong>nem vezeték megy, hanem fény</strong>:</p>` +
+          LOOP("ptr", `A fény kelti a kis bázisáramot, a tranzisztor pedig ezt erősíti fel. A méretek nem arányosak.`) +
           "<ul><li><strong>Előny:</strong> árama a fotodiódáénak sokszorosa, nagyságrendileg százszorosa.</li>" +
           "<li><strong>Hátrány:</strong> lassabb (µs nagyságrend) és kevésbé lineáris.</li>" +
           "<li><strong>Használat:</strong> optocsatoló (két áramkört fénnyel köt össze), fénysorompó, enkóder (elfordulást vagy elmozdulást mérő jeladó).</li></ul>" +
           "<h3>Fényérzékelő integrált áramkörben</h3>" +
           "<p>A <strong>TSL235R</strong> egy tokban tartalmaz fotodiódát és áram–frekvencia átalakítót. Kimenete négyszögjel, amelynek frekvenciája a megvilágítással arányos. A gép ezt impulzusszámlálással olvassa be, analóg–digitális átalakító nélkül.</p>" +
           "<p>A kamera képérzékelője (CCD) sok apró fényérzékelő egymás mellett. Azt is megmondja, <em>hol</em> éri a fény, például hová esik egy lézerfolt.</p>" +
-          "<p>A távirányítóban infravörös fényt kibocsátó LED van, a vevőben pedig fotodióda. A kettő nem ugyanaz az alkatrész.</p>",
+          "<p>A távirányítóban infravörös fényt kibocsátó LED van, a vevőben pedig fotodióda. A kettő nem ugyanaz az alkatrész.</p>" +
+          THINK(`A távirányító vevőjébe fotodióda vagy fototranzisztor való?`, `<strong>Fotodióda</strong>, mert ns–µs alatt reagál. A fototranzisztor nagyobb áramot ad, de lassabb. Gyorsaság vagy erősség: ez a választás lényege.`) +
+          SAY(`A fotodióda pn-átmenetének belső tere szétválasztja a fény keltette elektron–lyuk párokat, ebből fényáram lesz. Gyors és lineáris, de kis áramú. A fototranzisztorban a fény a bázisáramot helyettesíti, ezért kb. százszor nagyobb áramot ad, viszont lassabb és kevésbé lineáris.`),
         keyPoints: [
           "Fotodióda: a pn-átmenet belső tere szétválasztja az elektron–lyuk párokat, fényáram folyik.",
           "Fotodióda: gyors (ns–µs) és lineáris, de kis áramú, ezért erősítő kell.",
@@ -863,9 +927,10 @@
       },
       {
         id: "fenyerzekelok-osszevetese", level: "halado", src: "G4 K23, K26–K28, K31, K33, K35",
-        title: "Fényérzékelők egymás mellett",
+        title: "Melyiket hova? Fényérzékelők egymás mellett",
         html:
-          "<p>Hogyan válaszol ugyanarra a fényre a három félvezető alapú érzékelő? Az első ábrán a fény erősségét állíthatod. A másodikon egy villanás mutatja meg, melyik milyen gyors.</p>" +
+          STORY(`Három feladat: alkonykapcsoló, távirányító vevője, fénysorompó a kapuhoz. És három alkatrész a fiókban. Párosítsd össze őket, de előbb nézd meg, hogyan viselkednek.`) +
+          `<h3>Ugyanaz a fény, három válasz</h3><p>Az első ábrán a fény erősségét állíthatod. A másodikon egy villanás mutatja meg, melyik milyen gyors.</p><div data-widget></div>` +
           "<h3>Összefoglaló táblázatok</h3>" +
           table(["Érzékelő", "Elv", "Jel"], [
             ["<strong>Fotocella</strong>", "külső fényelektromos hatás", "kis áram"],
@@ -887,7 +952,9 @@
           ]) +
           "<p>A <strong>linearitás</strong> azt jelenti, hogy a jel mennyire arányos a fénnyel.</p>" +
           "<h3>Mikor melyiket?</h3>" +
-          "<ul><li>Elég tudni, hogy este van-e (alkonykapcsoló): <strong>fotoellenállás</strong>.</li><li>Pontos mérés vagy gyors jel (távirányító vevője): <strong>fotodióda</strong>.</li><li>Nagyobb jel, mérsékelt sebességgel (fénysorompó, optocsatoló): <strong>fototranzisztor</strong>.</li><li>A <strong>fotocella</strong> helyett ma többnyire félvezetőt választunk.</li></ul>",
+          "<ul><li>Elég tudni, hogy este van-e (alkonykapcsoló): <strong>fotoellenállás</strong>.</li><li>Pontos mérés vagy gyors jel (távirányító vevője): <strong>fotodióda</strong>.</li><li>Nagyobb jel, mérsékelt sebességgel (fénysorompó, optocsatoló): <strong>fototranzisztor</strong>.</li><li>A <strong>fotocella</strong> helyett ma többnyire félvezetőt választunk.</li></ul>" +
+          THINK(`Miért jó a lassú, pontatlan fotoellenállás az alkonykapcsolóba?`, `Mert az este sem siet, és elég annyit tudni, hogy <strong>sötét van-e már</strong>. A legolcsóbb megoldás is tökéletes, ha a feladat egyszerű.`) +
+          SAY(`Alkonykapcsolóba fotoellenállást, pontos méréshez vagy gyors jelhez fotodiódát, fénysorompóba és optocsatolóba fototranzisztort választok. A fotodióda a leggyorsabb és a leglineárisabb, a fototranzisztor ad nagyobb áramot, a fotoellenállás a legolcsóbb.`),
         widget: sensorWidget,
         keyPoints: [
           "Fotoellenállás: az ellenállása változik; fotodióda és fototranzisztor: áramot ad.",
@@ -897,8 +964,10 @@
       },
       {
         id: "lathato-feny", level: "halado", src: "E1; H15; G4 K27, K32; G5 K37, K40",
-        title: "Az emberi szem által látható tartomány",
+        title: "Mennyit látunk ebből mi?",
         html:
+          STORY(`Irányítsd a távirányítót a telefonod kamerájára, és nyomj meg egy gombot. A kijelzőn sokszor látszik, hogy villog. Szabad szemmel <strong>semmi</strong>. A kamera olyat lát, amit te nem.`) +
+          `<h3>A mi kis ablakunk</h3>` +
           "<p>Az emberi szem kb. <strong>380–780 nm</strong> hullámhosszú fényt érzékel. Kerekítve gyakran 400–700 nm-t mondanak. A határ nem éles: a szélek felé a szem fokozatosan veszíti el az érzékenységét.</p>" +
           "<p>A 380 nm-es ibolya frekvenciája kb. 790 THz, a 780 nm-es vörösé kb. 385 THz (1 THz ezermilliárd hertz).</p>" +
           "<h3>A színek sorrendje</h3>" +
@@ -907,7 +976,9 @@
           "<p>Nappali látásnál a szem kb. <strong>555 nm-en</strong>, a sárgászöldnél a legérzékenyebb. Azonos teljesítményű vörös vagy kék fényt ennél halványabbnak látunk.</p>" +
           "<h3>Az érzékelő mást lát, mint a szem</h3>" +
           FIG_RANGE +
-          "<p>A CdS fotoellenállás csúcsa közel van a szeméhez. A szilícium fotodióda viszont az infravörösben a legérzékenyebb. Ha azt mérnénk vele, mennyire látja világosnak az ember a szobát, az infravörös részt ki kell szűrni.</p>",
+          "<p>A CdS fotoellenállás csúcsa közel van a szeméhez. A szilícium fotodióda viszont az infravörösben a legérzékenyebb. Ha azt mérnénk vele, mennyire látja világosnak az ember a szobát, az infravörös részt ki kell szűrni.</p>" +
+          THINK(`Miért halványabb a szemnek egy ugyanolyan teljesítményű vörös lámpa, mint egy zöld?`, `Mert a szem 555 nm körül, a <strong>sárgászöldnél</strong> a legérzékenyebb. A vörös már a látható tartomány széle felé esik.`) +
+          SAY(`Az emberi szem kb. 380 és 780 nanométer közötti fényt érzékel. A színek sorrendje a rövid hullámtól: ibolya, kék, zöld, sárga, narancs, vörös. Nappal 555 nanométernél, a sárgászöldnél vagyunk a legérzékenyebbek.`),
         keyPoints: [
           "Látható fény: kb. 380–780 nm, kerekítve gyakran 400–700 nm; kb. 790–385 THz.",
           "Színek rövidtől hosszúig: ibolya, kék, zöld, sárga, narancs, vörös.",
@@ -917,14 +988,17 @@
       },
       {
         id: "em-spektrum", level: "halado", src: "E1; F8; G5 K36–K39; H11, H22",
-        title: "Az elektromágneses spektrum tartományai",
+        title: "Hét tartomány, egy jelenség: a teljes spektrum",
         html:
-          "<p>Minden tartományra ugyanaz a két összefüggés érvényes:</p>" +
+          STORY(`A reggeli rádió, a mikróban melegedő kakaó, a hőkamera, a napozás és a röntgenfelvétel. Mind ugyanannak a skálának egy-egy pontja. Induljunk el az egyik végéről a másikig.`) +
+          `<h3>Két képlet az egész skálára</h3><p>Az első azt mondja: minél hosszabb a hullám, annál ritkábban jön.</p>` +
           "<div class='eq' role='math' aria-label='c egyenlő λ szorozva f'><i>c</i> = <i>λ</i> · <i>f</i></div><ul class='eq-parts'><li><strong>c</strong>: a fénysebesség, kb. 3 · 10⁸ m/s; vákuumban mindegyik ezzel terjed</li><li><strong>λ</strong>: (lambda) a hullámhossz</li><li><strong>f</strong>: a frekvencia</li></ul>" +
+          `<p>A második azt, hogy a rövid hullám fotonja a nagy energiájú:</p>` +
           "<div class='eq' role='math' aria-label='E egyenlő h szorozva f egyenlő h szorozva c, osztva: λ'><i>E</i> = <i>h</i> · <i>f</i> = <span class='fr'><span><i>h</i> · <i>c</i></span><span><i>λ</i></span></span></div><ul class='eq-parts'><li><strong>E</strong>: egy foton energiája</li><li><strong>h</strong>: a Planck-állandó</li><li><strong>f</strong>: a frekvencia</li><li><strong>c</strong>: a fénysebesség</li><li><strong>λ</strong>: a hullámhossz; minél rövidebb, annál nagyobb az energia</li></ul>" +
           "<p>A fotonenergiát <strong>elektronvoltban</strong> (eV) mérjük, ez az atomok világához illő, nagyon kicsi egység. Fejben is számolható:</p><div class='eq' role='math' aria-label='E közelítőleg 1240, osztva: λ'><i>E</i> ≈ <span class='fr'><span>1240</span><span><i>λ</i></span></span></div><ul class='eq-parts'><li><strong>E</strong>: a fotonenergia eV-ban</li><li><strong>1240</strong>: a h · c szorzat eV·nm-ben</li><li><strong>λ</strong>: a hullámhossz nm-ben</li></ul><p>Például 500 nm-nél 1240/500 = 2,48 eV.</p>" +
           "<p>Előtagok: n = 10⁻⁹, µ = 10⁻⁶, m = 10⁻³, k = 10³, M = 10⁶, G = 10⁹, T = 10¹², P = 10¹⁵, E = 10¹⁸. Vigyázat: meV és MeV nem ugyanaz (az elektronvolt ezredrésze, illetve milliószorosa).</p>" +
-          "<p>Járd be a skálát az ábrán, utána nézd át a két táblázatot!</p>" +
+          `<h3>Séta a skálán</h3>` +
+          TRY(`Járd be a skálát az ábrán, utána nézd át a két táblázatot. Nem a számokat érdemes először megjegyezni, hanem a sorrendet és egy-egy példát.`) +
           table(["Tartomány", "Hullámhossz", "Frekvencia"], [
             ["<strong>rádió</strong>", "1 m felett", "300 MHz alatt"],
             ["<strong>mikrohullám</strong>", "1 mm – 1 m", "300 MHz – 300 GHz"],
@@ -947,7 +1021,9 @@
           "<p>Két szó magyarázata: a <strong>fluoreszcencia</strong> az, amikor egy anyag ultraibolya fény hatására láthatóan világít. Az <strong>ionizáló</strong> sugárzás fotonja elektront tud kiszakítani az atomból.</p>" +
           "<h3>Miért hősugárzás az infravörös?</h3>" +
           "<p>Minden test sugároz, amelynek hőmérséklete 0 K (az abszolút nulla fok) felett van. Szobahőmérsékleten a sugárzás csúcsa kb. 10 µm, ez az infravörösben van. Melegebb testnél a csúcs rövidebb hullámhosszra tolódik (<strong>Wien-törvény</strong>). Kb. 800 °C-on még mindig infravörös, kb. 2,7 µm, de a sugárzás egy része már a láthatóba esik, ezért látjuk izzani a vasat.</p>" +
-          "<p>A testek sugárzását <strong>piroelektromos detektorral</strong> érzékelhetjük: ha változik a hőmérséklete, töltés keletkezik benne. Ilyen van a mozgásérzékelőkben. A távirányító fotodiódája erre nem jó, mert csak kb. 1,1 µm-ig érzékel.</p>",
+          "<p>A testek sugárzását <strong>piroelektromos detektorral</strong> érzékelhetjük: ha változik a hőmérséklete, töltés keletkezik benne. Ilyen van a mozgásérzékelőkben. A távirányító fotodiódája erre nem jó, mert csak kb. 1,1 µm-ig érzékel.</p>" +
+          THINK(`Miért melegít a mikrosütő, a röntgen viszont kiüt elektronokat?`, `A mikrohullám fotonja gyenge, a vizet csak <strong>rezgeti</strong>, ettől melegszik. A röntgenfoton energiája sok milliószor nagyobb, egyetlen foton is elég egy elektron kiszakításához.`) +
+          SAY(`Az elektromágneses spektrum tartományai a hosszú hullámtól: rádió, mikrohullám, infravörös, látható, ultraibolya, röntgen, gamma. A hullámhossz és a frekvencia szorzata a fénysebesség, a foton energiája pedig a frekvenciával arányos. Az infravörös a hősugárzás, a mikrohullám jól irányítható, a röntgen és a gamma áthatoló és ionizáló.`),
         widget: spectrumWidget,
         keyPoints: [
           "c = λ · f és E = h · f = h · c / λ; fejben E (eV) ≈ 1240 / λ (nm).",
@@ -958,25 +1034,26 @@
       },
       {
         id: "radar-elv", level: "halado", src: "D2, D3; G5 K38; G6 K41, K43; H22",
-        title: "Radar: távolságmérés és Doppler-hatás",
+        title: "A radar munkában: idő és frekvencia",
         html:
-          "<h3>Távolság a futásidőből</h3>" +
-          "<p>A <strong>futásidő</strong> a kibocsátás és a visszhang érkezése közti idő. A radar rövid rádióimpulzust küld ki, a tárgy visszaveri, a vevő pedig megméri ezt az időt:</p>" +
+          STORY(`A hajó radarja jelet küld a ködbe, és 60 mikroszekundum múlva megjön a visszhang. Mennyire van a másik hajó, és felénk tart-e? Két mérés, két válasz.`) +
+          `<h3>Távolság a futásidőből</h3><p>A <strong>futásidő</strong> a kibocsátás és a visszhang érkezése közti idő. A radar rövid rádióimpulzust küld, a tárgy visszaveri, a vevő megméri az időt. A többi egy osztás:</p>` +
           "<div class='eq' role='math' aria-label='D egyenlő c szorozva t, osztva: 2'><i>D</i> = <span class='fr'><span><i>c</i> · <i>t</i></span><span>2</span></span></div><ul class='eq-parts'><li><strong>D</strong>: a tárgy távolsága</li><li><strong>c</strong>: a rádióhullám sebessége, vagyis a fénysebesség: kb. 3 · 10⁸ m/s</li><li><strong>t</strong>: a futásidő a kibocsátástól a visszhang megérkezéséig</li><li><strong>2</strong>: azért osztunk vele, mert a jel oda és vissza is megteszi az utat</li></ul>" +
           "<p>Hüvelykujjszabály: <strong>1 µs futásidő = 150 m távolság</strong>. Példa: 60 µs múlva jön a visszhang, tehát D = 3 · 10⁸ m/s · 60 · 10⁻⁶ s / 2 = 9000 m = 9 km.</p>" +
-          "<p>Indítsd el az impulzust, és figyeld, mikor lehet kimondani a távolságot!</p>" +
+          TRY(`Indítsd el az impulzust, és figyeld, mikor lehet kimondani a távolságot!`) +
           "<h3>Mire jó?</h3>" +
           "<ul><li><strong>Előny:</strong> a gyors rádióhullám nagy távolságra való, több tíz métertől több kilométerig.</li>" +
           "<li><strong>Nehézség:</strong> mikroszekundumokat kell pontosan mérni.</li>" +
           "<li><strong>Használat:</strong> hajók, repülők; a Föld–Hold távolságot is mérték radarral.</li></ul>" +
           "<p>A radarok többsége <strong>mikrohullámot</strong> használ, mert az jól irányítható. A mikrohullám a tágabb értelemben vett rádióhullámok nagyfrekvenciás része, ezért hívják a radart rádiófrekvenciás mérésnek is.</p>" +
-          "<h3>Sebesség a frekvenciából: a Doppler-hatás</h3>" +
-          "<p>Ha a visszaverő tárgy mozog, a visszavert hullám frekvenciája eltér a kibocsátottól:</p>" +
+          `<h3>Sebesség a frekvenciából: a Doppler-hatás</h3><p>Emlékszel a szirénára? Ha a visszaverő tárgy mozog, a visszavert hullám frekvenciája eltér a kibocsátottól:</p>` +
           table(["Visszavert frekvencia", "Mit jelent?"], [
             ["ugyanakkora", "a tárgy nem közeledik és nem távolodik"], ["nagyobb", "a tárgy közeledik"], ["kisebb", "a tárgy távolodik"]
           ]) +
           "<p>A különbség a sebességgel <strong>arányos</strong>: kétszer akkora sebesség kétszer akkora eltérést ad.</p>" +
-          "<p><strong>Használat:</strong> traffipax, légiforgalmi radar, mozgásérzékelő riasztó. A Doppler-hatással véráramlást is mérnek. Kapható olcsó Doppler-radarmodul is: tápfeszültség és soros vonal kell hozzá, a kimenete digitális.</p>",
+          "<p><strong>Használat:</strong> traffipax, légiforgalmi radar, mozgásérzékelő riasztó. A Doppler-hatással véráramlást is mérnek. Kapható olcsó Doppler-radarmodul is: tápfeszültség és soros vonal kell hozzá, a kimenete digitális.</p>" +
+          THINK(`60 µs a futásidő. Mennyire van a hajó? Számold fejben!`, `1 µs = 150 m, tehát 60 · 150 = 9000 m = <strong>9 km</strong>.`) +
+          SAY(`A radar rövid rádióimpulzust küld ki, és megméri a visszhang futásidejét. A távolság a fénysebesség és a futásidő szorzatának a fele, mert a jel oda-vissza megy. Egy mikroszekundum 150 métert jelent. A sebességet a visszavert hullám frekvenciaeltolódásából, a Doppler-hatásból kapjuk.`),
         widget: radarWidget,
         keyPoints: [
           "D = c · t / 2; a kettes osztó oka az oda-vissza út.",
@@ -988,16 +1065,15 @@
       // ============================== INTENZIV
       {
         id: "foton-kuszob", level: "intenziv", src: "G4 K22–K23, K29–K32; G5 K36",
-        title: "Fotonenergia: küszöb a fotocellában és a szilíciumban",
+        title: "Miért nem számít az erő? A foton küszöbe",
         html:
-          "<h3>A fotocella küszöbe</h3>" +
-          "<p>Az elektront az anyag visszatartja. A <strong>kilépési munka</strong> (W) az az energia, amennyi a kilépéséhez kell. Egy foton egy elektronnak adja át az energiáját, ezért a feltétel:</p>" +
+          STORY(`Vörös reflektorral világítasz egy fotocellára. Semmi áram. Ráteszel még tíz reflektort. Még mindig semmi. Aztán rávilágítasz egy gyenge <strong>ultraibolya</strong> lámpával, és azonnal megindul az áram. Ezért a felismerésért Nobel-díjat adtak Einsteinnek.`) +
+          `<h3>A fotocella küszöbe</h3><p>Képzelj el egy automatát, amely csak legalább <strong>kétszáz forintos</strong> érmével indul, és egyszerre egy érmét fogad. Hiába dobsz be száz darab százast. Az elektron is ilyen: az anyag visszatartja, és <strong>egyetlen</strong> fotontól kell megkapnia a teljes belépőt, a <strong>kilépési munkát</strong> (W). A feltétel:</p>` +
           "<div class='eq' role='math' aria-label='h szorozva f legalább W'><i>h</i> · <i>f</i> ≥ <i>W</i></div><ul class='eq-parts'><li><strong>h · f</strong>: egy foton energiája: Planck-állandó szorozva a frekvenciával</li><li><strong>W</strong>: a kilépési munka: ennyi energia kell, hogy az elektron kilépjen a fémből</li></ul>" +
-          "<p>Ebből következik a <strong>határhullámhossz</strong>:</p><div class='eq' role='math' aria-label='λ h egyenlő h szorozva c, osztva: W'><i>λ</i><sub>h</sub> = <span class='fr'><span><i>h</i> · <i>c</i></span><span><i>W</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>h</sub></strong>: a leghosszabb hullámhossz, amely még elektront vált ki</li><li><strong>h</strong>: a Planck-állandó</li><li><strong>c</strong>: a fénysebesség</li><li><strong>W</strong>: a kilépési munka</li></ul><p>Ennél hosszabb hullámú fény bármilyen erős, nem ad áramot. Az erősebb fény több fotont jelent, de az egyes fotonok energiája ettől nem nő.</p>" +
-          "<p>Hasonlat: az automata csak legalább kétszáz forintos érmével indul, és egyszerre egy érmét fogad. Hiába dobsz be sok százast, egyikkel sem indul. Ez csak hasonlat, a fotonok energiája nem pénz.</p>" +
-          "<p>Keresd meg az ábrán a küszöböt, aztán próbáld átlépni erősebb fénnyel!</p>" +
-          "<h3>A szilícium küszöbe</h3>" +
-          "<p>A fotodiódában az elektronnak nem kell kilépnie, elég, ha a kötéséből kiszabadul. Az ehhez szükséges legkisebb energia a <strong>tiltott sáv</strong> szélessége, szilíciumnál 1,12 eV. A felső határ ebből:</p>" +
+          "<p>Ebből következik a <strong>határhullámhossz</strong>:</p><div class='eq' role='math' aria-label='λ h egyenlő h szorozva c, osztva: W'><i>λ</i><sub>h</sub> = <span class='fr'><span><i>h</i> · <i>c</i></span><span><i>W</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>h</sub></strong>: a leghosszabb hullámhossz, amely még elektront vált ki</li><li><strong>h</strong>: a Planck-állandó</li><li><strong>c</strong>: a fénysebesség</li><li><strong>W</strong>: a kilépési munka</li></ul>" +
+          `<p>Ennél hosszabb hullámú fény bármilyen erős, nem ad áramot. Az erősebb fény <strong>több</strong> fotont jelent, nem <strong>nagyobbat</strong>.</p>` +
+          TRY(`Keresd meg az ábrán a küszöböt, aztán próbáld átlépni erősebb fénnyel!`) +
+          `<h3>A szilícium küszöbe</h3><p>A fotodiódában olcsóbb a belépő: az elektronnak nem kell kilépnie, elég, ha a kötéséből kiszabadul. Az ehhez szükséges legkisebb energia a <strong>tiltott sáv</strong> szélessége, szilíciumnál 1,12 eV. A felső határ ebből:</p>` +
           "<div class='eq' role='math' aria-label='λ közelítőleg 1240 nm szorozva eV, osztva: 1,12 eV, közelítőleg 1107 nm'><i>λ</i> ≈ <span class='fr'><span>1240 nm·eV</span><span>1,12 eV</span></span> ≈ 1107 nm</div><ul class='eq-parts'><li><strong>λ</strong>: a leghosszabb hullámhossz, amelyet a szilícium még érzékel</li><li><strong>1240 nm·eV</strong>: a Planck-állandó és a fénysebesség szorzata</li><li><strong>1,12 eV</strong>: a szilícium tiltott sávja: ennyi energia kell egy elektron felszabadításához</li></ul>" +
           "<p>A szilícium fotodióda tehát kb. 1100 nm felett „vak”: az ilyen foton energiája kevés egy elektron–lyuk párhoz.</p>" +
           "<h3>A fotodióda két üzemmódja</h3>" +
@@ -1007,7 +1083,9 @@
             ["<strong>Mit ad?</strong>", "fényáramot, amely széles tartományban arányos a megvilágítással", "saját feszültséget"],
             ["<strong>Kell táp?</strong>", "igen", "nem, ez a <strong>fényelem</strong>"],
             ["<strong>Mire jó?</strong>", "gyors, pontos mérésre", "áramtermelésre: napelem"]
-          ]),
+          ]) +
+          THINK(`Egy fotodióda elé 1300 nm-es, nagyon erős infravörös lézert teszel. Jelez?`, `<strong>Nem.</strong> A szilícium határa kb. 1100 nm. Az 1300 nm-es foton energiája 1240/1300 = 0,95 eV, ez kevesebb, mint 1,12 eV. Akármennyi jön belőle, egyik sem elég.`) +
+          SAY(`A fotocellában csak akkor lép ki elektron, ha a foton energiája eléri a kilépési munkát. Ezért van határhullámhossz: az ennél hosszabb hullámú fény erősítve sem ad áramot. A szilícium fotodiódánál a tiltott sáv, 1,12 elektronvolt szab határt, ez kb. 1100 nanométer.`),
         widget: photoWidget,
         keyPoints: [
           "Elektron csak akkor lép ki, ha h · f ≥ W.",
@@ -1018,8 +1096,10 @@
       },
       {
         id: "ionizalo", level: "intenziv", src: "E1; F10; G5 K37, K39",
-        title: "Ionizáló sugárzások: ultraibolya, röntgen, gamma",
+        title: "Melyik sugárzás veszélyes? Ionizáló sugárzások",
         html:
+          STORY(`A röntgenasszisztens kimegy a szobából, mielőtt megnyomja a gombot. A mikrosütő mellett viszont nyugodtan állhatsz. Mindkettő elektromágneses sugárzás. Mi a különbség?`) +
+          `<h3>Hol a határ?</h3>` +
           "<p>Az <strong>ionizáló</strong> sugárzás egyetlen fotonja is elég energiájú ahhoz, hogy elektront szakítson ki egy atomból vagy molekulából. Ami marad, az töltött részecske, <strong>ion</strong>. Élő szövetben ez károsodást okozhat.</p>" +
           "<p>A fotocella ennek nem mond ellent. A fém katódból (vagy félvezetőből) néhány eV is elég egy elektron kiszabadításához. Az ionizálás viszont különálló atomból vagy molekulából szakít ki elektront, ehhez jellemzően 10 eV körüli vagy nagyobb energia kell, amit a látható fény (kb. 1,6–3,3 eV) nem ér el.</p>" +
           table(["Ionizáló", "Nem ionizáló"], [
@@ -1037,7 +1117,9 @@
           ]) +
           "<p>Egyiket sem téríti el elektromos vagy mágneses tér, mert elektromágneses hullámok, nem töltött részecskék.</p>" +
           "<h3>Érdekesség: hogyan mérik a gammát?</h3>" +
-          "<p>A <strong>Geiger–Müller-cső</strong> kisnyomású gázzal töltött cső, 500–800 V feszültséggel. A sugárzás ionizálja a gázt, és ettől áramimpulzus keletkezik. A műszer azt számolja, hány impulzus jut egy adott időre. A fotonok energiáját nem méri. Minden impulzus után egy nagyon rövid ideig nem észlel, ez a <strong>holtidő</strong>.</p>",
+          "<p>A <strong>Geiger–Müller-cső</strong> kisnyomású gázzal töltött cső, 500–800 V feszültséggel. A sugárzás ionizálja a gázt, és ettől áramimpulzus keletkezik. A műszer azt számolja, hány impulzus jut egy adott időre. A fotonok energiáját nem méri. Minden impulzus után egy nagyon rövid ideig nem észlel, ez a <strong>holtidő</strong>.</p>" +
+          THINK(`Ugyanolyan energiájú két foton: az egyik röntgen, a másik gamma. Hogyan lehetséges?`, `A tartományok <strong>átfednek</strong>. Nem az energia, hanem a <strong>születési hely</strong> adja a nevet: a röntgen az elektronoktól, a gamma az atommagból jön.`) +
+          SAY(`Ionizáló az a sugárzás, amelynek egyetlen fotonja is ki tud szakítani egy elektront az atomból: a gamma, a röntgen és az ultraibolya legrövidebb hullámú része. A röntgen az elektronoktól, a gamma az atommagból ered.`),
         keyPoints: [
           "Ionizáló: gamma, röntgen és az ultraibolya legrövidebb hullámú része. Látható fény, infravörös, mikrohullám, rádió: nem.",
           "A röntgen és a gamma tartománya átfed.",
@@ -1046,8 +1128,9 @@
       },
       {
         id: "radar-hatarok", level: "intenziv", src: "D2, D3; G6 K41–K42",
-        title: "A radar határai, és melyik mit mér",
+        title: "Mit nem lát a radar?",
         html:
+          STORY(`A radar látja a húsz kilométerre lévő hajót, de a száz méterre úszó csónakot nem. Furcsa? Teljesen logikus, ha megérted, hogy <strong>egyszerre nem tud kiabálni és hallgatózni</strong>.`) +
           "<h3>Mi szabja meg a mérhető tartományt?</h3>" + FIG_LIMITS +
           "<p><strong>Legkisebb távolság:</strong> az impulzus hossza dönti el. Adás közben a radar nem vesz, ezért a túl közeli tárgy visszhangja elvész. Példa: 1 µs hosszú impulzusnál D = 3 · 10⁸ · 10⁻⁶ / 2 = 150 m alatt nincs mérés.</p>" +
           "<p><strong>Legnagyobb távolság:</strong> több tényező együtt korlátozza.</p>" +
@@ -1065,7 +1148,9 @@
             ["<strong>Frekvenciamodulált</strong>", "igen", "igen, ha azt is kiértékeli"]
           ]) +
           "<p>Távolságot a futásidőből, sebességet a frekvenciakülönbségből kapunk. A folyamatos hullám egyenletes, nincs benne „kezdet”, amelytől az időt mérni lehetne. A frekvenciamodulált radarnál a változó frekvenciából derül ki, mikor indult el a visszavert rész.</p>" +
-          "<p>Aki a futásidőt és a frekvenciakülönbséget is méri, egyszerre kap távolságot és sebességet. A Doppler-hatást a légiforgalmi radar is használja. A traffipaxhoz a sebesség az elsődleges.</p>",
+          "<p>Aki a futásidőt és a frekvenciakülönbséget is méri, egyszerre kap távolságot és sebességet. A Doppler-hatást a légiforgalmi radar is használja. A traffipaxhoz a sebesség az elsődleges.</p>" +
+          THINK(`Miért nem tud távolságot mérni a legegyszerűbb, folyamatosan sugárzó Doppler-modul?`, `Mert a jele végig ugyanolyan, nincs benne „most indultam” pillanat. <strong>Nincs mihez mérni az időt.</strong> A frekvenciaeltolódást viszont látja, ezért sebességet tud mérni.`) +
+          SAY(`A legkisebb mérhető távolságot az impulzus hossza szabja meg, mert adás közben a radar nem vesz. A legnagyobbat az ismétlési idő, az adóteljesítmény, a visszaverő felület és a csillapítás. Az egyszerű folyamatos hullámú radar csak sebességet mér.`),
         keyPoints: [
           "Legkisebb távolság: az impulzus hossza szabja meg, mert adás közben a radar nem vesz.",
           "Legnagyobb távolság: ismétlési idő, adóteljesítmény, visszaverő felület, csillapítás.",
@@ -1075,23 +1160,28 @@
       },
       {
         id: "doppler-keplet", level: "intenziv", src: "D3; G6 K43–K45",
-        title: "A Doppler-képlet és a szöghiba",
+        title: "Számokkal: mennyit csúszik el a frekvencia?",
         html:
+          STORY(`A traffipax 24,125 GHz-en ad, a kocsi 100-zal jön. A visszavert hullám frekvenciája alig 4,5 kHz-cel más: ez két tízmilliomod résznyi eltérés! Mégis ebből lesz a csekk. Számoljuk ki.`) +
+          `<h3>A képlet</h3>` +
           "<div class='eq' role='math' aria-label='delta f közelítőleg 2 szorozva v szorozva f 0, osztva: c'>Δ<i>f</i> ≈ <span class='fr'><span>2 · <i>v</i> · <i>f</i><sub>0</sub></span><span><i>c</i></span></span></div><ul class='eq-parts'><li><strong>Δf</strong>: (delta f) a visszavert és a kibocsátott frekvencia különbsége</li><li><strong>v</strong>: a tárgy sebessége a radar irányában</li><li><strong>f<sub>0</sub></strong>: a kibocsátott frekvencia</li><li><strong>c</strong>: a fénysebesség</li><li><strong>2</strong>: a tárgy kétszer számít, lásd lentebb</li></ul><p>A közelítés akkor jó, ha v sokkal kisebb a fénysebességnél; járműveknél ez mindig teljesül.</p>" +
-          "<h3>Honnan jön a kettes szorzó?</h3>" + FIG_TWICE +
+          `<h3>Honnan jön a kettes szorzó?</h3>` +
+          FIG_TWICE +
           "<p>A tárgy kétszer számít: előbb mozgó <em>megfigyelőként</em> eltolt frekvenciát „hall”, aztán mozgó <em>forrásként</em> veri vissza. A két egyforma eltolódás összeadódik.</p>" +
           "<h3>Számpélda</h3>" +
           "<ol><li>Adatok: f₀ = 24,125 GHz, v = 100 km/h.</li>" +
           "<li>Átváltás: 100 / 3,6 = 27,8 m/s.</li>" +
           "<li>Δf ≈ 2 · 27,8 · 24,125 · 10⁹ / (3 · 10⁸) ≈ 4470 Hz = <strong>4,47 kHz</strong>.</li></ol>" +
           "<p>Visszafelé, a sebességre rendezve:</p><div class='eq is-step' role='math' aria-label='v egyenlő delta f szorozva c, osztva: 2 szorozva f 0'><i>v</i> = <span class='fr'><span>Δ<i>f</i> · <i>c</i></span><span>2 · <i>f</i><sub>0</sub></span></span></div><p>A sebességhez a két frekvencia különbségét kell ismerni.</p>" +
-          "<h3>A szöghiba (koszinuszhiba)</h3>" +
-          "<p>A radar csak a <strong>sugárirányú</strong> sebességet érzékeli, vagyis azt, milyen gyorsan változik a távolság. Ha a haladás α szöget zár be a sugárral:</p>" +
+          `<h3>A szöghiba (koszinuszhiba)</h3><p>A radar csak azt érzékeli, milyen gyorsan változik a <strong>távolság</strong>. Ha pont merőlegesen haladsz el előtte, egy pillanatra nem közeledsz és nem távolodsz: nullát mér. Ha a haladás α szöget zár be a sugárral:</p>` +
           "<div class='eq' role='math' aria-label='delta f közelítőleg 2 szorozva v szorozva cos α szorozva f 0, osztva: c'>Δ<i>f</i> ≈ <span class='fr'><span>2 · <i>v</i> · cos <i>α</i> · <i>f</i><sub>0</sub></span><span><i>c</i></span></span></div><ul class='eq-parts'><li><strong>Δf</strong>: a visszavert és a kibocsátott frekvencia különbsége</li><li><strong>v</strong>: a tárgy valódi sebessége</li><li><strong>α</strong>: a mozgás iránya és a radar iránya közti szög</li><li><strong>f<sub>0</sub></strong>: a kibocsátott frekvencia</li><li><strong>c</strong>: a fénysebesség</li></ul>" +
           table(["α", "cos α", "100 km/h helyett", "Δf"], [
             ["0°", "1", "100 km/h", "4,47 kHz"], ["30°", "0,87", "87 km/h", "3,87 kHz"], ["60°", "0,5", "50 km/h", "2,23 kHz"], ["90°", "0", "0 km/h", "0"]
           ]) +
-          "<p>Ferdén mérve a radar tehát a valódinál <strong>kisebb</strong> sebességet mutat, a sugárra merőleges mozgásnál nullát.</p>",
+          "<p>Ferdén mérve a radar tehát a valódinál <strong>kisebb</strong> sebességet mutat, a sugárra merőleges mozgásnál nullát.</p>" +
+          TRY(`Állítsd a sebességet és a szöget, és figyeld, mennyit téved a radar:`) +
+          THINK(`Jár-e jól a sofőr azzal, hogy a traffipax ferdén méri?`, `<strong>Igen</strong>, a szöghiba mindig a valódinál kisebb sebességet ad. A cos α legfeljebb 1.`) +
+          SAY(`A Doppler-eltolódás közelítőleg kétszer a sebesség, szorozva a kibocsátott frekvenciával, osztva a fénysebességgel. A kettes azért kell, mert a tárgy előbb mozgó megfigyelő, aztán mozgó forrás. Ferde mérésnél a koszinusz miatt a radar a valódinál kisebb sebességet mutat.`),
         widget: dopplerWidget,
         keyPoints: [
           "Δf ≈ 2 · v · f₀ / c, ha v sokkal kisebb c-nél.",
@@ -1104,6 +1194,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "D2, D3, E1, E2; G4–G6",
         title: "Felelet-vázlat",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj az esti bringázásra: <strong>a lámpa</strong> (fényérzékelők) → <strong>amit a szemed lát, és amit nem</strong> (a spektrum) → <strong>a sebességkijelző tábla</strong> (radar és Doppler).`) +
           "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
           table(["Tételpont", "Mit mondj el"], [
             ["Fényérzékelők: bevezetés", "A fényből villamos jelet adnak. Közös alap: a foton energiája elektront szabadít fel. Külső hatás: az elektron kilép (fotocella). Belső hatás: az anyagban marad (félvezetők)."],
