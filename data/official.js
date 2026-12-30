@@ -70,17 +70,17 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":["","1. Soros és párhuzamos adatátvitel","2. Szinkron és aszinkron adatátvitel","3. Az UART felépítése, TX és RX, két eszköz összekapcsolása","4. Az adatkeret","5. Baud rate és bitidő","6. Az adatküldés és az adóegység","7. Az adatfogadás és a vevőegység"]} }
   ],
   "07": [
-    { q: "SPI kommunikáció működési elvét", in: {"spi-alapelv":[""]} },
+    { q: "SPI kommunikáció működési elvét", in: {"spi-alapelv":["A játék"]} },
     { q: "szinkron soros adatátvitel", in: {"spi-alapelv":["Szinkron soros adatátvitel"],"spi-jelek":["Szinkron vagy aszinkron?"]} },
     { q: "master–slave kapcsolat jellemzőit", in: {"spi-alapelv":["Master–slave kapcsolat"]} },
-    { q: "SPI interfész felépítését", in: {"negy-vezetek":[""]} },
-    { q: "MOSI, MISO, SCK és SS jelek szerepét", in: {"negy-vezetek":[""],"spi-jelek":["A jelek"]} },
-    { q: "full-duplex adatátvitel folyamatát", in: {"bajtcsere":[""],"leptetoregiszter-gyuru":[""]} },
-    { q: "léptetőregiszterek működését blokkvázlat segítségével", in: {"bajtcsere":[""],"leptetoregiszter-gyuru":[""]} },
-    { q: "SPI adatküldés és adatfogadás menetét", in: {"bajtcsere":["Egy átvitel menete"],"kuldes-fogadas":[""],"olvasas-kozombos-bajt":[""]} },
-    { q: "több slave eszköz csatlakoztatásának lehetőségeit", in: {"tobb-slave-alap":["","1. Közvetlen eszközkiválasztás","2. Daisy-chain (láncba fűzés)"],"elonyok-hatranyok":["Közvetlen kiválasztás vagy daisy-chain"]} },
-    { q: "közvetlen eszközkiválasztást", in: {"tobb-slave-alap":["1. Közvetlen eszközkiválasztás"],"kozvetlen-kivalasztas":[""]} },
-    { q: "daisy-chain kialakítást kapcsolási blokkvázlatok alapján", in: {"tobb-slave-alap":["2. Daisy-chain (láncba fűzés)"],"daisy-chain":[""]} },
+    { q: "SPI interfész felépítését", in: {"negy-vezetek":["A négy feladat"]} },
+    { q: "MOSI, MISO, SCK és SS jelek szerepét", in: {"negy-vezetek":["A négy feladat"],"spi-jelek":["A jelek"]} },
+    { q: "full-duplex adatátvitel folyamatát", in: {"bajtcsere":["Nyolc ütés, nyolc csere"],"leptetoregiszter-gyuru":["A rajz"]} },
+    { q: "léptetőregiszterek működését blokkvázlat segítségével", in: {"bajtcsere":["Nyolc ütés, nyolc csere"],"leptetoregiszter-gyuru":["A rajz"]} },
+    { q: "SPI adatküldés és adatfogadás menetét", in: {"bajtcsere":["Egy átvitel menete"],"kuldes-fogadas":["Öt lépés"],"olvasas-kozombos-bajt":["A válasz késik egy bájtot"]} },
+    { q: "több slave eszköz csatlakoztatásának lehetőségeit", in: {"tobb-slave-alap":["Két ötlet","1. Közvetlen eszközkiválasztás","2. Daisy-chain (láncba fűzés)"],"elonyok-hatranyok":["Közvetlen kiválasztás vagy daisy-chain"]} },
+    { q: "közvetlen eszközkiválasztást", in: {"tobb-slave-alap":["1. Közvetlen eszközkiválasztás"],"kozvetlen-kivalasztas":["Egy csengő szól, a többi hallgat"]} },
+    { q: "daisy-chain kialakítást kapcsolási blokkvázlatok alapján", in: {"tobb-slave-alap":["2. Daisy-chain (láncba fűzés)"],"daisy-chain":["Kézről kézre"]} },
     { q: "*", in: {"felelet-vazlat":["","1. Működési elv, szinkron soros adatátvitel, master–slave kapcsolat","2. Az interfész felépítése, a négy jel","3. Full-duplex átvitel, léptetőregiszterek","4. Az adatküldés és az adatfogadás menete","5. Több slave: közvetlen eszközkiválasztás","6. Több slave: daisy-chain"]} }
   ],
   "08": [

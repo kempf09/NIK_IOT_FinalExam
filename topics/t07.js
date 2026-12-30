@@ -716,52 +716,121 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, G = K.HI, N = "var(--sig2)", MB = [0, 1, 0, 1, 0, 1, 0, 1], SB = [1, 1, 1, 0, 0, 0, 1, 1];
+    function chip(x, y, txt, col, w, h) { return K.R(x - (w || 26) / 2, y - (h || 26) / 2, w || 26, h || 26, col, col, 4, 1) + T(x, y + 5, txt, "font-weight:700;fill:var(--bg);"); }
+    return {
+      ring: { h: 292, secs: 14, still: 0.45, label: "Bájtcsere: a master és a slave léptetőregisztere gyűrűt alkot, nyolc órajel alatt a két bájt helyet cserél.",
+        steps: [[0, "SS lemegy: kezdődik a játék. Fent a master nyolc bitje, lent a slave nyolc bitje."], [0.12, "Minden órajelre a master egy bitje kilép a MOSI-n, a slave egy bitje pedig a MISO-n. Mindenki eggyel arrébb lép."], [0.86, "Nyolc órajel után a két bájt helyet cserélt. SS fel, vége."]],
+        draw: function (u, s) {
+          var t = K.clamp((u - 0.12) / 0.74 * 8, 0, 8), k = Math.floor(t), f = t >= 8 ? 0 : K.ease(K.clamp((t - k - 0.25) / 0.6, 0, 1)), p = k + f, o = "", i, x0 = 72, d = 28, yT = 66, yB = 172, on = u > 0.05 && u < 0.95;
+          function at(q) { q = ((q % 16) + 16) % 16; // 0..7 top (left to right), 8..15 bottom; everything moves left, out of the left end to the right end of the other
+            if (q >= 0 && q <= 7) return [x0 + q * d, yT]; if (q >= 8 && q <= 15) return [x0 + (q - 8) * d, yB];
+            var top = q > 15, r = top ? q - 15 : q - 7, a = top ? [[x0 + 7 * d, yB], [306, yB]] : 0; return [r, top]; }
+          var RT = [[x0, yT], [30, yT], [30, 119], [308, 119], [308, yB], [x0 + 7 * d, yB]], RB = [[x0, yB], [14, yB], [14, 24], [322, 24], [322, yT], [x0 + 7 * d, yT]];
+          function along(P, r) { var S = 0, j, Ls = []; for (j = 1; j < P.length; j++) { Ls.push(Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1])); S += Ls[j - 1]; } r *= S; for (j = 0; j < Ls.length; j++) { if (r <= Ls[j]) { var z = r / Ls[j]; return [P[j][0] + (P[j + 1][0] - P[j][0]) * z, P[j][1] + (P[j + 1][1] - P[j][1]) * z]; } r -= Ls[j]; } return P[P.length - 1]; }
+          o += L(RT, G, 2) + L(RB, N, 2) + K.HEAD(170, 119, "r", G) + K.HEAD(170, 24, "r", N) + T(170, 112, "MOSI", K.fc(G)) + T(170, 17, "MISO", K.fc(N));
+          [[yT, "master"], [yB, "slave"]].forEach(function (q) { o += K.R(x0 - 17, q[0] - 18, 8 * d + 6, 36, K.ON, "var(--bg)", 6); for (i = 1; i < 8; i++) o += L([[x0 - 14 + i * d, q[0] - 18], [x0 - 14 + i * d, q[0] + 18]], "var(--border)", 1); });
+          o += T(x0 - 14, 99, "master", K.B, "start") + T(x0 - 14, 208, "slave", K.B, "start");
+          for (i = 0; i < 16; i++) { var mine = i < 8, idx = i % 8, q = idx - p, row = mine ? 0 : 1, xy; if (q >= 0) xy = [x0 + q * d, row ? yB : yT]; else if (q > -1) xy = along(row ? RB : RT, -q); else xy = [x0 + (q + 8) * d, row ? yT : yB]; o += chip(xy[0], xy[1], mine ? MB[idx] : SB[idx], mine ? G : N, 24, 26); }
+          var P = [[60, 246]], c = Math.min(8, Math.floor(t + (t < 8 ? 0 : 0))), X = function (q) { return 60 + q * 30; }; for (i = 0; i < 8; i++) { P.push([X(i) + 7, 246], [X(i) + 7, 226], [X(i) + 22, 226], [X(i) + 22, 246]); } P.push([316, 246]);
+          o += L(P, "var(--border)", 2) + "<g style=\"clip-path:inset(0 " + K.f1(340 - X(Math.min(8, t)) - (t >= 8 ? 16 : 0)) + "px 0 0)\">" + L([[0, 292], [0, 292]], "none", 0) + L([[0, 220], [340, 220]], "none", 0) + "</g>";
+          var Q = [[60, 246]]; for (i = 0; i < 8 && i < t; i++) { var g = t - i; Q.push([X(i) + 7 * Math.min(1, g / 0.25), 246]); if (g > 0.25) Q.push([X(i) + 7, 226], [X(i) + 7 + 15 * K.clamp((g - 0.25) / 0.5, 0, 1), 226]); if (g > 0.75) Q.push([X(i) + 22, 246], [X(i) + 22 + 8 * K.clamp((g - 0.75) / 0.25, 0, 1), 246]); }
+          o += L(Q, K.ELE, 3) + T(50, 242, "SCK", K.fc(K.ELE), "end") + T(50, 276, "SS", K.fc(K.LO), "end") + L([[60, on ? 280 : 264], [220, on ? 280 : 264]], K.LO, 3) + T(228, 277, on ? "LOW: kiválasztva" : "HIGH", K.fc(K.LO), "start");
+          return o;
+        } },
+      select: { h: 236, secs: 11, still: 0.5, label: "Közvetlen eszközkiválasztás: egyszerre egy slave SS vonala alacsony, csak az kapcsolódik a MISO vonalra.",
+        steps: [[0, "Az 1. slave csengője szól: SS1 alacsony. Csak ő válaszol a MISO-n."], [0.33, "Most a 2. slave. Az 1. elengedi a MISO-t, leválik róla."], [0.66, "Végül a 3. Egyszerre mindig csak egy SS alacsony."]],
+        draw: function (u, s) {
+          var a = u < 0.33 ? 0 : u < 0.66 ? 1 : 2, o = K.R(8, 30, 74, 176, K.ON, "var(--surface)", 8) + T(45, 22, "master", K.B), i, y = [58, 118, 178], B = [[106, 44, "SCK", K.OFF], [122, 60, "MOSI", G], [138, 76, "MISO", N]];
+          o += B.map(function (b, j) { return L([[82, b[1]], [b[0], b[1]], [b[0], 190 + j * 0 - (2 - j) * 12]], b[3], 2.2) + T(76, b[1] + 5, b[2], K.fc(b[3] === K.OFF ? K.ON : b[3]), "end"); }).join("");
+          for (i = 0; i < 3; i++) { var on = i === a, yy = y[i];
+            o += K.R(236, yy - 26, 96, 50, on ? K.LO : K.OFF, "var(--surface)", 8) + T(284, yy - 4, (i + 1) + ". slave", on ? K.B : K.MUT) + T(284, yy + 14, on ? "figyel" : "hallgat", on ? K.fc(K.LO) : K.MUT);
+            o += L([[106, yy - 14], [236, yy - 14]], K.OFF, 2.2) + L([[122, yy - 2], [236, yy - 2]], G, 2.2) + L([[138, yy + 10], [236, yy + 10]], on ? N : K.OFF, on ? 2.6 : 1.8, on ? "" : "stroke-dasharray:4 5;") + K.DOT(106, yy - 14, K.OFF, 3) + K.DOT(122, yy - 2, G, 3) + K.DOT(138, yy + 10, N, 3);
+            var ys = 118 + i * 24, xs = 158 + i * 12; o += L([[82, ys], [xs, ys], [xs, yy + 20], [236, yy + 20]], on ? K.LO : K.OFF, on ? 3 : 1.6) + T(76, ys + 5, "SS" + (i + 1), on ? K.fc(K.LO) : K.MUT, "end");
+            if (on) o += K.FLOW([[122, 60], [122, yy - 2], [236, yy - 2]], s, { col: G, v: 70 }) + K.FLOW([[236, yy + 10], [138, yy + 10], [138, 76], [82, 76]], s, { col: N, v: 70 });
+          }
+          return o + T(170, 230, "SS" + (a + 1) + " = LOW, a másik kettő HIGH", K.fc(K.LO));
+        } },
+      chain: { h: 214, secs: 14, still: 0.7, label: "Daisy-chain: három bájt halad végig a láncba kötött slave-eken, 24 órajel alatt mindegyik a helyére ér.",
+        steps: [[0, "SS alacsony. A master elsőként az A bájtot küldi, ez még az 1. slave-be ér."], [0.3, "Jön a B. Az A közben továbblép a 2. slave-be."], [0.52, "Jön a C, és mindenki megint eggyel arrébb tolódik. Az A elért a 3. slave-be."], [0.8, "24 órajel megvolt. SS felfut: mindhárom slave átveszi, ami épp nála van."]],
+        draw: function (u) {
+          var t = K.clamp((u - 0.06) / 0.7, 0, 1) * 24, o = "", i, X = [36, 128, 212, 296], C = [G, K.ELE, K.LO], done = u > 0.8;
+          o += T(36, 30, "master", K.B) + L([[36, 76], [296, 76]], K.ON, 2.5) + [84, 170, 254].map(function (x) { return K.HEAD(x, 76, "r", K.ON); }).join("") + L([[322, 76], [334, 76], [334, 128], [36, 128], [36, 98]], K.OFF, 1.8) + K.HEAD(36, 100, "u", K.OFF) + T(170, 145, "vissza a master MISO-jára", K.MUT);
+          for (i = 0; i < 4; i++) o += K.R(X[i] - 28, 54, 56, 44, done && i ? K.HI : K.ON, "var(--bg)", 6) + (i ? T(X[i], 44, i + ". slave", K.B) : "");
+          for (i = 0; i < 3; i++) { var q = K.clamp(t / 8 - i, 0, 3 - i), k = Math.floor(q), f = q - k, x = k >= 3 - i ? X[3 - i] : X[k] + (X[k + 1] - X[k]) * f, wait = t / 8 < i; o += wait ? chip(X[0] + (i - 1.5) * 0, 76, "", "none") : chip(x, 76, "ABC"[i], C[i], 30, 30); }
+          var nx = Math.floor(t / 8) + 1; o += u < 0.76 && nx < 3 && t > 0 ? "" : "";
+          o += K.R(40, 166, 260, 12, K.OFF, null, 6, 1.5) + K.R(40, 166, 260 * t / 24, 12, K.ELE, K.ELE, 6, 1.5) + T(40, 202, Math.floor(t) + " / 24 órajel", K.fc(K.ELE), "start") + T(300, 202, done ? "SS: felfut, átvétel" : "SS: LOW", K.fc(done ? K.HI : K.LO), "end");
+          [106.7, 193.3].forEach(function (z) { o += L([[40 + z - 20, 162], [40 + z - 20, 182]], K.OFF, 1.2); });
+          return o;
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["07"] = {
     id: "07",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
-        id: "spi-alapelv", level: "alap", title: "Mire való az SPI?", src: "B1, B4; G1 P1, P2; G2 P18",
-        html: "<p>Egy elektronikus készülékben a mikrovezérlő (a készülék kis számítógépe) más áramkörökkel beszélget: kijelzővel, érzékelővel, memóriával, SD-kártyával. Az <strong>SPI</strong> (Serial Peripheral Interface) erre való: <strong>rövid, néhány centiméteres, gyors adatkapcsolat</strong>. Az SPI egy <strong>interfész</strong>, azaz csatlakozási felület: megadja, milyen vezetékekkel és milyen szabályok szerint kapcsolódnak össze az eszközök.</p>" +
-          "<h3>Hasonlat: két ember és egy dob</h3><p>Két ember ül egymással szemben, mindkettő előtt nyolc kártya sorban. Az egyik dobol. Minden dobütésre mindketten átadják a soruk első kártyáját a másiknak, a kapottat pedig a soruk végére teszik. Nyolc ütés után a kártyáik helyet cseréltek.</p>" +
-          "<p>Az SPI-ben a kártya a <strong>bit</strong> (egy 0 vagy egy 1), a dobütés az <strong>órajel</strong>, a doboló pedig a <strong>master</strong>.</p>" +
+        id: "spi-alapelv", level: "alap", title: "Kártyacsere dobszóra", src: "B1, B4; G1 P1, P2; G2 P18",
+        html: STORY(`<p>Az okosórád kijelzőjén folyamatosan mozog a kép. Ehhez másodpercenként több millió bitnek kell átmennie néhány centiméteren. A „megbeszéljük a tempót, aztán ki-ki a saját óráját nézi” módszer itt már lassú és kényelmetlen.</p><p>Ötlet: valaki <strong>dobolja a ritmust</strong>, és mindenki arra lép.</p>`) +
+          `<h3>A játék</h3><p>Két ember ül egymással szemben, mindkettő előtt nyolc kártya sorban. Az egyik dobol. Minden dobütésre mindketten <strong>átadják a soruk első kártyáját</strong> a másiknak, a kapottat pedig a soruk végére teszik. Nyolc ütés után a kártyáik helyet cseréltek. Ennyi az egész SPI.</p><p>A kártya a <strong>bit</strong> (egy 0 vagy egy 1), a dobütés az <strong>órajel</strong>, a doboló pedig a <strong>master</strong>. Az <strong>SPI</strong> (Serial Peripheral Interface) <strong>rövid, néhány centiméteres, gyors adatkapcsolat</strong> a mikrovezérlő (a készülék kis számítógépe) és például egy kijelző, érzékelő, memória vagy SD-kártya között. <strong>Interfész</strong>, azaz csatlakozási felület: megadja, milyen vezetékekkel és szabályokkal kapcsolódnak össze az eszközök.</p>` +
           "<h3>Szinkron soros adatátvitel</h3><ul><li><strong>Soros:</strong> a bitek egymás után mennek egy vezetéken, nem egyszerre sok vezetéken.</li><li><strong>Szinkron:</strong> külön vezetéken közös órajel jár. Ez mutatja meg, mikor kell a következő bitet olvasni.</li></ul>" +
           fig(figClock(), "Ebben a példában az órajel minden felfutásakor (zöld pont) kiolvasunk egy bitet az adatvezetékről, az adat pedig lefutáskor vált. A bitek: 0, 1, 1, 0, 1.") +
-          "<h3>Master–slave kapcsolat</h3><ul><li>A <strong>master</strong> (irányító) indít minden átvitelt, és ő adja az órajelet. Ez rendszerint a mikrovezérlő.</li><li>A <strong>slave</strong> (alárendelt) akkor vesz részt az átvitelben, ha a master kiválasztja. Magától nem kezdhet beszélni.</li></ul>",
+          "<h3>Master–slave kapcsolat</h3><ul><li>A <strong>master</strong> (irányító) indít minden átvitelt, és ő adja az órajelet. Ez rendszerint a mikrovezérlő.</li><li>A <strong>slave</strong> (alárendelt) akkor vesz részt az átvitelben, ha a master kiválasztja. Magától nem kezdhet beszélni.</li></ul>" +
+          THINK(`A slave-nek sürgős mondanivalója van. Mit tehet?`, `<strong>Semmit</strong>, várnia kell. Csak a master dobolhat. Ezért a master rendszeresen megkérdezi, vagy külön jelzővezetéket kötnek be.`) +
+          SAY(`Az SPI rövid távú, gyors, szinkron soros adatátvitel. Szinkron, mert közös órajel mutatja, mikor kell bitet olvasni. A master indítja az átvitelt, és ő adja az órajelet, a slave magától nem kezdeményezhet.`),
         keyPoints: ["SPI: rövid távú, gyors, szinkron soros adatátvitel.", "Szinkron: a közös órajel mutatja, mikor kell bitet olvasni.", "A master indít, és ő adja az órajelet; a slave magától nem kezdeményez."]
       },
       {
-        id: "negy-vezetek", level: "alap", title: "Az SPI felépítése: négy vezeték", src: "B2; G2 P16; H46",
-        html: "<p>A vezetéken két szint lehet: <strong>LOW</strong> (alacsony, 0) vagy <strong>HIGH</strong> (magas, 1). Aki a szintet beállítja, az <strong>hajtja</strong> a vezetéket. Az SPI négy jele:</p>" +
+        id: "negy-vezetek", level: "alap", title: "Négy vezeték, négy feladat", src: "B2; G2 P16; H46",
+        html: STORY(`MOSI, MISO, SCK, SS. Elsőre négy varázsszónak hangzik. De ha a játékra gondolsz, mindegyik magától értetődő: <strong>oda, vissza, dob, és kihez beszélek</strong>.`) +
+          `<h3>A négy feladat</h3><p>A vezetéken két szint lehet: <strong>LOW</strong> (alacsony, 0) vagy <strong>HIGH</strong> (magas, 1). Aki a szintet beállítja, az <strong>hajtja</strong> a vezetéket.</p>` +
           "<ul><li><strong>MOSI</strong> (Master Output, Slave Input): adat a mastertől a slave felé.</li><li><strong>MISO</strong> (Master Input, Slave Output): adat a slave-től a master felé.</li><li><strong>SCK</strong> (Shift Clock, léptető órajel): a master adja.</li><li><strong>SS</strong> (Slave Select): kiválasztás. A master LOW szintre húzza, ha a slave-vel beszélni akar.</li></ul>" +
           "<p>A névből kiolvasható az irány: a MOSI-n a <strong>M</strong>aster ad ki (<strong>O</strong>utput), a <strong>S</strong>lave fogad (<strong>I</strong>nput). A négy jel mellé kell egy közös <strong>GND</strong> (föld) is, ehhez mérik a feszültséget. Minden vezeték mindkét eszközön egy-egy <strong>lábhoz</strong> (kivezetéshez) csatlakozik.</p>" +
-          "<p>Koppints egy vezetékre, aztán válaszd ki a slave-et:</p>",
+          TRY(`Koppints egy vezetékre, aztán válaszd ki a slave-et:`) +
+          THINK(`Melyik a négy közül az egyetlen, amelyet a slave hajt?`, `A <strong>MISO</strong>. A neve is elárulja: Slave <strong>Output</strong>. A másik hármat a master hajtja.`) +
+          SAY(`Az SPI négy jele: a MOSI viszi az adatot a mastertől a slave-hez, a MISO visszafelé, az SCK az órajel, az SS a kiválasztás. Az SCK-t és az SS-t a master hajtja. Az SS alacsony szintje jelenti, hogy a slave ki van választva. A négy jel mellé közös föld kell.`),
         widget: wiresWidget,
         keyPoints: ["MOSI: master → slave adat. MISO: slave → master adat.", "SCK: órajel, SS: kiválasztás; mindkettőt a master hajtja.", "SS = LOW: a slave ki van választva."]
       },
       {
-        id: "bajtcsere", level: "alap", title: "Küldés és fogadás egyszerre: a bájtcsere", src: "B3, B4; G1 P3; G2 P18",
-        html: "<p>A master és a slave is egy <strong>léptetőregisztert</strong> (shift register) használ. Ez nyolc rekesz egymás mellett, mindegyikben egy bit. Nyolc bit neve: egy <strong>bájt</strong>.</p>" +
-          "<p>Minden órajelre a bitek egy rekesszel arrébb lépnek. A sor elején kilép egy bit a vezetékre, a sor végén belép egy bit a másik féltől.</p>" +
-          fig(figSwap(), "A teli négyzetek a master bitjei, a keretesek a slave bitjei. A bájtok példák.") +
+        id: "bajtcsere", level: "alap", title: "Adok-kapok: a bájtcsere", src: "B3, B4; G1 P3; G2 P18",
+        html: STORY(`A master elküld egy bájtot a kijelzőnek. Közben, akár akarja, akár nem, <strong>visszakap egyet</strong>. Az SPI-ben nincs ajándékozás, csak csere.`) +
+          `<h3>Nyolc ütés, nyolc csere</h3><p>A master és a slave is egy <strong>léptetőregisztert</strong> (shift register) használ: nyolc rekesz egymás mellett, mindegyikben egy bit. Nyolc bit neve egy <strong>bájt</strong>. Nézd, hogyan járnak körbe a bitek:</p>` +
+          LOOP("ring", `Zöld: a master bájtja, narancs: a slave bájtja. Minden órajelre mindkét oldalon egy kilép, egy belép.`) +
           "<p>Nyolc órajel után a két bájt <strong>helyet cserélt</strong>. A küldés és a fogadás tehát egyszerre történik. Ennek neve <strong>full-duplex</strong>: egyszerre folyik adat mindkét irányban.</p>" +
           "<h3>Egy átvitel menete</h3><ol><li>A master LOW szintre húzza a slave SS vonalát.</li><li>Nyolc órajelet ad. Mindegyiknél egy bit megy oda, és egy bit jön vissza.</li><li>A master HIGH szintre engedi az SS-t.</li></ol>" +
-          "<p>Ha a master csak küldeni akar, a visszakapott bájtot eldobja. Ha csak fogadni akar, akkor is küld valamit, mert az órajel a küldéssel együtt jár.</p>",
+          "<p>Ha a master csak küldeni akar, a visszakapott bájtot eldobja. Ha csak fogadni akar, akkor is küld valamit, mert az órajel a küldéssel együtt jár.</p>" +
+          THINK(`A master csak olvasni szeretne. Miért küld akkor is valamit?`, `Mert órajel nélkül a slave bitjei <strong>nem mozdulnak</strong>, az órajelet pedig a master adja, küldés közben. Ha nincs mondanivalója, közömbös bájtot küld.`) +
+          SAY(`Mindkét oldalon nyolcbites léptetőregiszter van. Minden órajelre egy bit megy oda és egy bit jön vissza, ezért nyolc órajel után a két bájt helyet cserélt. Ez full-duplex átvitel. A menet: SS alacsony, nyolc órajel, SS magas.`),
         keyPoints: ["Mindkét oldalon 8 bites léptetőregiszter van.", "8 órajel után a két bájt helyet cserélt.", "Full-duplex: egyszerre folyik adat mindkét irányban.", "Menet: SS LOW, 8 órajel, SS HIGH."]
       },
       {
-        id: "tobb-slave-alap", level: "alap", title: "Több slave: két bekötés", src: "B6; G2 P19, P20",
-        html: "<p>Egy masterhez több slave is köthető. Két módja van.</p>" +
+        id: "tobb-slave-alap", level: "alap", title: "Egy doboló, három játékos", src: "B6; G2 P19, P20",
+        html: STORY(`Hárman ülnek veled szemben: a kijelző, a hőmérő és a memória. Egyetlen dobod van. Hogyan éred el, hogy <strong>csak az vegye át</strong> a kártyát, akinek szántad?`) +
+          `<h3>Két ötlet</h3><p>Az első: mindenkinek külön csengőt adsz, és azt nyomod meg, akivel játszani akarsz. A második: egymás mellé ülteted őket, és <strong>kézről kézre</strong> adják a kártyákat, mint a vödröket a tűzoltásnál.</p>` +
           "<h3>1. Közvetlen eszközkiválasztás</h3><p>Az SCK, a MOSI és a MISO közös, de <strong>minden slave-nek külön SS vezetéke</strong> van. Olyan ez, mint amikor a tanár név szerint szólít fel valakit: többen hallják a kérdést, de az felel, akit szólított.</p>" + FIG_DIRECT +
-          "<h3>2. Daisy-chain (láncba fűzés)</h3><p>A slave-ek láncot alkotnak: az egyik kimenete a következő bemenetére megy. Az SCK és az SS közös. Olyan ez, mint a kézről kézre adott vödrök sora: a bitek slave-ről slave-re haladnak.</p>" + FIG_CHAIN,
+          "<h3>2. Daisy-chain (láncba fűzés)</h3><p>A slave-ek láncot alkotnak: az egyik kimenete a következő bemenetére megy. Az SCK és az SS közös. Olyan ez, mint a kézről kézre adott vödrök sora: a bitek slave-ről slave-re haladnak.</p>" + FIG_CHAIN +
+          THINK(`Az SCK, a MOSI és a MISO mellett csak két szabad lábad maradt, és hat slave-ed van. Melyik ötlet jön szóba?`, `A <strong>lánc</strong>: ahhoz egyetlen közös SS elég. Közvetlen kiválasztáshoz hat külön SS kellene (vagy dekóder).`) +
+          SAY(`Több slave-et kétféleképpen köthetünk be. Közvetlen eszközkiválasztásnál közös az SCK, a MOSI és a MISO, és minden slave külön SS vonalat kap. Daisy-chain esetén a slave-ek láncot alkotnak, az egyik MISO-ja a következő MOSI-jára megy, az SCK és az SS közös.`),
         keyPoints: ["Közvetlen eszközkiválasztás: közös SCK, MOSI, MISO; slave-enként külön SS.", "Daisy-chain: a slave-ek láncban, közös SCK és SS.", "Láncban egy slave MISO-ja a következő slave MOSI-jára megy."]
       },
 
       // ============================== HALADO
       {
-        id: "spi-jelek", level: "halado", title: "Szinkron átvitel és a négy jel részletesen", src: "B1, B2, B6; G1 P2, P3; G2 P16; H1, H46, H47",
-        html: "<h3>Szinkron vagy aszinkron?</h3><p>Az <strong>aszinkron</strong> átvitelnek nincs közös órajele. Ilyen az UART, egy másik elterjedt soros kapcsolat. Ott minden bájt elejét egy plusz <strong>START bit</strong>, a végét egy <strong>STOP bit</strong> jelzi.</p>" +
+        id: "spi-jelek", level: "halado", title: "A négy jel, kicsit közelebbről", src: "B1, B2, B6; G1 P2, P3; G2 P16; H1, H46, H47",
+        html: STORY(`Három slave osztozik egyetlen MISO vezetéken. Ha mind egyszerre beszélnének, zűrzavar lenne. Hogyan hallgat el kettő úgy, hogy <strong>teljesen eltűnik</strong> a vonalról?`) +
+          "<h3>Szinkron vagy aszinkron?</h3><p>Az <strong>aszinkron</strong> átvitelnek nincs közös órajele. Ilyen az UART, egy másik elterjedt soros kapcsolat. Ott minden bájt elejét egy plusz <strong>START bit</strong>, a végét egy <strong>STOP bit</strong> jelzi.</p>" +
           table(["Szempont", "Szinkron (SPI)", "Aszinkron (UART)"], [
             ["Közös órajel", "van, külön vezetéken", "nincs"],
             ["Ki időzít?", "a master, az SCK-val", "mindkét fél a saját óráját használja"],
@@ -780,69 +849,101 @@
           "<li><strong>A MISO nagyimpedanciás lehet:</strong> ha a slave nincs kiválasztva, a kimenete elektromosan leválik a vezetékről. Így több slave is osztozhat rajta.</li>" +
           "<li><strong>Nem kell felhúzó ellenállás</strong> a MOSI, a MISO és az SCK vonalra. Átvitel közben mindig hajtja valaki a vezetéket, és a kimenet a 0-t és az 1-et is maga állítja be. (A felhúzó ellenállás a tápfeszültségre kötve HIGH szinten tartja azt a vezetéket, amelyet éppen senki sem hajt. Ha nincs kiválasztott slave, a MISO szintje közömbös.)</li></ul>" +
           "<h3>Három vezeték is elég lehet</h3><p>Ha egyetlen slave van, az SS lába állandóan GND-re köthető. Ekkor mindig ki van választva, és az SS vezeték elmarad. Ez csak akkor jó, ha a slave nem igényli az SS éleit. Az <strong>él</strong> a szintváltás pillanata: <strong>felfutó</strong> LOW-ból HIGH-ba, <strong>lefutó</strong> HIGH-ból LOW-ba. Sok eszköznél az SS lefutó éle nyitja, a felfutó éle zárja az átvitelt. Egyes mikrovezérlőknél ilyenkor a master saját, használaton kívüli SS lába felhúzó ellenállást kap, mert ha LOW szintre kerülne, a mikrovezérlő slave módba váltana.</p>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy az órajel viszi az adatot. Valójában csak ütemez; az adat a MOSI-n és a MISO-n van.</p>",
+          "<p><strong>Gyakori tévedés</strong>, hogy az órajel viszi az adatot. Valójában csak ütemez; az adat a MOSI-n és a MISO-n van.</p>" +
+          THINK(`Az I²C-hez kell felhúzó ellenállás, az SPI-hez nem. Miért?`, `Mert az SPI kimenete a 0-t <strong>és</strong> az 1-et is maga állítja be. Az I²C kimenete csak lehúzni tud, az 1-et az ellenállásra bízza.`) +
+          SAY(`Szinkron átvitelnél nincs START és STOP bit, és nem kell előre azonos sebességet beállítani. Az SS aktív alacsony: alacsony szinten van kiválasztva a slave. A nem kiválasztott slave MISO kimenete nagyimpedanciás, vagyis leválik a vonalról, ezért osztozhatnak rajta többen.`),
         keyPoints: ["Szinkron: közös órajel, ezért nincs START és STOP bit, és nem kell előre azonos sebességet beállítani.", "Az SS aktív alacsony: LOW = kiválasztva.", "A nem kiválasztott slave MISO-ja nagyimpedanciás.", "Más jelölések: SI, SO, CS. Egyetlen slave-nél az SS néha elhagyható."]
       },
       {
-        id: "leptetoregiszter-gyuru", level: "halado", title: "Full-duplex átvitel: két léptetőregiszter körben", src: "B3; G6",
-        html: "<p>Az SPI belsejét <strong>blokkvázlattal</strong> (dobozokból és nyilakból álló rajzzal) mutatjuk be. Egyszerű blokkokból áll:</p><ul><li><strong>master:</strong> 8 bites léptetőregiszter és <strong>órajel-generátor</strong> (ez állítja elő az SCK-t);</li><li><strong>slave:</strong> 8 bites léptetőregiszter;</li><li>az <strong>SCK</strong> mindkét regisztert lépteti, az <strong>SS</strong> a slave léptetését engedélyezi.</li></ul>" +
+        id: "leptetoregiszter-gyuru", level: "halado", title: "Két félkör, egy gyűrű: a blokkvázlat", src: "B3; G6",
+        html: STORY(`Ezt a rajzot kérik a vizsgán. Jó hír: <strong>két doboz és két nyíl</strong>. Ha a két regisztert egymás alá rajzolod, és a végeiket összekötöd, kész is a gyűrű.`) +
+          `<h3>A rajz</h3>` +
+          "<p>Az SPI belsejét <strong>blokkvázlattal</strong> (dobozokból és nyilakból álló rajzzal) mutatjuk be. Egyszerű blokkokból áll:</p><ul><li><strong>master:</strong> 8 bites léptetőregiszter és <strong>órajel-generátor</strong> (ez állítja elő az SCK-t);</li><li><strong>slave:</strong> 8 bites léptetőregiszter;</li><li>az <strong>SCK</strong> mindkét regisztert lépteti, az <strong>SS</strong> a slave léptetését engedélyezi.</li></ul>" +
           "<p>A bájt bal szélső, legnagyobb helyi értékű bitje az <strong>MSB</strong>, a jobb szélső, legkisebb helyi értékű bitje az <strong>LSB</strong>. A rajzon mindkét regiszter balra léptet:</p>" +
           "<ul><li>a master MSB-je a <strong>MOSI</strong>-n a slave LSB helyére lép;</li><li>a slave MSB-je a <strong>MISO</strong>-n a master LSB helyére lép.</li></ul>" +
-          "<p>A két regiszter így egyetlen, <strong>2 × 8 = 16 bites körregiszter</strong>. Nyolc órajel fél kör: ennyi kell, hogy a két bájt helyet cseréljen. Lépj végig rajta, vagy írj be saját bájtokat:</p>",
+          `<p>A két regiszter így egyetlen, <strong>2 × 8 = 16 bites körregiszter</strong>. Nyolc órajel fél kör: ennyi kell, hogy a két bájt helyet cseréljen.</p>` +
+          TRY(`Lépj végig rajta, vagy írj be saját bájtokat:`) +
+          THINK(`Mi történik, ha nem 8, hanem 16 órajelet adsz?`, `A gyűrű <strong>teljes kört</strong> tesz, és mindkét bájt visszakerül oda, ahonnan indult. (Ha közben senki sem írt a regiszterekbe.)`) +
+          SAY(`A masterben egy nyolcbites léptetőregiszter és az órajel-generátor van, a slave-ben egy másik léptetőregiszter. A master legnagyobb bitje a MOSI-n a slave legkisebb helyére lép, a slave-é a MISO-n a masterébe. Együtt 16 bites körregisztert alkotnak, nyolc órajel után a bájtok helyet cseréltek.`),
         widget: ringWidget,
         keyPoints: ["Két 8 bites léptetőregiszter és a masterben egy órajel-generátor.", "Master MSB → MOSI → slave LSB; slave MSB → MISO → master LSB.", "Együtt 16 bites körregiszter; 8 órajel után a bájtok helyet cseréltek.", "Példa: 01010101 és 11100011 egy órajel után 10101011 és 11000110."]
       },
       {
-        id: "kuldes-fogadas", level: "halado", title: "Az adatküldés és az adatfogadás menete", src: "B4, B5; G2 P17, P18; H2, H46",
-        html: "<p>Előkészület: a slave már az átvitel előtt a léptetőregiszterébe tölti, amit küldeni fog. Az órajel ugyanis bármikor megindulhat, és a slave nem kérhet várakozást.</p>" +
+        id: "kuldes-fogadas", level: "halado", title: "Egy átvitel, lassított felvételen", src: "B4, B5; G2 P17, P18; H2, H46",
+        html: STORY(`Ha átadod a kártyát, <strong>miközben</strong> a másik épp ránéz, elmosódik. Előbb ki kell tenni, aztán meg kell várni, hogy elolvassa. Ezért van minden dobütésnek két fele: le és fel.`) +
+          `<h3>Öt lépés</h3>` +
+          "<p>Előkészület: a slave már az átvitel előtt a léptetőregiszterébe tölti, amit küldeni fog. Az órajel ugyanis bármikor megindulhat, és a slave nem kérhet várakozást.</p>" +
           "<ol><li>A master <strong>LOW-ra húzza</strong> a kiválasztott slave SS vonalát.</li><li>Mindkét fél <strong>kiteszi</strong> a következő bitjét: a master a MOSI-ra, a slave a MISO-ra.</li><li>Az órajel hatására mindkét fél <strong>mintát vesz</strong>, azaz beolvassa a bemenetén lévő bitet, és belépteti a regiszterébe.</li><li>A 2. és a 3. lépés <strong>nyolcszor</strong> ismétlődik.</li><li>Ha nincs több bájt, a master az SS-t <strong>HIGH-ra</strong> engedi.</li></ol>" +
           "<ul><li><strong>Küldés:</strong> a master a hasznos bájtot adja, a közben kapott bájtot figyelmen kívül hagyja.</li><li><strong>Fogadás:</strong> a master a kapott bájtot tartja meg. Közben is küld nyolc bitet, mert így jár az órajel.</li></ul>" +
-          "<p>Egy órajel egy teljes impulzus, tehát <strong>két éle</strong> van. Az egyik élen történik a mintavétel, a másikon vált az adat. Így olvasáskor az adat már nyugodtan áll. Az idődiagram ezt mutatja:</p>",
+          `<p>Egy órajel egy teljes impulzus, tehát <strong>két éle</strong> van. Az egyik élen történik a mintavétel, a másikon vált az adat. Így olvasáskor az adat már nyugodtan áll.</p>` +
+          TRY(`Az idődiagram ezt mutatja:`) +
+          THINK(`Miért nem ugyanazon az élen vált és olvas mindenki?`, `Mert akkor <strong>váltás közben</strong> olvasnának, amikor a vezeték még se nem 0, se nem 1. Fél órajelnyi nyugalom kell.`) +
+          SAY(`A master alacsonyra húzza az SS-t. Mindkét fél kiteszi a következő bitjét, majd az órajel egyik élén mintát vesz, és belépteti a kapott bitet. Ez nyolcszor ismétlődik, a másik élen vált az adat. A végén az SS magasra megy. Küldéskor a kapott bájtot eldobjuk, fogadáskor megtartjuk.`),
         widget: timing(false),
         keyPoints: ["SS LOW → bit ki, mintavétel, léptetés (8-szor) → SS HIGH.", "Az órajel egyik élén mintavétel, a másikon adatváltás.", "Küldés és fogadás ugyanaz a bájtcsere; a felesleges bájtot eldobjuk.", "A slave válaszának előre készen kell lennie."]
       },
       {
-        id: "kozvetlen-kivalasztas", level: "halado", title: "Közvetlen eszközkiválasztás", src: "B6; G2 P16, P19; H3",
-        html: "<p>Az SCK, a MOSI és a MISO minden slave-re közösen megy. A master <strong>slave-enként külön SS</strong> vonallal választ.</p>" +
+        id: "kozvetlen-kivalasztas", level: "halado", title: "Külön csengő mindenkinek", src: "B6; G2 P16, P19; H3",
+        html: STORY(`Megnyomod a hőmérő csengőjét. Ő felkapja a fejét, a másik kettő <strong>elengedi a vezetéket</strong>. És ha véletlenül két csengőt nyomsz meg egyszerre?`) +
+          `<h3>Egy csengő szól, a többi hallgat</h3><p>Az SCK, a MOSI és a MISO minden slave-re közösen megy. A master <strong>slave-enként külön SS</strong> vonallal választ:</p>` +
+          LOOP("select", `Színes vonal: a kiválasztott slave. A szaggatott MISO azt jelenti: leválasztva.`) +
           "<ul><li>Egyszerre csak <strong>egyetlen SS</strong> lehet LOW. Különben a MISO-n két kimenet ütközik.</li><li>A nem kiválasztott slave-ek MISO-ja nagyimpedanciás, ezért nem zavarnak.</li><li>Vezetékek száma N slave-nél: <strong>3\u00a0+\u00a0N</strong>, és a GND. Három slave-nél tehát 6.</li><li><strong>Előny:</strong> minden slave közvetlenül, egyetlen bájtnyi léptetéssel elérhető. <strong>Hátrány:</strong> sok slave-hez sok vezeték és sok láb kell.</li></ul>" +
           "<p><strong>Gyakori tévedés</strong>, hogy csak néhány kijelölt láb lehet SS. Valójában a master bármelyik szabad digitális kimeneti lába jó erre. A szabad lábak száma szab határt. Ha kevés a láb, egy <strong>dekóder</strong> (olyan áramkör, amely néhány bitből egyetlen kimenetet jelöl ki) vagy a daisy-chain segít.</p>" +
-          "<p>Próbáld ki, mi történik, ha két SS egyszerre LOW:</p>",
+          TRY(`Próbáld ki, mi történik, ha két SS egyszerre LOW:`) +
+          THINK(`Miért nem baj, hogy a MOSI-n mindhárman hallják az adatot?`, `Mert csak az lép vele, akinek <strong>alacsony az SS-e</strong>. A többi hallja, de nem figyel rá. A MISO-n viszont beszélni kellene, ott már baj lenne az ütközés.`) +
+          SAY(`Közvetlen eszközkiválasztásnál az SCK, a MOSI és a MISO közös, slave-enként külön SS van. Egyszerre csak egy SS lehet alacsony, különben a MISO-n két kimenet ütközik. N slave-hez 3 plusz N vezeték kell és a föld. Előnye a gyors elérés, hátránya a sok vezeték.`),
         widget: directWidget,
         keyPoints: ["Közös SCK, MOSI, MISO; slave-enként külön SS.", "Egyszerre csak egy SS lehet LOW, különben ütközés van a MISO-n.", "3 + N vezeték és GND; bármely szabad kimeneti láb lehet SS."]
       },
       {
-        id: "daisy-chain", level: "halado", title: "Daisy-chain: slave-ek láncban", src: "B6; G2 P20",
-        html: "<p>A bekötés:</p><ul><li>a master MOSI-ja az 1. slave MOSI-jára megy;</li><li>minden slave MISO-ja a következő slave MOSI-jára;</li><li>az utolsó slave MISO-ja a master MISO-jára;</li><li>az SCK és az SS minden slave-re közös.</li></ul>" +
+        id: "daisy-chain", level: "halado", title: "Vödrök sora: a lánc", src: "B6; G2 P20",
+        html: STORY(`Három LED-kijelző, de csak négy szabad lábad van. Összekötöd őket sorban, és azt mondod: „adjátok tovább!” Az első bájt átmegy az elsőn, átmegy a másodikon, és <strong>megáll a harmadiknál</strong>.`) +
+          `<h3>Kézről kézre</h3><p>Három bájtot küldesz: először az A-t, aztán a B-t, végül a C-t.</p>` +
+          LOOP("chain", `Egy doboz egy nyolcbites léptetőregiszter. A bájtok 8 órajelenként lépnek egy slave-nyit.`) +
+          "<p>A bekötés:</p><ul><li>a master MOSI-ja az 1. slave MOSI-jára megy;</li><li>minden slave MISO-ja a következő slave MOSI-jára;</li><li>az utolsó slave MISO-ja a master MISO-jára;</li><li>az SCK és az SS minden slave-re közös.</li></ul>" +
           "<p>A lánc így <strong>egyetlen hosszú léptetőregiszter</strong>. Három 8 bites slave-nél 3 × 8 = <strong>24 órajel</strong> kell, hogy az első bájt a 3. slave-be érjen.</p>" +
           "<ul><li>Az SS a 24 órajel alatt <strong>végig LOW</strong>.</li><li>Az <strong>elsőként küldött bájt</strong> jut a legtávolabbi slave-be.</li><li>Az SS <strong>felfutó élére</strong> minden slave átveszi a nála lévő bájtot.</li></ul>" +
-          "<p>Kövesd az A bájtot a lánc végéig:</p>",
+          TRY(`Kövesd az A bájtot a lánc végéig:`) +
+          THINK(`A 3. slave-nek szánt bájtot hányadikként kell küldeni?`, `<strong>Elsőként.</strong> Aki legelöl indul, az jut a legmesszebb. Mint a buszon: aki elsőként száll fel, az megy leghátra.`) +
+          SAY(`Daisy-chain esetén minden slave MISO-ja a következő MOSI-jára megy, az utolsóé vissza a masterhez, az SCK és az SS közös. Az egész egyetlen hosszú léptetőregiszter: három slave-hez 24 órajel kell. Az elsőként küldött bájt jut a legtávolabbi slave-be, az átvétel az SS felfutó élére történik.`),
         widget: chainWidget,
         keyPoints: ["MISO → következő MOSI; az utolsó MISO a masterhez megy; SCK és SS közös.", "Egyetlen hosszú léptetőregiszter: 3 slave × 8 bit = 24 órajel.", "Az elsőként küldött bájt jut a legtávolabbi slave-be.", "Átvétel az SS felfutó élére."]
       },
 
       // ============================== INTENZIV
       {
-        id: "olvasas-kozombos-bajt", level: "intenziv", title: "Olvasás: kérés előbb, válasz később", src: "B4; G2 P18",
-        html: "<p>Tegyük fel, hogy a master egy memória egyik adatát akarja kiolvasni. A slave az első bájt közben még nem tudja, mit kérnek tőle. A válasz ezért nem jöhet a kérés alatt.</p>" +
+        id: "olvasas-kozombos-bajt", level: "intenziv", title: "Kérdezz-felelek, egy ütem késéssel", src: "B4; G2 P18",
+        html: STORY(`Megkérdezed a hőmérőt: „Hány fok van?” De mivel csak cserélni lehet, már a kérdésed közben visszakapsz valamit. Mi az? Biztosan nem a válasz, hiszen <strong>még be sem fejezted a kérdést</strong>.`) +
+          `<h3>A válasz késik egy bájtot</h3>` +
+          "<p>Tegyük fel, hogy a master egy memória egyik adatát akarja kiolvasni. A slave az első bájt közben még nem tudja, mit kérnek tőle. A válasz ezért nem jöhet a kérés alatt.</p>" +
           "<ol><li>A master elküldi a <strong>kérést</strong>, például egy címet. Az ezalatt kapott bájt még nem a válasz.</li><li>A slave a kért adatot a léptetőregiszterébe tölti.</li><li>A master <strong>közömbös bájtot</strong> (dummy byte) küld. A tartalma mindegy, csak az órajel miatt kell. Ezalatt jön meg a válasz.</li></ol>" +
-          "<p>A közömbös bájt azért kell, mert az órajelet a master adja, és az csak akkor jár, ha a master is küld. A két bájt alatt az SS végig LOW.</p>",
+          "<p>A közömbös bájt azért kell, mert az órajelet a master adja, és az csak akkor jár, ha a master is küld. A két bájt alatt az SS végig LOW.</p>" +
+          TRY(`Kövesd a két bájtot:`) +
+          THINK(`4 bájtnyi adatot kérsz egyetlen kérésbájttal. Hány bájtot kell összesen küldened?`, `<strong>Ötöt</strong>: egy kérést és négy közömböset, mert minden válaszbájthoz nyolc órajel kell.`) +
+          SAY(`Olvasni csak küldéssel együtt lehet, mert az órajelet a master adja. Az első bájt a kérés, az ekkor kapott bájt még nem a válasz. A második egy közömbös bájt, ezalatt érkezik meg a kért adat. Az SS végig alacsony.`),
         widget: readWidget,
         keyPoints: ["Olvasni csak küldéssel együtt lehet, mert az órajelet a master adja.", "1. bájt: kérés. 2. bájt: közömbös, közben jön a válasz."]
       },
       {
-        id: "cpol-cpha", level: "intenziv", title: "A négy mód: CPOL és CPHA", src: "B5; G2 P17; H2",
-        html: "<p>Két beállítás mondja meg, mikor kell olvasni. A masternek és a slave-nek <strong>azonos módot</strong> kell használnia.</p>" +
+        id: "cpol-cpha", level: "intenziv", title: "A dob négy ritmusa: CPOL és CPHA", src: "B5; G2 P17; H2",
+        html: STORY(`Mindent jól kötöttél be, mégis minden bájt <strong>eggyel elcsúszva</strong> jön. A vezeték jó, a program jó. A két fél csak nem ugyanarra a dobütésre lép.`) +
+          `<h3>Két beállítás, négy mód</h3>` +
+          "<p>Két beállítás mondja meg, mikor kell olvasni. A masternek és a slave-nek <strong>azonos módot</strong> kell használnia.</p>" +
           "<ul><li><strong>CPOL</strong> (Clock Polarity): az órajel alapállapota, vagyis nyugalmi szintje. 0: LOW, 1: HIGH.</li><li><strong>CPHA</strong> (Clock Phase): melyik élen van a mintavétel. 0: az órajel <strong>első</strong> élén, 1: a <strong>második</strong> élén. A másik élen vált az adat.</li></ul>" +
           table(["Mód", "CPOL", "CPHA", "Mintavétel"], [["0", "0", "0", "felfutó él"], ["1", "0", "1", "lefutó él"], ["2", "1", "0", "lefutó él"], ["3", "1", "1", "felfutó él"]]) +
           "<p>Fejben: ha az órajel LOW-ról indul (CPOL = 0), az első éle felfutó. Ha HIGH-ról indul (CPOL = 1), az első éle lefutó.</p>" +
           "<p><strong>Gyakori tévedés</strong>, hogy a CPHA a felfutó vagy a lefutó élt választja. Valójában az elsőt vagy a másodikat. Hogy ez az él felfutó vagy lefutó, az a CPOL-tól is függ.</p>" +
-          "<p>CPHA = 0 esetén az első bitnek már az első él előtt a vezetéken kell lennie, mert azon az élen már olvassák. A bitek sorrendje is beállítható: MSB vagy LSB megy elöl.</p>",
+          TRY(`Válts a négy mód között, és figyeld, melyik élre esik az olvasás:`) +
+          "<p>CPHA = 0 esetén az első bitnek már az első él előtt a vezetéken kell lennie, mert azon az élen már olvassák. A bitek sorrendje is beállítható: MSB vagy LSB megy elöl.</p>" +
+          THINK(`CPOL = 1, CPHA = 0. Melyik élen olvas? Ne nézd a táblázatot!`, `Magasról indul, tehát az első éle <strong>lefutó</strong>. CPHA = 0: az elsőn olvas. Tehát lefutó élen, ez a 2. mód.`) +
+          SAY(`A CPOL az órajel nyugalmi szintje, a CPHA azt mondja meg, hogy az első vagy a második élen van a mintavétel. Ebből négy mód adódik. A 0. és a 3. módban a felfutó, az 1. és a 2. módban a lefutó élen olvasunk. A két félnek azonos módot kell használnia.`),
         widget: timing(true),
         keyPoints: ["CPOL: az órajel nyugalmi szintje. CPHA: mintavétel az első (0) vagy a második (1) élen.", "0. és 3. mód: felfutó él; 1. és 2. mód: lefutó él.", "A master és a slave módja legyen azonos."]
       },
       {
-        id: "elonyok-hatranyok", level: "intenziv", title: "Melyik bekötés? Az SPI előnyei és korlátai", src: "B1, B6; G2 P16, P19–P21; H3",
-        html: "<h3>Közvetlen kiválasztás vagy daisy-chain</h3>" +
+        id: "elonyok-hatranyok", level: "intenziv", title: "Mikor SPI, és melyik bekötéssel?", src: "B1, B6; G2 P16, P19–P21; H3",
+        html: STORY(`A tervező megkérdezi: „Miért SPI-t választottál, és miért nem kötötted láncba?” Két rövid mérleget kell a fejedben tartanod.`) +
+          "<h3>Közvetlen kiválasztás vagy daisy-chain</h3>" +
           table(["Szempont", "Közvetlen", "Daisy-chain"], [
             ["Vezeték N slave-hez", "3 + N", "4"],
             ["Egy 8 bites slave elérése", "8 órajel", "N × 8 órajel"],
@@ -853,12 +954,15 @@
           "<p>A vezetékszámhoz mindkét esetben hozzájön a GND. Példa 8 darab 8 bites slave-re: közvetlenül 11 vezeték és 8 órajel, láncban 4 vezeték és 64 órajel.</p>" +
           "<ul><li><strong>Közvetlen</strong> kell, ha külön-külön, gyorsan akarjuk elérni vagy olvasni az eszközöket.</li><li><strong>Daisy-chain</strong> jó, ha sok láncba fűzhető eszköz van, kevés a láb, és főleg küldünk. Ilyen egy nagy LED-kijelző.</li></ul>" +
           "<h3>Az SPI előnyei</h3><ul><li>nagy sebesség;</li><li>full-duplex átvitel;</li><li>egyszerű felépítés; szoftverből, lábak kapcsolgatásával is megoldható, de úgy sokkal lassabb;</li><li>nincs START és STOP bit, és nem kell előre azonos sebességet beállítani a két félen, mint az UART-nál.</li></ul>" +
-          "<h3>Az SPI korlátai</h3><ul><li><strong>nincs nyugtázás:</strong> a master nem kap visszajelzést, hogy a bájt megérkezett-e;</li><li><strong>nincs címzés:</strong> kiválasztó vezeték vagy lánc kell;</li><li><strong>nincs beépített hibaellenőrzés</strong>;</li><li>a slave nem kezdeményezhet, és nem lassíthatja a mastert;</li><li>rövid távolságra való.</li></ul>",
+          "<h3>Az SPI korlátai</h3><ul><li><strong>nincs nyugtázás:</strong> a master nem kap visszajelzést, hogy a bájt megérkezett-e;</li><li><strong>nincs címzés:</strong> kiválasztó vezeték vagy lánc kell;</li><li><strong>nincs beépített hibaellenőrzés</strong>;</li><li>a slave nem kezdeményezhet, és nem lassíthatja a mastert;</li><li>rövid távolságra való.</li></ul>" +
+          THINK(`Kihúzod a hőmérő csatlakozóját, a master pedig vígan küldi tovább a bájtokat. Miért nem veszi észre?`, `Mert <strong>nincs nyugtázás</strong>. A kapott „bájt” ilyenkor csupa 0 vagy csupa 1, erre a programnak kell gyanakodnia.`) +
+          SAY(`Az SPI gyors, egyszerű és full-duplex. Nincs benne nyugtázás, címzés és hibaellenőrzés, és csak rövid távra való. Közvetlen kiválasztásnál 3 plusz N vezeték kell, de minden slave gyorsan elérhető. Láncban négy vezeték elég, cserébe N-szer 8 órajel kell.`),
         keyPoints: ["Közvetlen: 3 + N vezeték, gyors elérés. Lánc: 4 vezeték, N × 8 órajel.", "Lánc csak olyan slave-ekből, amelyek a MISO-n továbbadják a biteket.", "Előny: gyors, egyszerű, full-duplex.", "Korlát: nincs nyugtázás, címzés, hibaellenőrzés; rövid táv."]
       },
       {
         id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "B1–B6; G2 P16–P21; G6",
-        html: "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. Rajzolással együtt nagyjából 7–9 perc.</p>" +
+        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a játékra: <strong>a doboló</strong> (master, órajel) → <strong>oda, vissza, dob, csengő</strong> (MOSI, MISO, SCK, SS) → <strong>kártyacsere</strong> (a gyűrű) → <strong>külön csengő vagy vödrök sora</strong> (több slave).`) +
+          "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. Rajzolással együtt nagyjából 7–9 perc.</p>" +
           "<h3>1. Működési elv, szinkron soros adatátvitel, master–slave kapcsolat</h3><ul><li>Az SPI <strong>szinkron, soros, full-duplex, master–slave</strong> elvű interfész, néhány centiméteres távra. Kijelzők, érzékelők, memóriák, SD-kártya csatlakozik így.</li><li><strong>Soros:</strong> a bitek egymás után mennek. <strong>Szinkron:</strong> közös órajel jelzi, mikor kell olvasni, ezért nem kell START és STOP bit, sem előre egyeztetett sebesség. Az aszinkron UART-nak nincs közös órajele.</li><li>A <strong>master</strong> indít minden átvitelt, kiválasztja a slave-et és adja az órajelet. A <strong>slave</strong> nem kezdeményezhet, és nem lassíthat.</li></ul>" +
           "<h3>2. Az interfész felépítése, a négy jel</h3><p><strong>Első rajz:</strong> master és slave négy vezetékkel és közös GND-vel.</p>" + FIG_PAIR +
           "<ul><li><strong>MOSI:</strong> adat a mastertől a slave-nek. <strong>MISO:</strong> adat a slave-től a masternek.</li><li><strong>SCK:</strong> a master órajele. Adatot nem visz, csak ütemez.</li><li><strong>SS:</strong> kiválasztás, aktív alacsony. A nem kiválasztott slave MISO-ja nagyimpedanciás.</li><li>Más nevek: SI, SO, CS. Egyetlen slave-nél az SS láb GND-re köthető, ha a slave nem igényli az SS éleit; ekkor három vezeték marad.</li></ul>" +
