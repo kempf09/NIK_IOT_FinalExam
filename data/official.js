@@ -220,8 +220,8 @@ window.OFFICIAL = {
   ],
   "19": [
     { q: "csukló-, lineáris és körinterpolációs robotmozgások közötti különbségeket", in: {"alap-harom-ut":["Három mód A-ból B-be","A nevük"],"csuklomozgas":["","Mit interpolál?","Hogyan működik, lépésenként?","Szinkron csuklómozgás","Röviden"],"ut-nem-egyenes":["","Két dolog, amit külön kell választani"],"linearis-mozgas":["","Mit interpolál?","Hogyan működik, lépésenként?","Röviden"],"kormozgas":["","Három pont","Röviden"],"osszevetes-valasztas":[""]} },
-    { q: "mozgásutasítások legfontosabb paramétereit", in: {"alap-parameterek":[""],"parameterek":["1. Mozgástípus","2. Célpont","3. Sebesség","4. Gyorsulás","5. Pontos megállás vagy átsimítás","6. Szerszám (TCP)","7. Felhasználói keret"]} },
-    { q: "mozgástípusok gyakorlati alkalmazási lehetőségeit", in: {"alap-mire-jo":[""],"alkalmazasok":["","Átrakási feladat (pick-and-place)"],"osszevetes-valasztas":["A választás menete"]} },
+    { q: "mozgásutasítások legfontosabb paramétereit", in: {"alap-parameterek":["Hat kérdés"],"parameterek":["1. Mozgástípus","2. Célpont","3. Sebesség","4. Gyorsulás","5. Pontos megállás vagy átsimítás","6. Szerszám (TCP)","7. Felhasználói keret"]} },
+    { q: "mozgástípusok gyakorlati alkalmazási lehetőségeit", in: {"alap-mire-jo":["Számít az út?"],"alkalmazasok":["","Átrakási feladat (pick-and-place)"],"osszevetes-valasztas":["A választás menete"]} },
     { q: "*", in: {"felelet-vazlat":["","1. A csukló-, lineáris és körinterpolációs robotmozgások közötti különbségek","2. A mozgásutasítások legfontosabb paraméterei","3. Az egyes mozgástípusok gyakorlati alkalmazási lehetőségei"]} }
   ],
   "20": [
