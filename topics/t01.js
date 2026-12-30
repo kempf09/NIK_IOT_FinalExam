@@ -841,39 +841,70 @@
     return [bridge, thermo, divider];
   }
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, n = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    function thermo(x, y, h, f, t) { // thermometer: f 0…1
+      return K.R(x - 6, y, 12, h, K.ON, "var(--bg)", 6) + '<rect x="' + (x - 3) + '" y="' + K.f1(y + 4 + (h - 8) * (1 - f)) + '" width="6" height="' + K.f1((h - 8) * f + 4) + '" style="fill:var(--bad)"/>' + K.C(x, y + h + 6, 11, K.ON, "var(--bad)") + T(x, y - 8, t, K.B);
+    }
+    return {
+      ntc: { h: 262, secs: 12, still: 0.45, label: "NTC termisztor feszültségosztóban: melegedéskor csökken az ellenállása, ezért a közös pont feszültsége is.",
+        steps: [[0, "Hideg van. Az NTC ellenállása nagy, ezért a tápfeszültség nagyobb része rajta marad: a közös pont feszültsége magas."], [0.2, "Melegszik! Az NTC ellenállása csökken, könnyebben átengedi az áramot."], [0.42, "Kisebb ellenállásra kevesebb feszültség jut. A közös pont feszültsége lement, ezt olvassa le az A/D átalakító."], [0.68, "Lehűl, és minden visszafelé játszódik le."]],
+        draw: function (u, s) {
+          var f = u < 0.2 ? 0 : u < 0.42 ? K.ramp(u, 0.2, 0.42) : u < 0.68 ? 1 : 1 - K.ramp(u, 0.68, 0.92), t = 5 + f * 70, r = 10 * Math.exp(3950 * (1 / (t + 273.15) - 1 / 298.15)), v = 5 * r / (r + 10), i = 5 / (r + 10), x = 150, Y = function (q) { return 214 - q * 30; };
+          var o = thermo(40, 44, 130, 0.12 + 0.8 * f, n(t, 0) + " °C") + K.VCC(x, 22, "+5 V") + L([[x, 22], [x, 44]]) + K.RES(x, 44) + T(x + 14, 63, "10 kΩ", "", "start") + L([[x, 72], [x, 136]]) + L([[x, 104], [232, 104]], K.HI, 3) + K.DOT(x, 104, K.HI);
+          o += K.R(x - 9, 136, 18, 40, "var(--sig2)", "var(--surface)", 2, 1.5 + 2.5 * f) + L([[x - 18, 180], [x + 18, 132]], "var(--sig2)", 2) + L([[x, 176], [x, 206]]) + K.GND(x, 206) + T(x - 16, 146, "NTC", K.fc("var(--sig2)"), "end") + T(x + 24, 164, n(r, r < 10 ? 1 : 0) + " kΩ", K.fc("var(--sig2)"), "start");
+          o += K.FLOW([[x, 24], [x, 204]], s, { v: 16 + i * 90, gap: 14 }) + K.R(234, 88, 66, 32, K.OFF, null, 6) + T(267, 109, "A/D", K.B) + L([[316, Y(5)], [316, Y(0)]], K.OFF, 2) + L([[316, Y(0)], [316, Y(v)]], K.HI, 8) + T(300, Y(v) + 5 + (Math.abs(Y(v) - 104) < 24 ? 32 : 0), n(v, 1) + " V", K.fc(K.HI) + "font-size:15px;", "end");
+          return o + T(170, 252, f > 0.5 ? "meleg → kis ellenállás → kis feszültség" : "hideg → nagy ellenállás → nagy feszültség", K.B);
+        } },
+      tc: { h: 236, secs: 12, still: 0.6, label: "Termoelem: a melegpont hevítésekor a két különböző fém szabad végei között feszültség jelenik meg.",
+        steps: [[0, "Mindkét vég egyforma hőmérsékletű. Nincs különbség, nincs feszültség."], [0.18, "A melegpontot hevítjük. A forró végen az elektronok élénkebben mozognak, és a hideg vég felé sodródnak."], [0.5, "A két fémben ez különböző mértékű, ezért a szabad végek között feszültség marad. Minél nagyobb a hőkülönbség, annál nagyobb."], [0.76, "Elvesszük a lángot. A különbség csökken, és vele a feszültség is."]],
+        draw: function (u, s) {
+          var f = u < 0.18 ? 0 : u < 0.5 ? K.ramp(u, 0.18, 0.5) : u < 0.76 ? 1 : 1 - K.ramp(u, 0.76, 0.98), t = 1000 * f, mv = 0.0413 * t, A = [[62, 104], [130, 74], [262, 74]], B = [[62, 104], [130, 134], [262, 134]];
+          var o = L(A, "var(--sig2)", 5) + L(B, "var(--sig1)", 5) + K.C(62, 104, 9, f > 0.3 ? K.BAD : K.ON, f > 0.3 ? "var(--bad)" : null, 3) + T(196, 62, "A fém", K.fc("var(--sig2)")) + T(196, 156, "B fém", K.fc("var(--sig1)")) + T(62, 82, "melegpont", K.B) + T(262, 26, "hidegpont", K.B) + T(262, 43, "0 °C", K.MUT) + L([[262, 50], [262, 142]], K.OFF, 1.2, "stroke-dasharray:4 4;");
+          if (f > 0.02) { var h = 16 + 14 * f + Math.sin(s * 9) * 3; o += '<path d="M' + 48 + " 186 Q" + 40 + " " + (180 - h * 0.6) + " 62 " + (170 - h) + " Q" + 84 + " " + (180 - h * 0.6) + " " + 76 + ' 186 Z" style="fill:var(--warn);opacity:' + K.f1(0.35 + f * 0.6) + '"/>'; }
+          o += T(62, 214, n(t, 0) + " °C", K.fc(f > 0.3 ? K.BAD : K.ON) + "font-size:15px;") + K.FLOW(A, s, { col: "var(--text)", r: 2.6, v: 40, gap: 12, k: f }) + K.FLOW(B, s, { col: "var(--text)", r: 2.6, v: 14, gap: 24, k: f });
+          o += L([[262, 74], [300, 74], [300, 84]]) + L([[262, 134], [300, 134], [300, 124]]) + K.C(300, 104, 20, K.ON, "var(--surface)") + T(300, 109, "mV", K.B) + T(300, 172, n(mv, 1) + " mV", K.fc(K.HI) + "font-size:16px;");
+          return o + K.DOT(140, 222, K.ON, 2.6) + T(150, 226, "elektronok sodródása", K.MUT, "start");
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["01"] = {
     id: "01",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-szenzor", level: "alap", src: "F1 (o. 32–33); A1, A3; G2 K11–K15",
-        title: "Mi a szenzor, és hogyan csoportosítjuk?",
+        title: "Hogyan érzi meg a gép a meleget? A szenzor",
         html:
-          "<p>A számítógép nem érzi a meleget, a fényt vagy a nyomást: számokkal dolgozik. A <strong>szenzor</strong> (érzékelő) a híd a fizikai világ és a gép között. A mért mennyiség hat rá, megváltozik valamely jellemzője, és ebből villamos jel lesz.</p>" +
+          STORY(`<p>Kerámiaműhelyed van. A kemencében közel 1000 °C van, a szárítóban 40, a vezérlő processzora pedig épp melegszik. Szeretnéd, ha egy számítógép mindhármat figyelné. Csak egy baj van: <strong>a számítógép nem érzi a meleget.</strong> Számokkal dolgozik, semmi mással.</p><p>Az egész tétel erről szól: hogyan lesz a melegből szám?</p>`) +
+          `<h3>A tolmács: a szenzor</h3><p>Kell valami a meleg világ és a gép közé. Ez a <strong>szenzor</strong> (érzékelő). A mért mennyiség hat rá, ettől megváltozik valamilyen tulajdonsága, és ebből villamos jel lesz. A gép még ezt sem érti közvetlenül, ezért jön utána az <strong>A/D (analóg–digitális) átalakító</strong>, amely a feszültségből számot csinál.</p>` +
           FIG_CHAIN +
-          "<p>Nem minden érzékelő villamos. A hőtől elhajló fémszalag vagy a szelencés nyomásmérő mechanikusan mozdul el. Számítógéphez azonban villamos jel kell, ezért a továbbiakban főleg ilyen szenzorokról lesz szó.</p>" +
-          "<p>A gép a villamos jelet sem érti közvetlenül: az <strong>A/D (analóg–digitális) átalakító</strong> a feszültségből számot ad.</p>" +
-          "<h3>Két egyszerű kérdés</h3>" +
-          "<p>Bármelyik szenzort két, egymástól független kérdéssel be lehet sorolni:</p>" +
+          `<p>Nem minden érzékelő villamos: van, amelyik csak elhajlik vagy elmozdul. Számítógéphez azonban villamos jel kell, ezért főleg ilyenekről lesz szó.</p><h3>Két egyszerű kérdés</h3><p>Bármilyen szenzort kapsz a vizsgán, két kérdéssel be tudod sorolni. A kettő <strong>független</strong> egymástól:</p>` +
           table(["Kérdés", "Ha igen", "Ha nem"], [
             ["<strong>Magától ad villamos jelet?</strong>", "<strong>aktív</strong> szenzor, például a termoelem: melegítem, és feszültség jelenik meg rajta", "<strong>passzív</strong> szenzor, például a termisztor: az ellenállása változik, de a kiolvasásához áramot kell átvezetni rajta"],
             ["<strong>Maga dolgozza fel a jelét?</strong>", "<strong>intelligens</strong> szenzor: kész, digitális értéket küld", "<strong>hagyományos</strong> szenzor: a puszta érzékelő, nyers jellel"]
           ]) +
-          "<p>Hétköznapi hasonlat: a biciklidinamó maga termel áramot, ha forgatod (aktív). A csavarható hangerőszabályzó ellenállása változik, de magától nem ad jelet, csak a rákapcsolt feszültséget vagy jelet változtatja (passzív).</p>",
-        keyPoints: [
-          "Szenzor: a mért mennyiségből a gép számára feldolgozható jelet ad.",
-          "Működési elv szerint: aktív (maga ad jelet) vagy passzív (táplálni kell).",
-          "Kialakítás szerint: hagyományos (puszta érzékelő) vagy intelligens (feldolgoz és digitálisan küld).",
-          "A két szempont független egymástól: egy szenzort mindkettő szerint be lehet sorolni."
-        ]
+          `<p>Így könnyű megjegyezni: a <strong>biciklidinamó</strong> maga termel áramot, ha forgatod. Ő az aktív. A <strong>hangerőszabályzó gomb</strong> ellenállása változik, ha csavarod, de magától nem ad semmit, csak a rákapcsolt jelet módosítja. Ő a passzív.</p>` +
+          THINK(`Egy szenzor magától ad feszültséget, de a jelét neked kell erősítened és digitalizálnod. Melyik két csoportba tartozik?`, `<strong>Aktív és hagyományos.</strong> Aktív, mert nem kell táplálni, és hagyományos, mert nyers jelet ad. Pont ilyen a termoelem.`) +
+          SAY(`A szenzor a mért fizikai mennyiségből villamos jelet állít elő. Működési elv szerint lehet aktív, ha maga ad jelet, vagy passzív, ha táplálni kell. Kialakítás szerint lehet hagyományos, ha nyers jelet ad, vagy intelligens, ha maga dolgozza fel, és digitálisan küldi.`),
+        keyPoints: ["Szenzor: a mért mennyiségből a gép számára feldolgozható jelet ad.", "Működési elv szerint: aktív (maga ad jelet) vagy passzív (táplálni kell).", "Kialakítás szerint: hagyományos (puszta érzékelő) vagy intelligens (feldolgoz és digitálisan küld).", "A két szempont független egymástól: egy szenzort mindkettő szerint be lehet sorolni."]
       },
       {
         id: "alap-homerok", level: "alap", src: "F2–F8 (o. 32–47); G3 K18–K20",
-        title: "Miért van ennyiféle hőmérő?",
+        title: "Miért nem elég egyféle hőmérő?",
         html:
-          "<p>A hőmérséklet szinte minden anyagra hat: a fémek kitágulnak, az ellenállások megváltoznak, a forró testek sugároznak. Mindegyik hatásból lehet hőmérőt készíteni, de egyik sem jó mindenre. Mást kíván a vasaló, a processzor és a kohó.</p>" +
-          "<p>Választáskor ezeket nézzük: <strong>milyen tartományban</strong> kell mérni, <strong>milyen pontosan</strong>, <strong>milyen gyorsan</strong>, mekkora a jel, kell-e táp, és mennyibe kerül.</p>" +
+          STORY(`A boltban azt kérdezed: „Egy hőmérőt kérek.” Az eladó visszakérdez: hány fokig, milyen pontosan, milyen gyorsan, és mennyit szánsz rá? Kiderül, hogy a kemencébe, a szárítóba és a processzorra három teljesen különböző eszköz kell.`) +
+          `<h3>Mit kell tudnia?</h3><p>A hőmérséklet szinte minden anyagra hat: a fémek kitágulnak, az ellenállások megváltoznak, a forró testek sugároznak. Mindegyik hatásból lehet hőmérőt csinálni, de egyik sem jó mindenre. Választáskor ezeket nézd: <strong>milyen tartományban</strong> kell mérni, <strong>milyen pontosan</strong>, <strong>milyen gyorsan</strong>, mekkora a jel, kell-e táp, és mennyibe kerül.</p>` +
           "<h3>A hőmérőcsaládok egy-egy mondatban</h3>" +
           portrait(IC_BIM, "Bimetál", "Két összeerősített fém, amely melegedve elhajlik, és akár egy kapcsolót is megnyom.") +
           portrait(IC_HG, "Higanyos kontakthőmérő", "Az üvegcsőben felkúszó higany két elektródát köt össze.") +
@@ -881,7 +912,8 @@
           portrait(IC_TH, "Termisztor", "Félvezető ellenállás, amely a hőmérsékletre nagyon erősen reagál.") +
           portrait(IC_DI, "Dióda hőmérő", "Félvezető, amelyen melegedve egyre kisebb feszültség esik.") +
           portrait(IC_TC, "Termoelem", "Két különböző fém összeérintve: a hőmérséklet-különbségből magától lesz feszültség.") +
-          portrait(IC_PY, "Pirométer", "Messziről méri a hőmérsékletet, a test hősugárzásából."),
+          portrait(IC_PY, "Pirométer", "Messziről méri a hőmérsékletet, a test hősugárzásából.") +
+          THINK(`Melyiket tennéd a közel 1000 °C-os kemencébe, melyiket a processzorra, és melyiket a szárító termosztátjába?`, `A kemencébe <strong>termoelemet</strong>, mert széles a tartománya. A processzorra <strong>diódát</strong>, mert magára a chipre is rákerülhet. A termosztátba <strong>bimetált</strong>, mert olcsó, és magától kapcsol.`),
         keyPoints: [
           "Többféle fizikai hatásból lehet hőmérőt készíteni, ezért van ennyi típus.",
           "Választási szempont: tartomány, pontosság, sebesség, jelnagyság, táplálás, ár.",
@@ -890,13 +922,16 @@
       },
       {
         id: "alap-mero-hid", level: "alap", src: "F6, F7; G1 K1, K4",
-        title: "Feszültségosztó és mérőhíd dióhéjban",
+        title: "Két ellenállás, egy feszültség: az osztó és a híd",
         html:
-          "<p>A Pt100 vagy a termisztor ellenállása változik a hőmérséklettel, az A/D átalakító viszont feszültséget olvas. A kettőt a <strong>feszültségosztó</strong> köti össze: két sorba kötött ellenálláson a tápfeszültség az ellenállások arányában oszlik meg. A közös pontjuk feszültsége:</p><div class='eq' role='math' aria-label='U egyenlő U t szorozva R alsó, osztva: R felső plusz R alsó'><i>U</i> = <i>U</i><sub>t</sub> · <span class='fr'><span><i>R</i><sub>alsó</sub></span><span><i>R</i><sub>felső</sub> + <i>R</i><sub>alsó</sub></span></span></div><ul class='eq-parts'><li><strong>U</strong>: a közös pont feszültsége, ezt olvassuk be</li><li><strong>U<sub>t</sub></strong>: a tápfeszültség</li><li><strong>R<sub>alsó</sub></strong>: a föld felőli ellenállás, ezen mérjük a feszültséget</li><li><strong>R<sub>felső</sub></strong>: a táp felőli ellenállás</li></ul>" +
+          STORY(`A szárítóba olyan hőmérőt tettél, amelynek az <strong>ellenállása</strong> változik a meleggel. Az A/D átalakító viszont csak <strong>feszültséget</strong> tud olvasni. Hogyan lesz az ellenállásból feszültség?`) +
+          `<h3>Feszültségosztó</h3><p>Köss két ellenállást egymás után a táp és a föld közé. A tápfeszültség <strong>megoszlik</strong> rajtuk, és a nagyobbikra jut több. Ha az egyik a szenzor, akkor a közös pont feszültsége együtt mozog a hőmérséklettel. Ezt már be tudod olvasni:</p><div class='eq' role='math' aria-label='U egyenlő U t szorozva R alsó, osztva: R felső plusz R alsó'><i>U</i> = <i>U</i><sub>t</sub> · <span class='fr'><span><i>R</i><sub>alsó</sub></span><span><i>R</i><sub>felső</sub> + <i>R</i><sub>alsó</sub></span></span></div>` +
+          "<ul class='eq-parts'><li><strong>U</strong>: a közös pont feszültsége, ezt olvassuk be</li><li><strong>U<sub>t</sub></strong>: a tápfeszültség</li><li><strong>R<sub>alsó</sub></strong>: a föld felőli ellenállás, ezen mérjük a feszültséget</li><li><strong>R<sub>felső</sub></strong>: a táp felőli ellenállás</li></ul>" +
           "<p>Példa: 5 V táp és két 100 Ω-os ellenállás esetén a közös ponton 2,5 V van. Ha az alsó ellenállás 104 Ω-ra nő, kb. 2,55 V.</p>" +
           FIG_BASIC +
-          "<p>A <strong>mérőhíd</strong> két ilyen osztót tesz egymás mellé. Az egyikben van az ismeretlen ellenállás, a műszer pedig a két közös pont feszültségét hasonlítja össze.</p>" +
-          "<p>Olyan, mint a kétkarú mérleg: az egyik serpenyőben az ismeretlen, a másikban ismert súlyok. Ez csak hasonlat: a híd nem súlyt mér. Akkor van <strong>egyensúlyban</strong>, ha a két közös pont feszültsége egyenlő; ehhez nem a két ellenállásnak kell egyenlőnek lennie, hanem a két osztó arányának.</p>",
+          `<h3>A híd: két osztó egymás mellett</h3><p>Nézd meg a számokat: 4 ohmnyi változásból mindössze 0,05 V lett, és az is a 2,5 V tetején ül. Mintha egy ember súlyváltozását úgy mérnéd, hogy közben egy teherautón áll. Jobb volna csak a <strong>különbséget</strong> látni.</p><p>Erre való a <strong>mérőhíd</strong>: két osztó egymás mellett, közös tápon. Az egyikben van az ismeretlen ellenállás, a másik a viszonyítási alap. A műszer a két közös pont feszültségét hasonlítja össze, akár egy <strong>kétkarú mérleg</strong>: az egyik serpenyőben az ismeretlen, a másikban az ismert.</p><p>A híd akkor van <strong>egyensúlyban</strong>, ha a két közös pont feszültsége egyenlő. Vigyázz: ehhez nem az ellenállásoknak kell egyenlőnek lenniük, hanem a két osztó <strong>arányának</strong>.</p>` +
+          THINK(`Az egyik osztó két 100 Ω-os ellenállás, a másik két 1000 Ω-os. Egyensúlyban van a híd?`, `<strong>Igen.</strong> Mindkettő felezi a tápfeszültséget, ezért a két közös pont feszültsége egyenlő. Az arány számít, nem az érték.`) +
+          SAY(`A feszültségosztó az ellenállás változásából feszültségváltozást csinál. A mérőhíd két ilyen osztó közös tápon, és a két közös pont feszültségét hasonlítja össze. Egyensúlyban van, ha a két osztó aránya megegyezik.`),
         keyPoints: [
           "Feszültségosztó: U = Uₜ · alsó R / (felső R + alsó R).",
           "Mérőhíd: két osztó közös tápon; a műszer a két közös pont feszültségét hasonlítja össze.",
@@ -906,9 +941,10 @@
       // ============================== HALADO
       {
         id: "aktiv-passziv", level: "halado", src: "F1 (o. 33); G2 K11–K13",
-        title: "Működési elv: aktív és passzív szenzorok",
+        title: "Maga ad jelet, vagy kérdezni kell? Aktív és passzív",
         html:
-          "<p>A működési elv szerinti felosztás azt kérdezi: <strong>honnan származik a villamos jel energiája?</strong> Az aktív szenzort ezért energiaátalakítónak is hívják.</p>" +
+          STORY(`Két hőmérő van a kezedben, egyik sincs rákötve semmire. Melegíted mindkettőt. Az egyik kivezetésein <strong>feszültség jelenik meg</strong>, a másikon semmi. Elromlott a második? Nem, csak meg kell kérdezni.`) +
+          `<h3>Honnan jön az energia?</h3><p>Ez az egyetlen kérdés dönt: <strong>honnan származik a villamos jel energiája?</strong></p><ul><li>Az <strong>aktív</strong> szenzor a mért mennyiség energiájából maga állít elő jelet, mint a dinamó. Ezért energiaátalakítónak is hívják.</li><li>A <strong>passzív</strong> szenzor csak megváltozik. Áramot kell átvezetned rajta, és abból derül ki, mennyit változott.</li></ul>` +
           FIG_ACTPASS +
           table(["", "Aktív (generátoros)", "Passzív (paraméteres)"], [
             ["<strong>Elv</strong>", "a mért mennyiség energiájából maga állít elő áramot vagy feszültséget", "a mért mennyiség egy villamos jellemzőjét változtatja: ellenállást, kapacitást vagy induktivitást"],
@@ -917,9 +953,11 @@
             ["<strong>Előny</strong>", "nem kell hozzá táp, és nincs mérőáram, amely melegítené", "a hatás nagy lehet: a termisztornál kevés erősítés is elég"],
             ["<strong>Hátrány</strong>", "a jel kicsi lehet: a termoelemé mikrovoltos, ezért erősíteni kell", "táp és mérőkapcsolás kell; ellenállásnál a mérőáram melegíti az érzékelőt"]
           ]) +
-          "<h3>Az elnevezés nem egységes</h3>" +
+          `<h3>Vizsgatipp: a szó mindkét irányban él</h3>` +
           "<p>A szakirodalomban fordítva is előfordul: van, ahol azt nevezik aktívnak, amelyik táplálást igényel. Ezért a vizsgán a szó mellé a <strong>definíciót is mondd ki</strong>. Itt végig ezt használjuk: <em>aktív = maga ad jelet, passzív = táplálni kell</em>.</p>" +
-          "<p>Van egy harmadik szóhasználat is: „aktív mérés”, amikor a berendezés maga bocsát ki jelet, és a visszaverődést figyeli. Ilyen az ultrahangos és a radaros mérés.</p>",
+          "<p>Van egy harmadik szóhasználat is: „aktív mérés”, amikor a berendezés maga bocsát ki jelet, és a visszaverődést figyeli. Ilyen az ultrahangos és a radaros mérés.</p>" +
+          THINK(`Miért baj, hogy a Pt100-on áramot kell átvezetni?`, `Mert az áram <strong>melegíti</strong> az érzékelőt, és az a saját melegét is méri. Ez az önmelegedés, a passzív ellenállásos szenzorok tipikus hibája.`) +
+          SAY(`Az aktív szenzor a mért mennyiség energiájából maga állít elő villamos jelet, ilyen a termoelem vagy a piezoelektromos érzékelő. A passzív szenzornak egy villamos jellemzője változik, például az ellenállása, és a kiolvasásához segédenergia kell. Ilyen a termisztor és a Pt100.`),
         keyPoints: [
           "Aktív: generátor jellegű, külső táplálás nélkül ad jelet (termoelem, piezo, fényelem).",
           "Passzív: ellenállása, kapacitása vagy induktivitása változik, segédenergia kell (termisztor, Pt100, nyúlásmérő bélyeg).",
@@ -928,10 +966,10 @@
       },
       {
         id: "hagyomanyos-intelligens", level: "halado", src: "F1 (o. 16, 29); A2–A3; G2 K14–K17; H21",
-        title: "Kialakítás: hagyományos és intelligens szenzorok",
+        title: "Buta vagy okos? Hagyományos és intelligens szenzorok",
         html:
-          "<p>A kialakítás szerinti felosztás azt kérdezi: <strong>hol készül el a mért érték?</strong> A gép oldalán, vagy már a szenzorban?</p>" +
-          "<p>Három szó, amely itt előkerül: <strong>jelkondicionálás</strong> (a jel erősítése, szűrése, illesztése), <strong>linearizálás</strong> (a görbe jelleggörbe egyenesre átszámítása) és <strong>kalibráció</strong> (a mérés összevetése ismert értékkel).</p>" +
+          STORY(`Két munkatársat küldesz ki mérni. Az egyik visszajön: „Hát, olyan langyos volt.” A másik: „23,4 °C, a műszerem ellenőrizve, a határérték rendben.” Mindkettő kint járt, de a második után <strong>már nincs dolgod</strong>. A szenzorok is ilyenek.`) +
+          `<h3>Hol készül el a mért érték?</h3><p>A mérés és a kész szám között három munka van: a <strong>jelkondicionálás</strong> (erősítés, szűrés, illesztés), a <strong>linearizálás</strong> (a görbe jelleggörbe átszámítása egyenesre) és a <strong>kalibráció</strong> (összevetés ismert értékkel). Ezt valakinek el kell végeznie. A kérdés csak az, <strong>hol</strong>: a gép oldalán, vagy már a szenzorban.</p>` +
           FIG_SMART +
           table(["", "Hagyományos", "Intelligens (smart)"], [
             ["<strong>Mi van benne?</strong>", "az érzékelő elem", "egy egységben: érzékelő, jelkondicionálás, A/D átalakító, feldolgozó egység (mikrovezérlő), digitális interfész (pl. I²C, SPI, UART)"],
@@ -943,7 +981,9 @@
           "<h3>Átmeneti esetek</h3>" +
           "<p>Vannak szenzorok, amelyekben már integrált áramkör van, de valódi jelfeldolgozás nincs. A <strong>TSL235R</strong> a megvilágítást frekvenciává alakítja, az <strong>LM335</strong> a hőmérséklettel arányos feszültséget ad. Az LM335 kimenete analóg, tehát A/D átalakító kell hozzá. Ezek a két csoport között állnak.</p>" +
           "<p>A frekvencia jó kompromisszum: a jel kétszintű, a gép időméréssel, A/D nélkül olvassa be, és a zaj kevésbé rontja el. Termisztorból is készíthető ilyen jel, ha egy oszcillátor frekvenciáját állítja.</p>" +
-          "<h3>Próbáld ki!</h3><p>Válogasd szét a szenzorokat: előbb a működési elvük, aztán a kialakításuk szerint.</p>",
+          TRY(`Válogasd szét a szenzorokat: előbb a működési elvük, aztán a kialakításuk szerint.`) +
+          THINK(`A kemence mellé, 700 °C környékére melyik fajtát tennéd?`, `<strong>Hagyományosat.</strong> Az intelligens szenzor elektronikája ezt a hőt nem viseli el. A puszta érzékelő kerül a melegbe, a feldolgozás hűvös helyen marad.`) +
+          SAY(`A hagyományos szenzor csak az érzékelő elem, nyers, többnyire analóg jellel. Az intelligens szenzorban egy egységben van az érzékelő, a jelkondicionálás, az A/D átalakító, a feldolgozó egység és a digitális interfész, ezért kész, kalibrált értéket küld.`),
         widget: sortWidget,
         keyPoints: [
           "Hagyományos: puszta érzékelő, nyers jellel; a feldolgozás kívül történik.",
@@ -954,21 +994,22 @@
       },
       {
         id: "kontakthomero", level: "halado", src: "F2 (o. 32); G3 K18–K20",
-        title: "Kontakthőmérők: bimetál és higanyos",
+        title: "A hőmérő, amelyik magától kapcsol",
         html:
-          "<p>A <strong>kontakthőmérő</strong> szónak két jelentése van:</p>" +
+          STORY(`A vasalód nem tud számolni, mégis pontosan tudja, mikor kell kikapcsolnia. Nincs benne processzor, sem program. Csak egy fémszalag, amelyik <strong>elhajlik</strong>.`) +
+          `<h3>Mit jelent a kontakthőmérő?</h3><p>Vigyázz, a szónak két jelentése van:</p>` +
           "<ol><li><strong>Szűkebben:</strong> olyan hőmérő, amely egy kapcsoló kontaktust működtet. Ez a szakasz erről szól.</li>" +
           "<li><strong>Tágabban:</strong> minden hőmérő, amely hozzáér a mért testhez, szemben az érintésmentes méréssel. Így a termisztor és a termoelem is kontakthőmérő.</li></ol>" +
-          "<h3>Bimetál</h3>" +
-          "<p>Két, eltérő hőtágulású fémszalagot egymáshoz erősítenek. Melegítve az egyik jobban megnyúlik, ezért a szalag a kevésbé táguló fém felé hajlik. Az elhajló vég kapcsolót működtet, spirál alakban pedig mutatót forgat.</p>" +
+          `<h3>Bimetál</h3><p>Két fémszalagot egymáshoz erősítenek. Melegítve az egyik <strong>jobban megnyúlik</strong>, de nem tud elszaladni a társától. Mit tehet? Meghajlik, a kevésbé táguló fém felé. A mozgó vég megnyom egy kapcsolót, spirál alakban pedig mutatót forgat.</p>` +
           "<ul><li><strong>Előny:</strong> olcsó, nem kell hozzá táplálás.</li><li><strong>Hátrány:</strong> kis pontosság és nagy hiszterézis.</li><li><strong>Használat:</strong> termosztát, vasaló, hűtő, fűtéscső ellenőrzése.</li></ul>" +
           "<p>A <strong>hiszterézis</strong> itt azt jelenti, hogy melegedéskor és hűléskor nem ugyanazon a hőmérsékleten kapcsol.</p>" +
-          "<h3>Higanyos kontakthőmérő</h3>" +
-          "<p>Az üvegcsőbe két elektróda nyúlik. A higany vezeti az áramot, így amikor a szál a beállított hőmérsékleten eléri a felső elektródát, zárja az áramkört.</p>" +
+          `<h3>Higanyos kontakthőmérő</h3><p>A régi lázmérő rokona. A higany felkúszik az üvegcsőben, és mivel <strong>fém</strong>, vezeti az áramot. Amikor a beállított hőmérsékleten eléri a felső elektródát, zárja az áramkört.</p>` +
           "<ul><li><strong>Előny:</strong> pontosabb és kisebb hiszterézisű, mint a bimetál.</li><li><strong>Hátrány:</strong> törékeny, kis áramot kapcsol, és a higany mérgező.</li></ul>" +
           "<h3>Mit lát belőle a gép?</h3>" +
           "<p>A kapcsoló két állapotot ismer: a küszöb alatt vagy felett van a hőmérséklet. Számértéket nem ad, viszont A/D nélkül, egyetlen digitális bemeneten beolvasható. Egyszerű termosztáthoz ennyi elég.</p>" +
-          "<p>Melegítsd fel, majd hűtsd le a két hőmérőt, és figyeld, mikor kapcsolnak!</p>",
+          TRY(`Melegítsd fel, majd hűtsd le a két hőmérőt, és figyeld, mikor kapcsolnak!`) +
+          THINK(`A bimetál 60 °C-on kapcsol ki, de csak 52 °C-on kapcsol vissza. Ez hiba?`, `Ez a <strong>hiszterézis</strong>. Pontos mérésnél hátrány. Termosztátnál viszont még jól is jön: nem kapcsolgat folyton a határon.`) +
+          SAY(`A bimetál két eltérő hőtágulású, összeerősített fém. Melegedve elhajlik, és kapcsolót működtet. Olcsó, nem kell hozzá táp, de pontatlan, és nagy a hiszterézise. A kontakthőmérő kimenete kétállapotú, ezért A/D átalakító nélkül beolvasható.`),
         widget: contactWidget,
         keyPoints: [
           "Bimetál: két eltérő hőtágulású fém, melegedve elhajlik és kapcsol; olcsó, táp nélküli, de pontatlan és nagy hiszterézisű.",
@@ -979,25 +1020,30 @@
       },
       {
         id: "felvezetos", level: "halado", src: "F7 (o. 39–43); A2 (o. 8); H10, H21",
-        title: "Félvezetős hőmérők: termisztor, dióda, LM335",
+        title: "Érzékeny félvezetők: termisztor, dióda, LM335",
         html:
-          "<h3>Termisztor</h3>" +
-          "<p>A <strong>termisztor</strong> félvezető alapú ellenállás. A hőmérséklet az ellenállását akár nagyságrendekkel jobban változtatja, mint a fémekét. Két fajtája van:</p>" +
+          STORY(`A laptopod akkumulátorában, a tápegységben és a processzorban is van hőmérő. Pár forintos, rizsszemnyi alkatrész, mégis pár tized fokot is megérez. Mi ez, és mi a hátulütője?`) +
+          `<h3>Termisztor</h3><p>A <strong>termisztor</strong> félvezető ellenállás, és nagyon <strong>érzékeny</strong>: a hőmérséklet akár nagyságrendekkel jobban változtatja az ellenállását, mint a fémekét. Két fajtája pont ellentétesen viselkedik:</p>` +
           "<ul><li><strong>NTC</strong> (negatív hőfoktényezőjű, NTK): melegedve az ellenállása <strong>csökken</strong>. Például −3 °C körül kb. 40 kΩ, 207 °C körül már kb. 200 Ω.</li>" +
           "<li><strong>PTC</strong> (pozitív hőfoktényezőjű, PTK): melegedve az ellenállása <strong>nő</strong>. A gyakori <strong>kapcsoló (kerámia) PTC</strong> ellenállása sokáig alig változik, majd egy szűk sávban több nagyságrendet ugrik. Például egy ilyen PTC eleinte kb. 20–30 Ω, majd 107–127 °C körül ugrik 10 kΩ fölé; az ugrás helye típusonként más.</li></ul>" +
           "<p>Emlékeztető: az N mint negatív, vagyis ellentétes irány; a P mint pozitív, vagyis azonos irány.</p>" +
-          "<p>A bekötése egyszerű: egy ellenállással <strong>feszültségosztót</strong> alkot, és a közös pont feszültségét mérjük.</p>" + FIG_DIV +
-          "<p>Miért? Ha a felső ellenállás állandó, az alsó elemre (itt a termisztorra) annál nagyobb feszültség jut, minél nagyobb az ellenállása. Melegedve az NTC ellenállása csökken, tehát a közös pont feszültsége is csökken. Ha felcseréljük a termisztort és az ellenállást, az irány megfordul.</p>" +
+          `<h4>Hogyan lesz belőle jel?</h4><p>Egy ellenállással <strong>feszültségosztót</strong> alkot, és a közös pont feszültségét olvassuk. Figyeld végig, mi mit húz maga után, ha melegszik:</p>` +
+          LOOP("ntc", `Az NTC alul van. A számértékek példák: 5 V táp, 10 kΩ felül, az NTC 25 °C-on 10 kΩ. A pöttyök az áramot jelképezik.`) +
+          FIG_DIV +
+          `<p>A lánc tehát: melegszik → az NTC ellenállása csökken → kevesebb feszültség jut rá → a közös pont feszültsége csökken. PTC-nél mindez fordítva. Ha pedig felcseréled a termisztort és az ellenállást, az irány megint megfordul.</p>` +
           "<ul><li><strong>Előny:</strong> olcsó, nagyon érzékeny, kevés erősítés kell hozzá.</li>" +
           "<li><strong>Hátrány:</strong> nem lineáris, szűk a tartománya, nagy a gyártási szórása (egyedi kalibráció, cserénél új illesztés), és öregszik. Precíziós mérésre nem való.</li>" +
           "<li><strong>Használat:</strong> tápegység, motor, transzformátor, akkumulátor túlmelegedésének figyelése, termosztát, szellőztetés vezérlése.</li></ul>" +
           "<h3>Dióda hőmérő</h3>" +
           "<p>Ha egy szilíciumdiódán állandó áram folyik, a <strong>nyitófeszültsége</strong> a hőmérséklettel lineárisan csökken, kb. 2 mV-ot fokonként.</p>" + FIG_DIODE +
           table(["Hőmérséklet (1N4148, 400 µA)", "Nyitófeszültség, kb."], [["−50 °C", "700 mV"], ["0 °C", "600 mV"], ["+50 °C", "500 mV"], ["+100 °C", "410 mV"]]) +
+          `<p>Nézd a táblázatot: 50 fokonként nagyjából 100 mV-tal kevesebb. Ettől szép egyenes, és ez a termisztorhoz képest nagy előny.</p>` +
           "<ul><li><strong>Feltétel:</strong> stabilizált táp, a dióda belső ellenállásához képest nagy soros ellenállás (kb. 10–100 kΩ), és kalibráció.</li>" +
           "<li><strong>Előny:</strong> lineáris, stabil és gyors, mert magára a chipre is rákerülhet. Egy nagy teljesítményű processzornál a hűtőbordán mérni már késő lenne.</li></ul>" +
           "<h3>LM335: hőmérő integrált áramkörben</h3>" +
-          "<p>Az <strong>LM335</strong> feszültsége az abszolút hőmérséklettel arányos: <strong>10 mV/K</strong>. 0 °C-on 2,73 V-ot, 25 °C-on kb. 2,98 V-ot ad. Kalibrálható, a kimenete viszont analóg, ezért A/D átalakító kell hozzá.</p>",
+          "<p>Az <strong>LM335</strong> feszültsége az abszolút hőmérséklettel arányos: <strong>10 mV/K</strong>. 0 °C-on 2,73 V-ot, 25 °C-on kb. 2,98 V-ot ad. Kalibrálható, a kimenete viszont analóg, ezért A/D átalakító kell hozzá.</p>" +
+          THINK(`Mit mutat az LM335 a 0 °C-os szárítóban, és mit 25 °C-on?`, `Az abszolút hőmérséklettel arányos, 10 mV/K. 0 °C = 273 K, tehát <strong>2,73 V</strong>. 25 °C = 298 K, tehát <strong>2,98 V</strong>.`) +
+          SAY(`A termisztor félvezető ellenállás. Az NTC ellenállása melegedve csökken, a PTC-é nő. Olcsó és nagyon érzékeny, de nem lineáris, és szór. A szilíciumdióda nyitófeszültsége állandó áram mellett fokonként kb. 2 millivolttal csökken, lineárisan. Az LM335 kelvinenként 10 millivoltot ad.`),
         keyPoints: [
           "NTC: melegedve csökken az ellenállása; PTC: melegedve nő.",
           "Termisztor: olcsó és érzékeny, de nem lineáris, szór és öregszik.",
@@ -1007,13 +1053,17 @@
       },
       {
         id: "termoelem", level: "halado", src: "F3 (o. 33–35); G2 K11; H19",
-        title: "Termoelem",
+        title: "Feszültség a semmiből: a termoelem",
         html:
-          "<p>Ha két különböző fémet összeérintünk, és az illesztést melegítjük, feszültség keletkezik. Ez a <strong>hőelektromos (Seebeck-) hatás</strong>. A mérőhely az összekötött <strong>melegpont</strong>. A <strong>hidegpont</strong> az a hely, ahol a két fémszál szabad vége a mérővezetékekhez csatlakozik.</p>" + FIG_TC +
-          "<p>A feszültség a két pont <strong>hőmérséklet-különbségétől</strong> függ. A melegpont hőmérsékletéhez ezért a hidegpontét is ismerni kell.</p>" +
+          STORY(`Fogsz két különböző fémdrótot, összecsavarod a végüket, és a kemencébe dugod. Nincs elem, nincs táp, mégis <strong>feszültség</strong> van a szabad végeken. Ezzel mérnek a kohókban is. Honnan jön?`) +
+          `<h3>A Seebeck-hatás</h3><p>A forró végen az elektronok élénkebben mozognak, és a hideg vég felé sodródnak. A két fém <strong>különbözőképpen</strong> csinálja ezt, ezért a szabad végeik között feszültség marad. Ez a <strong>hőelektromos (Seebeck-) hatás</strong>. Két azonos drótnál a két hatás kiejtené egymást.</p>` +
+          LOOP("tc", `Egyszerűsített kép. A forró vég a melegpont, a szabad végek a hidegpont. A számok egy K típusú termoelem kerekített értékei (kb. 0,04 mV fokonként), 0 °C-os hidegponttal.`) +
+          `<p>Az összekötött, mérő vég a <strong>melegpont</strong>. A <strong>hidegpont</strong> az a hely, ahol a két szál szabad vége a mérővezetékekhez csatlakozik.</p>` +
+          FIG_TC +
+          `<p>A legfontosabb mondat: a feszültség a két pont <strong>hőmérséklet-különbségétől</strong> függ. Ha tehát tudni akarod, hány fok van a kemencében, a hidegpont hőmérsékletét is ismerned kell.</p>` +
           "<ul><li><strong>Előny:</strong> nem kell hozzá táplálás; széles a tartománya; kicsi, ezért kis hőkapacitású: gyors, alig zavarja a mért közeget, és kis térfogatban is mér.</li>" +
           "<li><strong>Hátrány:</strong> nagyon kicsi a jele, ezért mérőerősítő kell. A legérzékenyebb E típus is átlagosan csak kb. 75 µV-ot ad fokonként (100 °C-on 68, 500 °C-on 81 µV-ot).</li></ul>" +
-          "<h3>Fémpárok és típusok</h3>" +
+          `<h3>Fémpárok és típusok</h3><p>Ne ijedj meg a táblázattól, nem kell bemagolni. Három dolgot olvass ki belőle: az <strong>E</strong> a legérzékenyebb, a <strong>K</strong> széles tartományban ad jó jelet, a platina alapú <strong>R, S, B</strong> pedig a legforróbb helyekre való, de kicsi a jele.</p>` +
           "<p>Jellegzetes párok: vas–konstantán, réz–konstantán, nikkel–krómnikkel, platina–platinaródium. A betűjel a fémpárt jelöli. A táblázat szerint a konstantán réz–nikkel ötvözet (CuNi).</p>" +
           table(["Típus", "+ szál", "− szál", "Érzékenység (µV/°C) 100 / 500 / 1000 °C-on", "Állandó használat (°C)", "Rövid ideig (°C)"], [
             ["<strong>K</strong>", "NiCr", "NiAl", "42 / 43 / 39", "0…1100", "−180…1350"],
@@ -1025,9 +1075,11 @@
             ["<strong>S</strong>", "Pt10Rh", "Pt", "8 / 9 / 11", "0…1550", "−50…1750"],
             ["<strong>B</strong>", "Pt30Rh", "Pt6Rh", "1 / 5 / 9", "100…1600", "100…1820"]
           ]) +
-          "<p>Az értékek 0 °C-os hidegpontra vonatkoznak. Olvasd ki a mintázatot: az <strong>E</strong> a legérzékenyebb, a <strong>K</strong> széles tartományban ad jó jelet, a platina alapú <strong>R, S, B</strong> a legforróbb helyekre való, de kicsi a jele. Vannak volfrám alapú típusok is (G, C, D), rövid ideig 2300–2600 °C-ig.</p>" +
+          `<p>Az értékek 0 °C-os hidegpontra vonatkoznak. Vannak volfrám alapú típusok is (G, C, D), rövid ideig 2300–2600 °C-ig.</p>` +
           "<h3>Hogyan válasszunk?</h3>" +
-          "<ol><li><strong>Hőmérséklet-tartomány</strong>, főleg a legnagyobb hőmérséklet. Elvben az olvadáspont a határ, a gyakorlatban a tokozás és a maradó alakváltozás miatt kisebb.</li><li><strong>Érzékenység:</strong> hány µV jut egy fokra.</li><li><strong>Korrózióállóság</strong> a mért közegben.</li><li><strong>Reakcióidő.</strong></li></ol>",
+          "<ol><li><strong>Hőmérséklet-tartomány</strong>, főleg a legnagyobb hőmérséklet. Elvben az olvadáspont a határ, a gyakorlatban a tokozás és a maradó alakváltozás miatt kisebb.</li><li><strong>Érzékenység:</strong> hány µV jut egy fokra.</li><li><strong>Korrózióállóság</strong> a mért közegben.</li><li><strong>Reakcióidő.</strong></li></ol>" +
+          THINK(`A hidegpont 25 °C-os, a termoelem 975 °C-nak megfelelő feszültséget mutat. Hány fok van a kemencében?`, `A termoelem a <strong>különbséget</strong> méri: 975 + 25 = kb. <strong>1000 °C</strong>. Aki a hidegpontot elfelejti, 25 fokot téved. (A pontos számítás a táblázat szerinti feszültségekkel történik.)`) +
+          SAY(`A termoelem két különböző fém összekötve. A melegpont és a hidegpont hőmérséklet-különbsége feszültséget kelt, ez a Seebeck-hatás. Aktív szenzor, táp nem kell hozzá, széles a tartománya és gyors, de a jele csak mikrovoltos fokonként, ezért mérőerősítő kell.`),
         keyPoints: [
           "Seebeck-hatás: a melegpont és a hidegpont hőmérséklet-különbsége feszültséget kelt.",
           "Aktív szenzor: táp nem kell, de a jele mikrovoltos, ezért mérőerősítő kell.",
@@ -1037,12 +1089,12 @@
       },
       {
         id: "fem-ellenallas-erosito", level: "halado", src: "F4 (o. 35–37); F5 (o. 37–38)",
-        title: "Két segéd a mérőhídhoz: Pt100 és mérőerősítő",
+        title: "Két segéd a hídhoz: Pt100 és mérőerősítő",
         html:
-          "<h3>Fém ellenállás-hőmérő</h3>" +
-          "<p>A fémek ellenállása melegedve nő. A 0–100 °C-os tartományban a kapcsolat közelítőleg egyenes:</p>" +
-          "<div class='eq' role='math' aria-label='R t egyenlő R 0 szorozva (1 plusz α szorozva t)'><i>R</i><sub>t</sub> = <i>R</i><sub>0</sub> · (1 + <i>α</i> · <i>t</i>)</div><ul class='eq-parts'><li><strong>R<sub>t</sub></strong>: az ellenállás t hőmérsékleten</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>α</strong>: a hőfoktényező: fokonként ennyied részével nő az ellenállás</li><li><strong>t</strong>: a hőmérséklet °C-ban</li></ul><p>A hőfoktényező két mérésből adódik:</p><div class='eq' role='math' aria-label='α egyenlő R 100 mínusz R 0, osztva: 100 szorozva R 0'><i>α</i> = <span class='fr'><span><i>R</i><sub>100</sub> − <i>R</i><sub>0</sub></span><span>100 · <i>R</i><sub>0</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>100</sub></strong>: az ellenállás 100 °C-on</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>100</strong>: a két mérés közti hőmérséklet-különbség °C-ban</li></ul>" +
-          "<p>A <strong>Pt100</strong> platinából készül, 0 °C-on 100 Ω. Kerekített α = 0,004 1/°C értékkel számolva 10 °C-on 104 Ω, 100 °C-on 140 Ω. (A szabványos Pt100 α értéke pontosabban 0,00385 1/°C.)</p>" +
+          STORY(`A hídnak két társra lesz szüksége. Az egyik egy megbízható ellenállás, amelyik <strong>kiszámíthatóan</strong> változik a meleggel. A másik valaki, aki a hajszálnyi jelet fel tudja erősíteni úgy, hogy közben <strong>nem rontja el</strong>.`) +
+          `<h3>Fém ellenállás-hőmérő</h3><p>Melegben a fém atomjai jobban rezegnek, útban vannak az elektronoknak, ezért az ellenállás <strong>nő</strong>. A 0–100 °C-os tartományban szinte tökéletesen egyenesen:</p><div class='eq' role='math' aria-label='R t egyenlő R 0 szorozva: 1 plusz α szorozva t'><i>R</i><sub>t</sub> = <i>R</i><sub>0</sub> · (1 + <i>α</i> · <i>t</i>)</div>` +
+          "<ul class='eq-parts'><li><strong>R<sub>t</sub></strong>: az ellenállás t hőmérsékleten</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>α</strong>: a hőfoktényező: fokonként ennyied részével nő az ellenállás</li><li><strong>t</strong>: a hőmérséklet °C-ban</li></ul><p>A hőfoktényező két mérésből adódik:</p><div class='eq' role='math' aria-label='α egyenlő R 100 mínusz R 0, osztva: 100 szorozva R 0'><i>α</i> = <span class='fr'><span><i>R</i><sub>100</sub> − <i>R</i><sub>0</sub></span><span>100 · <i>R</i><sub>0</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>100</sub></strong>: az ellenállás 100 °C-on</li><li><strong>R<sub>0</sub></strong>: az ellenállás 0 °C-on</li><li><strong>100</strong>: a két mérés közti hőmérséklet-különbség °C-ban</li></ul>" +
+          `<p>A név mindent elárul: a <strong>Pt100</strong> <strong>pl</strong>a<strong>t</strong>ina, és 0 °C-on <strong>100</strong> Ω. Kerekített α = 0,004 1/°C értékkel fejben is megy: fokonként 0,4 Ω. 10 °C-on tehát 104 Ω, 100 °C-on 140 Ω. (A szabványos Pt100 α értéke pontosabban 0,00385 1/°C.)</p>` +
           table(["", "Platina", "Nikkel", "Réz"], [
             ["<strong>Tartomány (°C)</strong>", "−190…+600", "−100…+300", "0…+150"],
             ["<strong>α, kb. (1/°C)</strong>", "4,0 · 10⁻³", "6,17 · 10⁻³", "4,0 · 10⁻³"],
@@ -1050,14 +1102,16 @@
             ["<strong>Előny</strong>", "stabil, lineáris, széles tartomány", "érzékeny, olcsó", "olcsó, lineáris"],
             ["<strong>Hátrány</strong>", "drága", "nem lineáris", "oxidálódik, kicsi a fajlagos ellenállása"]
           ]) +
-          "<h3>Mérőerősítő</h3>" +
-          "<p>A termoelem jele kicsi, zajos, és nem terhelhető. A <strong>mérőerősítő</strong> úgy erősíti fel, hogy közben nem rontja el:</p>" + FIG_AMP +
+          `<h3>Mérőerősítő</h3><p>A termoelem jele olyan, mint egy <strong>suttogás</strong> zajos szobában. Ha egyszerűen felhangosítod, a zaj is hangosabb lesz. A <strong>mérőerősítő</strong> ügyesebb: a két vezetéken lévő jel <strong>különbségét</strong> erősíti. A zaj mindkét vezetékre egyformán ül rá, ezért a különbségből kiesik.</p>` +
+          FIG_AMP +
           "<ul><li><strong>Nagyon nagy bemeneti</strong> és kis kimeneti ellenállása van, így nem terheli a szenzort.</li>" +
           "<li><strong>Szimmetrikus bemenetű:</strong> a két bemenet különbségét erősíti. A két vezetéken egyformán jelen lévő (közös módusú) zavart elnyomja.</li>" +
           "<li>Az erősítése <strong>egyetlen ellenállással</strong> állítható.</li>" +
           "<li>Offsethibája lehet: nulla bemenetre sem pontosan nulla a kimenete.</li>" +
           "<li>A szenzorhoz a lehető legközelebb legyen. Szélsőséges hőmérsékleten viszont az érzékelő egyedül kerül a mérőtérbe.</li></ul>" +
-          "<p>Mindkettőre szükség lesz a mérőhídnál: a Pt100 lesz az ismeretlen ellenállás, a mérőerősítő pedig a híd kis kimenő feszültségét növeli meg.</p>",
+          "<p>Mindkettőre szükség lesz a mérőhídnál: a Pt100 lesz az ismeretlen ellenállás, a mérőerősítő pedig a híd kis kimenő feszültségét növeli meg.</p>" +
+          THINK(`Mennyi egy Pt100 ellenállása 50 °C-on, α = 0,004 értékkel?`, `100 · (1 + 0,004 · 50) = 100 · 1,2 = <strong>120 Ω</strong>. Fejben: 50 fok, fokonként 0,4 Ω, az 20 Ω a 100-hoz.`) +
+          SAY(`A Pt100 platina ellenállás-hőmérő, 0 fokon 100 ohm, és melegedve egyenletesen nő az ellenállása. A mérőerősítő nagy bemeneti ellenállású, szimmetrikus bemenetű erősítő: a két bemenet különbségét erősíti, a közös zavart elnyomja.`),
         keyPoints: [
           "Rₜ = R₀(1 + αt); a Pt100 0 °C-on 100 Ω, melegedve nő az ellenállása.",
           "Platina: stabil és lineáris, de drága. Nikkel: érzékeny, nem lineáris. Réz: olcsó, de oxidálódik.",
@@ -1067,9 +1121,10 @@
       },
       {
         id: "osszehasonlitas", level: "halado", src: "F2–F7; H20; G3 K19–K20",
-        title: "Hőmérők egymás mellett",
+        title: "Melyiket hova? A hőmérők egymás mellett",
         html:
-          "<p>Mielőtt a táblázatot megtanulnád, nézd meg az ábrán, hogyan válaszol öt hőmérő ugyanarra a melegedésre. Fontos: a termisztornak és a Pt100-nak az <strong>ellenállása</strong> változik, a dióda és a termoelem <strong>feszültséget</strong> ad, ezért mindegyiknek saját tengelye van.</p>" +
+          STORY(`A vizsgabizottság kedvenc kérdése: „És ön melyiket választaná?” Itt nem a táblázat bemagolása segít, hanem az, ha érted, ki miben jó.`) +
+          `<h3>Ugyanaz a melegedés, öt válasz</h3><p>Nézd meg, hogyan válaszol öt hőmérő ugyanarra a melegedésre. A termisztornak és a Pt100-nak az <strong>ellenállása</strong> változik, a dióda és a termoelem <strong>feszültséget</strong> ad, ezért mindegyiknek saját tengelye van.</p><div data-widget></div>` +
           table(["Hőmérő", "Mi változik?", "Kell táp?", "Előny", "Hátrány"], [
             ["<strong>Bimetál</strong>", "elhajlik, kapcsol", "a hőmérőnek nem, a kontaktus beolvasásához igen", "olcsó, egyszerű", "pontatlan, nagy hiszterézis"],
             ["<strong>Higanyos kontakt</strong>", "zárja az áramkört", "a hőmérőnek nem, a kontaktus beolvasásához igen", "pontosabb a bimetálnál", "törékeny, mérgező, kis áramot kapcsol"],
@@ -1080,7 +1135,9 @@
             ["<strong>Termoelem</strong>", "feszültség, µV/°C", "nem", "széles tartomány, kicsi, gyors", "nagyon kis jel, mérőerősítő kell"]
           ]) +
           "<h3>Mikor melyiket?</h3>" +
-          "<ul><li>Egyszerű ki-be kapcsolás: <strong>bimetál</strong>.</li><li>Olcsó túlmelegedés-figyelés: <strong>termisztor</strong>.</li><li>Chip hőmérséklete: <strong>dióda</strong>.</li><li>Pontos, stabil mérés: <strong>Pt100</strong>.</li><li>Nagyon forró vagy nagyon kicsi mérőhely: <strong>termoelem</strong>.</li></ul>",
+          "<ul><li>Egyszerű ki-be kapcsolás: <strong>bimetál</strong>.</li><li>Olcsó túlmelegedés-figyelés: <strong>termisztor</strong>.</li><li>Chip hőmérséklete: <strong>dióda</strong>.</li><li>Pontos, stabil mérés: <strong>Pt100</strong>.</li><li>Nagyon forró vagy nagyon kicsi mérőhely: <strong>termoelem</strong>.</li></ul>" +
+          THINK(`Olcsó riasztót építesz: ha a tápegység túlmelegszik, kapcsoljon le. Mit választasz, és mit NEM?`, `<strong>Termisztort</strong>: olcsó, érzékeny, a pontosság itt nem számít. Pt100-at fölösleges, mert drága, termoelemet pedig azért nem, mert a jeléhez mérőerősítő kellene.`) +
+          SAY(`Egyszerű kapcsoláshoz bimetált, olcsó túlmelegedés-figyeléshez termisztort, chip hőmérsékletéhez diódát, pontos méréshez Pt100-at, nagyon forró vagy nagyon kis mérőhelyhez termoelemet választok.`),
         widget: curveWidget,
         keyPoints: [
           "A termisztornak és a Pt100-nak az ellenállása változik; a dióda, az LM335 és a termoelem feszültséget ad.",
@@ -1091,24 +1148,26 @@
       // ============================== INTENZIV
       {
         id: "hid-elv", level: "intenziv", src: "F5 (o. 38); F6 (o. 38–39); G1 K1–K2",
-        title: "A mérőhíd (Wheatstone-híd) működése",
+        title: "A mérleg, amelyik ellenállást mér: a Wheatstone-híd",
         html:
-          "<h3>Miért nem elég az Ohm-törvény?</h3>" +
-          "<p>A legegyszerűbb ellenállásmérés: áramot vezetünk át a szenzoron, és megmérjük a feszültségét.</p><div class='eq' role='math' aria-label='R egyenlő U, osztva: I'><i>R</i> = <span class='fr'><span><i>U</i></span><span><i>I</i></span></span></div><ul class='eq-parts'><li><strong>R</strong>: a keresett ellenállás</li><li><strong>U</strong>: a szenzoron mért feszültség</li><li><strong>I</strong>: a szenzoron átfolyó áram</li></ul><p>Ennek két gyenge pontja van:</p>" +
+          STORY(`Meg akarod mérni a Pt100-at. Ohm-törvény, áram, feszültség, kész. De a szám minden méréskor kicsit más. Kiderül, hogy <strong>maga a mérés rontja el</strong>, amit mérsz.`) +
+          `<h3>Miért nem elég az Ohm-törvény?</h3><p>Áramot vezetünk át a szenzoron, megmérjük a feszültségét, és osztunk:</p><div class='eq' role='math' aria-label='R egyenlő U osztva I'><i>R</i> = <span class='fr'><span><i>U</i></span><span><i>I</i></span></span></div>` +
+          "<ul class='eq-parts'><li><strong>R</strong>: a keresett ellenállás</li><li><strong>U</strong>: a szenzoron mért feszültség</li><li><strong>I</strong>: a szenzoron átfolyó áram</li></ul>" +
+          `<p>Két ponton is becsap:</p>` +
           "<ul><li><strong>Önmelegedés:</strong> az átfolyó áram az áram négyzetével arányosan fűti a szenzort, így az a saját melegét is méri. Ez főleg kis hőkapacitású közegben zavar. Nagyobb áram nagyobb jelet, de nagyobb melegedést is jelent.</li>" +
           "<li><strong>A feszültségmérő terhelése:</strong> a műszer ellenállása legalább három nagyságrenddel nagyobb legyen a mértnél. Ekkor a hiba legfeljebb kb. 0,1 %.</li></ul>" +
-          "<p>A mérőhíd nem abszolút értéket mér, hanem <strong>összehasonlít</strong>: az ismeretlen ellenállást ismertekhez méri. Úgy működik, mint a kétkarú mérleg. Az önmelegedésre a hídnál is figyelni kell, mert Rₓ-en itt is folyik áram.</p>" +
-          "<h3>A kapcsolás</h3>" +
-          "<p>A híd két feszültségosztó egymás mellett, közös tápon. Az egyik osztó R₁ (A–D) és R₂ (D–C), a másik R₃ (A–B) és Rₓ (B–C). A D és a B pont között érzékeny műszer, galvanométer van.</p>" +
-          "<p>A négy ellenállás mindegyike egy-egy <strong>hídág</strong>. A <strong>szomszédos</strong> hídágaknak van közös csomópontjuk (Rₓ szomszédai R₃ és R₂), a <strong>szemközti</strong> hídágaknak nincs (Rₓ szemközti hídága R₁).</p>" + FIG_DIVS +
+          `<p>A mérőhíd másképp gondolkodik. Nem azt kérdezi, „mennyi?”, hanem azt, „<strong>több vagy kevesebb, mint amit ismerek?</strong>” Pontosan úgy, mint a kétkarú mérleg. (Az önmelegedésre a hídnál is figyelni kell, mert Rₓ-en itt is folyik áram.)</p><h3>A kapcsolás</h3><p>Két feszültségosztó egymás mellett, közös tápon. Az egyik osztó R₁ (A–D) és R₂ (D–C), a másik R₃ (A–B) és Rₓ (B–C). A két közös pont, a D és a B között érzékeny műszer, galvanométer van.</p>` +
+          FIG_DIVS +
+          "<p>A négy ellenállás mindegyike egy-egy <strong>hídág</strong>. A <strong>szomszédos</strong> hídágaknak van közös csomópontjuk (Rₓ szomszédai R₃ és R₂), a <strong>szemközti</strong> hídágaknak nincs (Rₓ szemközti hídága R₁).</p>" +
           "<h3>Az egyensúly feltétele</h3>" +
           "<ol><li>Ha D és B feszültsége azonos, köztük nem folyik áram, a műszer nullát mutat.</li>" +
           "<li>Ez akkor teljesül, ha a két osztó ugyanolyan arányban oszt:<div class='eq' role='math' aria-label='R 2, osztva: R 1, egyenlő R x, osztva: R 3'><span class='fr'><span><i>R</i><sub>2</sub></span><span><i>R</i><sub>1</sub></span></span> = <span class='fr'><span><i>R</i><sub>x</sub></span><span><i>R</i><sub>3</sub></span></span></div><ul class='eq-parts'><li><strong>R<sub>1</sub>, R<sub>2</sub></strong>: az egyik osztó felső és alsó ellenállása</li><li><strong>R<sub>3</sub>, R<sub>x</sub></strong>: a másik osztó felső és alsó ellenállása; R<sub>x</sub> az ismeretlen</li></ul></li>" +
           "<li>Átrendezve az ismeretlen ellenállás:<div class='eq is-step' role='math' aria-label='R x egyenlő R 2 szorozva R 3, osztva: R 1'><i>R</i><sub>x</sub> = <i>R</i><sub>2</sub> · <span class='fr'><span><i>R</i><sub>3</sub></span><span><i>R</i><sub>1</sub></span></span></div></li></ol>" +
-          "<h3>Nullmódszer</h3>" +
-          "<p>R₂-t addig állítjuk, amíg a műszer nullát nem mutat, majd leolvassuk a skálájáról. Két nagy előnye van:</p>" +
+          `<h3>Nullmódszer</h3><p>A mérleghez addig teszel súlyokat, amíg ki nem egyenlíti magát. Itt R₂-t állítod addig, amíg a műszer <strong>nullát</strong> nem mutat, majd leolvasod a skálájáról. Két nagy előnye van:</p>` +
           "<ul><li>A tápfeszültség pontos értéke nem számít, mert egyensúlyban az ellenállások <em>aránya</em> dönt.</li><li>A műszernek nem kell pontos skála, elég, ha a nullát jól jelzi.</li></ul>" +
-          "<p>Mérj meg egy Pt100-at! Állíts be egy hőmérsékletet, és keresd meg hozzá az egyensúlyt.</p>",
+          TRY(`Mérj meg egy Pt100-at! Állíts be egy hőmérsékletet, és keresd meg hozzá az egyensúlyt.`) +
+          THINK(`Mérés közben lemerül az elem, 5 V helyett már csak 4 V-ot ad. Elrontja a nullmódszert?`, `<strong>Nem.</strong> Mindkét osztó ugyanarról a tápról megy, így mindkét pont feszültsége egyformán csökken. Ha egyenlők voltak, egyenlők is maradnak.`) +
+          SAY(`A Wheatstone-híd két feszültségosztó közös tápon, köztük érzékeny műszerrel. Egyensúlyban van, ha R2 per R1 egyenlő Rx per R3, ebből Rx egyenlő R2-ször R3 per R1. A nullmódszernél a tápfeszültség pontos értéke nem számít.`),
         widget: balanceWidget,
         keyPoints: [
           "U/I mérés gondja: a mérőáram melegíti a szenzort (I²-tel arányosan), a feszültségmérő pedig terheli.",
@@ -1119,25 +1178,27 @@
       },
       {
         id: "hid-kiteres", level: "intenziv", src: "G1 K1–K4; F4; F8 (o. 44)",
-        title: "Kitéréses üzem: a híd feszültsége a jel",
+        title: "Nem egyenlítjük ki: maga a kitérés a jel",
         html:
-          "<p>Folyamatos mérésnél nem tekergethetjük állandóan R₂-t. Ilyenkor a hidat egyszer, alaphelyzetben kiegyenlítjük, és utána a <strong>kimeneti feszültségből</strong> olvassuk le, mennyit változott Rₓ. A jel mérőerősítőn át A/D átalakítóra, onnan a számítógépbe jut.</p>" +
+          STORY(`A kemencét éjjel-nappal figyelni kell. Nem ülhet valaki mellette, aki folyton tekergeti az R₂-t. Akkor inkább <strong>hagyjuk kibillenni</strong> a mérleget, és olvassuk le, mennyire billent ki.`) +
+          `<p>A hidat egyszer, alaphelyzetben kiegyenlítjük. Utána már nem nyúlunk hozzá, a <strong>kimeneti feszültségből</strong> látjuk, mennyit változott Rₓ. A jel mérőerősítőn át A/D átalakítóra, onnan a számítógépbe jut. Ez a <strong>kitéréses üzem</strong>.</p>` +
           "<h3>A pontos képlet</h3>" +
           "<p>A kimenet a két osztópont feszültségének különbsége. Uₜ a tápfeszültség:</p>" +
           "<div class='eq' role='math' aria-label='U egyenlő U t szorozva (R x, osztva: R 3 plusz R x, mínusz R 2, osztva: R 1 plusz R 2, )'><i>U</i> = <i>U</i><sub>t</sub> · <span class='pb'>(</span><span class='fr'><span><i>R</i><sub>x</sub></span><span><i>R</i><sub>3</sub> + <i>R</i><sub>x</sub></span></span> − <span class='fr'><span><i>R</i><sub>2</sub></span><span><i>R</i><sub>1</sub> + <i>R</i><sub>2</sub></span></span><span class='pb'>)</span></div><ul class='eq-parts'><li><strong>U</strong>: a híd kimeneti feszültsége, a két közös pont között</li><li><strong>U<sub>t</sub></strong>: a híd tápfeszültsége</li><li><strong>R<sub>x</sub>, R<sub>3</sub></strong>: a mérő osztó: a szenzor és a vele sorba kötött ellenállás</li><li><strong>R<sub>1</sub>, R<sub>2</sub></strong>: a viszonyító osztó ellenállásai</li></ul>" +
-          "<h3>Gyors közelítés</h3>" +
-          "<p>Ha mind a négy ellenállás egyforma R, és egyetlen elem kis ΔR-rel változik:</p>" +
+          `<h3>Gyors közelítés</h3><p>A hosszú képletet ritkán kell használni. Ha mind a négy ellenállás egyforma, és csak az egyik változik kicsit, marad ennyi:</p>` +
           "<div class='eq' role='math' aria-label='U közelítőleg U t, osztva: 4, szorozva delta R, osztva: R'><i>U</i> ≈ <span class='fr'><span><i>U</i><sub>t</sub></span><span>4</span></span> · <span class='fr'><span>Δ<i>R</i></span><span><i>R</i></span></span></div><ul class='eq-parts'><li><strong>U</strong>: a híd kimeneti feszültsége</li><li><strong>U<sub>t</sub></strong>: a híd tápfeszültsége</li><li><strong>ΔR</strong>: a szenzor ellenállásának kis megváltozása</li><li><strong>R</strong>: a szenzor alapellenállása; a híd mind a négy ága ekkora</li><li><strong>4</strong>: az egyforma ágakkal egyensúlyból induló hídnál adódik</li></ul>" +
           "<h3>Számpélda</h3>" +
           "<p>Négy 100 Ω-os ellenállás, 5 V táp, Rₓ értéke 4 %-kal nő, tehát 104 Ω lesz.</p>" +
           "<ul><li>Pontosan: 5 · (104/204 − 100/200) = 5 · (0,5098 − 0,5) = <strong>49 mV</strong>.</li><li>Közelítéssel: 5/4 · 0,04 = <strong>50 mV</strong>.</li></ul>" +
-          "<p>A kettő szinte azonos. A jel viszont kicsi, ezért kell a mérőerősítő.</p>" +
+          `<p>A kettő szinte azonos, tehát a gyors képlet nyugodtan használható. A jel viszont kicsi, ezért kell a mérőerősítő.</p>` +
           "<h3>A két üzemmód összevetése</h3>" +
           table(["", "Nullmódszer (kiegyenlített)", "Kitéréses üzem"], [
             ["<strong>Mit figyelünk?</strong>", "mikor nulla a műszer", "mekkora a kimeneti feszültség"],
             ["<strong>Tápfeszültség</strong>", "a pontos értéke nem számít", "a kimenet arányos vele, ezért stabil legyen"],
             ["<strong>Folyamatos mérés</strong>", "nehézkes, állítani kell", "alkalmas rá, A/D-re vihető"]
-          ]),
+          ]) +
+          THINK(`Kitéréses üzemben a táp 5 V-ról 4 V-ra esik. Most is mindegy?`, `<strong>Most nem.</strong> A kimenet arányos a tápfeszültséggel, ezért 20%-kal kisebb jelet látnál, pedig a hőmérséklet nem változott. Kitéréses üzemhez stabil táp kell.`) +
+          SAY(`Kitéréses üzemben a hidat egyszer kiegyenlítjük, utána a kimeneti feszültsége mutatja az ellenállás változását. Négy egyforma ellenállásnál ez közelítőleg a tápfeszültség negyede szorozva delta R per R-rel. Folyamatos mérésre alkalmas, de stabil táp kell hozzá.`),
         keyPoints: [
           "Kitéréses üzem: egyszer kiegyenlítjük, utána a kimeneti feszültség mutatja ΔR-t.",
           "Négy egyforma ellenállásnál U ≈ Uₜ/4 · ΔR/R.",
@@ -1147,13 +1208,14 @@
       },
       {
         id: "hid-kompenzacio", level: "intenziv", src: "G1 K5–K9",
-        title: "Hőmérséklet-kompenzáció hídkapcsolással",
+        title: "Hogyan ejti ki a híd a zavaró meleget?",
         html:
+          STORY(`A polcra nyúlásmérőt ragasztottál, hogy lásd, mennyire hajlik meg az edények súlya alatt. Délután kisüt a nap, és a műszer jelez, pedig <strong>senki sem tett semmit a polcra</strong>. A szenzor a meleget is súlynak hitte.`) +
           "<h3>A gond</h3>" +
           "<p>Sok ellenállásos szenzor arra is reagál, amit nem akarunk mérni. A <strong>nyúlásmérő bélyeg</strong> ellenállása nyúlástól nő, de melegedéstől is. A híd önmagában nem tudja, melyik történt.</p>" +
-          "<h3>A megoldás ötlete</h3>" +
-          "<p>Tegyünk a hídba egy <strong>második, azonos típusú</strong> elemet, amelyet a zavaró hőmérséklet ugyanúgy ér, a mért hatás viszont nem. Ha ez a mérőelemmel <strong>szomszédos hídágban</strong> van, a két hőhatás kiejti egymást, mert a híd csak az arányokra érzékeny.</p>" +
+          `<h3>A megoldás ötlete</h3><p>Ha két mérlegserpenyőre <strong>ugyanannyi</strong> plusz súly kerül, a mérleg nem billen el. Tegyünk hát a hídba egy <strong>második, azonos típusú</strong> elemet, amelyet a meleg ugyanúgy ér, a mért hatás viszont nem. Ha ez a mérőelemmel <strong>szomszédos hídágban</strong> van, a két hőhatás kiejti egymást, mert a híd csak az arányokra érzékeny.</p>` +
           "<p>A nyúlásmérőnél a kompenzáló bélyeg a mérőbélyeg mellé kerül: azonos hőmérsékletű, de terheletlen helyre. Mindkettő melegszik, de egyedül az egyik nyúlik, ezért egyedül a nyúlás ad jelet.</p>" +
+          TRY(`Próbáld ki mindhárom elrendezést! Előbb melegíts mért hatás nélkül, aztán adj hozzá nyúlást is.`) +
           "<h3>Számpélda (100 Ω-os híd, 5 V)</h3>" +
           table(["Melyik elem ellenállása nő 4 %-kal a hőtől?", "Számítás", "Kimenet"], [
             ["Rₓ egyedül (nincs kompenzálás)", "5 · (104/204 − 100/200)", "<strong>49 mV</strong> hiba"],
@@ -1164,7 +1226,8 @@
           "<p>Rₓ növekedése a B pont feszültségét <em>emeli</em>. R₁ növekedése a D pont feszültségét <em>csökkenti</em>. A két pont egymástól távolodik, tehát a különbség nő. A szomszédos R₃ viszont Rₓ-szel ugyanabban az osztóban van: ha mindkettő ugyanannyiszorosára nő, az osztás aránya nem változik, a B pont a helyén marad.</p>" +
           "<h3>Háromvezetékes bekötés</h3>" +
           "<p>Ugyanez az elv a <strong>mérővezetéken</strong> is segít. Ha a Pt100 messze van, a hosszú vezeték ellenállása is változik a hőmérséklettel. Három vezetékkel a két egyforma vezeték szomszédos hídágakba kerül (az egyik R₃, a másik Rₓ mellé), így a változásuk kiejti egymást. A harmadik a B pontot köti a műszerhez: egyensúlyban nem folyik rajta áram.</p>" + FIG_THREE +
-          "<p>Próbáld ki mindhárom elrendezést! Előbb melegíts mért hatás nélkül, aztán adj hozzá nyúlást is.</p>",
+          THINK(`Miért nem jó, ha a kompenzáló elem a szemközti hídágba kerül?`, `Mert ott a két hatás nem kiejti, hanem <strong>erősíti</strong> egymást. A példában 49 mV hibából 98 mV lesz.`) +
+          SAY(`A hőmérséklet-kompenzációhoz egy második, azonos típusú és azonos hőmérsékletű elemet teszünk a szomszédos hídágba. A közös melegedés mindkettőt ugyanolyan arányban változtatja, ezért az osztás aránya és a híd kimenete nem változik. Így csak a mért hatás ad jelet.`),
         widget: compWidget,
         keyPoints: [
           "Elv: azonos típusú, azonos hőmérsékletű kompenzáló elem a szomszédos hídágban.",
@@ -1175,11 +1238,11 @@
       },
       {
         id: "erintesmentes", level: "intenziv", src: "F8 (o. 43–47); H11, H18",
-        title: "Kiegészítés: hőmérés érintés nélkül",
+        title: "Mérni érintés nélkül: a pirométer",
         html:
-          "<p>Ezt a tétel nem nevesíti, de jól lezárja az áttekintést. Akkor jön szóba, ha a mért testhez nem lehet hozzáérni.</p>" +
-          "<h3>Az alap: hősugárzás</h3>" +
-          "<p>0 K felett minden test sugároz. Minél melegebb, annál rövidebb hullámhosszon van a sugárzás csúcsa. Ez a <strong>Wien-törvény</strong>:</p><div class='eq' role='math' aria-label='λ max egyenlő 2,896 szorozva 10 a(z) mínusz 3, osztva: T'><i>λ</i><sub>max</sub> = <span class='fr'><span>2,896 · 10<sup>−3</sup></span><span><i>T</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>max</sub></strong>: az a hullámhossz méterben, ahol a legerősebb a sugárzás</li><li><strong>2,896 · 10<sup>−3</sup></strong>: a Wien-állandó, m·K-ben</li><li><strong>T</strong>: a test hőmérséklete kelvinben</li></ul>" +
+          STORY(`A kemence ajtaja nyitva, bent 1000 °C, és te három méterről meg tudod mondani a hőmérsékletét. Régen a kovácsok is tudták: a vas <strong>színéből</strong>.`) +
+          `<p>Ezt a tétel nem nevesíti, de jól lezárja az áttekintést. Akkor jön szóba, ha a mért testhez nem lehet hozzáérni.</p><h3>Az alap: hősugárzás</h3><p>Minden test sugároz, amelyik melegebb 0 K-nél. Te is. Minél melegebb, annál <strong>rövidebb hullámhosszon</strong> van a sugárzás csúcsa. Ezért izzik a vas előbb vörösen, aztán sárgán. Ez a <strong>Wien-törvény</strong>:</p>` +
+          "<div class='eq' role='math' aria-label='λ max egyenlő 2,896 szorozva 10 a(z) mínusz 3, osztva: T'><i>λ</i><sub>max</sub> = <span class='fr'><span>2,896 · 10<sup>−3</sup></span><span><i>T</i></span></span></div><ul class='eq-parts'><li><strong>λ<sub>max</sub></strong>: az a hullámhossz méterben, ahol a legerősebb a sugárzás</li><li><strong>2,896 · 10<sup>−3</sup></strong>: a Wien-állandó, m·K-ben</li><li><strong>T</strong>: a test hőmérséklete kelvinben</li></ul>" +
           "<ul><li>Szobahőmérsékleten a csúcs kb. 10 µm, ez infravörös.</li><li>800 °C-on kb. 2,7 µm: a csúcs még mindig infravörös, de a sugárzás egy része már látható, ezért izzik a vas.</li></ul>" +
           "<h3>Eszközök</h3>" +
           "<ul><li><strong>Összsugárzási pirométer:</strong> kb. 800 °C felett használják. A sugárzást hőelemre vagy hőellenállásra vetíti; az ellenállás változását általában <strong>mérőhíddal</strong> mérik.</li>" +
@@ -1197,6 +1260,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "F1–F8; G1–G3",
         title: "Felelet-vázlat",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a kerámiaműhelyre, és három kérdésre: <strong>milyen szenzorok vannak</strong> (aktív–passzív, hagyományos–intelligens) → <strong>mivel mérek hőt</strong> (kapcsoló, félvezető, termoelem) → <strong>hogyan lesz belőle pontos jel</strong> (híd, kompenzáció).`) +
           "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
           table(["Tételpont", "Mit mondj el"], [
             ["Szenzor és számítógép", "A szenzor a mért mennyiségből villamos jelet ad. Lánc: mennyiség → szenzor → erősítés, illesztés → A/D → gép."],

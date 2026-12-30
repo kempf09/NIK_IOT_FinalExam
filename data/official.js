@@ -4,15 +4,15 @@
 window.OFFICIAL = {
   "01": [
     { q: "működési elvük és kialakításuk", in: {"alap-szenzor":["Két egyszerű kérdés"]} },
-    { q: "passzív, aktív", in: {"aktiv-passziv":[""]} },
-    { q: "hagyományos és intelligens szenzorok", in: {"hagyomanyos-intelligens":["","Átmeneti esetek"]} },
-    { q: "kategóriák jellemzőit, és mutasson be gyakorlati példákat", in: {"aktiv-passziv":[""],"hagyomanyos-intelligens":[""]} },
-    { q: "hőmérsékletmérés különböző megoldásait", in: {"alap-homerok":["","A hőmérőcsaládok egy-egy mondatban"],"osszehasonlitas":["","Mikor melyiket?"]} },
+    { q: "passzív, aktív", in: {"aktiv-passziv":["Honnan jön az energia?"]} },
+    { q: "hagyományos és intelligens szenzorok", in: {"hagyomanyos-intelligens":["Hol készül el a mért érték?","Átmeneti esetek"]} },
+    { q: "kategóriák jellemzőit, és mutasson be gyakorlati példákat", in: {"aktiv-passziv":["Honnan jön az energia?"],"hagyomanyos-intelligens":["Hol készül el a mért érték?"]} },
+    { q: "hőmérsékletmérés különböző megoldásait", in: {"alap-homerok":["Mit kell tudnia?","A hőmérőcsaládok egy-egy mondatban"],"osszehasonlitas":["Ugyanaz a melegedés, öt válasz","Mikor melyiket?"]} },
     { q: "termisztorokra", in: {"felvezetos":["Termisztor"]} },
     { q: "félvezetős hőmérőkre", in: {"felvezetos":["Dióda hőmérő","LM335: hőmérő integrált áramkörben"]} },
-    { q: "kontakthőmérőkre", in: {"kontakthomero":["","Bimetál","Higanyos kontakthőmérő","Mit lát belőle a gép?"]} },
-    { q: "termoelemekre", in: {"termoelem":["","Fémpárok és típusok","Hogyan válasszunk?"]} },
-    { q: "mérőhíd működési elvét", in: {"alap-mero-hid":[""],"hid-elv":["A kapcsolás","Az egyensúly feltétele","Nullmódszer"],"hid-kiteres":["","A pontos képlet","Gyors közelítés","A két üzemmód összevetése"]} },
+    { q: "kontakthőmérőkre", in: {"kontakthomero":["Mit jelent a kontakthőmérő?","Bimetál","Higanyos kontakthőmérő","Mit lát belőle a gép?"]} },
+    { q: "termoelemekre", in: {"termoelem":["A Seebeck-hatás","Fémpárok és típusok","Hogyan válasszunk?"]} },
+    { q: "mérőhíd működési elvét", in: {"alap-mero-hid":["A híd: két osztó egymás mellett"],"hid-elv":["A kapcsolás","Az egyensúly feltétele","Nullmódszer"],"hid-kiteres":["A pontos képlet","Gyors közelítés","A két üzemmód összevetése"]} },
     { q: "hídkapcsolással megvalósítható hőmérséklet-kompenzáció módszerét", in: {"hid-kompenzacio":["A gond","A megoldás ötlete","Miért adódik össze a szemközti hídágban?","Háromvezetékes bekötés"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
