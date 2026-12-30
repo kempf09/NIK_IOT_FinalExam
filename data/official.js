@@ -145,13 +145,13 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "12": [
-    { q: "energiaellátásának lehetséges megoldásait", in: {"alap-miert-energia":[""],"energiaforrasok":["","1. Klasszikus energiaforrások","2. Energia-betakarítás (energy harvesting)"]} },
+    { q: "energiaellátásának lehetséges megoldásait", in: {"alap-miert-energia":["Három út az energiához"],"energiaforrasok":["Két csoport","1. Klasszikus energiaforrások","2. Energia-betakarítás (energy harvesting)"]} },
     { q: "hagyományos vezetékes táplálást", in: {"energiaforrasok":["1. Klasszikus energiaforrások"]} },
     { q: "primer elemeket", in: {"primer-akkumulator":["","Primer elem: egyszer használható"]} },
     { q: "újratölthető akkumulátorokat", in: {"primer-akkumulator":["","Újratölthető akkumulátor"]} },
-    { q: "akkumulátoros energiaellátás legfontosabb jellemzőit", in: {"primer-akkumulator":["Az akkumulátoros ellátás jellemzői","Meddig bírja az eszköz?"],"tarolas-szempontok":[""]} },
-    { q: "energiasűrűség (energy density) és a teljesítménysűrűség (power density) fogalmára és jelentőségére", in: {"alap-tarolas":[""],"energia-teljesitmenysuruseg":["","Miért számít mindkettő?"]} },
-    { q: "energia-betakarítás (energy harvesting) alapelvét", in: {"alap-betakaritas":[""],"betakaritas-definicio":[""]} },
+    { q: "akkumulátoros energiaellátás legfontosabb jellemzőit", in: {"primer-akkumulator":["Az akkumulátoros ellátás jellemzői","Meddig bírja az eszköz?"],"tarolas-szempontok":["A hat szempont"]} },
+    { q: "energiasűrűség (energy density) és a teljesítménysűrűség (power density) fogalmára és jelentőségére", in: {"alap-tarolas":["Két külön kérdés"],"energia-teljesitmenysuruseg":["Két sűrűség","Miért számít mindkettő?"]} },
+    { q: "energia-betakarítás (energy harvesting) alapelvét", in: {"alap-betakaritas":["Energia ott, ahol változás van"],"betakaritas-definicio":["A kulcsszó: állapotváltozás"]} },
     { q: "lehetséges energiaforrásait", in: {"energiaforrasok":["2. Energia-betakarítás (energy harvesting)"],"betakaritas-lehetosegek-korlatok":["Mely forrás mekkora teljesítményt ad?"]} },
     { q: "alkalmazási lehetőségeit és korlátait az IoT-rendszerekben", in: {"betakaritas-lehetosegek-korlatok":["Lehetőségek","Korlátok"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }

@@ -463,15 +463,65 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, n = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    function lamp(x, y, on) { return K.C(x, y, 15, on ? K.CUR : K.OFF, on ? K.CUR : "var(--bg)", 2.5) + L([[x - 8, y - 8], [x + 8, y + 8]], on ? "var(--bg)" : K.OFF, 2) + L([[x + 8, y - 8], [x - 8, y + 8]], on ? "var(--bg)" : K.OFF, 2); }
+    function radio(x, y, on, u) { var o = L([[x, y + 30], [x, y]], K.ON, 3) + K.C(x, y, 4, on ? K.HI : K.ON, on ? K.HI : K.ON) + L([[x - 10, y + 30], [x + 10, y + 30]], K.ON, 3); if (on) o += [12, 20, 28].map(function (r) { return '<path d="M' + (x + r * 0.7) + " " + (y - r * 0.7) + " a" + r + " " + r + " 0 0 1 0 " + r * 1.4 + '" style="fill:none;stroke:var(--good);stroke-width:2.5"/><path d="M' + (x - r * 0.7) + " " + (y - r * 0.7) + " a" + r + " " + r + " 0 0 0 0 " + r * 1.4 + '" style="fill:none;stroke:var(--good);stroke-width:2.5"/>'; }).join(""); return o; }
+    return {
+      cell: { h: 262, secs: 14, still: 0.2, label: "Elektrokémiai cella: kisütéskor a reakció áramot ad; az akkumulátornál töltéskor minden megfordul, a primer elemnél nem.",
+        steps: [[0, "Kisütés: a cellában kémiai reakció zajlik. Bent ionok, kint elektronok vándorolnak, a lámpa világít."], [0.42, "Kimerült: elfogyott, ami reagálhatna. A primer elem útja itt véget ér, cserélni kell."], [0.56, "Az akkumulátornál jöhet a töltő. Az áram visszafelé hajtja a reakciót, és helyreáll az eredeti állapot."]],
+        draw: function (u, s) {
+          var ch = u >= 0.56, q = u < 0.42 ? 1 - u / 0.42 : u < 0.58 ? 0 : K.clamp((u - 0.58) / 0.36, 0, 1), o = "", i, run = u < 0.42 || u > 0.58 && u < 0.95;
+          o += K.R(70, 104, 200, 92, K.ON, "var(--soft)", 8) + K.R(82, 92, 26, 92, K.ELE, K.ELE, 3) + K.R(232, 92, 26, 92, K.OFF, "var(--surface)", 3) + T(95, 146, "−", "font-weight:700;fill:var(--bg);font-size:20px;") + T(245, 146, "+", K.B + "font-size:20px;");
+          for (i = 0; i < 6; i++) { var f = run ? ((s * 0.28 + i / 6) % 1) : i / 6, x = ch ? 224 - f * 108 : 116 + f * 108; if (run || q > 0.02) o += K.C(x, 120 + (i * 29 % 60), 6, K.LO, "var(--bg)", 2) + T(x, 124 + (i * 29 % 60), "+", K.fc(K.LO) + "font-size:12px;"); }
+          var W = [[95, 92], [95, 40], [152, 40]], V = [[188, 40], [245, 40], [245, 92]]; o += L(W) + L(V);
+          if (ch) o += K.R(140, 22, 60, 36, K.HI, "var(--surface)", 6) + T(170, 45, "töltő", K.fc(K.HI)); else o += L([[152, 40], [188, 40]]) + lamp(170, 40, u < 0.42);
+          if (run) { var A = [[95, 90], [95, 40], [150, 40]], B = [[190, 40], [245, 40], [245, 90]]; if (ch) { A = A.slice().reverse(); B = B.slice().reverse(); o += K.FLOW(B, s, { col: K.ELE }) + K.FLOW(A, s, { col: K.ELE }); } else o += K.FLOW(A, s, { col: K.ELE }) + K.FLOW(B, s, { col: K.ELE }); }
+          o += K.R(70, 216, 200, 14, K.OFF, null, 7, 1.5) + K.R(70, 216, Math.max(2, 200 * q), 14, q < 0.15 ? K.BAD : K.HI, q < 0.15 ? K.BAD : K.HI, 7, 1.5) + T(62, 228, "töltés", K.MUT, "end") + T(170, 252, ch ? "csak akkumulátornál!" : u < 0.42 ? "primer elem és akkumulátor is így merül" : "lemerült", K.fc(ch ? K.HI : u < 0.42 ? K.ON : K.BAD));
+          return o + K.DOT(284, 206, K.ELE, 3.5) + T(292, 210, "elektron", "font-size:12px;", "start");
+        } },
+      cap: { h: 268, secs: 13, still: 0.4, label: "Elem és szuperkondenzátor párban: az elem egyenletesen csepegteti az energiát, a rádióadás csúcsát a kondenzátor fedezi.",
+        steps: [[0, "Az állomás alszik. Az elem lassan, kis árammal tölti a kondenzátort."], [0.32, "Rádióadás! Egy pillanatra nagy áram kell. Ezt a kondenzátor adja, az elem meg sem érzi."], [0.44, "Újra csend. Az elem ráérősen visszatölti a kondenzátort a következő adásig."]],
+        draw: function (u, s) {
+          function tx(q) { return q > 0.32 && q < 0.42 || q > 0.84 && q < 0.94; } function lev(q) { return q < 0.32 ? 0.55 + 0.45 * (q + 0.06) / 0.38 : q < 0.42 ? 1 - 0.7 * (q - 0.32) / 0.1 : q < 0.84 ? 0.3 + 0.7 * (q - 0.42) / 0.42 : q < 0.94 ? 1 - 0.47 * (q - 0.84) / 0.1 : 0.53; }
+          var on = tx(u), v = lev(u), o = K.R(16, 58, 62, 66, K.ON, "var(--surface)", 8) + K.R(36, 50, 22, 8, K.ON, K.ON, 2) + T(47, 96, "elem", K.B) + T(47, 142, "maratonista", K.MUT + "font-size:12px;");
+          o += K.R(146, 34, 44, 90, K.ON, "var(--bg)", 6) + K.R(149, 121 - 84 * v, 38, 84 * v, K.CUR, K.CUR, 3, 0) + T(168, 142, "kondenzátor", K.B) + T(168, 158, "sprinter", K.MUT + "font-size:12px;") + radio(286, 70, on, u) + T(286, 126, "rádió", K.B) + T(286, 143, on ? "ad!" : "alszik", on ? K.fc(K.HI) : K.MUT);
+          o += L([[78, 91], [146, 91]], K.ELE, 2) + L([[190, 91], [262, 91]], on ? K.CUR : K.OFF, on ? 7 : 2) + K.FLOW([[78, 91], [144, 91]], s, { col: K.ELE, v: 22, r: 3, gap: 22 }) + (on ? K.FLOW([[190, 91], [264, 91]], s, { col: "var(--bg)", v: 120, r: 3, gap: 14 }) : "");
+          var X = function (q) { return 70 + q * 258; }, A = [], i; for (i = 0; i <= 129; i++) { var q = i / 129; A.push([X(q), 242 - (tx(q) ? 56 : 2)]); }
+          return o + L([[70, 242], [328, 242]], K.OFF, 1.2) + L(A, "var(--sig2)", 2.5) + L([[70, 234], [328, 234]], K.ELE, 3) + T(64, 200, "áram", K.MUT, "end") + L([[X(u), 178], [X(u), 246]], K.OFF, 1.2, "stroke-dasharray:4 4;") + T(328, 260, "idő", K.MUT, "end");
+        } },
+      harvest: { h: 236, secs: 13, still: 0.6, label: "Energia-betakarítás: a kis energiacseppek lassan megtöltik a tárolót, aztán egyetlen rövid adásra futja.",
+        steps: [[0, "A nap, a szél és a mozgás csepegteti az energiát. Egy csepp semmire sem elég."], [0.3, "De a cseppek gyűlnek a tárolóban. Az eszköz közben alszik."], [0.72, "Megtelt: jöhet egy mérés és egy rövid rádióüzenet. Aztán megint gyűjteni kell."]],
+        draw: function (u, s) {
+          var lv = u < 0.72 ? 0.08 + 0.92 * u / 0.72 : u < 0.84 ? 1 - 0.92 * (u - 0.72) / 0.12 : 0.08, on = u > 0.72 && u < 0.84, o = "", i;
+          [[52, "fény"], [122, "mozgás"], [192, "hő"]].forEach(function (r, j) { var x = r[0], y = 40; if (j === 0) { o += K.C(x, y, 10, K.CUR, K.CUR); for (i = 0; i < 8; i++) { var a = i * Math.PI / 4 + s * 0.3; o += L([[x + 14 * Math.cos(a), y + 14 * Math.sin(a)], [x + 20 * Math.cos(a), y + 20 * Math.sin(a)]], K.CUR, 2.5); } } else if (j === 1) { var d = 7 * Math.sin(s * 5); o += K.R(x - 10 + d, y - 10, 20, 20, K.LO, "var(--surface)", 4) + L([[x - 24, y], [x - 16 + d * 0.4, y]], K.LO, 2.5) + L([[x + 16 + d * 0.4, y], [x + 24, y]], K.LO, 2.5); } else o += [-8, 0, 8].map(function (e) { var P = [], k; for (k = 0; k <= 10; k++) P.push([x + e + 3 * Math.sin(k * 0.9 + s * 4), y + 16 - k * 3.2]); return L(P, K.BAD, 2.5); }).join(""); o += T(x, 80, r[1], K.B); var f = (s * 0.7 + j * 0.37) % 1; o += '<g style="opacity:' + K.f1(1 - f * 0.4) + '">' + K.DOT(x + (122 - x) * f, 88 + 34 * f, K.HI, 4.5) + "</g>"; });
+          o += L([[76, 122], [84, 206], [160, 206], [168, 122]], K.ON, 3.5) + L([[84 + 0, 204], [160, 204]], K.HI, 1);
+          var top = 204 - 76 * lv, w = (206 - top) / 84 * 8; o += '<polygon points="' + K.f1(86 - w) + "," + K.f1(top) + " " + K.f1(158 + w) + "," + K.f1(top) + ' 158,204 86,204" style="fill:var(--good);opacity:.75"/>' + T(122, 226, "tároló", K.B);
+          o += L([[168, 170], [238, 170]], on ? K.HI : K.OFF, on ? 5 : 2) + (on ? K.FLOW([[168, 170], [238, 170]], s, { col: K.CUR, v: 110 }) : "") + radio(278, 148, on, u) + T(278, 200, on ? "egy üzenet!" : "alszik", on ? K.fc(K.HI) : K.MUT);
+          return o + T(278, 60, Math.round(lv * 100) + " %", K.fc(lv > 0.95 || on ? K.HI : K.ON) + "font-size:20px;") + T(278, 80, "összegyűlt", K.MUT);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["12"] = {
     id: "12",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-miert-energia", level: "alap", src: "02a: 24, 26; ZH: 9",
-        title: "Miért kell energia egy IoT-eszköznek, és honnan kaphatja?",
+        title: "Mérőállomás a hegytetőn, konnektor nélkül",
         html:
+          STORY(`<p>Kis időjárás-állomást kell feltenned egy hegy tetejére. Hőmérséklet, szél, percenként egy rádióüzenet. Minden kész, összecsomagolsz. Aztán valaki megkérdezi: <strong>„És mibe dugod be?”</strong></p><p>A legközelebbi konnektor három kilométerre van, a csúcsra négy óra az út gyalog. Ez a tétel arról szól, mit teszel ilyenkor.</p>`) +
+          `<h3>Három út az energiához</h3>` +
           "<p>Egy IoT-végberendezés mér, számol és kommunikál. Mindehhez elektromos energia kell: a mikroprocesszornak, a valós idejű órának, az érzékelőknek és a rádiós adó-vevőnek is. Az eszközök gyakran „a végeken”, a rendszer szélén dolgoznak, ahol az energiaellátás nem magától értetődő.</p>" +
           "<p>Három nagy lehetőség van:</p>" +
           "<ul>" +
@@ -479,7 +529,10 @@
           "<li><strong>Tárolt energia:</strong> az eszköz egy energiatárolóból él, amelyet előre feltöltöttünk.</li>" +
           "<li><strong>Energia-betakarítás:</strong> az eszköz a környezetéből gyűjt kevés energiát, például fényből vagy mozgásból.</li>" +
           "</ul>" +
-          "<p>Az energia útja mindig ugyanaz: <em>forrás → (tároló) → fogyasztó</em>. Próbáld ki, hogyan változik az áramlás a forrással.</p>",
+          `<p>Az energia útja mindig ugyanaz: forrás → (tároló) → fogyasztó.</p>` +
+          TRY(`Próbáld ki, hogyan változik az áramlás a forrással:`) +
+          THINK(`A hegyi állomásnál melyik út esik ki először?`, `A <strong>vezetékes hálózat</strong>: három kilométer kábelt senki sem fektet le egy hőmérőnek. Marad a tárolt energia, a napelem vagy a betakarítás, esetleg ezek együtt.`) +
+          SAY(`Az IoT-végberendezésnek a méréshez, a számoláshoz és a kommunikációhoz is energia kell. Három út van: klasszikus energiaforrás, előre feltöltött energiatároló és energia-betakarítás a környezetből. Az energia útja: forrás, esetleg tároló, fogyasztó.`),
         widget: flowWidget,
         keyPoints: [
           "A végberendezésnek a méréshez, a számoláshoz és a kommunikációhoz is energia kell.",
@@ -489,14 +542,18 @@
       },
       {
         id: "alap-tarolas", level: "alap", src: "02a: 25; ZH: 9",
-        title: "Mit jelent az energia tárolása?",
+        title: "A tartály és a csap",
         html:
+          STORY(`Két hordó víz áll előtted. Az egyik hatalmas, de csak <strong>cseppen</strong> a csapja. A másik kicsi, de ha kinyitod, <strong>egy pillanat alatt</strong> kiürül. Melyik a jobb? Attól függ, tüzet oltasz vagy virágot locsolsz.`) +
+          `<h3>Két külön kérdés</h3>` +
           "<p>Egy energiatároló olyan, mint egy <strong>víztartály csappal</strong>:</p>" +
           "<ul>" +
           "<li>a <strong>tartály mérete</strong> mutatja, mennyi energia fér bele;</li>" +
           "<li>a <strong>csap szélessége</strong> mutatja, milyen gyorsan tudjuk kiengedni, vagyis mekkora teljesítményt tud adni.</li>" +
           "</ul>" +
-          "<p>Nem csak az számít, mennyi energiát tárol egy tároló: az is, mekkora, mennyire nehéz, milyen körülmények között működik, hogyan lehet feltölteni, meddig bírja, és biztonságos-e. Ezeket a szempontokat később pontosan sorra vesszük.</p>",
+          "<p>Nem csak az számít, mennyi energiát tárol egy tároló: az is, mekkora, mennyire nehéz, milyen körülmények között működik, hogyan lehet feltölteni, meddig bírja, és biztonságos-e. Ezeket a szempontokat később pontosan sorra vesszük.</p>" +
+          THINK(`A hegyi állomás egész nap szunyókál, de percenként egyszer nagyot kiált rádión. Nagy tartály kell neki vagy széles csap?`, `<strong>Mindkettő.</strong> A hosszú üzemidőhöz nagy tartály, a rádióadáshoz széles csap. Ezért gyakran két tárolót tesznek egymás mellé.`) +
+          SAY(`Az energiatároló olyan, mint egy víztartály csappal. A tartály mérete az, hogy mennyi energia fér bele, a csap szélessége az, hogy milyen gyorsan adható le. Emellett számít a méret, a tömeg, a működési körülmények, a töltés, az élettartam és a biztonság.`),
         keyPoints: [
           "Hasonlat: tartály mérete = mennyi energia fér bele; csap szélessége = milyen gyorsan adható le.",
           "A tároló szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonság."
@@ -504,8 +561,10 @@
       },
       {
         id: "alap-betakaritas", level: "alap", src: "02a: 26",
-        title: "Energia a környezetből: a betakarítás ötlete",
+        title: "Morzsákból is meg lehet élni",
         html:
+          STORY(`Mi lenne, ha az állomás <strong>soha nem kérne enni</strong>? A hegyen fúj a szél, süt a nap, nappal meleg, éjjel hideg. Csupa mozgás és különbség. Morzsák, de egész nap potyognak.`) +
+          `<h3>Energia ott, ahol változás van</h3>` +
           "<p>A környezetünkben folyamatosan változnak az állapotok: valami meleg, valami hideg; rádiójelek terjednek; világít a fény; mozgunk mi és mozognak a gépek. Ahol ilyen változás van, ott energia is van, és ennek egy része elektromos energiává alakítható. Ezt hívjuk <strong>energia-betakarításnak (energy harvesting)</strong>.</p>" +
           "<p>Hétköznapi forrásai:</p>" +
           "<ul>" +
@@ -514,7 +573,10 @@
           "<li><strong>hő</strong>: az emberi test melege vagy ipari hőmérsékletek;</li>" +
           "<li><strong>rádióhullámok (RF-jelek)</strong>.</li>" +
           "</ul>" +
-          "<p>A betakarított energia kevés. Egy óra, egy érzékelő vagy egy kis rádiós eszköz még elélhet belőle, egy laptop vagy egy GSM mobil adó-vevő már nem.</p>",
+          LOOP("harvest", `A vízcsepp az energia hasonlata. Az arányok nem méretarányosak.`) +
+          "<p>A betakarított energia kevés. Egy óra, egy érzékelő vagy egy kis rádiós eszköz még elélhet belőle, egy laptop vagy egy GSM mobil adó-vevő már nem.</p>" +
+          THINK(`Van karóra, amely a csuklód mozgásából él. Miért nincs ilyen telefon?`, `Mert a mozgásod csak <strong>mikrowattokat</strong> ad. Az órának ez elég, a telefon rádiója ennek a százezerszeresét kéri.`) +
+          SAY(`Az energia-betakarítás azt jelenti, hogy az eszköz a környezet állapotváltozásaiból nyer elektromos energiát. Forrása lehet fény, mozgás, hő vagy rádiójel. Kevés energiát ad, ezért kis fogyasztású eszközöknek való.`),
         keyPoints: [
           "Energia-betakarítás: a környezet állapotváltozásából nyerünk elektromos energiát.",
           "Források: fény, mozgás, hő, rádiójelek.",
@@ -525,8 +587,10 @@
       // ============================== HALADO
       {
         id: "energiaforrasok", level: "halado", src: "02a: 26; ZH: 9",
-        title: "Az energiaforrások csoportjai",
+        title: "Mit vihetsz fel a hegyre? Az energiaforrások",
         html:
+          STORY(`Listát írsz: kábel, generátor, napelem, kis szélkerék… és valaki viccből odaírja: „atomreaktor”. <strong>Rendezzük két csoportba</strong>, mert a vizsgán is így kérik.`) +
+          `<h3>Két csoport</h3><p>Az első csoportba az tartozik, ami <strong>„rendes” energiaforrás</strong>, sok wattal. A másodikba az, ami a környezet morzsáit szedi össze.</p>` +
           "<p>Az IoT-végberendezések energiaforrásai két csoportba sorolhatók.</p>" +
           "<h4>1. Klasszikus energiaforrások</h4>" +
           "<ul>" +
@@ -538,7 +602,9 @@
           "</ul>" +
           "<h4>2. Energia-betakarítás (energy harvesting)</h4>" +
           "<p>A környezet állapotváltozásaiból nyert energia: rádiójelek, mozgás, fény, hőmérséklet.</p>" +
-          "<p>Az energiatárolásnak saját szempontjai vannak: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</p>",
+          "<p>Az energiatárolásnak saját szempontjai vannak: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</p>" +
+          THINK(`A napelem a klasszikus források között szerepel, a „fény” viszont a betakarításnál. Nem ellentmondás?`, `A <strong>mennyiség</strong> a különbség. Egy napelemtábla wattokat ad, ez rendes áramforrás. Egy számológép kis cellája beltéri fényből mikrowattokat csipeget, ez betakarítás.`) +
+          SAY(`Az energiaforrások két csoportja: a klasszikus források, vagyis az üzemi betáplálás a hálózatról, a generátor, a napelem és a szélturbina, valamint az energia-betakarítás, amely a környezet állapotváltozásaiból, például fényből, mozgásból, hőből vagy rádiójelekből nyer energiát.`),
         keyPoints: [
           "Klasszikus: üzemi betáplálás (konnektor), generátor, napelem, szélturbina; a nukleáris csak elvi lehetőség.",
           "Másik csoport: energia-betakarítás a környezetből.",
@@ -547,9 +613,11 @@
       },
       {
         id: "primer-akkumulator", level: "halado", src: "tankönyvi kiegészítés",
-        title: "Primer elemek és újratölthető akkumulátorok",
+        title: "Egyszer használatos vagy tölthető?",
         html:
+          STORY(`Felviszel egy elemet a hegyre. Ha lemerül, valakinek <strong>négy órát kell gyalogolnia</strong>, hogy kicserélje. Vigyél inkább tölthetőt? De mivel töltöd odafent? Nézzük meg, mi zajlik bennük.`) +
           "<p>A hálózat nélkül működő eszközt legtöbbször <strong>elektrokémiai cella</strong> táplálja: a benne zajló kémiai reakció adja az áramot. A két csoportot az választja el, hogy ez a reakció visszafordítható-e.</p>" +
+          LOOP("cell", `Egyszerűsített rajz. A cella belsejében ionok, a külső körben elektronok mozognak.`) +
           "<h3>Primer elem: egyszer használható</h3>" +
           "<p>A <strong>primer elem</strong> reakciója nem fordítható vissza, ezért nem tölthető újra. Ha lemerült, cserélni kell.</p>" +
           "<ul><li><strong>Alkáli elem:</strong> 1,5 V, olcsó, mindenhol kapható.</li>" +
@@ -569,12 +637,14 @@
           "<li><strong>Önkisülés:</strong> használat nélkül is veszít a töltéséből.</li>" +
           "<li><strong>Ciklusélettartam:</strong> ennyiszer tölthető, mire a kapacitása érezhetően csökken.</li>" +
           "<li><strong>Hőmérséklet:</strong> hidegben kevesebb energia vehető ki belőle.</li></ul>" +
-          "<h3>Meddig bírja az eszköz?</h3>" +
+          `<h3>Meddig bírja az eszköz?</h3><p>Mintha azt kérdeznéd: meddig elég a tartály, ha ennyi csepeg belőle?</p>` +
           "<div class='eq' role='math' aria-label='üzemidő közelítőleg kapacitás, osztva: átlagáram'>üzemidő ≈ <span class='fr'><span>kapacitás</span><span>átlagáram</span></span></div><ul class='eq-parts'><li><strong>üzemidő</strong>: órában</li><li><strong>kapacitás</strong>: az elem vagy akkumulátor töltése, mAh-ban</li><li><strong>átlagáram</strong>: az eszköz átlagos árama, mA-ben; az alvó állapottal együtt számoljuk</li></ul>" +
           "<p>Példa: 220 mAh-s gombelem és 10 µA átlagáram esetén 220 / 0,01 = 22 000 óra, kb. 2,5 év. A valóságban ennél kevesebb, az önkisülés és a csúcsáramok miatt.</p>" +
           "<h3>Melyiket válasszuk?</h3>" +
           "<ul><li><strong>Primer elem:</strong> ha az eszköz nagyon keveset fogyaszt, ritkán ad, és nehéz hozzáférni.</li>" +
-          "<li><strong>Akkumulátor:</strong> ha többet fogyaszt, és rendszeresen tölthető, például hálózatról vagy napelemről.</li></ul>",
+          "<li><strong>Akkumulátor:</strong> ha többet fogyaszt, és rendszeresen tölthető, például hálózatról vagy napelemről.</li></ul>" +
+          THINK(`1000 mAh-s akkumulátor, 0,5 mA átlagáram. Meddig bírja?`, `1000 / 0,5 = <strong>2000 óra</strong>, kb. 83 nap. Ha az átlagáramot a tizedére viszed le, több mint két évig.`) +
+          SAY(`A primer elem reakciója nem fordítható vissza, ezért nem tölthető, cserélni kell. Az akkumulátoré visszafordítható, ezért tölthető. Fontos jellemzők: kapacitás, névleges feszültség, belső ellenállás, önkisülés, ciklusélettartam és a hőmérséklet hatása. Az üzemidő közelítőleg a kapacitás osztva az átlagárammal.`),
         keyPoints: [
           "Primer elem: nem tölthető újra, cserélni kell. Akkumulátor: a reakció visszafordítható, ezért tölthető.",
           "Primer: alkáli 1,5 V, lítium gombelem 3 V, lítium-tionil-klorid 3,6 V.",
@@ -584,8 +654,10 @@
       },
       {
         id: "tarolas-szempontok", level: "halado", src: "02a: 25; ZH: 9",
-        title: "Az energiatárolás szempontjai",
+        title: "Hat kérdés, mielőtt elindulsz",
         html:
+          STORY(`Mielőtt bepakolod a hátizsákot, végigkérdezed: <strong>elfér? elbírom? kibírja a mínusz húszat? hogyan töltöm? meddig él? nem gyullad ki?</strong> Pontosan ez a hat szempont.`) +
+          `<h3>A hat szempont</h3>` +
           "<p>Egy energiatároló kiválasztásakor hat szempontot kell mérlegelni:</p>" +
           "<table><thead><tr><th>Szempont</th><th>Mit kérdezünk?</th></tr></thead><tbody>" +
           "<tr><td><strong>Méret</strong></td><td>Mekkora helyet foglal az eszközben?</td></tr>" +
@@ -595,7 +667,9 @@
           "<tr><td><strong>Élettartam</strong></td><td>Meddig használható?</td></tr>" +
           "<tr><td><strong>Biztonsági kérdések</strong></td><td>Okozhat-e veszélyt?</td></tr>" +
           "</tbody></table>" +
-          "",
+          "" +
+          THINK(`Ugyanaz a hat szempont egy szívritmus-szabályozónál. Melyik kettő a legfontosabb?`, `A <strong>biztonság</strong> és az <strong>élettartam</strong>. A cseréhez műtét kell. A hegyen inkább a hideg és a tömeg dönt.`) +
+          SAY(`Az energiatároló kiválasztásakor hat szempontot mérlegelek: méret, tömeg, működési körülmények, töltés, élettartam és biztonság. A tárolókat az energiasűrűség és a teljesítménysűrűség alapján kategorizáljuk.`),
         keyPoints: [
           "Hat szempont: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.",
           "Az energiatárolókat az energiasűrűség (Wh/kg) és a teljesítménysűrűség (kW/kg) alapján kategorizáljuk."
@@ -603,14 +677,22 @@
       },
       {
         id: "energia-teljesitmenysuruseg", level: "halado", src: "ZH: 9",
-        title: "Energiasűrűség és teljesítménysűrűség",
+        title: "Maratonista vagy sprinter?",
         html:
+          STORY(`A maratonista órákig fut, de nem tud robbanni. A sprinter tíz másodpercig verhetetlen, aztán összeesik. Az energiatárolók között is <strong>van maratonista, és van sprinter</strong>. A hegyi állomásnak mindkettő kell.`) +
+          `<h3>Két sűrűség</h3>` +
           "<p>Az energiatárolókat két jellemző alapján kategorizáljuk:</p>" +
           "<ul>" +
           "<li><strong>Energiasűrűség (energy density)</strong>, mértékegysége <strong>Wh/kg</strong>: mennyi energiát tárol a tároló egy kilogrammnyi tömegére vetítve. A hasonlatban: mekkora a tartály.</li>" +
           "<li><strong>Teljesítménysűrűség (power density)</strong>, mértékegysége <strong>kW/kg</strong>: mekkora teljesítményt tud leadni egy kilogrammnyi tömegre vetítve, vagyis milyen gyorsan tudja átadni az energiát. A hasonlatban: milyen széles a csap.</li>" +
           "</ul>" +
-          "<h3>Miért számít mindkettő?</h3><ul><li><strong>Az energiasűrűség az üzemidőt szabja meg:</strong> ugyanakkora tömegből meddig működik az eszköz.</li><li><strong>A teljesítménysűrűség a csúcsterhelést:</strong> elbírja-e a rövid, nagy áramot, például rádióadáskor.</li></ul><p>Példa: a <strong>szuperkondenzátor</strong> kevés energiát tárol (1–10 Wh/kg), de nagyon gyorsan leadja (akár 10 kW/kg). A lítiumion-akkumulátor fordítva: sokat tárol, de lassabban adja le. Ezért gyakori páros: az akkumulátor vagy elem adja az energiát, a kondenzátor fedezi a csúcsokat.</p>",
+          `<div data-widget></div>` +
+          "<h3>Miért számít mindkettő?</h3><ul><li><strong>Az energiasűrűség az üzemidőt szabja meg:</strong> ugyanakkora tömegből meddig működik az eszköz.</li><li><strong>A teljesítménysűrűség a csúcsterhelést:</strong> elbírja-e a rövid, nagy áramot, például rádióadáskor.</li></ul>" +
+          `<p>Nézd meg a párost munka közben:</p>` +
+          LOOP("cap", `Az állomás percenként egyszer ad rádión. A kék görbe az elem árama, a narancs a kondenzátoré.`) +
+          "<p>Példa: a <strong>szuperkondenzátor</strong> kevés energiát tárol (1–10 Wh/kg), de nagyon gyorsan leadja (akár 10 kW/kg). A lítiumion-akkumulátor fordítva: sokat tárol, de lassabban adja le. Ezért gyakori páros: az akkumulátor vagy elem adja az energiát, a kondenzátor fedezi a csúcsokat.</p>" +
+          THINK(`Miért nem elég egyedül a szuperkondenzátor?`, `Mert <strong>kicsi a tartálya</strong>: 1–10 Wh/kg, tizedannyi vagy még kevesebb, mint a lítiumioné. Néhány adás után kiürülne.`) +
+          SAY(`Az energiasűrűség, wattóra per kilogramm, azt mutatja, mennyi energiát tárol egy kilogramm, ez szabja meg az üzemidőt. A teljesítménysűrűség, kilowatt per kilogramm, azt, milyen gyorsan adja le, ez a csúcsterhelésnél számít. A szuperkondenzátor kevés energiát tárol, de gyorsan leadja, az akkumulátor fordítva.`),
         widget: tankWidget,
         keyPoints: [
           "Energiasűrűség: Wh/kg, mennyi energiát tárol kilogrammonként.",
@@ -620,8 +702,10 @@
       },
       {
         id: "betakaritas-definicio", level: "halado", src: "02a: 26",
-        title: "Az energia-betakarítás alapelve",
+        title: "A pontos definíció",
         html:
+          STORY(`Egy egyenletesen forró kőből nem lehet áramot csinálni. Egy forró kőből <strong>hideg patak mellett</strong> igen. Mi a különbség? Ez a definíció lényege.`) +
+          `<h3>A kulcsszó: állapotváltozás</h3>` +
           "<p><strong>Definíció:</strong> energia-betakarítás (energy harvesting) esetén bármely rendszer, amely állapotváltozást jelent (például meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani.</p>" +
           "<p>A lényeg tehát az <strong>állapotváltozás</strong>: hőmérséklet-különbség, rádiójel, fény vagy mozgás. Ebből az eszköz a saját működéséhez nyer elektromos energiát.</p>" +
           "<p>A betakarítható források, gyengébbtől az erősebb felé:</p>" +
@@ -630,7 +714,9 @@
           "<li>beltéri fény és emberi testhő;</li>" +
           "<li>mechanikai mozgás és ipari hőmérsékletek.</li>" +
           "</ul>" +
-          "<p>Hogy pontosan mennyit adnak, és ez mire elég, azt a teljesítményskála fejezete mutatja meg.</p>",
+          "<p>Hogy pontosan mennyit adnak, és ez mire elég, azt a teljesítményskála fejezete mutatja meg.</p>" +
+          THINK(`Testhőből működő karórát viselsz szaunában, ahol a levegő is testmeleg. Mi lesz?`, `<strong>Megáll.</strong> Hiába meleg minden, nincs hőmérséklet-<strong>különbség</strong>, tehát nincs miből energiát nyerni.`) +
+          SAY(`Energia-betakarításnál bármely rendszer, amely állapotváltozást jelent, például meleg és hideg között, rádiójelekben vagy fényben, a saját energiaformáját elektromos energiává tudja alakítani. A leggyengébb források a rádiójelek és az emberi mozgás, a legerősebbek a mechanikai mozgás és az ipari hőmérsékletek.`),
         keyPoints: [
           "Bármely állapotváltozást jelentő rendszer (meleg → hideg, rádiójelek, fény) energiája elektromos energiává alakítható.",
           "Források: RF-jelek, emberi mozgás, beltéri fény, emberi testhő, mechanikai mozgás, ipari hőmérsékletek."
@@ -640,8 +726,10 @@
       // ============================== INTENZIV
       {
         id: "teljesitmeny-skala", level: "intenziv", src: "02a: 26",
-        title: "Melyik eszköz mennyi teljesítményt igényel?",
+        title: "Ki mennyit eszik? A teljesítményskála",
         html:
+          STORY(`Egy hangya, egy macska, egy ló és egy kamion. Mind „fogyaszt”, de más világban él. Az elektronikánál is így van: a készenlétben alvó processzor és a kézifúró között <strong>tízmilliárdszoros</strong> a különbség.`) +
+          `<h3>Tízszeres lépések</h3>` +
           "<p>Az eszközök teljesítményigénye sok nagyságrendet fog át. Egy logaritmikus skálán, ahol minden lépés tízszeres, ez így néz ki:</p>" +
           "<table><thead><tr><th>Teljesítmény</th><th>Eszköz</th></tr></thead><tbody>" +
           "<tr><td>10 nW</td><td>µProcesszor készenléti (standby) állapotban</td></tr>" +
@@ -656,7 +744,10 @@
           "<tr><td>10 W</td><td>laptop, tablet</td></tr>" +
           "<tr><td>100 W</td><td>elektromos kéziszerszámok, kis szerver</td></tr>" +
           "</tbody></table>" +
-          "<p>A skála két vége között tíz nagyságrend, vagyis tízmilliárdszoros különbség van. Az interaktív ábrán koppints egy eszközre vagy egy forrásra, és a csúszkával nézd meg, hogy egy adott fogyasztás ellátható-e betakarítással.</p>",
+          "<p>A skála két vége között tíz nagyságrend, vagyis tízmilliárdszoros különbség van. Az interaktív ábrán koppints egy eszközre vagy egy forrásra, és a csúszkával nézd meg, hogy egy adott fogyasztás ellátható-e betakarítással.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Ha csak három értéket jegyzel meg, melyik legyen az?`, `<strong>Karóra 1 µW, Bluetooth 10 mW, GSM 1 W.</strong> Ezek közé a többit már be tudod lőni.`) +
+          SAY(`A teljesítményskála tíz nagyságrendet fog át: a készenlétben lévő processzor 10 nanowatt, a karóra 1 mikrowatt, egy Bluetooth-adóvevő 10 milliwatt, a GPS 100 milliwatt, a GSM 1 watt, a laptop 10 watt. A betakarítás kb. 100 milliwattig elfogadható.`),
         widget: scaleWidget,
         keyPoints: [
           "Skála: 10 nW (µProcesszor készenlét) … 100 W (kéziszerszám, kis szerver).",
@@ -666,8 +757,9 @@
       },
       {
         id: "betakaritas-lehetosegek-korlatok", level: "intenziv", src: "02a: 26",
-        title: "A betakarítás lehetőségei és korlátai",
+        title: "Meddig elég a morzsa? Lehetőségek és korlátok",
         html:
+          STORY(`A hegyi állomás szélből és fényből él. Főnököd fellelkesül: „Tegyünk rá GSM-modemet és kamerát is!” Neked kell megmondanod, <strong>hol a határ</strong>, és miért.`) +
           "<h4>Mely forrás mekkora teljesítményt ad?</h4>" +
           "<table><thead><tr><th>Forrás</th><th>Tartomány</th><th>Ide eső eszközök</th></tr></thead><tbody>" +
           "<tr><td>Rádiójelek (RF), emberi mozgás</td><td>100 nW – 10 µW</td><td>valós idejű óra, karóra, kis számológép, RFID-címke</td></tr>" +
@@ -680,7 +772,9 @@
           "<ul>" +
           "<li><strong>Teljesítményhatár:</strong> kb. 100 mW fölött a betakarítás már nem elfogadható. Kiesik a GSM mobil adó-vevő (1 W), a laptop és a tablet (10 W), az elektromos kéziszerszám és a kis szerver (100 W).</li>" +
           "<li><strong>A forrás is számít:</strong> a gyengébb források csak a skála alját fedik le. Rádiójelekből vagy emberi mozgásból legfeljebb kb. 10 µW nyerhető, ez egy RFID-címkéhez elég. Bluetooth 4 adó-vevőhöz (10 mW) vagy GPS-hez (100 mW) már mechanikai mozgás vagy ipari hőmérséklet kell.</li>" +
-          "</ul>",
+          "</ul>" +
+          THINK(`Bluetooth-szenzort akarsz működtetni a viselője mozgásából. Menni fog?`, `Folyamatosan <strong>nem</strong>: a mozgás legfeljebb kb. 10 µW, a Bluetooth 10 mW, ezerszeres a különbség. Úgy viszont igen, ha sokáig gyűjtöd, és csak ritkán, pillanatokra kapcsolod be.`) +
+          SAY(`A rádiójelek és az emberi mozgás legfeljebb 10 mikrowattot, a beltéri fény és a testhő legfeljebb 1 milliwattot, a mechanikai mozgás és az ipari hő legfeljebb 100 milliwattot ad. Ezért szenzorok, RFID, Bluetooth és GPS ellátható betakarításból, a GSM, a laptop és a kéziszerszám már nem.`),
         keyPoints: [
           "RF, emberi mozgás: 100 nW – 10 µW; beltéri fény, emberi testhő: 10 µW – 1 mW; mechanikai mozgás, ipari hőmérsékletek: 1 – 100 mW.",
           "Kb. 100 mW-ig elfogadható: szenzorok, RFID, Bluetooth 4, GPS.",
@@ -691,6 +785,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "02a: 24–26; ZH: 9",
         title: "Felelet-vázlat a szóbeli vizsgára",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a hegytetőre: <strong>mibe dugod be?</strong> (források) → <strong>egyszer használatos vagy tölthető?</strong> (elem, akkumulátor) → <strong>tartály és csap</strong> (a két sűrűség) → <strong>morzsák</strong> (betakarítás) → <strong>meddig elég?</strong> (100 mW-os határ).`) +
           "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
           "<ol>" +
           "<li><strong>Lehetséges energiaellátási megoldások.</strong> Két forráscsoport: klasszikus források és energia-betakarítás; mellettük az energiatárolás.<ul>" +
