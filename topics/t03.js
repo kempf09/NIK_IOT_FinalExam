@@ -718,23 +718,69 @@
     return [echo, tri, three];
   }
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, n = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    function wave(x, y, dir, col) { return [0, 9, 18].map(function (d) { return '<path d="M' + K.f1(x - dir * d) + " " + (y - 16) + " q" + dir * 9 + " 16 0 32" + '" style="fill:none;stroke:' + col + ';stroke-width:3"/>'; }).join(""); }
+    return {
+      echo: { h: 236, secs: 11, still: 0.42, label: "Ultrahangos mérés: a hangcsomag elmegy a falig és visszaverődik, közben az érzékelő kimenete magas.",
+        steps: [[0, "Az érzékelő kiad egy rövid hangcsomagot, és elindítja a stoppert: a kimenete magas lesz."], [0.12, "A hang megy a fal felé. A stopper ketyeg."], [0.42, "Visszaverődik, és jön visszafelé ugyanazon az úton."], [0.72, "Megérkezett! A kimenet alacsony lesz, a stopper megáll. Az idő feléből megvan a távolság."]],
+        draw: function (u, s) {
+          var a = 0.08, b = 0.42, c = 0.74, X0 = 66, X1 = 292, y = 66, run = u >= 0.04 && u < c, p = u < b ? (u - a) / (b - a) : 1 - (u - b) / (c - b), ms = 8.75 * K.clamp((u - 0.04) / (c - 0.04), 0, 1), o = "";
+          o += K.R(12, 40, 44, 52, K.ON, "var(--surface)", 8) + K.C(44, 54, 7, K.ELE, "var(--bg)", 3) + K.C(44, 78, 7, K.LO, "var(--bg)", 3) + T(34, 110, "érzékelő", K.B) + K.R(300, 22, 16, 92, K.OFF, "var(--soft)", 0) + T(308, 132, "fal", K.B);
+          if (u >= a && u < c) o += wave(X0 + (X1 - X0) * K.clamp(p, 0, 1), y, u < b ? 1 : -1, u < b ? K.ELE : K.LO);
+          o += T(180, 26, run ? n(ms, 1) + " ms" : u >= c ? "8,75 ms → 1,5 m" : "", K.fc(u >= c ? K.HI : K.ON) + "font-size:" + (u >= c ? 17 : 15) + "px;");
+          o += L([[66, 120], [292, 120]], K.OFF, 1.2) + K.HEAD(292, 120, "r", K.OFF) + K.HEAD(66, 120, "l", K.OFF) + T(180, 137, "1,5 m", K.MUT);
+          return o + K.SCOPE(76, 166, 252, 48, [["kimenet", function (q) { return q >= 0.04 && q < c ? 1 : 0; }, K.HI]], u) + T(76 + 252 * 0.39, 230, "ez a szakasz a futásidő", K.MUT) + T(328, 230, "idő", K.MUT, "end");
+        } },
+      laser: { h: 230, secs: 12, still: 0.2, label: "Háromszögelés: a tárgy közeledik és távolodik, a lézerfolt képe közben elmozdul a kamera képén.",
+        steps: [[0, "A tárgy közel van. A kamera meredek szögben látja a foltot, a képe messze van a kép közepétől."], [0.25, "A tárgy távolodik. A folt képe eleinte gyorsan csúszik a közép felé."], [0.52, "Messze van. Ugyanakkora elmozdulás már alig látszik a képen: itt pontatlan a mérés."], [0.75, "Visszajön, és a folt képe megint egyre nagyobbat ugrik."]],
+        draw: function (u) {
+          var d = u < 0.25 ? 0 : u < 0.52 ? K.ramp(u, 0.25, 0.52) : u < 0.75 ? 1 : 1 - K.ramp(u, 0.75, 1), x = 92 + d * 128, yl = 52, yc = 128, cx = 30, p = 38 * (62 / (x - cx)), o = "", sx = 268, sy = 118;
+          o += K.R(10, yl - 11, 40, 22, K.BAD, "var(--surface)", 4) + T(30, yl - 18, "lézer", K.B) + K.R(10, yc - 13, 34, 26, K.ON, "var(--surface)", 4) + K.C(44, yc, 6, K.ON, "var(--bg)") + T(30, yc + 32, "kamera", K.B);
+          o += L([[50, yl], [x, yl]], K.BAD, 2.5) + L([[48, yc - 2], [x, yl]], "var(--sig1)", 2, "stroke-dasharray:6 4;") + K.R(x, 26, 14, 112, K.OFF, "var(--soft)", 0) + K.DOT(x, yl, K.BAD, 5.5) + T(x + 8, 156, "tárgy", K.B);
+          o += K.R(sx, 40, 62, 156, K.ON, "var(--bg)", 6) + T(sx + 31, 30, "a kép", K.B) + L([[sx, sy], [sx + 62, sy]], K.OFF, 1.5, "stroke-dasharray:5 4;") + K.DOT(sx + 31, sy + p * 1.7, K.BAD, 6.5) + L([[sx + 31, sy], [sx + 31, sy + p * 1.7]], K.BAD, 1.5);
+          return o + T(130, 192, "távolság: " + (d < 0.08 ? "kicsi" : d > 0.92 ? "nagy" : u < 0.6 ? "nő" : "csökken"), K.B) + T(130, 212, "a folt eltolódása: " + (d < 0.08 ? "nagy" : d > 0.92 ? "alig látszik" : u < 0.6 ? "csökken" : "nő"), K.fc(K.BAD));
+        } },
+      quasi: { h: 214, secs: 12, still: 0.3, label: "Kvázi digitális jelek: a mért érték nő és csökken, felül a frekvencia, alul az impulzusszélesség követi.",
+        steps: [[0, "Kicsi az érték. Felül ritkán villog a jel, alul rövidek a magas szakaszok."], [0.3, "Az érték nő. Felül sűrűsödik a villogás, alul hosszabbodnak a magas szakaszok, a periódus közben állandó."], [0.6, "Nagy az érték: sűrű villogás, hosszú impulzusok. A feszültség végig csak kétféle volt."]],
+        draw: function (u, s) {
+          var v = u < 0.3 ? 0.12 : u < 0.6 ? 0.12 + 0.76 * K.ramp(u, 0.3, 0.6) : u < 0.9 ? 0.88 : 0.88 - 0.76 * K.ramp(u, 0.9, 1), W = 236, x0 = 92, A = [], B = [], i, N = 236, ph = s * 0.9;
+          function hi(q, per, duty) { return ((q % per) + per) % per < per * duty; }
+          var per = 62 - 48 * v, pr = null, o = K.R(6, 34, 66, 14, K.OFF, null, 7, 1.5) + K.R(6, 34, 66 * v, 14, K.HI, K.HI, 7, 1.5) + T(39, 24, "érték", K.B);
+          for (i = 0; i <= N; i++) { var a = hi(i + ph * 30, per, 0.5) ? 62 : 96, b = hi(i + ph * 30, 40, 0.1 + 0.8 * v) ? 130 : 164; if (i && a !== pr[0]) A.push([x0 + i, pr[0]]); if (i && b !== pr[1]) B.push([x0 + i, pr[1]]); A.push([x0 + i, a]); B.push([x0 + i, b]); pr = [a, b]; }
+          o += L(A, K.ELE, 2.5) + L(B, K.LO, 2.5) + T(84, 76, "FM", K.fc(K.ELE), "end") + T(84, 93, "sűrűség", K.MUT + "font-size:12px;", "end") + T(84, 144, "PWM", K.fc(K.LO), "end") + T(84, 161, "hossz", K.MUT + "font-size:12px;", "end");
+          return o + T(170, 196, "csak két szint, mégis bármilyen érték átmegy", K.B);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["03"] = {
     id: "03",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-visszhang", level: "alap", src: "D1; G7 K46–K47",
-        title: "Távolság visszhangból",
+        title: "Kiáltás a falnak: távolság visszhangból",
         html:
-          "<p>Kiáltasz egy sziklafal felé, és egy idő múlva visszahallod a hangodat. Ha messzebb van a fal, később jön a visszhang. Az időből tehát ki lehet számolni a távolságot.</p>" +
-          "<p>Az <strong>ultrahangos távolságmérő</strong> ugyanezt csinálja. Az <strong>ultrahang</strong> olyan magas hang, amelyet az emberi fül már nem hall. Az érzékelő kibocsát egy rövid hangot, és megméri, mennyi idő múlva ér vissza.</p>" +
-          FIG_ECHO +
-          "<p>A hang levegőben kb. 343 métert tesz meg másodpercenként. Ha megszorozzuk az idővel, a teljes megtett utat kapjuk. A hang viszont oda is, vissza is megtette az utat, ezért a távolság ennek <strong>a fele</strong>.</p>" +
+          STORY(`<p>Kis robotot építesz, amely magától gurul a szobában. Első próba: teljes sebességgel nekimegy a falnak. Szemet kell adnod neki, vagy inkább <strong>fület</strong>.</p><p>Az egész tétel ezé a roboté: hogyan méri meg a távolságot hanggal, hogyan fénnyel, és hogyan küldi el a mért számot az agyának.</p>`) +
+          `<h3>A visszhang trükkje</h3><p>Kiálts egy sziklafal felé! Ha messze van a fal, később jön a visszhang. Az időből tehát kiszámolható a távolság. A denevér is így repül a sötétben. Az <strong>ultrahangos távolságmérő</strong> ugyanezt csinálja olyan magas hanggal, <strong>ultrahanggal</strong>, amelyet az emberi fül már nem hall.</p>` +
+          LOOP("echo", `A hang útját lassítva látod. Az idő és a távolság 343 m/s hangsebességgel számolt érték.`) +
+          `<p>A hang levegőben kb. 343 métert tesz meg másodpercenként. Szorozd meg az idővel, és megkapod a teljes utat. De vigyázz, a hang <strong>oda is, vissza is</strong> megtette, ezért a távolság ennek <strong>a fele</strong>.</p>` +
           "<p>Példa: a visszhang 0,01 másodperc múlva jön. A hang útja 343 · 0,01 = 3,43 m, a tárgy tehát kb. 1,7 méterre van.</p>" +
           "<h3>Miért nem mérhető akármilyen távolság?</h3>" +
           "<ul><li><strong>Túl közel:</strong> az érzékelő még maga is szól, amikor a visszhang már visszaér, ezért nem veszi észre.</li>" +
-          "<li><strong>Túl messze:</strong> a visszhang elhalkul, vagy az érzékelő már nem vár rá tovább.</li></ul>",
+          "<li><strong>Túl messze:</strong> a visszhang elhalkul, vagy az érzékelő már nem vár rá tovább.</li></ul>" +
+          THINK(`A visszhang 0,02 másodperc múlva ér vissza. Mennyire van a fal?`, `343 · 0,02 = 6,86 m az oda-vissza út, a fele <strong>3,43 m</strong>. Aki elfelejti a felezést, kétszer olyan messzire hiszi a falat, mint amilyen messze van.`) +
+          SAY(`Az ultrahangos távolságmérő rövid hangimpulzust bocsát ki, és megméri, mennyi idő múlva ér vissza a visszhang. A távolság a hangsebesség és az idő szorzatának a fele, mert a hang oda-vissza megy.`),
         keyPoints: [
           "Az ultrahangos mérő a kibocsátás és a visszhang közti időt méri.",
           "Távolság = hangsebesség · idő / 2, mert a hang oda-vissza megy.",
@@ -743,14 +789,16 @@
       },
       {
         id: "alap-lezer", level: "alap", src: "D4; G7 K51–K52",
-        title: "Távolság szögből: hová esik a lézerfolt?",
+        title: "Egy fényfolt elárulja: távolság szögből",
         html:
-          "<p>A lézer vékony, egyenes fénysugarat ad. A tárgyon apró fényfolt jelenik meg. Ezt a foltot egy <strong>kamera</strong> nézi, de nem a lézer mellől egyenesen, hanem kicsit arrébbról.</p>" +
-          "<p>A kamera ezért más irányban látja a közeli és a távoli foltot. A folt <strong>helye a képen</strong> elárulja a távolságot. Itt nem időt mérünk, hanem irányt, vagyis szöget. Ezt nevezik <strong>geometriai elven működő</strong> mérésnek.</p>" +
-          FIG_ANGLE +
-          "<p>Hasonlat: tartsd fel a hüvelykujjadat, és nézd felváltva a bal és a jobb szemeddel. Az ujjad ide-oda ugrik a háttér előtt. Ha közel tartod, nagyot ugrik, ha messzebb, kisebbet. A két szemed olyan, mint a lézer és a kamera: két különböző helyről néznek ugyanoda. (Ez csak hasonlat, a lézer nem lát.)</p>" +
+          STORY(`A robotnak most fényt adsz. A fény viszont olyan gyors, hogy egy szobányi utat milliárdod másodpercek alatt megtesz. Ezt nehéz stopperrel mérni. Mérjünk inkább <strong>irányt</strong>!`) +
+          `<h3>Az ujj, amelyik ugrál</h3><p>Tartsd fel a hüvelykujjadat, és nézd felváltva a bal és a jobb szemeddel! Az ujjad ide-oda ugrik a háttér előtt. Tartsd közelebb: nagyobbat ugrik. Az agyad pontosan így becsli a távolságot, mert a két szemed <strong>két különböző helyről</strong> néz.</p><p>A robotnál az egyik „szem” egy lézer, amely apró fényfoltot tesz a tárgyra. A másik egy <strong>kamera</strong>, kicsit arrébb. A folt <strong>helye a képen</strong> elárulja a távolságot:</p>` +
+          LOOP("laser", `A lézer és a kamera távolsága állandó. Jobbra a kamera képe: a szaggatott vonal a kép közepe.`) +
+          `<p>Itt nem időt mérünk, hanem szöget. Ezért hívják <strong>geometriai elven működő</strong> mérésnek.</p>` +
           "<h3>Miért pontatlanabb messze?</h3>" +
-          "<p>Közel egy kis távolságváltozás is jól láthatóan odébb viszi a foltot. Messze ugyanakkora változás alig mozdítja. Ha a kamera ilyenkor csak egy hajszálnyit téved, az már nagy távolsághibát jelent.</p>",
+          "<p>Közel egy kis távolságváltozás is jól láthatóan odébb viszi a foltot. Messze ugyanakkora változás alig mozdítja. Ha a kamera ilyenkor csak egy hajszálnyit téved, az már nagy távolsághibát jelent.</p>" +
+          THINK(`Mi történne, ha a kamera pontosan a lézer helyén ülne?`, `A folt mindig ugyanott látszana, bármilyen messze is van a tárgy. <strong>Eltolás nélkül nincs mérés</strong>, ahogy fél szemmel is nehezebb távolságot becsülni.`) +
+          SAY(`A geometriai elvű lézeres távolságmérésnél a lézer foltot vetít a tárgyra, és egy tőle eltolt kamera nézi. A folt helye a képen a távolságtól függ. Messze a folt alig mozdul el, ezért ott nagyobb a mérési hiba.`),
         keyPoints: [
           "A lézerfoltot kamera nézi, a folt helye a képen a távolságtól függ.",
           "Ez szögmérésen, vagyis geometrián alapul, nem időmérésen.",
@@ -759,16 +807,15 @@
       },
       {
         id: "alap-jelek", level: "alap", src: "A1, A3; G8 K56, K60, K62",
-        title: "Mi a jel, és hogyan visz át egy értéket?",
+        title: "Hogyan viszünk át egy számot egy dróton?",
         html:
-          "<p>Az érzékelő megmért valamit. Ezt el kell juttatni a számítógéphez, például egy vezetéken. A <strong>jel</strong> olyan változó mennyiség (legtöbbször feszültség), amely információt hordoz. Ugyanazt a számot háromféleképpen is át lehet adni:</p>" +
+          STORY(`A robot szeme megmérte: 7. Ezt a hetest el kell juttatni az agyáig egyetlen vezetéken. A dróton viszont csak feszültség fér el, számjegy nem. Te hogyan csinálnád?`) +
+          `<h3>Három módszer ugyanarra a számra</h3><p>A <strong>jel</strong> olyan változó mennyiség (legtöbbször feszültség), amely információt hordoz. Képzeld el, hogy éjjel, zseblámpával kell elküldened a hetest a szomszédnak:</p><ul><li><strong>Analóg jel:</strong> hét tized <strong>fényerővel</strong> világítasz. Az értéket a nagyság hordozza, bármilyen köztes állás lehet.</li><li><strong>Digitális jel:</strong> <strong>kódot</strong> villogsz le: sötét, fény, fény, fény, vagyis 0111. Csak két szint van, 1 és 0. Egy ilyen jegy neve <strong>bit</strong>.</li><li><strong>Kvázi digitális jel:</strong> hét másodpercig <strong>nyomva tartod</strong> a gombot. Ez is csak ki és be, de az értéket az <strong>idő</strong> hordozza. A „kvázi” szó jelentése: „mintha”.</li></ul>` +
           FIG_WAYS +
-          "<ul><li><strong>Analóg jel:</strong> a feszültség <em>nagysága</em> mondja meg az értéket. Olyan, mint a víz magassága egy pohárban: bármilyen köztes állás lehetséges.</li>" +
-          "<li><strong>Digitális jel:</strong> csak két szintje van, magas és alacsony, vagyis 1 és 0. Egy ilyen jegy neve <strong>bit</strong>. Az értéket a bitek <em>kódja</em> adja, mintha számjegyekkel leírnánk.</li>" +
-          "<li><strong>Kvázi digitális jel:</strong> szintén csak két szintje van, de az értéket az <em>időzítés</em> hordozza: meddig tart vagy milyen sűrűn jön a jel. Olyan, mint amikor valaki annál tovább világít a zseblámpával, minél nagyobb a szám. A „kvázi” szó jelentése: „mintha”.</li></ul>" +
-          "<p>A pohár, a számjegyek és a zseblámpa hasonlat, a vezetéken feszültség változik.</p>" +
           "<h3>Mi történik, ha zavar éri a vezetéket?</h3>" +
-          "<p>A <strong>zaj</strong> véletlenszerű zavar, amely hozzáadódik a jelhez. Az analóg értéket rögtön elrontja, hiszen ott minden kis eltérés számít. A két kétszintű jelnél kis zaj mellett is jól látszik, hogy a szint magas vagy alacsony.</p>",
+          "<p>A <strong>zaj</strong> véletlenszerű zavar, amely hozzáadódik a jelhez. Az analóg értéket rögtön elrontja, hiszen ott minden kis eltérés számít. A két kétszintű jelnél kis zaj mellett is jól látszik, hogy a szint magas vagy alacsony.</p>" +
+          THINK(`Ködös az este, a szomszéd halványabban látja a lámpádat. Melyik módszernél olvas le rossz számot?`, `Az <strong>analógnál</strong>: a hét tized fényerő ötnek látszik. A másik kettőnél csak azt kell eldöntenie, hogy ég-e a lámpa, ezt a köd nem rontja el.`) +
+          SAY(`Analóg jelnél az információt a jel nagysága hordozza. Digitálisnál a bitek kódja, két szinttel. Kvázi digitálisnál szintén két szint van, de az értéket az időzítés viszi, például az impulzus hossza vagy a frekvencia. A zaj az analóg értéket rontja el a legkönnyebben.`),
         keyPoints: [
           "Analóg: az értéket a jel nagysága hordozza.",
           "Digitális: az értéket bitek kódja hordozza, két szinttel.",
@@ -779,14 +826,16 @@
       // ============================== HALADO
       {
         id: "ultrahang-lepesek", level: "halado", src: "D1; A3; G8 K57",
-        title: "Az ultrahangos mérés lépésről lépésre",
+        title: "Egyetlen mérés, lassított felvételen",
         html:
-          "<p>Az eljárás neve <strong>futásidő-mérés</strong>. A futásidő az az idő, amely alatt a hang eljut a tárgyig és vissza. Rövid jelekkel, vagyis <strong>impulzusokkal</strong> dolgozik.</p>" +
+          STORY(`A robot másodpercenként tízszer-hússzor „kiált” a fal felé. Nézzünk meg egyetlen ilyen kiáltást lassítva, lépésről lépésre. Ezt a sorrendet a vizsgán is el kell tudnod mondani.`) +
+          `<h3>Öt lépés</h3><p>Az eljárás neve <strong>futásidő-mérés</strong>. Rövid jelekkel, vagyis <strong>impulzusokkal</strong> dolgozik.</p>` +
           "<ol><li><strong>Trigger:</strong> a vezérlő rövid indító impulzust ad az érzékelőnek. Ez a jel mondja meg, mikor kezdődjön a mérés.</li>" +
           "<li><strong>Impulzuscsomag</strong> (burst): az adó rövid, 40 kHz-es hangrezgést bocsát ki. A 40 kHz másodpercenként 40 000 rezgést jelent.</li>" +
           "<li><strong>A kimenet magasra vált:</strong> a csomag végén az érzékelő kimenete magas szintű lesz, és elindul az időmérés.</li>" +
           "<li><strong>Várakozás:</strong> a hang eléri a tárgyat, visszaverődik, és jön visszafelé.</li>" +
           "<li><strong>A kimenet alacsonyra vált:</strong> megérkezett a visszhang. A magas szakasz hossza a futásidő.</li></ol>" +
+          TRY(`Játszd le, és figyeld közben az érzékelő kimenetét:`) +
           "<p>Ezt a magas szakaszt <strong>visszhangimpulzusnak</strong> (echo) nevezzük: elektromos jel az érzékelő kimenetén, nem maga a visszhang.</p>" +
           "<p>A távolság a futásidőből:</p><div class='eq' role='math' aria-label='D egyenlő t szorozva v, osztva kettővel'><i>D</i> = <span class='fr'><span><i>t</i> · <i>v</i></span><span>2</span></span></div><ul class='eq-parts'><li><strong>D</strong>: a tárgy távolsága</li><li><strong>t</strong>: a futásidő: a kimenet magas szakaszának hossza</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s 20 °C-on; a levegő hőmérsékletétől, nyomásától és páratartalmától függ</li><li><strong>2</strong>: azért osztunk vele, mert a hang oda és vissza is megteszi az utat</li></ul>" +
           "<p>A visszhangimpulzus hossza arányos a távolsággal. A vezérlő közvetlenül, időméréssel olvassa be. Nem kell hozzá olyan áramkör, amely feszültséget alakít számmá.</p>" +
@@ -794,7 +843,8 @@
           "<ul><li>Nem halljuk, tehát nem zavaró.</li>" +
           "<li>A nagyobb frekvencia miatt jobban irányítható, így pontosabban ismert, merre mérünk.</li></ul>" +
           "<p>Az adó és a vevő lehet két külön egység vagy egyetlen közös is.</p>" +
-          "<h3>Próbáld ki!</h3>",
+          THINK(`Miért nem kell ide A/D átalakító?`, `Mert az érzékelő nem feszültségben, hanem <strong>időben</strong> adja meg az eredményt: addig magas a kimenet, amíg a hang úton van. Időt mérni a vezérlő közvetlenül is tud.`) +
+          SAY(`A vezérlő triggerimpulzust ad, az adó 40 kilohertzes impulzuscsomagot bocsát ki, és a kimenet magasra vált. Amikor megjön a visszhang, a kimenet alacsonyra vált. A magas szakasz hossza a futásidő, és ez arányos a távolsággal.`),
         widget: ultraWidget(false),
         keyPoints: [
           "Sorrend: trigger → 40 kHz-es impulzuscsomag → a kimenet magas → visszhang → a kimenet alacsony.",
@@ -805,16 +855,16 @@
       },
       {
         id: "ultrahang-hatarok", level: "halado", src: "D1; G7 K46–K48; H9",
-        title: "A legkisebb és a legnagyobb mérhető távolság",
+        title: "Túl közel, túl messze: mikor süket a szonár?",
         html:
+          STORY(`A robotod szépen megáll a faltól fél méterre. De ha egy centire teszed a kezed az érzékelő elé, úgy tesz, mintha ott sem lennél. A függönynek pedig vidáman nekimegy. Miért?`) +
           FIG_LIM +
-          "<h3>Mi szabja meg a legkisebbet?</h3>" +
-          "<p>Amíg az adó szól, és amíg utána a rezgése le nem cseng, az érzékelő nem tudja elkülöníteni a visszhangot a saját hangjától. Ez az idő a <strong>holtidő</strong>. Amelyik visszhang ezalatt ér vissza, az elvész.</p>" +
+          `<h3>Mi szabja meg a legkisebbet?</h3><p>Próbálj meg valakit meghallani, miközben te magad kiabálsz! Amíg az adó szól, és amíg utána a rezgése le nem cseng, az érzékelő nem tudja elkülöníteni a visszhangot a saját hangjától. Ez az idő a <strong>holtidő</strong>. Amelyik visszhang ezalatt ér vissza, az elvész.</p>` +
           "<p>A legkisebb távolságot a holtidő (a csomag hossza + a lecsengés) szabja meg; a trigger hosszát is ide szokás sorolni.</p>" +
           "<ul><li>Az impulzuscsomag hossza: hosszabb csomag, hosszabb holtidő.</li>" +
           "<li>Az adó lecsengése: a megütött harang is szól még egy ideig.</li>" +
           "<li>Az elrendezés: külön vevővel közelebbről is lehet mérni, mint közös adó-vevővel.</li></ul>" +
-          "<h3>Mi szabja meg a legnagyobbat?</h3>" +
+          `<h3>Mi szabja meg a legnagyobbat?</h3><p>Minden, amitől a visszhang <strong>elhalkul</strong>, és az, hogy az érzékelő meddig <strong>türelmes</strong>:</p>` +
           "<ul><li><strong>Időablak:</strong> az érzékelő csak meghatározott ideig vár. Ha addig nincs visszhang, nincs eredmény.</li>" +
           "<li><strong>Szétterjedés:</strong> a hang egyre nagyobb felületen oszlik el, ezért gyengül.</li>" +
           "<li><strong>Elnyelés:</strong> a levegő elnyeli a hang egy részét, a nagyobb frekvenciájúét jobban.</li>" +
@@ -823,7 +873,9 @@
           FIG_SURF +
           "<p>Az egyszerű, külön adóval és vevővel készült modulok kb. 2 cm-től néhány méterig mérnek, a gyakorlatban inkább 1–2 m-ig.</p>" +
           table(["Távolság", "Visszhangidő"], [["2 cm", "0,117 ms"], ["1 m", "5,83 ms"], ["2 m", "11,7 ms"], ["10 m", "58,3 ms"]]) +
-          "<p>A visszhangidők 343 m/s-mal számolt értékek. A 10 m csak számpélda, az egyszerű modulok ilyen messziről nem mérnek megbízhatóan.</p>",
+          "<p>A visszhangidők 343 m/s-mal számolt értékek. A 10 m csak számpélda, az egyszerű modulok ilyen messziről nem mérnek megbízhatóan.</p>" +
+          THINK(`Miért megy neki a robot a függönynek?`, `Mert a függöny <strong>puha</strong>, elnyeli a hangot. A visszhang olyan gyenge, hogy elvész a zajban, a robot pedig azt hiszi, szabad az út.`) +
+          SAY(`A legkisebb mérhető távolságot a holtidő szabja meg: a csomag hossza és az adó lecsengése. A legnagyobbat az időablak és a visszhang gyengülése: a hang szétterjed, a levegő elnyeli, és a kicsi, puha vagy ferde tárgyról kevés jön vissza.`),
         keyPoints: [
           "A legkisebb távolságot a holtidő (a csomag hossza + a lecsengés) szabja meg; a trigger hosszát is ide szokás sorolni.",
           "Legnagyobb távolság: az időablak, valamint a szétterjedés és az elnyelés miatt gyengülő visszhang.",
@@ -833,9 +885,10 @@
       },
       {
         id: "lezer-haromszogeles", level: "halado", src: "D4; H17; G7 K54",
-        title: "Geometriai elven működő lézeres távolságmérés",
+        title: "Háromszög lézerből és kamerából",
         html:
-          "<p>A módszer neve <strong>háromszögelés</strong> (triangulation): a lézer, a folt és a kamera egy háromszög három csúcsa. Ha ismerjük a lézer és a kamera helyzetét, és megmérjük a szöget, amelyben a folt látszik, a távolság szögfüggvényekkel kiszámolható.</p>" +
+          STORY(`A régi földmérők úgy mérték meg egy torony távolságát, hogy két pontból megcélozták, és a szögekből számoltak. Nem kellett odamenniük. A lézeres mérő ugyanezt csinálja, csak tenyérnyi méretben.`) +
+          `<h3>Mitől háromszög?</h3><p>A lézer, a folt és a kamera egy háromszög három csúcsa. Ha tudod, milyen messze van egymástól a lézer és a kamera, és megméred, milyen <strong>szögben</strong> látszik a folt, a távolság kiszámolható. Ezért a módszer neve <strong>háromszögelés</strong> (triangulation).</p>` +
           "<h3>Miért lézer?</h3>" +
           "<p>A lézerfény közel egyetlen hullámhosszú és <strong>koherens</strong>, vagyis a hullámai azonos ütemben rezegnek. Emiatt nagyon jól irányítható, és a sugara hosszú, merev mérőrúdként használható.</p>" +
           "<h3>Az elrendezés</h3>" + FIG_TRI +
@@ -850,7 +903,9 @@
           "<p>A módszer kb. 0,1–20 m között használatos.</p>" +
           "<h3>Pont helyett minta: strukturált megvilágítás</h3>" +
           FIG_STRIPE +
-          "<p>Ha pont helyett mintát, például fénycsíkot vetítünk a tárgyra, egyszerre sok pont távolságát kapjuk meg. Ez a <strong>strukturált megvilágítás</strong> (structured light), amellyel gyorsan felmérhető egy felület térbeli alakja.</p>",
+          "<p>Ha pont helyett mintát, például fénycsíkot vetítünk a tárgyra, egyszerre sok pont távolságát kapjuk meg. Ez a <strong>strukturált megvilágítás</strong> (structured light), amellyel gyorsan felmérhető egy felület térbeli alakja.</p>" +
+          THINK(`A robot nekikoccan valaminek, és a kamera egy hajszálnyit elmozdul a lézerhez képest. Mi lesz?`, `Minden mérés <strong>hibás</strong> lesz, amíg újra nem kalibrálod. A számítás arra épül, hogy a lézer és a kamera egymáshoz képest rögzített.`) +
+          SAY(`A háromszögelésnél a lézerfolt, a lézer és a kamera háromszöget alkot. A kamera tengelye szöget zár be a sugárral, és egymáshoz rögzítettek. A folt helye a képen a távolságtól függ, de nem lineárisan, ezért több ponton kell kalibrálni.`),
         keyPoints: [
           "Háromszögelés: a lézerfolt helye a kamera képén a távolságtól függ.",
           "Feltétel: a lézersugár és a kamera tengelye szöget zár be, és egymáshoz rögzítettek.",
@@ -860,19 +915,21 @@
       },
       {
         id: "jel-analog-digitalis", level: "halado", src: "A1, A2, A3; F4; G8 K60, K62",
-        title: "Analóg és digitális jel",
+        title: "Vízszint vagy számjegy? Analóg és digitális jel",
         html:
-          "<h3>Analóg jel</h3>" +
-          "<p>Az <strong>analóg jel</strong> időben és nagyságban is folytonos: két érték között minden köztes érték előfordulhat. Az információt az <strong>amplitúdó</strong> hordozza, vagyis a jel nagysága, például feszültség vagy áram.</p>" +
+          STORY(`A robot hőmérője millivoltokat suttog, az agya csak nullát és egyest ért. Mintha az egyik lefesti, a másik leírja ugyanazt a tájat. Mi a két nyelv, és ki fordít?`) +
+          `<h3>Analóg jel</h3><p>Olyan, mint a víz szintje egy pohárban: két állás között minden köztes állás is létezik. Az <strong>analóg jel</strong> időben és nagyságban is folytonos. Az információt az <strong>amplitúdó</strong> hordozza, vagyis a jel nagysága, például feszültség vagy áram.</p>` +
           "<p>Példa: a <strong>termoelem</strong>. Két különböző fém összekötve, amely a hőmérséklettel változó feszültséget ad.</p>" +
           "<p>Az ilyen gyenge, zajos jel nehezen bírja az utat. Ezért <strong>mérőerősítő</strong> kell hozzá, a szenzorhoz a lehető legközelebb: így a vezetékre már erős jel kerül, és az útközben hozzáadódó zaj arányaiban kisebb.</p>" +
-          "<h3>Digitális jel</h3>" +
-          "<p>A <strong>digitális jel</strong> itt bináris, vagyis kétszintű jelet jelent. Az információt a <strong>bitsorozat</strong>, azaz a kód hordozza. Minél több a bit, annál több érték írható le:</p><div class='eq' role='math' aria-label='N egyenlő kettő az n-ediken'><i>N</i> = 2<sup><i>n</i></sup></div><ul class='eq-parts'><li><strong>N</strong>: ennyi különböző érték írható le</li><li><strong>n</strong>: a bitek száma; 4 bittel 16, 8 bittel 256 érték</li></ul>" +
+          `<h3>Digitális jel</h3><p>Olyan, mint a számjegyekkel leírt szám: vagy ez, vagy az, köztes nincs. A <strong>digitális jel</strong> itt bináris, vagyis kétszintű. Az információt a <strong>bitsorozat</strong>, azaz a kód hordozza. Minden új bit <strong>megduplázza</strong>, hányféle értéket tudsz leírni:</p>` +
+          "<div class='eq' role='math' aria-label='N egyenlő kettő az n-ediken'><i>N</i> = 2<sup><i>n</i></sup></div><ul class='eq-parts'><li><strong>N</strong>: ennyi különböző érték írható le</li><li><strong>n</strong>: a bitek száma; 4 bittel 16, 8 bittel 256 érték</li></ul>" +
           "<p>Példák: egy n bites átalakító kimenete, egy radarmodul soros kimenete (a bitek egymás után jönnek), vagy egyetlen ki-be kapcsoló jel.</p>" +
           "<h3>Átjárás a kettő között</h3>" + FIG_AD +
           "<p>A számítógép az analóg jelet közvetlenül általában nem tudja feldolgozni. Beolvasáshoz <strong>A/D átalakító</strong> kell: olyan áramkör, amely a feszültséget számmá alakítja. A visszautat a D/A átalakító végzi.</p>" +
           "<p>Mivel véges sok számérték van, az A/D átalakító a legközelebbi lépcsőre kerekít. Ez a <strong>kvantálás</strong>, az eltérés neve kvantálási hiba.</p>" +
-          "<p>A digitális jelet a gép közvetlenül olvassa be. Csak azt kell eldöntenie, hogy a szint magas vagy alacsony.</p>",
+          "<p>A digitális jelet a gép közvetlenül olvassa be. Csak azt kell eldöntenie, hogy a szint magas vagy alacsony.</p>" +
+          THINK(`4 bittel 16 érték írható le. Hány bit kell 100 különböző értékhez?`, `<strong>7 bit.</strong> 6 bittel csak 64 érték van, 7 bittel már 128.`) +
+          SAY(`Az analóg jel folytonos, az információt az amplitúdója hordozza, és A/D átalakító kell a beolvasásához. A digitális jel kétszintű, az információt a bitsorozat hordozza, ezért közvetlenül beolvasható. N bit kettő az n-ediken értéket ír le, a kerekítés hibája a kvantálási hiba.`),
         keyPoints: [
           "Analóg: folytonos, az amplitúdó hordozza az információt, beolvasáshoz A/D átalakító kell.",
           "Gyenge analóg jelet (termoelem) a szenzorhoz közel kell erősíteni.",
@@ -882,9 +939,12 @@
       },
       {
         id: "jel-kvazi", level: "halado", src: "A2, A3; B6; F10; G8 K56–K58; H3, H6, H14",
-        title: "Kvázi digitális jel",
+        title: "Se nem ez, se nem az: a kvázi digitális jel",
         html:
+          STORY(`A vasalód lámpája vagy ég, vagy nem. Mégis el tudná árulni a pontos hőmérsékletet, ha <strong>annál sűrűbben villogna</strong>, minél melegebb. Két állapot, végtelen sok érték. Ez a trükk.`) +
+          `<h3>Két szint, de az idő beszél</h3>` +
           "<p>A <strong>kvázi digitális jel</strong> amplitúdója kétszintű, mint a digitálisé. Az információt viszont egy <strong>folytonosan változó időjellemző</strong> hordozza: frekvencia, periódusidő, impulzusszélesség, kitöltési tényező vagy fáziskülönbség (két azonos frekvenciájú jel időbeli eltolódása).</p>" +
+          LOOP("quasi", `Mindkét sorban csak két feszültségszint van. A mért érték felül a villogás sűrűségében, alul a magas szakasz hosszában jelenik meg.`) +
           FIG_KV +
           "<h3>Frekvencia hordozza: FM-jel</h3>" +
           "<p>A <strong>frekvenciamodulált</strong> (FM) kétszintű jelnél a ki-be kapcsolás gyakorisága viszi az értéket. A kiolvasáshoz elég két egymást követő felfutó él közti időt megmérni; a <strong>felfutó él</strong> az a pillanat, amikor a jel alacsonyról magasra vált.</p>" +
@@ -895,7 +955,9 @@
           "<h3>Beolvasás</h3>" +
           "<p>A/D átalakító nem kell. A mikrovezérlő <strong>számlálója</strong> az impulzusokat számolja, <strong>időzítője</strong> (timer) az élek közti időt méri. Az ultrahangos modul visszhangimpulzusát is így olvassuk be.</p>" +
           "<p>Impulzust számol a sugárzásmérő Geiger–Müller-cső elektronikája is: ott az időegységre jutó impulzusok száma az információ, nem a nagyságuk.</p>" +
-          "<h3>Döntsd el, melyik típus!</h3>",
+          TRY(`Döntsd el, melyik típus!`) +
+          THINK(`Az ultrahangos modul kimenete magas vagy alacsony. Akkor digitális jelet ad?`, `<strong>Kvázi digitálisat.</strong> Két szintje van, de nem bitek kódja viszi a távolságot, hanem az, hogy <strong>meddig</strong> magas.`) +
+          SAY(`A kvázi digitális jel kétszintű, de az információt egy folytonosan változó időjellemző hordozza: frekvencia, periódusidő vagy impulzusszélesség. Ilyen az FM- és a PWM-jel. Számlálóval vagy időzítővel olvasható be, A/D átalakító nélkül.`),
         widget: sortWidget,
         keyPoints: [
           "Kvázi digitális: kétszintű jel, az információt folytonosan változó időjellemző hordozza.",
@@ -907,8 +969,9 @@
       // ============================== INTENZIV
       {
         id: "ultrahang-szamok", level: "intenziv", src: "D1; G7 K46, K49, K50",
-        title: "Ultrahang számokkal: holtidő, hőmérséklet, frekvencia",
+        title: "Ultrahang számokkal",
         html:
+          STORY(`A robot télen a hideg garázsban másfél centivel arrébb látja a falat, mint nyáron. A fal nem mozdult. A <strong>levegő</strong> változott meg.`) +
           "<h3>A legkisebb távolság kiszámítása</h3>" +
           "<p>A visszhangnak a holtidő után kell megérkeznie:</p><div class='eq' role='math' aria-label='d min közelítőleg v szorozva t holt, osztva kettővel'><i>d</i><sub>min</sub> ≈ <span class='fr'><span><i>v</i> · <i>t</i><sub>holt</sub></span><span>2</span></span></div><ul class='eq-parts'><li><strong>d<sub>min</sub></strong>: a legkisebb mérhető távolság</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s</li><li><strong>t<sub>holt</sub></strong>: a holtidő: a csomag hossza és a lecsengés együtt</li><li><strong>2</strong>: az oda-vissza út miatt kell</li></ul><p>Számpélda:</p>" +
           "<ol><li>Egy csomag legyen például 8 rezgés 40 kHz-en: 8 / 40 000 s = 200 µs.</li>" +
@@ -916,15 +979,17 @@
           "<li>A lecsengés ezt növeli. Közös adó-vevőnél ez tehát alsó becslés, külön vevővel ennél kisebb távolság is elérhető.</li></ol>" +
           "<h3>A legnagyobb távolság az időablakból</h3>" +
           "<p>A visszhangnak az időablakon belül kell megérkeznie:</p><div class='eq' role='math' aria-label='d max közelítőleg v szorozva t ablak, osztva kettővel'><i>d</i><sub>max</sub> ≈ <span class='fr'><span><i>v</i> · <i>t</i><sub>ablak</sub></span><span>2</span></span></div><ul class='eq-parts'><li><strong>d<sub>max</sub></strong>: az időablak szerinti legnagyobb távolság</li><li><strong>v</strong>: a hang sebessége, kb. 343 m/s</li><li><strong>t<sub>ablak</sub></strong>: az időablak: eddig vár az érzékelő a visszhangra</li><li><strong>2</strong>: az oda-vissza út miatt kell</li></ul><p>Ha az érzékelő például legfeljebb 25 ms-ig vár, a határ 343 · 0,025 / 2 ≈ 4,3 m. Ez csak felső korlát: a gyenge visszhang ennél közelebbről is elveszhet.</p>" +
-          "<h3>A levegő hőmérséklete</h3>" +
-          "<p>A hang sebessége a hőmérséklettel nő:</p><div class='eq' role='math' aria-label='v közelítőleg 331,4 plusz 0,6 szorozva T'><i>v</i> ≈ 331,4 + 0,6 · <i>T</i></div><ul class='eq-parts'><li><strong>v</strong>: a hang sebessége a levegőben (m/s)</li><li><strong>331,4</strong>: a hang sebessége 0 °C-on (m/s)</li><li><strong>0,6</strong>: ennyi m/s-mal nő a sebesség fokonként</li><li><strong>T</strong>: a levegő hőmérséklete (°C)</li></ul>" +
+          `<h3>A levegő hőmérséklete</h3><p>Melegben élénkebbek a levegő részecskéi, gyorsabban adják tovább a hangot:</p>` +
+          "<div class='eq' role='math' aria-label='v közelítőleg 331,4 plusz 0,6 szorozva T'><i>v</i> ≈ 331,4 + 0,6 · <i>T</i></div><ul class='eq-parts'><li><strong>v</strong>: a hang sebessége a levegőben (m/s)</li><li><strong>331,4</strong>: a hang sebessége 0 °C-on (m/s)</li><li><strong>0,6</strong>: ennyi m/s-mal nő a sebesség fokonként</li><li><strong>T</strong>: a levegő hőmérséklete (°C)</li></ul>" +
           "<p>Melegebb levegőben gyorsabb a hang, a visszhang hamarabb ér vissza. Ha a műszer közben 20 °C-os sebességgel számol, a valódinál kisebb távolságot mutat. Hidegben fordítva. 20 °C eltérés kb. <strong>3,5 %</strong> hiba, 2 m-en ez kb. 7 cm. Hőmérővel javítható.</p>" +
+          TRY(`Állítsd a távolságot és a hőmérsékletet is:`) +
           "<h3>A frekvencia kompromisszum</h3>" +
           table(["", "Nagyobb frekvencia", "Kisebb frekvencia"], [
             ["Irányítás", "jobb", "gyengébb"], ["Felbontás", "jobb", "gyengébb"], ["Elnyelés a levegőben", "erősebb", "gyengébb"], ["Hatótáv", "kisebb", "nagyobb"]
           ]) +
           "<p>A <strong>felbontás</strong> itt azt jelenti, milyen kis távolságkülönbséget lehet még megkülönböztetni.</p>" +
-          "<h3>Állítsd a hőmérsékletet is!</h3>",
+          THINK(`Nagyobb távolságra szeretnél mérni. Kisebb vagy nagyobb frekvenciát választasz?`, `<strong>Kisebbet.</strong> A levegő a magas hangot jobban elnyeli, a mélyebb messzebbre jut. Ezért hallod a szomszéd zenéjéből is csak a basszust. Az ára: gyengébb irányítás és felbontás.`) +
+          SAY(`A legkisebb távolság a hangsebesség és a holtidő szorzatának a fele, 200 mikroszekundumnál kb. 3,4 centiméter. A hangsebesség fokonként 0,6 méter per szekundummal nő, ezért 20 fok eltérés kb. 3,5 százalék hibát okoz. Nagyobb frekvenciánál jobb a felbontás, de kisebb a hatótáv.`),
         widget: ultraWidget(true),
         keyPoints: [
           "Legkisebb távolság ≈ hangsebesség · holtidő / 2; 200 µs holtidő kb. 3,4 cm.",
@@ -935,8 +1000,10 @@
       },
       {
         id: "lezer-hiba", level: "intenziv", src: "D4; G7 K51–K55",
-        title: "Miért nő a lézeres mérés hibája a távolsággal?",
+        title: "Kétszer messzebb, négyszer pontatlanabb",
         html:
+          STORY(`A robot egy méterről fél centi pontossággal látja a falat. Öt méterről már <strong>tizenkét centit</strong> téved. Ugyanaz a lézer, ugyanaz a kamera. Miért romlik el ennyire?`) +
+          `<h3>Az egyszerűsített elrendezés</h3>` +
           "<p>Vegyünk egyszerűsített elrendezést: a kamera tengelye párhuzamos a lézersugárral. (Ferde kameránál bonyolultabb a képlet, de távol a hiba ugyanígy nő.)</p>" +
           "<p>A gyakorlati elrendezésben a kamera ferdén áll, de párhuzamos tengellyel is működik a mérés: a kamera b távolságra van a lézertől, ezért a folttól a lencsébe jutó sugár így is szöget zár be a lézersugárral. A képlet ilyenkor egyszerűbb.</p>" +
           FIG_SIM +
@@ -948,13 +1015,16 @@
           "<ol><li>Ha p-t Δp hibával olvassuk le, a távolság hibája a D(p) függvény meredeksége szorozva Δp-vel:<div class='eq is-step' role='math' aria-label='delta D nagysága közelítőleg f szorozva b, osztva p négyzettel, szorozva delta p-vel'>|Δ<i>D</i>| ≈ <span class='fr'><span><i>f</i> · <i>b</i></span><span><i>p</i><sup>2</sup></span></span> · Δ<i>p</i></div></li>" +
           "<li>A p-t kifejezzük a távolság képletéből:<div class='eq is-step' role='math' aria-label='p egyenlő f szorozva b, osztva D-vel'><i>p</i> = <span class='fr'><span><i>f</i> · <i>b</i></span><span><i>D</i></span></span></div></li>" +
           "<li>Ezt az első képletbe helyettesítve megkapjuk a fenti eredményt.</li></ol>" +
+          TRY(`Húzd messzebb a tárgyat, és figyeld, hogyan nő a hiba:`) +
           "<h3>Számpélda</h3>" +
           "<p>Legyen b = 10 cm, f = 10 mm, és tévedjünk egy képpontot, Δp = 5 µm. Ekkor f · b = 0,001 m².</p>" +
           table(["Távolság", "A folt helye (p)", "Hiba", "Arány"], [["1 m", "1 mm", "5 mm", "0,5 %"], ["2 m", "0,5 mm", "20 mm", "1 %"], ["5 m", "0,2 mm", "125 mm", "2,5 %"]]) +
           "<h3>Hogyan csökkenthető?</h3>" +
           "<ul><li>nagyobb bázistávolsággal,</li><li>nagyobb fókusztávolsággal,</li><li>finomabb képérzékelővel (kisebb képpontokkal).</li></ul>" +
           "<p>Ennek ára van: a mérhető tartomány szűkül, vagy nagyobb lesz a műszer.</p>" +
-          "<p><strong>Összevetés:</strong> a futásidős lézermérő a fény oda-vissza útjának idejét méri. A hibája nagyrészt az időmérés pontosságától függ, ezért a távolsággal alig nő.</p>",
+          "<p><strong>Összevetés:</strong> a futásidős lézermérő a fény oda-vissza útjának idejét méri. A hibája nagyrészt az időmérés pontosságától függ, ezért a távolsággal alig nő.</p>" +
+          THINK(`1 m-en 5 mm a hiba. Mennyi 3 m-en? Képlet nélkül!`, `A hiba a távolság négyzetével nő: háromszoros távolságon kilencszeres, tehát <strong>45 mm</strong>.`) +
+          SAY(`A háromszögelésnél a távolság a fókusztávolság és a bázistávolság szorzata osztva a folt helyével. Ebből az következik, hogy azonos leolvasási hibánál a távolsághiba a távolság négyzetével nő: kétszer messzebb négyszeres. Nagyobb bázistávolsággal és finomabb érzékelővel csökkenthető.`),
         widget: laserWidget,
         keyPoints: [
           "Egyszerűsített modell: D = f · b / p.",
@@ -966,15 +1036,18 @@
       },
       {
         id: "jelek-zajban", level: "intenziv", src: "A1–A3; G8 K58–K62",
-        title: "Három jel ugyanabban a zajban",
+        title: "Ki bírja a zajt? Három jel egy versenyen",
         html:
-          "<p>Most ugyanaz a hőmérséklet utazik egyszerre háromféle jelként. A vevő mindegyikből megpróbálja visszaolvasni.</p>" +
+          STORY(`Bekapcsolod a robot motorját, és a vezetékeken elszabadul a pokol: tele lesznek zavarral. Ugyanazt a hőmérsékletet három csatornán küldöd. Melyik ér célba?`) +
+          `<h3>A verseny</h3>` +
           "<ul><li><strong>Analóg:</strong> a zaj hozzáadódik az értékhez. Szűréssel csökkenthető, de az a része, amely ugyanabba a frekvenciasávba esik, mint a jel, utólag nem választható le. A <strong>csillapítás</strong>, vagyis a jel gyengülése a vezetéken, szintén a mért értéket rontja.</li>" +
           "<li><strong>Digitális:</strong> a vevő egy küszöbhöz hasonlítja a feszültséget. Amíg a zaj kisebb, mint a jelszint és a küszöb közti távolság, a bit jó marad. Ez a távolság a <strong>zajtartalék</strong>.</li>" +
           "<li><strong>Kvázi digitális:</strong> itt is csak a két szintet kell megkülönböztetni, ezért ugyanez a tartalék védi a szintet. Az érték viszont az élek idejében van, és ezt a zaj kissé eltolhatja.</li></ul>" +
           "<p>A kétszintű jel útközben <strong>újraformálható</strong>: egy áramkör a zajos jelből ismét tiszta 0-t és 1-et készít. A digitális bitekben a zaj így nem halmozódik; a kvázi digitális jel már eltolódott élét viszont ez nem teszi vissza a helyére. Az analóg jel erősítésekor a zaj is erősödik.</p>" +
           "<p>A digitális kódhoz ellenőrző biteket is lehet tenni. Ezekkel a vevő <strong>felismerheti</strong>, sőt bizonyos esetekben <strong>kijavíthatja</strong> a hibát.</p>" +
-          "<h3>Növeld a zajt 2,5 V fölé!</h3>",
+          TRY(`Növeld a zajt 2,5 V fölé, és nézd meg, ki mikor adja fel:`) +
+          THINK(`Egy digitális jelet tíz állomáson át továbbítasz, és mindegyik szakaszon kap egy kis zajt. A végén tízszeres a zaj?`, `<strong>Nem</strong>, ha minden állomás <strong>újraformálja</strong>: a zajos 1-ből tiszta 1-et ír. Analóg jelnél viszont minden szakasz zaja hozzáadódik.`) +
+          SAY(`Az analóg jelnél a zaj közvetlenül az értéket rontja, és utólag nem választható le teljesen. A kétszintű jelek a zajtartalékig hibátlanul olvashatók, és útközben újraformálhatók. Digitális kódnál a hiba fel is ismerhető és ki is javítható.`),
         widget: signalWidget,
         keyPoints: [
           "Az analóg értéket a zaj és a csillapítás közvetlenül rontja.",
@@ -985,8 +1058,10 @@
       },
       {
         id: "jelek-osszevetes", level: "intenziv", src: "A2, A3; B6; G8 K58–K63",
-        title: "Az információtovábbítás három módja egymás mellett",
+        title: "Három módszer mérlege: melyiket válaszd?",
         html:
+          STORY(`A robot kész, a főnököd megkérdezi: „És miért pont így küldi az adatot?” Erre kell egy jó mondat minden módszerről: egy előny, egy hátrány.`) +
+          `<h3>Mi hordozza az információt?</h3>` +
           "<p>Az <strong>információt hordozó jellemző</strong> a jelnek az a tulajdonsága, amely az értéket viszi.</p>" +
           table(["", "Analóg", "Digitális", "Kvázi digitális"], [
             ["<strong>Infor&shy;mációt hordozó jel&shy;lemző</strong>", "amplitúdó (feszültség, áram)", "bitsorozat (kód)", "frekvencia, periódusidő, impulzusszélesség, fázis"],
@@ -1013,7 +1088,9 @@
           table(["Kapuidő", "Felbontás"], [["1 s", "1 Hz"], ["0,1 s", "10 Hz"]]) +
           "<p>Tízszer gyorsabb mérés tehát tízszer durvább. Hasonlóan az ultrahangos modulnál is meg kell várni a visszhangot.</p>" +
           "<h3>Melyiket válasszuk?</h3>" +
-          "<p>A fogadó eszköz és a környezet dönt. Rövid, csendes vezetéken az analóg jel a legegyszerűbb lehet. Zajos környezetbe kétszintű jel való. Ha az adatot tárolni, ellenőrizni kell, digitális.</p>",
+          "<p>A fogadó eszköz és a környezet dönt. Rövid, csendes vezetéken az analóg jel a legegyszerűbb lehet. Zajos környezetbe kétszintű jel való. Ha az adatot tárolni, ellenőrizni kell, digitális.</p>" +
+          THINK(`A 4–20 mA-es hurkon hirtelen 0 mA jön. Mínusz végtelen fok van kint?`, `Nem, <strong>elszakadt a vezeték</strong>. A legkisebb mért értékhez is 4 mA tartozik. Ezért nem nulláról indul a skála: a hiba így azonnal látszik.`) +
+          SAY(`Analóg jelnél az amplitúdó, digitálisnál a bitsorozat, kvázi digitálisnál az időjellemző hordozza az információt. Az analóg egyszerű, de zajérzékeny. A digitális zajtűrő és javítható, de kvantál, és protokoll kell hozzá. A kvázi digitális zajtűrő, A/D nélkül olvasható, de a pontossághoz idő kell.`),
         keyPoints: [
           "Az információt hordozó jellemző: amplitúdó, bitsorozat, illetve időjellemző.",
           "Analóg: egyszerű és gyors, de zajérzékeny; messzire 4–20 mA-es áramhurok.",
@@ -1026,6 +1103,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "A1–A3, D1, D4; G7–G8",
         title: "Felelet-vázlat",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a robotra: <strong>füle</strong> van (ultrahang, futásidő, holtidő) → <strong>szeme</strong> van (lézer, háromszög, négyzetes hiba) → és <strong>beszél</strong> (analóg, digitális, kvázi digitális).`) +
           "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
           table(["Tételpont", "Mit mondj el"], [
             ["Ultrahangos mérés: működési elv", "Futásidő-mérés. Trigger → 40 kHz-es impulzuscsomag → a kimenet magas → visszhang → a kimenet alacsony. D = t · v / 2, v kb. 343 m/s 20 °C-on; a kettes az oda-vissza út miatt. Az ultrahang nem hallható és jól irányítható. Rajzold mellé az idődiagramot."],

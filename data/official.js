@@ -29,13 +29,13 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "03": [
-    { q: "ultrahangos távolságmérés működési elvét", in: {"alap-visszhang":[""],"ultrahang-lepesek":[""]} },
-    { q: "legkisebb és legnagyobb távolságot meghatározó tényezőkre", in: {"alap-visszhang":["Miért nem mérhető akármilyen távolság?"],"ultrahang-hatarok":["","Mi szabja meg a legkisebbet?","Mi szabja meg a legnagyobbat?"],"ultrahang-szamok":["A legkisebb távolság kiszámítása","A legnagyobb távolság az időablakból","A frekvencia kompromisszum"]} },
-    { q: "geometriai elven működő lézeres távolságmérés módszerét", in: {"alap-lezer":[""],"lezer-haromszogeles":["","Az elrendezés"],"lezer-hiba":[""]} },
+    { q: "ultrahangos távolságmérés működési elvét", in: {"alap-visszhang":["A visszhang trükkje"],"ultrahang-lepesek":["Öt lépés"]} },
+    { q: "legkisebb és legnagyobb távolságot meghatározó tényezőkre", in: {"alap-visszhang":["Miért nem mérhető akármilyen távolság?"],"ultrahang-hatarok":["Mi szabja meg a legkisebbet?","Mi szabja meg a legnagyobbat?"],"ultrahang-szamok":["A legkisebb távolság kiszámítása","A legnagyobb távolság az időablakból","A frekvencia kompromisszum"]} },
+    { q: "geometriai elven működő lézeres távolságmérés módszerét", in: {"alap-lezer":["Az ujj, amelyik ugrál"],"lezer-haromszogeles":["Mitől háromszög?","Az elrendezés"],"lezer-hiba":["Az egyszerűsített elrendezés"]} },
     { q: "mérési hiba távolságfüggését", in: {"alap-lezer":["Miért pontatlanabb messze?"],"lezer-haromszogeles":["A folt nem egyenletesen mozog"],"lezer-hiba":["A hiba képlete","Honnan jön ez a képlet?"]} },
-    { q: "analóg, digitális és kvázi digitális jelekkel történő információtovábbítást", in: {"alap-jelek":[""],"jel-analog-digitalis":["Analóg jel","Digitális jel"],"jel-kvazi":["","Frekvencia hordozza: FM-jel","Impulzusszélesség hordozza: PWM-jel"],"jelek-osszevetes":[""]} },
-    { q: "információt hordozó jellemzőkre", in: {"jelek-osszevetes":[""]} },
-    { q: "előnyeire és hátrányaira", in: {"alap-jelek":["Mi történik, ha zavar éri a vezetéket?"],"jelek-zajban":[""],"jelek-osszevetes":["Analóg: egyszerű, de érzékeny","Digitális: zajtűrő, de több kell hozzá","Kvázi digitális: zajtűrő és egyszerű, de időt kér"]} },
+    { q: "analóg, digitális és kvázi digitális jelekkel történő információtovábbítást", in: {"alap-jelek":["Három módszer ugyanarra a számra"],"jel-analog-digitalis":["Analóg jel","Digitális jel"],"jel-kvazi":["Két szint, de az idő beszél","Frekvencia hordozza: FM-jel","Impulzusszélesség hordozza: PWM-jel"],"jelek-osszevetes":["Mi hordozza az információt?"]} },
+    { q: "információt hordozó jellemzőkre", in: {"jelek-osszevetes":["Mi hordozza az információt?"]} },
+    { q: "előnyeire és hátrányaira", in: {"alap-jelek":["Mi történik, ha zavar éri a vezetéket?"],"jelek-zajban":["A verseny"],"jelek-osszevetes":["Analóg: egyszerű, de érzékeny","Digitális: zajtűrő, de több kell hozzá","Kvázi digitális: zajtűrő és egyszerű, de időt kér"]} },
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "04": [
