@@ -719,63 +719,132 @@
   var FIG_RX = fig(figRx(), "Zöld pont: mintavétel. Az ütemeket a START élétől számoljuk; a kis vonalak az ütemek.");
 
   // ---------------------------------------------------------------- module
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, YEL = "var(--warn)", FR = [0, 1, 0, 0, 0, 0, 0, 1, 0, 1], NM = ["ST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "SP"];
+    function cell(x, y, w, h, txt, col, on) { return K.R(x, y, w, h, col, on ? col : "var(--bg)", 4, 2) + T(x + w / 2, y + h / 2 + 5, txt, on ? "font-weight:700;fill:var(--bg);" : K.B); }
+    function win(x, y, name) { return K.R(x, y, 62, 56, K.ON, "var(--surface)", 6) + T(x + 31, y + 74, name, K.B); }
+    return {
+      lamp: { h: 288, secs: 15, still: 0.98, label: "UART-keret lámpával: nyugalomban ég, a START-nál kialszik, majd jön a nyolc adatbit és a STOP.",
+        steps: [[0, "Nyugalom: a lámpa ég, a vonal 1. A vevő vár."], [0.1, "Kialszik! Ez a START bit: „figyelj, jön egy bájt.”"], [0.18, "Jönnek az adatbitek, a D0 elöl. A vevő mindegyiket a közepén nézi meg."], [0.82, "STOP: a lámpa újra ég. Mostantól a következő kialvás megint új bájtot jelent."], [0.92, "A bájt megvan. Fordított sorrendben jött, D7-től olvasva 01000001: ez az „A”."]],
+        draw: function (u) {
+          var a = 0.1, w = 0.08, b = (u - a) / w, i, k = Math.floor(b), v = b < 0 || b >= 10 ? 1 : FR[k], X = function (q) { return 34 + (q + 1) * 26; }, y1 = 122, y0 = 160, P = [[X(-1), y1]], pv = 1, o = "";
+          o += win(20, 14, "adó") + win(258, 14, "vevő") + K.C(51, 40, 13, v ? YEL : K.OFF, v ? YEL : "var(--bg)", 2.5) + T(51, 45, v, v ? "font-weight:700;fill:var(--bg);" : K.B);
+          if (v) o += [-9, 0, 9].map(function (d) { return L([[90, 40 + d * 0.5], [246, 40 + d * 1.6]], YEL, 2, "opacity:.75;stroke-dasharray:9 7;"); }).join("");
+          o += '<path d="M268 40 q21 -20 42 0 q-21 20 -42 0" style="fill:var(--bg);stroke:var(--text);stroke-width:2.5"/>' + K.C(289, 40, 6, K.ON, K.ON) + T(170, 78, v ? "ég = 1" : "sötét = 0", K.fc(v ? YEL : K.ON));
+          for (i = 0; i <= 10 && i <= b; i++) { var q = i < 10 ? FR[i] : 1; if (q !== pv) { P.push([X(i), pv ? y1 : y0], [X(i), q ? y1 : y0]); pv = q; } }
+          P.push([X(K.clamp(b, -1, 10.6)), pv ? y1 : y0]);
+          for (i = 0; i <= 10; i++) o += L([[X(i), 112], [X(i), 168]], "var(--border)", 1);
+          o += L(P, K.ELE, 3) + K.DOT(P[P.length - 1][0], P[P.length - 1][1], K.ELE, 4.5) + T(24, y1 + 5, "1", K.MUT, "end") + T(24, y0 + 5, "0", K.MUT, "end");
+          for (i = 0; i < 10; i++) { if (b > i + 0.5) o += K.DOT(X(i + 0.5), FR[i] ? y1 : y0, K.HI, 5); o += T(X(i + 0.5), 184, NM[i], (k === i ? K.B : K.MUT) + "font-size:12px;"); }
+          o += T(170, 210, "amit a vevő összerakott (D7 … D0)", K.MUT);
+          for (i = 0; i < 8; i++) { var got = b > 8 - i + 0.5; o += cell(54 + i * 29, 218, 26, 26, got ? FR[8 - i] : "", got ? K.HI : K.OFF, got && b < 10); }
+          return o + T(170, 274, b > 10 ? "01000001 = „A”" : k >= 0 && k < 10 ? (k === 0 ? "START" : k === 9 ? "STOP" : "D" + (k - 1) + " = " + FR[k]) : "nyugalom", K.fc(b > 10 ? K.HI : K.ON) + "font-size:16px;");
+        } },
+      shift: { h: 220, secs: 13, still: 0.55, label: "Léptetőregiszter: a bájt egyszerre kerül be az adóba, bitenként megy át a vezetéken, és a vevőben áll össze.",
+        steps: [[0, "A program egyszerre teszi le a nyolc bitet az adó rekeszeibe: párhuzamos be."], [0.14, "Ütemre mind egyet lép. A szélső mindig kilép a vezetékre: soros ki. A vevőben a másik végén lépnek be."], [0.86, "Nyolc lépés után a vevőben ugyanaz a bájt áll, és egyszerre kiolvasható."]],
+        draw: function (u) {
+          var B = [0, 1, 0, 0, 0, 0, 0, 1], t = K.clamp((u - 0.14) / 0.72 * 8, 0, 8), k = Math.floor(t), f = K.ease(K.clamp((t - k) * 1.6, 0, 1)), o = "", i, p = t >= 8 ? 8 : k + f, drop = K.ease(K.clamp(u / 0.1, 0, 1));
+          o += T(83, 20, "adó", K.B) + T(257, 20, "vevő", K.B);
+          for (i = 0; i < 8; i++) { o += K.R(8 + i * 19, 84, 18, 30, K.OFF, "var(--bg)", 3, 1.5) + K.R(182 + i * 19, 84, 18, 30, K.OFF, "var(--bg)", 3, 1.5); }
+          o += L([[161, 99], [181, 99]], K.ON, 3) + T(171, 134, "TX → RX", K.MUT) + "";
+          for (i = 0; i < 8; i++) { var pos = i + p, x = pos <= 7 ? 17 + pos * 19 : pos < 8 ? 150 + (pos - 7) * 41 : 191 + (pos - 8) * 19, y = 99 - (1 - drop) * 56, one = B[i]; o += K.R(x - 8, y - 12, 16, 24, one ? K.HI : K.ELE, one ? K.HI : K.ELE, 3, 1) + T(x, y + 5, one, "font-weight:700;fill:var(--bg);"); }
+          if (u < 0.12) o += T(170, 50, "a program adja", K.MUT, "start") + K.HEAD(83, 78, "d", K.OFF);
+          if (t >= 8) o += T(257, 70, "kész bájt", K.fc(K.HI)) + K.HEAD(257, 136, "d", K.HI) + L([[257, 118], [257, 130]], K.HI, 2.5) + T(257, 154, "a programnak", K.fc(K.HI));
+          var X = function (q) { return 24 + q * 36; }; for (i = 0; i < 8; i++) o += K.R(X(i), 178, 32, 12, i < p ? K.HI : K.OFF, i < p ? K.HI : "none", 3, 1.5);
+          return o + T(170, 212, t >= 8 ? "8 lépés megvolt" : (k + (u > 0.14 ? 1 : 0)) + ". lépés", K.B);
+        } },
+      drift: { h: 226, secs: 12, still: 0.98, label: "Órák eltérése: a jó vevő minden bit közepén olvas, a siető vevő mintái egyre előrébb csúsznak, és a végén rossz bitet olvas.",
+        steps: [[0, "Mindkét vevő a START élénél indítja az óráját. Eleinte szinte egyszerre olvasnak."], [0.45, "A siető vevő bitről bitre egy kicsit előrébb jár."], [0.8, "Az utolsó biteknél már a szomszéd bitre esik a pont. A STOP helyett D7-et olvas: hibás a keret."]],
+        draw: function (u) {
+          var o = "", X = function (q) { return 26 + q * 30; }, D = [0, 1, 0, 1, 1, 0, 1, 0, 0, 1], b = K.clamp(u / 0.92, 0, 1) * 10.2, i;
+          [["pontos óra", 1, 54], ["siető óra", 0.93, 154]].forEach(function (r) {
+            var y1 = r[2], y0 = y1 + 34, P = [[8, y1], [X(0), y1]], pv = 1; for (i = 0; i <= 10; i++) { var q = i < 10 ? D[i] : 1; if (q !== pv) { P.push([X(i), pv ? y1 : y0], [X(i), q ? y1 : y0]); pv = q; } } P.push([334, pv ? y1 : y0]);
+            o += T(8, y1 - 22, r[0], K.B, "start"); for (i = 0; i <= 10; i++) o += L([[X(i), y1 - 8], [X(i), y0 + 6]], "var(--border)", 1); o += L(P, K.ON, 2.2);
+            for (i = 0; i < 10; i++) { var t = (i + 0.5) * r[1], bit = Math.floor(t), ok = bit === i; if (b > t) o += L([[X(t), y1 - 10], [X(t), y0 + 8]], ok ? K.HI : K.BAD, 1.5) + K.DOT(X(t), D[bit] ? y1 : y0, ok ? K.HI : K.BAD, 5.5); o += r[1] === 1 ? T(X(i + 0.5), y0 + 24, NM[i], K.MUT + "font-size:12px;") : ""; }
+            if (b > 9.6) o += T(334, y1 - 22, r[1] === 1 ? "minden bit jó" : "rossz bitet olvas", K.fc(r[1] === 1 ? K.HI : K.BAD), "end");
+          });
+          return o + L([[X(b), 40], [X(b), 196]], K.OFF, 1.2, "stroke-dasharray:4 4;") + T(4, 218, "START él", K.MUT, "start");
+        } }
+    };
+  })(Loop.kit) : {};
+
   var TOPIC = {
     id: "06",
     drawings: drawings,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
-        id: "soros-parhuzamos", level: "alap", title: "Egy bájt átvitele: egymás után vagy egyszerre?", src: "A1; P1",
-        html: "<p>Két elektronikus eszköz bitekkel beszélget. Egy <strong>bit</strong> egyetlen 0 vagy 1, nyolc bit neve <strong>bájt</strong>. Aki küld, az az <strong>adó</strong>, aki fogad, az a <strong>vevő</strong>. Egy adatvezetéken egyszerre egy bit fér el. A nyolc bit kétféleképpen juthat át:</p>" +
-          "<ul><li><strong>Soros átvitel:</strong> a bitek <strong>egymás után</strong> mennek, ugyanazon a vezetéken.</li><li><strong>Párhuzamos átvitel:</strong> a nyolc bit <strong>egyszerre</strong> megy, nyolc vezetéken.</li></ul>" +
-          "<h3>Hasonlat: átkelés a patakon</h3><p>Nyolc ember megy át egy patakon. Ha egy palló van, egymás után mennek. Ha nyolc palló van egymás mellett, egyszerre indulhatnak. Az ember a bit, a palló a vezeték.</p>" +
-          "<p>Legyen egy bit ideje 1 µs (mikroszekundum, a másodperc milliomod része). Ekkor a bájt párhuzamosan <strong>1 µs</strong>, sorosan <strong>8 µs</strong> alatt ér át. Cserébe a soros átvitelhez egyetlen adatvezeték elég. Lépj végig rajta:</p>",
+        id: "soros-parhuzamos", level: "alap", title: "Két ablak, egy zseblámpa", src: "A1; P1",
+        html: STORY(`<p>Este van. A barátod a szemközti házban lakik, és elromlott a telefon. Van viszont egy <strong>zseblámpád</strong>. Fény: 1. Sötét: 0. Hogyan küldesz át egy betűt?</p><p>Ha ezt kitalálod, feltaláltad az UART-ot. Komolyan. Az egész tételt végig lehet mesélni ezzel a lámpával.</p>`) +
+          `<h3>Egyetlen lámpával, nyolc jel</h3><p>Egy <strong>bit</strong> egyetlen 0 vagy 1, vagyis egy villanás. Nyolc bit neve <strong>bájt</strong>, ennyi kell egy betűhöz. Aki küld, az az <strong>adó</strong>, aki fogad, az a <strong>vevő</strong>. Két lehetőséged van:</p><ul><li><strong>Soros átvitel:</strong> egy lámpád van, és a nyolc jelet <strong>egymás után</strong> adod le.</li><li><strong>Párhuzamos átvitel:</strong> nyolc lámpát teszel az ablakba, és <strong>egyszerre</strong> mutatod mind a nyolcat.</li></ul><p>A gépben a lámpa egy vezeték, a fény feszültség. Legyen egy bit ideje 1 µs (mikroszekundum, a másodperc milliomod része). Ekkor a bájt párhuzamosan <strong>1 µs</strong>, sorosan <strong>8 µs</strong> alatt ér át. Cserébe a soros átvitelhez egyetlen adatvezeték elég.</p>` +
+          TRY(`Lépj végig rajta:`) +
+          THINK(`Ha a párhuzamos nyolcszor gyorsabb, miért soros az USB és szinte minden mai kábel?`, `Mert nyolc lámpa <strong>drága</strong>, és egymást zavarják. Egyetlen vezetéken viszont sokkal gyorsabban lehet „villogni”, így végül a soros nyer.`) +
+          SAY(`Soros átvitelnél a bitek egymás után mennek, irányonként egy adatvezetéken. Párhuzamos átvitelnél egy bájt nyolc bitje egyszerre megy nyolc vezetéken. Azonos bitidővel a párhuzamos nyolcszor gyorsabb, de sok vezeték kell hozzá, és rövid távra való.`),
         widget: raceWidget,
         keyPoints: ["Soros: a bitek egymás után, egy adatvezetéken.", "Párhuzamos: egy bájt 8 bitje egyszerre, 8 adatvezetéken.", "1 µs-os bitekkel egy bájt párhuzamosan 1 µs, sorosan 8 µs."]
       },
       {
-        id: "orajel-alap", level: "alap", title: "Közös órajel vagy saját óra?", src: "A2; P2",
-        html: "<p>A vevőnek tudnia kell, <strong>mikor</strong> olvassa le a vezetéket. Erre is két megoldás van:</p>" +
-          "<ul><li><strong>Szinkron adatátvitel:</strong> az adat mellett egy külön vezetéken közös <strong>órajel</strong> jár. Ez egyenletesen váltakozik 0 és 1 között, és minden ütése egy bit leolvasását jelzi.</li>" +
-          "<li><strong>Aszinkron adatátvitel:</strong> nincs közös órajel. Mindkét fél a <strong>saját óráját</strong> használja, előre megbeszélt sebességgel. Azt, hogy mikor kezdődik az adat, egy külön kezdőbit, a <strong>START bit</strong> jelzi.</li></ul>" +
+        id: "orajel-alap", level: "alap", title: "Honnan tudja a barátod, mikor nézzen oda?", src: "A2; P2",
+        html: STORY(`Leadsz három nullát egymás után. Mit lát a barátod? Sötétet. Jó sokáig sötétet. De ez most három nulla volt, vagy kettő, vagy öt? <strong>Időzítés nélkül a jel értelmetlen.</strong>`) +
+          `<h3>Karmesterrel vagy karmester nélkül</h3><p>Két megoldás van. Az első: veszel egy <strong>második lámpát</strong>, amely ütemre villog, és minden villanása azt jelenti: „most nézz ide!”. A második: előre megbeszélitek, hogy minden jel egy másodpercig tart, és onnantól mindketten a <strong>saját órátokat</strong> nézitek.</p><ul><li><strong>Szinkron adatátvitel:</strong> az adat mellett egy külön vezetéken közös <strong>órajel</strong> jár. Minden ütése egy bit leolvasását jelzi. Ez a karmester keze.</li><li><strong>Aszinkron adatátvitel:</strong> nincs közös órajel. Mindkét fél a <strong>saját óráját</strong> használja, előre megbeszélt sebességgel. A kezdést egy külön kezdőbit, a <strong>START bit</strong> jelzi. Ez a zenész, aki beint a társának.</li></ul>` +
           fig(figClocks(), "Mindkét rajzon ugyanaz a nyolc bit érkezik. Zöld pont: a vevő itt olvas.") +
-          "<h3>Hasonlat: két zenész</h3><p>Ha van karmester, mindketten az ő kezét figyelik. Ha nincs, előre megbeszélik a tempót, az egyikük beint, és onnantól mindenki magában számol. A karmester keze a közös órajel, a tempó a beállított sebesség, a beintés a START bit.</p>",
+          THINK(`Az UART-nál miért kell mindkét oldalon ugyanazt a sebességet beállítani, az SPI-nél meg nem?`, `Az SPI-nél az <strong>órajel vezetéke</strong> mondja meg, mikor kell olvasni. Az UART-nál nincs ilyen, csak a megbeszélt tempóra lehet számítani.`) +
+          SAY(`Szinkron átvitelnél közös órajel mutatja, mikor kell olvasni. Aszinkron átvitelnél nincs közös órajel, mindkét fél a saját óráját használja előre egyeztetett sebességgel, a kezdést pedig a START bit jelzi.`),
         keyPoints: ["Szinkron: közös órajel mutatja, mikor kell olvasni.", "Aszinkron: nincs közös órajel, mindkét fél a saját óráját használja.", "Az aszinkron átvitelnél a sebességet előre egyeztetni kell, a kezdést a START bit jelzi."]
       },
       {
-        id: "osszekotes", level: "alap", title: "Két eszköz bekötése", src: "A2, A3; P5, P6",
-        html: "<p>Az <strong>UART</strong> (Universal Asynchronous Receiver Transmitter) magyarul univerzális aszinkron adó-vevő. Olyan áramkör, amely bájtokat küld és fogad, <strong>sorosan és aszinkron módon</strong>. Szinte minden mikrovezérlőben (kis, egy tokba épített számítógépben) benne van. Ezzel beszélget a mikrovezérlő egy másik mikrovezérlővel, egy számítógéppel vagy egy érzékelővel, és hibakereséshez is használják.</p>" +
-          "<p>Az eszköz a <strong>lábain</strong> (kivezetésein) át csatlakozik. Három láb kell:</p>" +
-          "<ul><li><strong>TX</strong> (adás): ezen az eszköz <strong>küld</strong>.</li><li><strong>RX</strong> (vétel): ezen az eszköz <strong>fogad</strong>.</li><li><strong>GND</strong> (föld): közös viszonyítási pont, ehhez mérik a feszültséget.</li></ul>" +
+        id: "osszekotes", level: "alap", title: "A lámpád és a szemed: TX és RX", src: "A2, A3; P5, P6",
+        html: STORY(`Bekötöd a két áramkört: TX a TX-re, RX az RX-re. Szép, rendes, és <strong>nem működik</strong>. Miért? Képzeld el: a te lámpád a barátod lámpájára világít, ő pedig a te szemedet nézi a szemével.`) +
+          `<h3>Három láb, három drót</h3><p>Az <strong>UART</strong> (Universal Asynchronous Receiver Transmitter) magyarul univerzális aszinkron adó-vevő: olyan áramkör, amely bájtokat küld és fogad, <strong>sorosan és aszinkron módon</strong>. Szinte minden mikrovezérlőben (kis, egy tokba épített számítógépben) benne van. Három <strong>láb</strong> (kivezetés) kell hozzá:</p><ul><li><strong>TX</strong> (adás): a lámpád. Ezen az eszköz <strong>küld</strong>.</li><li><strong>RX</strong> (vétel): a szemed. Ezen az eszköz <strong>fogad</strong>.</li><li><strong>GND</strong> (föld): közös viszonyítási pont, ehhez mérik a feszültséget.</li></ul><p>Az én lámpám a te szemednek szól, a tied az enyémnek. Ezért a TX és az RX <strong>keresztben</strong> van összekötve.</p>` +
           "<p>A vezetéken a 0 és az 1 két különböző feszültség, ez a <strong>jelszint</strong>. A 0 rendszerint 0 V, az 1 pedig 3,3 V vagy 5 V.</p>" +
-          "<p>Amit az egyik elküld, azt a másiknak fogadnia kell. Ezért a TX és az RX <strong>keresztben</strong> van összekötve, mint két telefonnál: az egyik mikrofonja a másik hangszórójához vezet.</p>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy a TX a másik eszköz TX lábára megy. Valójában a TX a másik RX lábára csatlakozik.</p><p>Kösd össze a két eszközt: koppints egy bal oldali, aztán egy jobb oldali lábra.</p>",
+          "<p><strong>Gyakori tévedés</strong>, hogy a TX a másik eszköz TX lábára megy. Valójában a TX a másik RX lábára csatlakozik.</p>" +
+          TRY(`Kösd össze a két eszközt: koppints egy bal oldali, aztán egy jobb oldali lábra.`) +
+          THINK(`Csak a TX–RX vezetéket kötöd be, a GND-t kihagyod. Miért kapsz szemetet?`, `Mert a feszültség mindig <strong>két pont között</strong> értendő. Közös föld nélkül a vevő nem tudja, mihez képest 3,3 V a jel.`) +
+          SAY(`Az UART soros, aszinkron adó-vevő áramkör. A TX lábon küld, az RX lábon fogad. Két eszközt úgy kötünk össze, hogy az egyik TX-e a másik RX-ére megy, mindkét irányban, és közös a föld. Órajelvezeték nincs.`),
         widget: linkWidget,
         keyPoints: ["UART: soros, aszinkron adó-vevő áramkör.", "TX: ezen küld az eszköz. RX: ezen fogad.", "Bekötés: TX → RX mindkét irányban, és közös GND. Órajelvezeték nincs."]
       },
       {
-        id: "keret-alap", level: "alap", title: "Az adatkeret: figyelem – adat – kész", src: "A4, A5; P7–P9; H52, H53",
-        html: "<p>Az UART a bájtot nem csupaszon küldi. Elé és mögé jelzőbiteket tesz. Az így kapott csomag az <strong>adatkeret</strong>. Olyan, mint egy rádióüzenet: „Figyelem!”, aztán a mondanivaló, végül „Vége.”</p>" +
-          fig(drawFrame({ v: A, par: null, stops: 1, time: true }), "Minden betűnek egyezményes száma van; az „A” betűé bájtként 01000001. Ez látszik a vonalon. Balról jobbra telik az idő. A vonal a keret előtt és után 1.") +
+        id: "keret-alap", level: "alap", title: "„Figyelj!” – az adatkeret", src: "A4, A5; P7–P9; H52, H53",
+        html: STORY(`A barátod nem bámulhatja egész este az ablakodat, várva, hogy mikor kezdődik. Kell egy jel, ami azt mondja: <strong>most!</strong> Ötlet: a lámpád alapból <strong>ég</strong>. Ha kialszik, kezdődik az üzenet.`) +
+          `<h3>Egy betű útja</h3><p>Az UART pontosan így csinálja. A nyugalmi vonal 1, vagyis ég a lámpa. Nézd végig az „A” betűt:</p>` +
+          LOOP("lamp", `Fent a két ablak, alatta a vezeték jele az idő függvényében. Zöld pont: a vevő itt olvasta le.`) +
+          `<p>A bájt tehát nem csupaszon megy, elé és mögé jelzőbitek kerülnek. Az így kapott csomag az <strong>adatkeret</strong>:</p>` +
           "<ul><li><strong>Nyugalom:</strong> amikor nincs adás, a vonal 1.</li><li><strong>START bit:</strong> mindig 0. Az 1 → 0 váltás jelzi: „figyelem, jön egy bájt”.</li><li><strong>Adatbitek:</strong> általában nyolc, D0-tól D7-ig. A bájt jobb szélső bitje, a D0 megy elöl.</li><li><strong>Paritásbit:</strong> nem kötelező ellenőrző bit az adat után. Néhány hibát észre lehet venni vele.</li><li><strong>STOP bit:</strong> mindig 1. Lezárja a keretet.</li></ul>" +
+          fig(drawFrame({ v: A, par: null, stops: 1, time: true }), "Minden betűnek egyezményes száma van; az „A” betűé bájtként 01000001. Ez látszik a vonalon. Balról jobbra telik az idő. A vonal a keret előtt és után 1.") +
           "<h3>Milyen gyorsan?</h3><p>A <strong>baud rate</strong> azt mondja meg, hány bit megy át másodpercenként. A <strong>bitidő</strong> az az idő, amíg egy bit a vonalon van. Például 9600 baudnál 1 / 9600 s, vagyis kb. <strong>104 µs</strong>. A két eszközön ugyanazt a sebességet és ugyanazt a <strong>formátumot</strong> (hány adatbit, van-e paritás, hány STOP bit) kell beállítani, különben a vevő rossz pillanatban olvas.</p>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy a START 1, a STOP pedig 0. Valójában fordítva van: a nyugalmi szint 1, ezért a kezdést csak egy 0 tudja jelezni, a STOP pedig visszaállítja az 1-et.</p>",
+          "<p><strong>Gyakori tévedés</strong>, hogy a START 1, a STOP pedig 0. Valójában fordítva van: a nyugalmi szint 1, ezért a kezdést csak egy 0 tudja jelezni, a STOP pedig visszaállítja az 1-et.</p>" +
+          THINK(`Miért nem lehet a START bit 1?`, `Mert a nyugalmi vonal is 1. Az égő lámpán senki sem veszi észre, hogy „most még jobban ég”. Csak a <strong>kialvás</strong> látszik.`) +
+          SAY(`A keret a START bittel kezdődik, amely mindig nulla. Utána jönnek az adatbitek, a legkisebb helyiértékűvel elöl, majd elhagyható paritásbit, végül a STOP bit, amely mindig egy. Nyugalomban a vonal egy. A bitidő a baud rate reciproka, 9600 baudnál kb. 104 mikroszekundum.`),
         keyPoints: ["Sorrend: START (0), adatbitek a D0-tól, paritásbit (ha van), STOP (1).", "Nyugalomban a vonal 1.", "Baud rate: bit másodpercenként. Bitidő = 1 / baud rate.", "9600 baudnál egy bit kb. 104 µs."]
       },
       {
-        id: "belso-ut", level: "alap", title: "Hogyan jut ki és be egy bájt?", src: "A6–A8; P11–P15",
-        html: "<p>A program egyszerre egy egész bájtot ad az UART-nak, a vezetéken viszont bitenként kell mennie. Az átalakítást a <strong>léptetőregiszter</strong> végzi. A <strong>regiszter</strong> nyolc rekesz egymás mellett, mindegyikben egy bit. A léptetőregiszterben a bitek ütemre egy rekesszel arrébb lépnek.</p>" +
+        id: "belso-ut", level: "alap", title: "A futószalag: hogyan lesz nyolc bitből sor?", src: "A6–A8; P11–P15",
+        html: STORY(`A program egyszerre nyomja a kezedbe mind a nyolc bitet. A lámpád viszont csak egyet tud mutatni. Mit csinálsz? Leteszed őket sorban az asztalra, és <strong>egyenként</strong> veszed fel. Az UART-ban ez az asztal a léptetőregiszter.`) +
+          `<h3>A léptetőregiszter</h3><p>A <strong>regiszter</strong> nyolc rekesz egymás mellett, mindegyikben egy bit. A <strong>léptetőregiszterben</strong> a bitek ütemre egy rekesszel arrébb lépnek, mint a futószalagon:</p>` +
+          LOOP("shift", `Balról jobbra: az adó, a vezeték és a vevő. A START és a STOP bitet itt nem rajzoltuk ki.`) +
           fig(figWay(), "Blokkvázlat: a dobozok az áramkör részei, a nyilak a bitek útja.") +
           "<h3>Adatküldés</h3><ol><li>A program beírja a bájtot az <strong>adóregiszterbe</strong>.</li><li>A bájt átkerül az <strong>adóegység</strong> léptetőregiszterébe.</li><li>Onnan bitidőnként egy bit megy ki a TX-re: START, nyolc adatbit, STOP.</li></ol>" +
           "<h3>Adatfogadás</h3><ol><li>A <strong>vevőegység</strong> az RX-et figyeli, és a START bitre indul.</li><li>Minden bitet a <strong>közepén</strong> olvas le, mert ott van a legmesszebb a két szintváltástól. A bitek a léptetőregiszterbe lépnek.</li><li>A kész bájt a <strong>vevőregiszterbe</strong> kerül. Egy jelzés szól a programnak, hogy kiolvashatja.</li></ol>" +
-          fig(drawFrame({ v: A, par: null, stops: 1, marks: true, flags: [2] }), "Idődiagram: a zöld pontoknál olvas a vevő. A „vett bájt kész” jelzés a STOP bit közepén vált 1-re."),
+          fig(drawFrame({ v: A, par: null, stops: 1, marks: true, flags: [2] }), "Idődiagram: a zöld pontoknál olvas a vevő. A „vett bájt kész” jelzés a STOP bit közepén vált 1-re.") +
+          THINK(`Miért a bit közepén olvas a vevő, és nem az elején?`, `Az elején épp <strong>váltás</strong> van, és ha az órák egy hajszálnyit eltérnek, a szomszéd bitet olvasná. A közepe van a legmesszebb mindkét széltől.`) +
+          SAY(`Küldésnél a program az adóregiszterbe írja a bájtot, onnan a léptetőregiszterbe kerül, és bitenként megy ki a TX-re. Fogadásnál a vevő a START-ra indul, minden bitet a közepén olvas, a bitek a léptetőregiszterben gyűlnek, a kész bájt a vevőregiszterbe kerül.`),
         keyPoints: ["Küldés: adóregiszter → léptetőregiszter → TX.", "Fogadás: RX → léptetőregiszter → vevőregiszter.", "A vevő a START-ra indul, és minden bitet a közepén olvas."]
       },
 
       // ============================== HALADO
       {
-        id: "szinkron-aszinkron", level: "halado", title: "Az átviteli módok részletes összehasonlítása", src: "A1, A2; P1, P2; H57, H62",
-        html: "<h3>Soros és párhuzamos</h3>" +
+        id: "szinkron-aszinkron", level: "halado", title: "Melyik mikor jó? Az átviteli módok mérlege", src: "A1, A2; P1, P2; H57, H62",
+        html: STORY(`A vizsgáztató szereti a „hasonlítsa össze” kérdést. Két kérdéspárt kell fejben tartanod: <strong>hány lámpa</strong> (soros vagy párhuzamos), és <strong>van-e karmester</strong> (szinkron vagy aszinkron).`) +
+          "<h3>Soros és párhuzamos</h3>" +
           table(["Szempont", "Soros", "Párhuzamos"], [
             ["Bitek", "egymás után", "egy bájt bitjei egyszerre"],
             ["Adat~vezeték", "1 irányon~ként", "8"],
@@ -795,17 +864,22 @@
           ]) +
           "<p>Az SPI és az I²C két másik soros átviteli mód, mindkettőhöz tartozik órajelvezeték. (Az I²C-nél is van START és STOP nevű jelzés, de az nem bájtonkénti bit, hanem az egész üzenet elejét és végét jelzi.)</p>" +
           "<p>Az aszinkron átvitelnél a két óra soha nem teljesen egyforma. Ezért a vevő <strong>minden keret elején</strong>, a START élénél újra a kerethez igazodik. Az <strong>él</strong> a szintváltás pillanata; az 1 → 0 váltás a <strong>lefutó él</strong>. Így az eltérés nem gyűlik össze keretről keretre.</p>" +
-          "<p>Az <strong>USART</strong> nevű változat egy S betűvel több (Synchronous). <strong>Gyakori tévedés</strong>, hogy az USART csak szinkron módban működik. Valójában szinkron és aszinkron módban is; az UART csak aszinkronban. Szinkron módban egy negyedik vezeték is kell, az órajel.</p>",
+          "<p>Az <strong>USART</strong> nevű változat egy S betűvel több (Synchronous). <strong>Gyakori tévedés</strong>, hogy az USART csak szinkron módban működik. Valójában szinkron és aszinkron módban is; az UART csak aszinkronban. Szinkron módban egy negyedik vezeték is kell, az órajel.</p>" +
+          THINK(`A két óra soha nem jár teljesen egyformán. Miért nem csúszik szét egy egymillió bájtos üzenet?`, `Mert a vevő <strong>minden bájt START élénél</strong> nulláról kezdi a számolást. A csúszásnak csak egyetlen keretnyi ideje van.`) +
+          SAY(`A soros átvitel olcsó, és nagyobb távra is jó. A párhuzamos ütemenként több adatot visz, de drága, és az elcsúszás meg az áthallás korlátozza. A szinkron átvitelhez órajelvezeték kell, az aszinkronhoz START és STOP bit és egyeztetett sebesség.`),
         keyPoints: ["Soros: kevés vezeték, olcsó, nagyobb távra jó. Párhuzamos: gyors ütemenként, de sok vezeték és rövid táv.", "A párhuzamos átvitelt az elcsúszás és az áthallás korlátozza.", "Szinkron: órajelvezeték kell. Aszinkron: START és STOP bit és egyeztetett sebesség kell.", "A vevő minden START élnél újra igazodik."]
       },
       {
-        id: "uart-felepites", level: "halado", title: "Az UART interfész felépítése és összekapcsolása", src: "A3, A8; P3–P6",
-        html: "<p>Az <strong>interfész</strong> az a csatlakozási felület, amelyen át egy eszköz másik eszközzel kommunikál. Az UART önálló áramköri egység, vagyis <strong>periféria</strong> a mikrovezérlőn belül. A <strong>processzortól</strong> (a mikrovezérlő programot végrehajtó részétől) párhuzamosan, egyszerre kapja a bájt nyolc bitjét, és sorosan küldi ki. Vételnél fordítva: a sorosan érkező bitekből rak össze egy bájtot. Közben a processzor mással foglalkozhat. Az UART szabályai egyszerűek, ezért programból, két digitális lábbal is megvalósíthatók, de csak kisebb sebességgel.</p>" +
+        id: "uart-felepites", level: "halado", title: "Mi van az UART dobozában?", src: "A3, A8; P3–P6",
+        html: STORY(`A processzor drága idejét nem lehet villogtatásra pazarolni. Kell egy <strong>titkár</strong>, akinek odaadja a levelet, és aki elintézi a többit. Ez a titkár az UART.`) +
+          `<h3>Egy titkár a processzornak</h3>` +
+          "<p>Az <strong>interfész</strong> az a csatlakozási felület, amelyen át egy eszköz másik eszközzel kommunikál. Az UART önálló áramköri egység, vagyis <strong>periféria</strong> a mikrovezérlőn belül. A <strong>processzortól</strong> (a mikrovezérlő programot végrehajtó részétől) párhuzamosan, egyszerre kapja a bájt nyolc bitjét, és sorosan küldi ki. Vételnél fordítva: a sorosan érkező bitekből rak össze egy bájtot. Közben a processzor mással foglalkozhat. Az UART szabályai egyszerűek, ezért programból, két digitális lábbal is megvalósíthatók, de csak kisebb sebességgel.</p>" +
           "<h3>Blokkvázlat</h3>" + fig(figInside(), "A küldendő bájtok és a beállítások az adatbuszon át jutnak az UART-ba, a vett bájtok és a jelzések ugyanott ki. A baud rate generátor adja az ütemet az adó- és a vevőegységnek.") +
           "<ul><li><strong>Adatbusz:</strong> közös belső vezetékköteg, ezen mennek a bájtok a processzor és az egységek között.</li><li><strong>Baud rate generátor:</strong> a rendszerórajelből (a mikrovezérlő saját, gyors órajeléből) osztással állítja elő az adás és a vétel ütemét.</li><li><strong>Adóegység:</strong> adóregiszter, léptetőregiszter, TX.</li><li><strong>Vevőegység:</strong> RX, mintavevő, léptetőregiszter, vevőregiszter.</li><li><strong>Vezérlő- és állapotregiszterek:</strong> itt állítja be a program a formátumot, és itt olvassa ki a jelzéseket.</li></ul>" +
           "<h3>Két eszköz összekapcsolása</h3>" + FIG_PAIR +
           "<p>A TX és az RX neve mindig az <strong>adott eszköz szemszögéből</strong> értendő. A kapcsolat <strong>pont–pont</strong>, vagyis két eszköz között jön létre. A két oldalon egyeznie kell a baud rate-nek, az adatbitek számának, a paritásnak és a STOP bitek számának. A jelszinteknek is össze kell illeniük.</p>" +
-          "<h3>Irányok</h3>" + fig(figDirs(), "Az UART külön TX és RX vezetékkel full-duplex.") +
+          `<h3>Irányok</h3><p>A lámpás nyelvén: ha csak neked van lámpád, az <strong>szimplex</strong>. Ha mindkettőtöknek van, de egyszerre csak egyikőtök adhat, az <strong>félduplex</strong>. Ha egyszerre adtok és figyeltek is, az <strong>full-duplex</strong>.</p>` +
+          fig(figDirs(), "Az UART külön TX és RX vezetékkel full-duplex.") +
           "<h3>A kapcsolat öt rétege</h3>" +
           table(["Réteg", "Mit határoz meg?"], [
             ["fizikai", "csatlakozó, három vezeték"],
@@ -813,12 +887,16 @@
             ["logikai", "melyik feszültség a 0 és az 1: 0 V = 0; 3,3 V vagy 5 V = 1"],
             ["adat", "sebesség, adatbitek, paritás, STOP bitek"],
             ["alkal~mazási", "a bájtok sorrendje és jelentése, üzenetek"]
-          ]),
+          ]) +
+          THINK(`A két oldalon minden be van állítva, csak az egyik 8N1, a másik 8E1. Mi lesz?`, `A 8E1-es vevő <strong>paritásbitet vár</strong> ott, ahol a másik már STOP-ot küld. Hibásnak látja a bájtokat, pedig a vezeték tökéletes.`) +
+          SAY(`Az UART részei: a baud rate generátor, az adóegység, a vevőegység, valamint a vezérlő- és állapotregiszterek. A processzortól párhuzamosan kapja a bájtot, és sorosan küldi. Két eszköznél a TX és az RX keresztben van, a föld közös, a beállítások egyeznek. Külön vezetékekkel full-duplex.`),
         keyPoints: ["Részei: baud rate generátor, adóegység, vevőegység, vezérlő- és állapotregiszterek.", "Párhuzamos ↔ soros átalakítás, a processzortól függetlenül.", "Összekapcsolás: TX–RX keresztben, közös GND, azonos beállítások.", "Külön TX és RX vezetékkel full-duplex."]
       },
       {
-        id: "adatkeret", level: "halado", title: "Az adatkeret bitről bitre, paritással", src: "A4; P7, P8; H52, H53, H55, H56",
-        html: table(["Bit", "Darab", "Szint", "Szerep"], [
+        id: "adatkeret", level: "halado", title: "A keret bitről bitre", src: "A4; P7, P8; H52, H53, H55, H56",
+        html: STORY(`A barátod visszaüzen: „A kilencedik villanás mi volt?” Jó kérdés. Ha közben elment egy autó, és eltakarta a lámpát, honnan tudná, hogy <strong>elrontotta</strong>? Erre való az egyik bit.`) +
+          `<h3>A négy szereplő</h3>` +
+          table(["Bit", "Darab", "Szint", "Szerep"], [
             ["<strong>START</strong>", "1", "0", "az 1 → 0 él indítja a vevőt"],
             ["<strong>adat</strong>", "5–9, általában 8", "0 vagy 1", "a hasznos adat, D0 elöl"],
             ["<strong>paritás</strong>", "0 vagy 1", "0 vagy 1", "hibajelzés"],
@@ -826,77 +904,111 @@
           ]) +
           "<p>A <strong>D0</strong> a legkisebb helyi értékű bit, röviden <strong>LSB</strong>. Ez megy elöl, ezért a vonalon a bitek a leírthoz képest fordított sorrendben látszanak. A STOP azért 1, hogy a következő START-nál <strong>legyen lefutó él</strong>.</p>" +
           "<h3>A formátum rövid jele</h3><p>A <strong>8N1</strong> a leggyakoribb: 8 adatbit, nincs paritás (N), 1 STOP bit. A START-tal együtt ez <strong>10 bit</strong>. A <strong>8E1</strong> páros (E), a <strong>8O1</strong> páratlan (O) paritást jelent, ezek 11 bitesek.</p>" +
-          "<h3>Paritásbit</h3><p>Az adó úgy választja meg, hogy az adatbitekben és a paritásbitben az egyesek <strong>együttes száma</strong> páros paritásnál páros, páratlan paritásnál páratlan legyen. A vevő újraszámolja.</p>" +
+          `<h3>Paritásbit</h3><p>Megbeszélitek, hogy a fényes villanások száma <strong>mindig páros</strong> legyen. Ha páratlan jönne ki, hozzáteszel egyet. Ha a barátod páratlant számol, tudja, hogy valami elromlott.</p>` +
+          "<p>Az adó úgy választja meg, hogy az adatbitekben és a paritásbitben az egyesek <strong>együttes száma</strong> páros paritásnál páros, páratlan paritásnál páratlan legyen. A vevő újraszámolja.</p>" +
           "<ul><li>Példa: „A” = 01000001. Két egyes van benne, ezért a páros paritásbit 0, a páratlan 1.</li><li>Ha <strong>páratlan számú</strong> bit sérül meg (például egy), a paritás elromlik, a hiba látszik.</li><li>Ha <strong>páros számú</strong> bit sérül meg (például kettő), a hiba rejtve marad.</li><li>Javítani nem tud, csak jelez.</li></ul>" +
-          "<p><strong>Gyakori tévedés</strong>, hogy paritásbit mindig van a keretben. Valójában elhagyható, és a 8N1-ben nincs is.</p><p>Rakj össze egy keretet a saját betűddel:</p>",
+          "<p><strong>Gyakori tévedés</strong>, hogy paritásbit mindig van a keretben. Valójában elhagyható, és a 8N1-ben nincs is.</p>" +
+          TRY(`Rakj össze egy keretet a saját betűddel:`) +
+          THINK(`„C” = 01000011. Mennyi a páros paritásbit?`, `Három egyes van benne, ez páratlan, ezért a paritásbit <strong>1</strong>. Így összesen négy lesz.`) +
+          SAY(`A START egy bit, értéke nulla. Az adat általában nyolc bit, a legkisebb helyiértékű megy elöl. A paritásbit elhagyható, az egyesek számát egészíti ki párosra vagy páratlanra. A STOP egy vagy két bit, értéke egy. A 8N1 formátum összesen tíz bit.`),
         widget: frameWidget,
         keyPoints: ["START: 1 bit, 0. Adat: 5–9 bit, LSB elöl. Paritás: 0 vagy 1 bit. STOP: 1 vagy 2 bit, 1.", "8N1: 8 adatbit, nincs paritás, 1 STOP; összesen 10 bit.", "Páros paritás: az egyesek száma a paritásbittel együtt páros.", "A paritás páratlan számú hibás bitet jelez, javítani nem tud."]
       },
       {
-        id: "baud-bitido", level: "halado", title: "Baud rate, bitidő és hasznos adatsebesség", src: "A4, A5; P9, P10; H54, H61",
-        html: "<p>A <strong>baud rate</strong> pontosan: a másodpercenkénti <strong>jelváltások</strong> (szimbólumok) száma. Az UART-nál egy szimbólum egy bit, ezért itt a baud rate számra megegyezik a bit/s értékkel.</p>" +
+        id: "baud-bitido", level: "halado", title: "Milyen gyorsan villogjunk?", src: "A4, A5; P9, P10; H54, H61",
+        html: STORY(`A doboz szerint 9600 baud. Te gyorsan osztasz nyolccal, és azt mondod: 1200 betű másodpercenként. A vizsgáztató felhúzza a szemöldökét. <strong>Mit felejtettél el?</strong>`) +
+          `<h3>A tempó</h3>` +
+          "<p>A <strong>baud rate</strong> pontosan: a másodpercenkénti <strong>jelváltások</strong> (szimbólumok) száma. Az UART-nál egy szimbólum egy bit, ezért itt a baud rate számra megegyezik a bit/s értékkel.</p>" +
           "<div class='eq' role='math' aria-label='bitidő egyenlő 1, osztva: baud rate'>bitidő = <span class='fr'><span>1</span><span>baud rate</span></span></div><ul class='eq-parts'><li><strong>bitidő</strong>: egy bit hossza a vonalon, másodpercben</li><li><strong>baud rate</strong>: a másodpercenkénti jelváltások száma</li></ul><p>9600 baudnál 1 / 9600 s = 104,2 µs, kerekítve 104 µs.</p>" +
           "<h3>Mennyi ebből a hasznos adat?</h3><p>8N1 formátumnál egy bájthoz <strong>10 bitet</strong> kell elküldeni. Tehát 9600 baudnál:</p><ul><li>egy keret ideje 10 × 104,2 µs ≈ <strong>1,04 ms</strong>;</li><li>9600 / 10 = <strong>960 bájt/s</strong>;</li><li>a bitek 80 %-a hasznos.</li></ul>" +
           table(["Baud rate", "Bitidő", "Hasznos adat (8N1)"], [["4800", "208,3 µs", "480 bájt/s"], ["9600", "104,2 µs", "960 bájt/s"], ["19 200", "52,1 µs", "1920 bájt/s"], ["38 400", "26,0 µs", "3840 bájt/s"], ["57 600", "17,4 µs", "5760 bájt/s"], ["115 200", "8,68 µs", "11 520 bájt/s"]]) +
-          "<p><strong>Gyakori tévedés</strong>, hogy a 9600 baud 8N1 formátumnál 1200 bájt/s. Valójában 960 bájt/s, mert a START és a STOP bit is időt foglal. Az 1200 a 9600 / 8, vagyis csak nyolc bittel számol.</p><p>Számolj más értékekkel:</p>",
+          "<p><strong>Gyakori tévedés</strong>, hogy a 9600 baud 8N1 formátumnál 1200 bájt/s. Valójában 960 bájt/s, mert a START és a STOP bit is időt foglal. Az 1200 a 9600 / 8, vagyis csak nyolc bittel számol.</p>" +
+          TRY(`Számolj más értékekkel:`) +
+          THINK(`115 200 baud, 8N1. Hány bájt másodpercenként?`, `10-zel osztasz, nem 8-cal: <strong>11 520</strong>. A START és a STOP is helyet foglal.`) +
+          SAY(`A baud rate a másodpercenkénti jelváltások száma, UART-nál megegyezik a bit per szekundummal. A bitidő ennek a reciproka, 9600 baudnál 104 mikroszekundum. 8N1 formátumnál egy bájthoz tíz bit kell, ezért 9600 baudnál 960 bájt megy át másodpercenként.`),
         widget: calcWidget,
         keyPoints: ["Baud rate: jelváltások száma másodpercenként; UART-nál egyenlő a bit/s értékkel.", "Bitidő = 1 / baud rate; 9600 → 104,2 µs; 115 200 → 8,68 µs.", "8N1: 10 bit bájtonként, 9600 baudnál 960 bájt/s, 1,04 ms keretidő."]
       },
       {
-        id: "adas-vetel", level: "halado", title: "Az adatküldés és az adatfogadás lépései", src: "A6, A7; P11, P12, P15",
-        html: "<h3>Adatküldés</h3><ol><li>A program megnézi, hogy az <strong>adóregiszter üres</strong>-e. Ha igen, beírja a bájtot.</li><li>Az UART a bájtot a léptetőregiszterbe teszi át.</li><li>A TX-et egy bitidőre 0-ra viszi: ez a <strong>START</strong>.</li><li>Kiadja a nyolc adatbitet, D0-val kezdve, mindegyiket egy bitidőre.</li><li>Ha be van állítva, kiadja a <strong>paritásbitet</strong>.</li><li>Legalább egy bitidőre 1-et ad: ez a <strong>STOP</strong>.</li><li>A vonal 1 marad, vagy rögtön jön a következő START.</li></ol>" +
+        id: "adas-vetel", level: "halado", title: "Küldés és fogadás, lépésről lépésre", src: "A6, A7; P11, P12, P15",
+        html: STORY(`Megkérik, hogy mondd el a folyamatot elejétől a végéig. Kétszer játszod el ugyanazt a jelenetet: először te vagy a <strong>lámpás</strong>, aztán te vagy a <strong>szem</strong>.`) +
+          "<h3>Adatküldés</h3><ol><li>A program megnézi, hogy az <strong>adóregiszter üres</strong>-e. Ha igen, beírja a bájtot.</li><li>Az UART a bájtot a léptetőregiszterbe teszi át.</li><li>A TX-et egy bitidőre 0-ra viszi: ez a <strong>START</strong>.</li><li>Kiadja a nyolc adatbitet, D0-val kezdve, mindegyiket egy bitidőre.</li><li>Ha be van állítva, kiadja a <strong>paritásbitet</strong>.</li><li>Legalább egy bitidőre 1-et ad: ez a <strong>STOP</strong>.</li><li>A vonal 1 marad, vagy rögtön jön a következő START.</li></ol>" +
           "<h3>Adatfogadás 9600 baudnál</h3>" + fig(figSample(), "A keret eleje, D0 = 1 és D1 = 0 esetén.") +
           "<ol><li>A vevő figyeli az RX-et. A <strong>lefutó él</strong> jelzi, hogy START jöhet.</li><li>Vár <strong>fél bitidőt, 52 µs-ot</strong>, és újra megnézi a vonalat. Ha még 0, valóban START jött. Ha már 1, csak zavar volt.</li><li>Ezután <strong>bitidőnként, 104 µs-onként</strong> vesz mintát, azaz leolvassa a vonalat. Így mindig egy bit közepén jár.</li><li>A biteket a léptetőregiszterbe lépteti.</li><li>Ha van paritásbit, ellenőrzi. Megnézi, hogy a STOP helyén 1 van-e.</li><li>A bájtot a <strong>vevőregiszterbe</strong> teszi, és jelez: <strong>vett bájt kész</strong>.</li></ol>" +
-          "<p><strong>Miért a bit közepén?</strong> Ott van a legmesszebb mindkét éltől. Ha a két óra kicsit eltér, a minta akkor is a jó bitre esik.</p>",
+          "<p><strong>Miért a bit közepén?</strong> Ott van a legmesszebb mindkét éltől. Ha a két óra kicsit eltér, a minta akkor is a jó bitre esik.</p>" +
+          THINK(`A vonal egy pillanatra 0 lesz egy szikra miatt, aztán rögtön vissza 1. Elindul a vétel?`, `Elindulna, de fél bitidő múlva a vevő <strong>újra megnézi</strong>. Ha már 1, tudja, hogy csak zavar volt, és vár tovább.`) +
+          SAY(`Küldésnél a program az üres adóregiszterbe írja a bájtot, az átkerül a léptetőregiszterbe, majd START, adatbitek, esetleg paritás és STOP megy ki. Fogadásnál a lefutó él után fél bitidővel ellenőrzöm a START-ot, majd bitidőnként egy mintát veszek, mindig a bit közepén.`),
         keyPoints: ["Küldés: adóregiszter üres → írás → léptetőregiszter → START, adat, paritás, STOP.", "Fogadás: lefutó él, fél bitidő múlva START-ellenőrzés, majd bitidőnként egy minta.", "9600 baudnál fél bitidő 52 µs, egy bitidő 104 µs.", "A bit közepe van a legmesszebb az élektől."]
       },
 
       // ============================== INTENZIV
       {
-        id: "ado-egyseg", level: "intenziv", title: "Az adóegység: blokkvázlat és idődiagram", src: "A6, A8; P11, P13; G6; H58",
-        html: FIG_TX +
+        id: "ado-egyseg", level: "intenziv", title: "Az adó belülről", src: "A6, A8; P11, P13; G6; H58",
+        html: STORY(`Ha csak egy asztalod volna, minden betű után meg kellene várnod, amíg az utolsó villanás is kimegy. Két asztallal viszont a következő levelet már oda lehet tenni, <strong>miközben még villogsz</strong>. Így nincs szünet.`) +
+          `<h3>A két asztal</h3>` +
+          FIG_TX +
           "<ul><li><strong>Adóregiszter:</strong> ide írja a program a bájtot. Várakozóhely.</li><li><strong>Léptetőregiszter:</strong> egyszerre kapja meg a nyolc bitet, és egyenként adja ki. Tehát <strong>párhuzamos be, soros ki</strong>.</li><li><strong>Paritásképző:</strong> az adatbitekből kiszámolja a paritásbitet, ha kell.</li><li><strong>Adásvezérlő:</strong> a baud rate generátor ütemére bitidőnként egyet léptet, és beilleszti a START és a STOP bitet.</li></ul>" +
           "<h3>A két jelzés</h3>" + fig(drawFrame({ v: A, par: null, stops: 1, time: true, flags: [0, 1] }), "8N1 keret. A „küldés befejeződött” itt azért vált, mert nincs újabb bájt.") +
           "<ul><li><strong>Adóregiszter üres:</strong> 1, ha írható. Íráskor 0 lesz, és <strong>már a START elején</strong> újra 1, mert a bájt átkerült a léptetőregiszterbe.</li><li><strong>Küldés befejeződött:</strong> akkor vált 1-re, amikor a STOP bit is kiment, és nem vár új bájt.</li></ul>" +
-          "<p>A következő bájthoz tehát elég az „adóregiszter üres” jelzés. Nem kell megvárni, hogy a keret kimenjen. Így a keretek szünet nélkül követhetik egymást. Próbáld ki: írd be a 2. bájtot, miközben az első még megy.</p>",
+          "<p>A következő bájthoz tehát elég az „adóregiszter üres” jelzés. Nem kell megvárni, hogy a keret kimenjen. Így a keretek szünet nélkül követhetik egymást. Próbáld ki: írd be a 2. bájtot, miközben az első még megy.</p>" +
+          `<div data-widget></div>` +
+          THINK(`Ki akarod kapcsolni az UART-ot, hogy spórolj az árammal. Melyik jelzést várod meg?`, `A <strong>küldés befejeződött</strong> jelzést. Az „adóregiszter üres” már a START elején igaz, akkor még majdnem az egész bájt kint sincs.`) +
+          SAY(`Az adóegységben az adóregiszter a várakozóhely, a léptetőregiszter pedig párhuzamosan kapja meg a bájtot, és sorosan adja ki. Mellettük paritásképző, adásvezérlő és baud rate generátor van. Az „adóregiszter üres” már a START elején jelez, a „küldés befejeződött” csak az utolsó STOP után.`),
         widget: txWidget,
         keyPoints: ["Adóregiszter → léptetőregiszter (párhuzamos be, soros ki) → TX.", "Mellette paritásképző, adásvezérlő, baud rate generátor.", "Adóregiszter üres: már a START elején újra írható.", "Küldés befejeződött: az utolsó STOP bit is kiment."]
       },
       {
-        id: "vevo-egyseg", level: "intenziv", title: "A vevőegység: blokkvázlat és mintavétel", src: "A7, A8; P12, P14, P15; G6",
-        html: FIG_RX +
+        id: "vevo-egyseg", level: "intenziv", title: "A vevő belülről: tizenhatszor odanéz", src: "A7, A8; P12, P14, P15; G6",
+        html: STORY(`A barátod nem tudja, mikor kezdesz. Ezért <strong>nagyon sűrűn</strong> pillant az ablakodra: egyetlen villanásod alatt tizenhatszor. Így szinte azonnal észreveszi, amikor kialszik a lámpa.`) +
+          `<h3>A szereplők</h3>` +
+          FIG_RX +
           "<ul><li><strong>Mintavevő:</strong> figyeli az RX-et, és a megfelelő ütemben leolvassa.</li><li><strong>Léptetőregiszter:</strong> bitenként telik meg, és egyszerre adja tovább a bájtot. Tehát <strong>soros be, párhuzamos ki</strong>.</li><li><strong>Vevőregiszter:</strong> innen olvassa ki a program a kész bájtot.</li><li><strong>Paritás-ellenőrző:</strong> összeveti a paritásbitet a beérkezett adatbitekkel.</li><li><strong>Vételvezérlő:</strong> megadja, mikor kell mintát venni, ellenőrzi a START és a STOP bitet, majd jelez.</li></ul>" +
           "<h3>16-szoros túlmintavételezés</h3><p>A vevő nem tudja előre, mikor jön a START. Ezért sűrűn figyel: jellemzően a baud rate <strong>16-szorosával</strong>. Egy bitidő így 16 apró ütem.</p>" +
           "<ol><li>A lefutó élnél elkezd számolni.</li><li>A <strong>8. ütemnél</strong>, a START közepén ellenőriz: ha a vonal még 0, valódi START jött.</li><li>Innen <strong>16 ütemenként</strong> vesz mintát: a 24., a 40., az 56. ütemnél és így tovább, mindig bitközépen.</li></ol>" +
           "<h3>Idődiagram</h3>" + fig(drawFrame({ v: A, par: 0, stops: 1, marks: true, flags: [2] }), "8E1 keret, páros paritásbittel. Zöld pont: mintavétel. A „vett bájt kész” a STOP bit mintája után vált 1-re.") +
-          "<p>Nézd meg bitről bitre, és próbáld ki a zavart és a hibákat is:</p>",
+          TRY(`Nézd meg bitről bitre, és próbáld ki a zavart és a hibákat is:`) +
+          THINK(`Miért a 8. ütemnél ellenőrzi a START-ot, nem az 1.-nél?`, `Mert 16 ütem egy bit, a 8. a <strong>közepe</strong>. Onnan 16-osával lépve minden további minta is bitközépre esik.`) +
+          SAY(`A vevő a baud rate tizenhatszorosával figyeli a vonalat. A lefutó éltől a 8. ütemnél ellenőrzi a START-ot, utána 16 ütemenként vesz mintát, mindig a bit közepén. A bitek a léptetőregiszterbe lépnek, a kész bájt a vevőregiszterbe kerül, és jelzés szól róla.`),
         widget: rxWidget,
         keyPoints: ["RX → mintavevő → léptetőregiszter (soros be, párhuzamos ki) → vevőregiszter.", "Túlmintavételezés: egy bitidő 16 ütem.", "START-ellenőrzés a 8. ütemnél, utána 16 ütemenként egy minta.", "Vett bájt kész: a STOP bit mintája után."]
       },
       {
-        id: "baud-eloallitas", level: "intenziv", title: "A baud rate előállítása és a megengedett eltérés", src: "A5; P15; H60, H63",
-        html: "<p>A baud rate generátor a mikrovezérlő <strong>rendszerórajelét</strong> osztja le. A beállítható egész szám <strong>N</strong>; a generátor az órajelet (N + 1)-gyel, a mintavétel miatt pedig még 16-tal osztja:</p>" +
+        id: "baud-eloallitas", level: "intenziv", title: "Ha a két óra nem jár egyformán", src: "A5; P15; H60, H63",
+        html: STORY(`A barátod órája picit siet. Az első villanásnál még jókor néz oda. A másodiknál is. A kilencediknél viszont már <strong>a szomszéd bitet</strong> látja. Mennyi eltérés fér bele?`) +
+          `<h3>Honnan jön a tempó?</h3>` +
+          "<p>A baud rate generátor a mikrovezérlő <strong>rendszerórajelét</strong> osztja le. A beállítható egész szám <strong>N</strong>; a generátor az órajelet (N + 1)-gyel, a mintavétel miatt pedig még 16-tal osztja:</p>" +
           "<div class='eq' role='math' aria-label='baud egyenlő f, osztva: 16 szorozva (N plusz 1)'>baud = <span class='fr'><span><i>f</i></span><span>16 · (<i>N</i> + 1)</span></span></div><ul class='eq-parts'><li><strong>baud</strong>: az előállított baud rate</li><li><strong>f</strong>: a rendszerórajel frekvenciája</li><li><strong>16</strong>: a túlmintavételezés ütemszáma</li><li><strong>N</strong>: a beállítható osztó, egész szám</li></ul><p>Ebből a beállítandó osztó:</p><div class='eq is-step' role='math' aria-label='N egyenlő f, osztva: 16 szorozva baud, mínusz 1'><i>N</i> = <span class='fr'><span><i>f</i></span><span>16 · baud</span></span> − 1</div><p>Az N csak <strong>egész</strong> lehet, ezért kerekíteni kell, és maradhat eltérés:</p>" +
           table(["f", "Baud rate", "N", "Eltérés"], [["8 MHz", "9600", "51", "+0,2 %, jó"], ["8 MHz", "115 200", "3", "+8,5 %, rossz"], ["11,0592 MHz", "115 200", "5", "0 %, pontos"]]) +
           "<p>Akkor nincs eltérés, ha a rendszerórajel a baud rate <strong>16-szorosának egész számú többszöröse</strong>. A pontos órajelhez külső <strong>kvarcot</strong> szokás használni, mert a beépített oszcillátor (órajelet előállító áramkör) frekvenciája kevésbé stabil.</p>" +
-          "<h3>Mekkora eltérés fér bele?</h3><p>A vevő csak a START élnél igazodik. Ha a két óra eltér, a minták bitről bitre egyre messzebb csúsznak a bit közepétől. 8N1 keretnél az utolsó minta kb. 9,5 bitidővel az él után van. Itt legfeljebb fél bitidő csúszás fér el: 0,5 / 9,5 ≈ 5 %. Ez az elvi határ a két fél közt <strong>összesen</strong>. Tartalék is kell, ezért a gyakorlatban legfeljebb <strong>±2–3 %</strong> ajánlott.</p>",
+          `<h3>Mekkora eltérés fér bele?</h3>` +
+          LOOP("drift", `Ugyanaz a tíz bites keret kétszer. A pöttyök a vevő leolvasásai; a rajzon a siető óra 7 százalékkal gyorsabb.`) +
+          "<p>A vevő csak a START élnél igazodik. Ha a két óra eltér, a minták bitről bitre egyre messzebb csúsznak a bit közepétől. 8N1 keretnél az utolsó minta kb. 9,5 bitidővel az él után van. Itt legfeljebb fél bitidő csúszás fér el: 0,5 / 9,5 ≈ 5 %. Ez az elvi határ a két fél közt <strong>összesen</strong>. Tartalék is kell, ezért a gyakorlatban legfeljebb <strong>±2–3 %</strong> ajánlott.</p>" +
+          TRY(`Válassz órajelet és sebességet, és nézd meg, mekkora lesz az eltérés:`) +
+          THINK(`Miért gyártanak 11,0592 MHz-es kvarcot? Ki talált ki ilyen furcsa számot?`, `Mert ez a 115 200 baud <strong>16-szorosának pontosan a 6-szorosa</strong>. Így az osztás maradék nélkül kijön, nincs eltérés.`) +
+          SAY(`A baud rate generátor a rendszerórajelet osztja: baud egyenlő f per 16-szor N plusz 1. N csak egész lehet, ezért maradhat eltérés. A vevő csak a START-nál igazodik, az utolsó minta 9 és fél bitidővel később van, ezért az elvi határ 5 százalék, a gyakorlatban 2–3.`),
         widget: baudWidget,
         keyPoints: ["N = f / (16 · baud) − 1, egészre kerekítve.", "8 MHz, 9600: N = 51, +0,2 %. 8 MHz, 115 200: N = 3, +8,5 %, nem használható.", "11,0592 MHz, 115 200: N = 5, 0 % eltérés.", "Elvi határ kb. 5 %, ajánlott legfeljebb ±2–3 %."]
       },
       {
-        id: "hibak", level: "intenziv", title: "Vételi hibák, lekérdezés és megszakítás", src: "A7; P12, P15; H59",
-        html: table(["Hiba", "Mit lát a vevő?", "Jellemző ok"], [
+        id: "hibak", level: "intenziv", title: "Amikor félremegy: a három vételi hiba", src: "A7; P12, P15; H59",
+        html: STORY(`Elment egy autó az ablak előtt. A barátod elálmosodott. Vagy olyan gyorsan küldöd a betűket, hogy nem győzi leírni. Három baj, három külön neve van.`) +
+          `<h3>A három hiba</h3>` +
+          table(["Hiba", "Mit lát a vevő?", "Jellemző ok"], [
             ["<strong>keretezési</strong>", "a STOP helyén 0 van", "eltérő baud rate vagy formátum, zavar"],
             ["<strong>paritás-</strong>", "az egyesek száma nem felel meg a paritásnak", "egy bit megsérült"],
             ["<strong>túlcsor~dulási</strong>", "új bájt érkezett, de az előzőt még nem olvasta ki a program", "lassú kiolvasás"]
           ]) +
           "<p>Túlcsorduláskor <strong>egy bájt elvész</strong>. Hogy a régi vagy az új, az az eszköztől függ. 9600 baudnál, 8N1 formátumnál folyamatos vételnél kb. 1 ms-onként jön új bájt, ennyi idő van a kiolvasásra.</p>" +
-          "<h3>Honnan tudja a program, hogy bájt érkezett?</h3><ul><li><strong>Lekérdezés</strong> (polling): a program újra és újra megnézi a „vett bájt kész” jelzést. Egyszerű, de leköti a processzort.</li><li><strong>Megszakítás</strong> (interrupt): a kész bájt félbeszakítja a futó programot, egy rövid kiszolgáló rutin kiolvassa, majd a program folytatódik. Két bájt érkezése között a processzor mással foglalkozhat.</li></ul>",
+          `<h3>Honnan tudja a program, hogy bájt érkezett?</h3><p>Csomagot vársz. Vagy ötpercenként kinézel az ajtón, vagy <strong>megvárod, amíg csengetnek</strong>. A programnak is ez a két lehetősége van:</p>` +
+          "<ul><li><strong>Lekérdezés</strong> (polling): a program újra és újra megnézi a „vett bájt kész” jelzést. Egyszerű, de leköti a processzort.</li><li><strong>Megszakítás</strong> (interrupt): a kész bájt félbeszakítja a futó programot, egy rövid kiszolgáló rutin kiolvassa, majd a program folytatódik. Két bájt érkezése között a processzor mással foglalkozhat.</li></ul>" +
+          THINK(`A STOP helyén mindig 0-t lát a vevő, minden második bájtnál. Mire gyanakszol először?`, `Eltérő <strong>baud rate-re</strong> vagy formátumra. Ha egyszer-egyszer fordulna elő, inkább zavarra.`) +
+          SAY(`Keretezési hiba, ha a STOP helyén nulla van. Paritáshiba, ha nem stimmel az egyesek száma. Túlcsordulás, ha a program nem olvasta ki időben az előző bájtot. A program lekérdezéssel vagy megszakítással veszi észre, hogy bájt érkezett.`),
         keyPoints: ["Keretezési hiba: a STOP helyén 0.", "Paritáshiba: nem stimmel az egyesek száma.", "Túlcsordulás: a program nem olvasta ki időben a bájtot, adat vész el.", "Lekérdezés: a program figyel. Megszakítás: a kész bájt szól."]
       },
       {
         id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "A1–A8; P1–P15; G6",
-        html: "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. A szöveg kimondva kb. 6 perc, a négy rajz egyenként kb. egy perc, együtt tehát nagyjából 10 perc. Ha sürget az idő, a dőlt betűvel megjelölt három pontot kihagyhatod, ezzel kb. fél percet nyersz.</p>" +
+        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a két ablakra: <strong>hány lámpa</strong> (soros, párhuzamos) → <strong>van-e karmester</strong> (szinkron, aszinkron) → <strong>lámpa és szem</strong> (TX, RX keresztben) → <strong>„kialudt, figyelj!”</strong> (a keret) → <strong>milyen tempóban</strong> (baud) → <strong>két asztal</strong> (az adó és a vevő belseje).`) +
+          "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. A szöveg kimondva kb. 6 perc, a négy rajz egyenként kb. egy perc, együtt tehát nagyjából 10 perc. Ha sürget az idő, a dőlt betűvel megjelölt három pontot kihagyhatod, ezzel kb. fél percet nyersz.</p>" +
           "<h3>1. Soros és párhuzamos adatátvitel</h3><ul><li><strong>Soros:</strong> a bitek egymás után mennek, egy adatvezetéken. Kevés vezeték kell, olcsó, és nagyobb távolságra is jó.</li><li><strong>Párhuzamos:</strong> egy bájt nyolc bitje egyszerre megy, nyolc adatvezetéken. Ha egy bit 1 µs, a bájt 1 µs alatt ér át, sorosan 8 µs alatt.</li><li>A párhuzamos ára a sok vezeték. Nagy sebességnél a vezetékek eltérő késleltetése és az áthallás korlátozza, ezért rövid távra való.</li></ul>" +
           "<h3>2. Szinkron és aszinkron adatátvitel</h3><ul><li><strong>Szinkron:</strong> külön vezetéken közös órajel jelzi, mikor kell olvasni. Ilyen az SPI és az I²C.</li><li><strong>Aszinkron:</strong> nincs közös órajel. Mindkét fél a saját óráját használja, előre egyeztetett, azonos sebességgel. A vevő minden keret elején a START élhez igazodik. Eggyel kevesebb vezeték kell. Ilyen az UART.</li><li>Az USART mindkét módot tudja. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
           "<h3>3. Az UART felépítése, TX és RX, két eszköz összekapcsolása</h3><p>Az UART univerzális aszinkron adó-vevő (Universal Asynchronous Receiver Transmitter), a mikrovezérlő önálló egysége: a párhuzamosan kapott bájtot sorosan kiküldi, a sorosan érkezőt párhuzamossá alakítja. Három fő része a baud rate generátor, az adóegység és a vevőegység. Ezekhez vezérlő- és állapotregiszterek tartoznak.</p><p><strong>Első rajz:</strong> két eszköz összekapcsolása.</p>" + FIG_PAIR +

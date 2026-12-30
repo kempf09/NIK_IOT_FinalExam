@@ -57,16 +57,16 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":["","1. Számlálóelvű átalakító (1. rajz)","2. FLASH átalakító (2. rajz)","3. Fokozatos közelítés, SAR (3. rajz)","4. A konverziós sebességet meghatározó tényezők","5. A felbontást meghatározó tényezők","6. Összehasonlítás"]} }
   ],
   "06": [
-    { q: "soros és párhuzamos", in: {"soros-parhuzamos":[""],"szinkron-aszinkron":["Soros és párhuzamos"]} },
-    { q: "szinkron és aszinkron adatátvitel jellemzőit", in: {"orajel-alap":[""],"szinkron-aszinkron":["Szinkron és aszinkron"]} },
-    { q: "UART interfész felépítését", in: {"uart-felepites":["","Blokkvázlat"]} },
-    { q: "TX és RX vezetékek szerepét", in: {"osszekotes":[""],"uart-felepites":["Irányok"]} },
-    { q: "két eszköz összekapcsolását blokkvázlat segítségével", in: {"osszekotes":[""],"uart-felepites":["Két eszköz összekapcsolása"]} },
-    { q: "UART adatkeret felépítését", in: {"keret-alap":[""],"adatkeret":["","A formátum rövid jele"]} },
-    { q: "START, STOP, adat- és paritásbitek szerepét", in: {"keret-alap":[""],"adatkeret":["","Paritásbit"]} },
-    { q: "baud rate és a bitidő fogalmát", in: {"keret-alap":["Milyen gyorsan?"],"baud-bitido":[""]} },
-    { q: "adatküldés és adatfogadás folyamatát", in: {"belso-ut":["","Adatküldés","Adatfogadás"],"adas-vetel":["Adatküldés","Adatfogadás 9600 baudnál"]} },
-    { q: "UART adó- és vevőegység működését blokkvázlat és idődiagram alapján", in: {"ado-egyseg":["","A két jelzés"],"vevo-egyseg":["","16-szoros túlmintavételezés","Idődiagram"]} },
+    { q: "soros és párhuzamos", in: {"soros-parhuzamos":["Egyetlen lámpával, nyolc jel"],"szinkron-aszinkron":["Soros és párhuzamos"]} },
+    { q: "szinkron és aszinkron adatátvitel jellemzőit", in: {"orajel-alap":["Karmesterrel vagy karmester nélkül"],"szinkron-aszinkron":["Szinkron és aszinkron"]} },
+    { q: "UART interfész felépítését", in: {"uart-felepites":["Egy titkár a processzornak","Blokkvázlat"]} },
+    { q: "TX és RX vezetékek szerepét", in: {"osszekotes":["Három láb, három drót"],"uart-felepites":["Irányok"]} },
+    { q: "két eszköz összekapcsolását blokkvázlat segítségével", in: {"osszekotes":["Három láb, három drót"],"uart-felepites":["Két eszköz összekapcsolása"]} },
+    { q: "UART adatkeret felépítését", in: {"keret-alap":["Egy betű útja"],"adatkeret":["A négy szereplő","A formátum rövid jele"]} },
+    { q: "START, STOP, adat- és paritásbitek szerepét", in: {"keret-alap":["Egy betű útja"],"adatkeret":["A négy szereplő","Paritásbit"]} },
+    { q: "baud rate és a bitidő fogalmát", in: {"keret-alap":["Milyen gyorsan?"],"baud-bitido":["A tempó"]} },
+    { q: "adatküldés és adatfogadás folyamatát", in: {"belso-ut":["A léptetőregiszter","Adatküldés","Adatfogadás"],"adas-vetel":["Adatküldés","Adatfogadás 9600 baudnál"]} },
+    { q: "UART adó- és vevőegység működését blokkvázlat és idődiagram alapján", in: {"ado-egyseg":["A két asztal","A két jelzés"],"vevo-egyseg":["A szereplők","16-szoros túlmintavételezés","Idődiagram"]} },
     { q: "*", in: {"felelet-vazlat":["","1. Soros és párhuzamos adatátvitel","2. Szinkron és aszinkron adatátvitel","3. Az UART felépítése, TX és RX, két eszköz összekapcsolása","4. Az adatkeret","5. Baud rate és bitidő","6. Az adatküldés és az adóegység","7. Az adatfogadás és a vevőegység"]} }
   ],
   "07": [
