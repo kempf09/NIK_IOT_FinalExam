@@ -1047,16 +1047,65 @@
 
 
 
+  // ---------------------------------------------------------------- story boxes of a chapter
+  function STORY(t) { return '<div class="story"><p class="tag">A helyzet</p>' + (t.charAt(0) === "<" ? t : "<p>" + t + "</p>") + "</div>"; }
+  function THINK(q, a) { return '<details class="think"><summary>' + q + "</summary><div>" + (a.charAt(0) === "<" && a.indexOf("<p") === 0 ? a : "<p>" + a + "</p>") + "</div></details>"; }
+  function TRY(t) { return "<p>" + t + "</p><div data-widget></div>"; } // the interactive part goes here
+  function LOOP(n, cap) { return window.Loop ? Loop.html(n, cap, typeof LOOPS === "undefined" ? null : LOOPS) : ""; } // figure that repeats by itself, assets/loop.js
+  function SAY(t) { return '<div class="say"><p class="tag">Így mondd a vizsgán</p><p>„' + t + "”</p></div>"; }
+  // ---------------------------------------------------------------- figures that repeat by themselves
+  var LOOPS = window.Loop ? (function (K) {
+    var T = K.T, L = K.L, PI = Math.PI;
+    function link(a, b, col, w) { return L([a, b], col, w || 9); }
+    function jt(p, r) { return K.C(p[0], p[1], r || 7, K.ON, "var(--bg)", 3); }
+    function grip(p, ang) { var c = Math.cos(ang), s = Math.sin(ang); return L([[p[0] - 7 * s, p[1] + 7 * c], [p[0] - 7 * s + 12 * c, p[1] + 7 * c + 12 * s]], K.LO, 3) + L([[p[0] + 7 * s, p[1] - 7 * c], [p[0] + 7 * s + 12 * c, p[1] - 7 * c + 12 * s]], K.LO, 3) + L([[p[0] - 7 * s, p[1] + 7 * c], [p[0] + 7 * s, p[1] - 7 * c]], K.LO, 3); }
+    return {
+      joints: { h: 226, secs: 10, still: 0.4, label: "Forgó és csúszó csukló: a forgó csukló vége ívet, a csúszóé egyenest rajzol.",
+        steps: [[0, "R, a forgó csukló: elfordul, mint az ajtó. A vége körívet rajzol."], [0.5, "T, a csúszó csukló: kijjebb-beljebb megy, mint a fiók. A vége egyenest rajzol."]],
+        draw: function (u, s) {
+          var r = u < 0.5, q = 0.5 - 0.5 * Math.cos((u % 0.5) / 0.5 * 2 * PI), a = r ? (-20 - 100 * q) * PI / 180 : -20 * PI / 180, e = r ? 0 : q, o = "", c = [78, 150], R = 76, P = [], i;
+          for (i = 0; i <= 30; i++) { var b = (-20 - 100 * i / 30) * PI / 180; P.push([c[0] + R * Math.cos(b), c[1] + R * Math.sin(b)]); }
+          o += L(P, K.LO, 2.5, "stroke-dasharray:5 5;opacity:" + (r ? 1 : 0.35) + ";") + K.R(c[0] - 26, c[1] + 6, 52, 16, K.ON, "var(--surface)", 3) + link(c, [c[0] + R * Math.cos(a), c[1] + R * Math.sin(a)], r ? K.ELE : K.OFF) + jt(c, 9) + K.DOT(c[0] + R * Math.cos(a), c[1] + R * Math.sin(a), K.LO, 6);
+          var x0 = 206, xe = x0 + 44 + 62 * e; o += L([[x0 + 44, 112], [x0 + 108, 112]], K.LO, 2.5, "stroke-dasharray:5 5;opacity:" + (r ? 0.35 : 1) + ";") + K.R(x0, 136, 52, 28, K.ON, "var(--surface)", 3) + K.R(x0 + 10, 143, xe - x0 - 10, 14, r ? K.OFF : K.ELE, r ? K.OFF : K.ELE, 2, 1) + K.R(x0, 136, 40, 28, K.ON, "var(--surface)", 3) + K.DOT(xe, 150, K.LO, 6) + L([[xe, 144], [xe, 118]], K.LO, 1.5, "stroke-dasharray:3 4;");
+          o += T(78, 24, "R – forgó", r ? K.fc(K.ELE) + "font-size:17px;" : K.B + "font-size:17px;") + T(258, 24, "T – csúszó", r ? K.B + "font-size:17px;" : K.fc(K.ELE) + "font-size:17px;") + T(78, 200, "mint az ajtó", K.MUT) + T(258, 200, "mint a fiók", K.MUT) + L([[170, 36], [170, 206]], "var(--border)", 1.2);
+          return o + T(78, 218, "ív", r ? K.fc(K.LO) : K.MUT) + T(258, 218, "egyenes", r ? K.MUT : K.fc(K.LO));
+        } },
+      sweep: { h: 266, secs: 14, still: 0.97, label: "Munkatér felülnézetben: a ki-be csúszó kar egy szakaszt rajzol, körbefordítva gyűrűt, a közepén üreggel.",
+        steps: [[0, "Csak a csúszó csukló mozog: a szerszám egy egyenes szakaszt ér el."], [0.25, "Most forog is az oszlop. A szakasz körbesöpör, és egyre nagyobb területet fest be."], [0.85, "Kész a gyűrű. A közepe üres maradt: teljesen visszahúzni nem lehet a kart."]],
+        draw: function (u, s) {
+          var c = [170, 122], r0 = 40, r1 = 104, a = u < 0.25 ? 0 : K.clamp((u - 0.25) / 0.58, 0, 1) * 2 * PI, k = u < 0.25 ? 0.5 - 0.5 * Math.cos(u / 0.25 * 2 * PI) : 0.5 - 0.5 * Math.cos((u - 0.25) * 60), r = r0 + (r1 - r0) * k, P = [], i, n = Math.max(1, Math.round(a / 0.08)), o = "";
+          function pt(q, b) { return [c[0] + q * Math.cos(b), c[1] + q * Math.sin(b)]; }
+          if (a > 0.01) { for (i = 0; i <= n; i++) P.push(pt(r1, a * i / n)); for (i = n; i >= 0; i--) P.push(pt(r0, a * i / n)); o += L(P.concat([P[0]]), K.HI, 1.5, "fill:var(--good);fill-opacity:.22;"); }
+          o += L([pt(r0, a), pt(r1, a)], K.HI, 4, "opacity:.6;") + L([c, pt(r - 6, a)], K.ELE, 9) + L([pt(r - 6, a), pt(r, a)], K.LO, 5) + K.C(c[0], c[1], 17, K.ON, "var(--surface)", 3) + T(c[0], c[1] + 5, u < 0.25 ? "T" : "R+T", K.B + "font-size:12px;") + K.DOT(pt(r, a)[0], pt(r, a)[1], K.LO, 6);
+          return o + T(170, 256, u < 0.25 ? "egy szakasz" : u > 0.83 ? "hengergyűrű, középen üreggel" : "a szakasz körbesöpör", K.fc(u > 0.83 ? K.HI : K.ON));
+        } },
+      elbow: { h: 236, secs: 11, still: 0.3, label: "Redundancia: a háromcsuklós kar könyöke elmozdul, a szerszám végpontja közben egy helyben marad, így kikerül egy akadályt.",
+        steps: [[0, "A szerszám hegye a helyén áll. Figyeld a könyököt, ne a hegyét!"], [0.3, "A könyök átmozdul, a hegye meg sem moccan. Ez a fölös szabadsági fok."], [0.6, "Jön egy akadály? A kar kitér előle, és közben tovább dolgozik."]],
+        draw: function (u, s) {
+          var B = [62, 176], Q = [252, 140], l1 = 92, l2 = 86, l3 = 62, sw = u < 0.3 ? 0.5 - 0.5 * Math.cos(u / 0.3 * PI) * 0.4 - 0.3 : 0, ph;
+          ph = u < 0.3 ? 0.12 * Math.sin(u / 0.3 * 2 * PI) + 0.15 : u < 0.6 ? 0.15 + 0.75 * K.ramp(u, 0.3, 0.6) : u < 0.86 ? 0.9 : 0.9 - 0.75 * K.ramp(u, 0.86, 1);
+          function arm(p) { var g = (150 + 95 * p) * PI / 180, W = [Q[0] + l3 * Math.cos(g), Q[1] + l3 * Math.sin(g) * -1 * -1], dx = W[0] - B[0], dy = W[1] - B[1], d = Math.min(l1 + l2 - 0.5, Math.hypot(dx, dy)), al = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)), a = Math.atan2(dy, dx) - al; return [B, [B[0] + l1 * Math.cos(a), B[1] + l1 * Math.sin(a)], W, Q]; }
+          var o = L([[20, 192], [320, 192]], K.OFF, 2), G = arm(0.9), H = arm(0.15), A = arm(ph); [G, H].forEach(function (P) { o += L(P, "var(--border)", 5); });
+          var ob = K.clamp((u - 0.56) / 0.08, 0, 1) * (u < 0.86 ? 1 : 0); if (ob > 0) o += K.C(H[2][0] - 14, H[2][1] - 4, 15 * ob, K.BAD, "var(--bg)", 3) + T(H[2][0] - 14, H[2][1] + 1, "!", K.fc(K.BAD) + "font-size:17px;");
+          o += K.R(B[0] - 22, 178, 44, 14, K.ON, "var(--surface)", 3) + link(A[0], A[1], K.ELE, 10) + link(A[1], A[2], K.ELE, 9) + link(A[2], A[3], K.ELE, 7) + jt(A[0]) + jt(A[1]) + jt(A[2], 6) + K.DOT(Q[0], Q[1], K.BAD, 7) + K.C(Q[0], Q[1], 13, K.BAD, "none", 1.5);
+          return o + T(Q[0] + 20, Q[1] + 36, "a hegye áll", K.fc(K.BAD), "middle") + T(170, 222, u < 0.3 ? "egy pont, többféle kartartás" : u < 0.6 ? "a könyök vándorol" : "kitér az akadály elől", K.B);
+        } }
+    };
+  })(Loop.kit) : {};
+
   (window.STUDY_TOPICS = window.STUDY_TOPICS || {})["16"] = {
     id: "16",
     drawings: drawings,
     solids: SOLIDS,
+    loops: LOOPS,
     sections: [
       // ============================== ALAP
       {
         id: "alap-robot", level: "alap", src: "A2; R1; H22",
-        title: "Mi az ipari robot, és miből áll?",
+        title: "„Vegyél nekünk egy robotot!”",
         html:
+          STORY(`<p>Első munkanapod. Négy ügyfél vár: egy <strong>csokigyár</strong>, ahol a bonbonokat kell dobozba rakni a futószalagról. Egy <strong>telefongyár</strong>, ahol apró csavarokat kell becsavarni. Egy <strong>cementgyár</strong>, ahol a zsákokat kell raklapra pakolni. És egy <strong>autógyár</strong>, ahol karosszériát festenek.</p><p>Mind ugyanazt mondja: „Vegyél nekünk egy robotot!” De <strong>melyiket</strong>? Ez a tétel.</p>`) +
+          `<h3>Mi számít robotnak?</h3>` +
           "<p>Az ipari robot önműködő gép, amely szerszámot vagy tárgyat mozgat. Három dolog jellemzi:</p>" +
           "<ul><li><strong>Újraprogramozható:</strong> ugyanaz a gép ma dobozt rak, holnap más programmal csavaroz.</li>" +
           "<li><strong>Legalább három független mozgásra képes,</strong> például előre, oldalra és felfelé.</li>" +
@@ -1069,7 +1118,9 @@
           "<li><strong>Végperem</strong> vagy szerszámkarima (flange): a kar végén lévő felület, erre rögzítik a szerszámot.</li>" +
           "<li><strong>Szerszám</strong> (tool): megfogó, hegesztőpisztoly, csavarozó. Külön darab, a feladathoz választják.</li>" +
           "<li><strong>TCP</strong> (Tool Center Point): a szerszám munkapontja, például a megfogó két pofája közti pont. A feladat ennek a pontnak a mozgásáról szól.</li></ul>" +
-          "<p>A robotokat aszerint soroljuk típusokba, hogy milyen csuklók milyen sorrendben követik egymást. Ez a <strong>kinematikai felépítés</strong>. (A kinematika a mozgás leírása, az erők nélkül.)</p>",
+          "<p>A robotokat aszerint soroljuk típusokba, hogy milyen csuklók milyen sorrendben követik egymást. Ez a <strong>kinematikai felépítés</strong>. (A kinematika a mozgás leírása, az erők nélkül.)</p>" +
+          THINK(`A garázskapu-nyitó magától mozog, és motor hajtja. Robot?`, `<strong>Nem</strong> ipari robot: egyetlen mozgása van, és nem lehet más feladatra átprogramozni.`) +
+          SAY(`Az ipari robot önműködő, újraprogramozható gép, amely legalább három független mozgásra képes, és ismeri a saját helyzetét. A robotkar merev tagokból és csuklókból áll, a bázistól a végperemig. A szerszám nem a robot része, a munkapontja a TCP.`),
         keyPoints: [
           "Ipari robot: önműködő, újraprogramozható, legalább három független mozgásra képes, és ismeri a saját helyzetét.",
           "A robotkar merev tagokból és csuklókból áll, a bázistól a végperemig.",
@@ -1078,9 +1129,11 @@
       },
       {
         id: "alap-csuklok", level: "alap", src: "A2; H14; H19",
-        title: "Kétféle csukló és a szabadsági fok",
+        title: "Ajtó és fiók: a kétféle csukló",
         html:
-          "<h3>Forog vagy csúszik</h3>" +
+          STORY(`Nézz körül a szobában. Az ajtó <strong>elfordul</strong>. A fiók <strong>kicsúszik</strong>. Gratulálok, ismered az ipari robotok összes hajtott csuklóját. Minden robot ebből a kettőből épül, csak más sorrendben.`) +
+          `<h3>Forog vagy csúszik</h3>` +
+          LOOP("joints", `A lila nyom a szerszám végének útja: forgó csuklónál ív, csúszónál egyenes.`) +
           "<p>Az ipari robotok alaptípusait kétféle hajtott csukló mozgatja (hajtott: motor mozgatja):</p>" +
           "<ul><li><strong>Forgó</strong> (rotációs) csukló, jele <strong>R</strong>: elfordul, mint az ajtó a zsanéron vagy a könyököd.</li>" +
           "<li><strong>Csúszó</strong> (transzlációs) csukló, jele <strong>T</strong>: egyenesen mozog, mint a fiók. (Néhol P betűvel jelölik.)</li></ul>" +
@@ -1093,7 +1146,9 @@
           "<li>Szabadon repülő tárgy, például egy feldobott dobókocka: 6. Három adat a helye, három az, hogy merre fordul és dől.</li></ul>" +
           fig3("dof", FIG_DOF) +
           "<p>Két elnevezést végig használunk. A függőleges tengely körüli elfordulás a <strong>forgatás Z körül</strong>. A másik két forgatás a <strong>dőlés</strong>: a szerszám már nem függőlegesen áll.</p>" +
-          "<p>Egy csukló egy mozgást ad, ezért az olyan karnál, ahol a csuklók egymás után sorakoznak, annyi a szabadsági fok, ahány csukló.</p>",
+          "<p>Egy csukló egy mozgást ad, ezért az olyan karnál, ahol a csuklók egymás után sorakoznak, annyi a szabadsági fok, ahány csukló.</p>" +
+          THINK(`Hány szabadsági foka van egy egérnek az egérpadon?`, `<strong>Három</strong>: két irányba tolod, és elfordíthatod. Emelni és dönteni nem szoktad.`) +
+          SAY(`Kétféle hajtott csukló van: a forgó, jele R, és a csúszó, jele T. A szabadsági fok az a szám, ahány független adat kell a helyzet megadásához. Egy szabad merev testnek a térben hat van: három eltolás és három forgatás.`),
         keyPoints: [
           "R: forgó csukló, T: csúszó csukló.",
           "Szabadsági fok: a helyzet egyértelmű megadásához szükséges független adatok száma.",
@@ -1102,8 +1157,9 @@
       },
       {
         id: "alap-tipusok-1", level: "alap", src: "A3; R3; R4; R7",
-        title: "Robottípusok I.: Descartes, henger, gömb",
+        title: "Játékautomata és autódaru: a három klasszikus",
         html:
+          STORY(`Az első három robotot biztosan láttad már, csak nem tudtad, hogy az. A <strong>markolós játékautomatát</strong> a vidámparkban. És az <strong>autódarut</strong> az építkezésen.`) +
           "<p>Három csukló már elég ahhoz, hogy a robot a szerszámot a tér egy pontjába vigye. A három legegyszerűbb típus ebben tér el: hány csukló csúszik, és hány forog. A csuklók betűit a bázistól a szerszámig olvassuk össze, ez a <strong>csuklóképlet</strong>.</p>" +
           "<h3>Descartes: három csúszó csukló</h3>" +
           fig3("cart", FIG_CART) +
@@ -1116,7 +1172,9 @@
           "<h3>Gömbkoordinátás: fordul, dönti a karját, kinyúl</h3>" +
           fig3("sph", FIG_SPH) +
           "<p>Úgy mozog, mint egy autódaru: körbefordul, megemeli a hosszú karját, és kitolja. Az első ipari robot, az Unimate is ilyen volt.</p>" +
-          "<p><strong>Mire való?</strong> Régen öntödei kiszolgálásra és ponthegesztésre használták. Ma ritka.</p>",
+          "<p><strong>Mire való?</strong> Régen öntödei kiszolgálásra és ponthegesztésre használták. Ma ritka.</p>" +
+          THINK(`A 3D nyomtatód melyik típus, és mi a csuklóképlete?`, `<strong>Descartes, TTT</strong>: hosszában, keresztben, fel-le, három egyenes csúszás. (Létezik Delta felépítésű nyomtató is.)`) +
+          SAY(`A Descartes-robot három csúszó csuklóból áll, TTT, nagy területre és rakodásra való. A hengerkoordinátás RTT: fordul, emel, kinyúl. A gömbkoordinátás RRT: fordul, dönti a karját, kinyúl, ilyen volt az első ipari robot, az Unimate is. Az utóbbi kettő ma ritka.`),
         keyPoints: [
           "Descartes: TTT, három egyenes mozgás. Nagy terület, rakodás, 3D nyomtatás.",
           "Hengerkoordinátás: RTT. Egyszerű átrakás, gépkiszolgálás, ma ritka.",
@@ -1125,8 +1183,9 @@
       },
       {
         id: "alap-tipusok-2", level: "alap", src: "A3; R1; R5; R6; R7; H15; H23",
-        title: "Robottípusok II.: SCARA, antropomorf, Delta, palettázó",
+        title: "A négy ügyfél négy robotja",
         html:
+          STORY(`Csoki, csavar, cement, festék. Négy feladat, és mindegyikhez van egy robot, amelyet <strong>mintha pont arra találtak volna ki</strong>. Olvasd úgy, hogy közben párosítasz!`) +
           "<h3>SCARA: gyors kar vízszintes síkban</h3>" +
           fig3("scara", FIG_SCA) +
           "<p>Két karja vízszintesen kaszál, a szerszám a végén függőlegesen jár le és fel, és el is fordul. Dönteni nem tudja.</p>" +
@@ -1142,8 +1201,10 @@
           "<h3>Négytengelyes palettázó</h3>" +
           fig3("pal", FIG_PAL) +
           "<p>Zsákokat és dobozokat rak raklapra. Elviszi és elforgatja őket, de nem dönti meg. A <strong>tengely</strong> szó itt mozgatott csuklót jelent: négytengelyes, tehát négy hajtott csuklója van.</p>" +
-          "<h3>Próbáld ki őket!</h3>" +
-          "<p>Válassz típust, és húzd a csúszkákat! Figyeld, melyik csukló mit csinál a TCP-vel.</p>",
+          `<h3>Próbáld ki őket!</h3>` +
+          TRY(`Válassz típust, és húzd a csúszkákat! Figyeld, melyik csukló mit csinál a TCP-vel.`) +
+          THINK(`Párosítsd: csoki, csavar, cement, festék!`, `Csoki: <strong>Delta</strong> (könnyű, nagyon gyors). Csavar: <strong>SCARA</strong> (gyors, függőleges). Cement: <strong>palettázó</strong> (nehéz, nem kell dönteni). Festék: <strong>antropomorf</strong> (dönteni kell).`) +
+          SAY(`A SCARA RRTR felépítésű, vízszintesen gyors, elektronikai szerelésre és csavarozásra való. Az antropomorf kar hat forgó csuklós, dönteni is tud, hegesztésre, festésre jó. A Delta párhuzamos felépítésű és nagyon gyors, könnyű termékek válogatására. A négytengelyes palettázó zsákokat, dobozokat rakodik.`),
         widget: moverWidget,
         keyPoints: [
           "SCARA: RRTR vagy RRRT. Gyors vízszintes mozgás; elektronikai szerelés, csavarozás.",
@@ -1154,8 +1215,9 @@
       },
       {
         id: "alap-valasztas", level: "alap", src: "A4; R7; R8; R11",
-        title: "Hogyan válasszunk robotot?",
+        title: "Ne vegyél buldózert a kerti ásáshoz",
         html:
+          STORY(`A cementgyár igazgatója a katalógusban a leghosszabb, hattengelyes robotra mutat: „Ez a legjobb!” Neked kell megmondanod, hogy <strong>a legjobb és a megfelelő nem ugyanaz</strong>.`) +
           "<p>Az alapelv rövid: <strong>a legegyszerűbb olyan robotot válasszuk, amely a feladatot el tudja végezni.</strong> A fölösleges csukló drágít és bonyolít.</p>" +
           "<h3>A módszer három kérdése</h3>" +
           "<ol><li>Hány független mozgás kell a feladathoz?</li>" +
@@ -1179,7 +1241,9 @@
             ["Delta", "élelmiszer, gyógyszer gyors válogatása"],
             ["Antropomorf", "hegesztés, festés, összetett szerelés"],
             ["4 tengelyes palettázó", "zsákok, dobozok rakodása"]
-          ]),
+          ]) +
+          THINK(`Az igazgató nem hagyja annyiban: „De mi a baj, ha többet tud?”`, `Drágább, bonyolultabb programozni, és <strong>két csuklója egész életében feleslegesen</strong> forogna. Ami nincs benne, az nem is romlik el.`) +
+          SAY(`A legegyszerűbb olyan robotot választjuk, amely a feladatot el tudja végezni. A módszer három kérdése: hány független mozgás kell, milyen irányúak, és melyik a legegyszerűbb robot, amely ezeket tudja. Szempontok: mozgásképesség, munkatér, teherbírás, sebesség, pontosság, költség, környezet és biztonság.`),
         keyPoints: [
           "A legegyszerűbb megfelelő robotot válasszuk.",
           "Módszer: hány mozgás, milyen irányban, melyik a legegyszerűbb robot, amely tudja.",
@@ -1189,8 +1253,9 @@
       // ============================== HALADÓ
       {
         id: "kinematikai-lanc", level: "halado", src: "A2; R1; R2; H14; H21",
-        title: "Kinematikai lánc, csuklóképlet, végperem és TCP",
+        title: "Egy karral vagy három kézzel: a kinematikai lánc",
         html:
+          STORY(`Tarts egy tálcát <strong>egyetlen kinyújtott kézzel</strong>. Aztán fogjátok meg hárman, három oldalról. A második sokkal stabilabb, de kevésbé tudtok vele mászkálni. A robotoknál is ez a két út van.`) +
           "<p>A csuklókkal összekötött merev tagok sora a <strong>kinematikai lánc</strong>. Két szempont szerint osztjuk fel.</p>" +
           "<ul><li><strong>Nyílt</strong> lánc: nincs benne hurok, minden csukló szabadon állítható. <strong>Zárt</strong> lánc: a tagok hurkot alkotnak, ezért a csuklók mozgása összefügg.</li>" +
           "<li><strong>Soros</strong> lánc: a tagok egymás után következnek, minden tagot egyetlen előző tag tart. <strong>Párhuzamos</strong> lánc: a szerszámot hordozó lapot egyszerre több kar tartja.</li></ul>" +
@@ -1208,7 +1273,9 @@
           "<h3>A csuklóképlet leolvasása</h3>" +
           "<p>A bázisnál kezdünk, a szerszámnál végzünk. Minden forgó csuklóhoz R, minden csúszóhoz T kerül. Például RRTR: két forgó, egy csúszó, végül megint egy forgó csukló.</p>" +
           "<h3>Végperem és TCP: nem ugyanaz</h3>" +
-          "<p>A végperem szabványos felület a robot végén, a helye a robothoz tartozik. A TCP a felszerelt szerszám munkapontja. Hosszabb szerszámmal a TCP messzebb kerül a végperemtől, ezért <strong>szerszámcserekor a TCP-t újra be kell állítani</strong>.</p>",
+          "<p>A végperem szabványos felület a robot végén, a helye a robothoz tartozik. A TCP a felszerelt szerszám munkapontja. Hosszabb szerszámmal a TCP messzebb kerül a végperemtől, ezért <strong>szerszámcserekor a TCP-t újra be kell állítani</strong>.</p>" +
+          THINK(`A robot rövid csavarhúzóját hosszabbra cserélték, és azóta mindent belefúr az asztalba. Mi a hiba?`, `Nem állították be újra a <strong>TCP-t</strong>. A robot a végperemet jó helyre viszi, csak nem tudja, hogy a szerszám hegye most lejjebb van.`) +
+          SAY(`A kinematikai lánc csuklókkal összekötött merev tagok sora. Soros láncnál egyetlen út visz a szerszámig, párhuzamosnál több kar tartja a mozgólapot. A soros nagyobb munkaterű és sokoldalúbb, a párhuzamos merevebb és gyorsabb. A csuklóképletet a bázistól a szerszámig olvassuk.`),
         keyPoints: [
           "Nyílt: nincs hurok. Zárt: van hurok. Soros: egy út a szerszámig. Párhuzamos: több kar tartja a mozgólapot.",
           "A legtöbb robotkar soros és nyílt; párhuzamos a Delta és a Stewart-platform.",
@@ -1218,14 +1285,19 @@
       },
       {
         id: "munkater", level: "halado", src: "R3; R8; A3",
-        title: "A munkatér: hová ér el a robot?",
+        title: "Hová ér el? A munkatér",
         html:
+          STORY(`Ülj az asztalodhoz, és felállás nélkül érj el mindent, amit tudsz. Amit elérsz, az a <strong>te munkatered</strong>. Vedd észre: a könyököd mellett közvetlenül is van egy hely, ahová nehéz odanyúlni.`) +
+          `<h3>Honnan jön az alakja?</h3><p>Nézd meg felülről, mit rajzol ki egy forduló és kinyúló kar:</p>` +
+          LOOP("sweep", `Felülnézet. Előbb csak a csúszó csukló mozog, aztán a forgó is.`) +
           "<p>A <strong>munkatér</strong> (work envelope) azoknak a pontoknak a halmaza, amelyeket a robot TCP-je el tud érni. A <strong>kinyúlás</strong> (reach) a kar hatótávolsága.</p>" +
           "<p>A munkatér alakja a felépítésből következik. Gondold végig csuklónként: a csúszó csukló egyenes szakaszt húz, a forgó csukló ívet. Az egymás utáni mozgások ebből rajzolják ki a testet.</p>" +
           "<ul><li>Három merőleges egyenes: téglatest.</li>" +
           "<li>Egy téglalap körbeforgatva: hengergyűrű.</li>" +
           "<li>Egy ívelt sáv körbeforgatva: gömbhéj része.</li></ul>" +
-          "<p>Indítsd el a bejárást mindegyik típusnál! Mielőtt végigér, tippeld meg az alakot.</p>",
+          TRY(`Indítsd el a bejárást mindegyik típusnál! Mielőtt végigér, tippeld meg az alakot.`) +
+          THINK(`A cementgyár azt kéri, a raklap közvetlenül a robot lábánál legyen, mert ott van hely. Mit mondasz?`, `Hogy ott lehet az <strong>üreg</strong>: a kar nem tudja teljesen visszahúzni magát. A kinyúlás mellett azt is meg kell nézni, mennyire közel ér el.`) +
+          SAY(`A munkatér azoknak a pontoknak a halmaza, amelyeket a TCP elér. Alakja a csuklókból következik. A Descartes-é téglatest, a hengerkoordinátásé hengergyűrű, a gömbkoordinátásé gömbhéj része, a SCARA-é vese alakú, az antropomorfé gömbszerű, üreggel, a Deltáé lapos és kupolaszerű.`),
         widget: spaceWidget,
         keyPoints: [
           "Munkatér: a TCP által elérhető pontok halmaza.",
@@ -1236,8 +1308,9 @@
       },
       {
         id: "harom-tengelyes", level: "halado", src: "A3; A1; R3; R4; R7",
-        title: "Descartes, henger- és gömbkoordinátás robot részletesen",
+        title: "A három klasszikus, részletesen",
         html:
+          STORY(`Ha a vizsgáztató visszakérdez: „És mi a hátránya?”, ide kell visszaemlékezned. A trükk: képzeld el a gépet, és kérdezd meg, <strong>mit nem tud megcsinálni</strong>.`) +
           "<p>Mindháromnál három csukló állítja be a helyzetet. A nevük arról a koordináta-rendszerről szól, amelyben a TCP helye a legegyszerűbben felírható.</p>" +
           "<h3>Descartes (lineáris, portál): TTT</h3>" +
           "<ul><li><strong>Mozgás:</strong> X, Y, Z irányú csúszás. Gyakran kap a végére egy forgató csuklót, ezért többnyire 4 szabadsági fokú.</li>" +
@@ -1257,7 +1330,9 @@
           "<li><strong>Előny:</strong> a magasságot a kar döntésével éri el, függőleges csúszópálya nélkül.</li>" +
           "<li><strong>Hátrány:</strong> a szerszám iránya a karral együtt fordul és dől, külön nem állítható.</li>" +
           "<li><strong>Alkalmazás:</strong> korai öntödei kiszolgálás, ponthegesztés. Az első ipari robot, az Unimate ilyen volt. Ma ritka.</li></ul>" +
-          "<p>A <strong>kézcsukló</strong> (wrist) a kar végén lévő, a szerszám irányát állító csuklók csoportja. Henger- és gömbkoordinátás karra RRR kézcsukló kerülhet, Descartes-ra jellemzően egyetlen R.</p>",
+          "<p>A <strong>kézcsukló</strong> (wrist) a kar végén lévő, a szerszám irányát állító csuklók csoportja. Henger- és gömbkoordinátás karra RRR kézcsukló kerülhet, Descartes-ra jellemzően egyetlen R.</p>" +
+          THINK(`Miért nem tud egy portálrobot bedugni valamit egy autó ajtaján át, oldalról?`, `Mert a szerszáma <strong>mindig ugyanabba az irányba</strong> néz, és nem nyúl be akadály mögé. Fentről lefelé dolgozik.`) +
+          SAY(`A Descartes-robot merev, pontos és nagyra építhető, de sok helyet foglal, és nem dönti a szerszámot. A hengerkoordinátás szöggel, magassággal és sugárral adja meg a helyet, munkatere hengergyűrű. A gömbkoordinátás két szöggel és egy sugárral, munkatere gömbhéj része.`),
         keyPoints: [
           "Descartes, TTT: merev, pontos, nagyra építhető, egyszerű; de helyigényes, és nem dönt.",
           "Hengerkoordinátás, RTT: szög, magasság, sugár; hengergyűrű alakú munkatér.",
@@ -1267,8 +1342,9 @@
       },
       {
         id: "scara-antropomorf", level: "halado", src: "A3; R3; R5; R6; R7; R42; H15; H23",
-        title: "SCARA és antropomorf robot részletesen",
+        title: "A szerelő és a mindentudó",
         html:
+          STORY(`Csapot nyomsz egy szűk furatba. Ha a kezed teljesen merev, beszorul. Ha oldalra <strong>kicsit enged</strong>, magától becsúszik. A SCARA pont ilyen, és a nevében is benne van.`) +
           "<h3>SCARA: RRTR vagy RRRT</h3>" +
           "<p>A név jelentése: Selective Compliance Assembly Robot Arm, vagyis irányfüggően engedékeny szerelőrobot. Négy szabadsági foka van: X, Y, Z és a forgatás Z körül. Az utolsó két csukló sorrendje felcserélhető, ezért van két csuklóképlete.</p>" +
           "<p>A <strong>merevség</strong> azt mondja meg, mennyire áll ellen valami az erőnek. A SCARA merevsége irányfüggő:</p>" +
@@ -1290,7 +1366,9 @@
           "<li><strong>Hátrány:</strong> drágább, az irányítása bonyolultabb. A merevsége és a pontossága a karhelyzettől függ, és szinguláris helyzetei vannak.</li>" +
           "<li><strong>Alkalmazás:</strong> ív- és ponthegesztés, festés, összetett szerelés, gépkiszolgálás.</li></ul>" +
           "<p>Az <strong>ívhegesztéshez</strong> legalább 5 szabadsági fok kell: X, Y, Z és két dőlés. A pisztoly saját tengelye körüli elfordulása közömbös. Jellemzően mégis 6 tengelyes kar végzi.</p>" +
-          "<p>A <strong>szinguláris helyzet</strong> (szingularitás) olyan karállás, ahol a robot elveszít egy mozgásirányt. Ilyen például a teljesen kinyújtott kar: a kar irányában kifelé már nem mozdulhat tovább. A közelében egyes csuklóknak nagyon gyorsan kellene fordulniuk, ha a TCP sebességét tartani akarjuk.</p>",
+          "<p>A <strong>szinguláris helyzet</strong> (szingularitás) olyan karállás, ahol a robot elveszít egy mozgásirányt. Ilyen például a teljesen kinyújtott kar: a kar irányában kifelé már nem mozdulhat tovább. A közelében egyes csuklóknak nagyon gyorsan kellene fordulniuk, ha a TCP sebességét tartani akarjuk.</p>" +
+          THINK(`Nyújtsd ki teljesen a karodat előre. Most mozdítsd még tíz centivel előrébb, a vállad nélkül!`, `<strong>Nem megy.</strong> Elvesztettél egy mozgásirányt, éppen azt, amerre a kar áll. Ez a szinguláris helyzet, a robotkar is így jár.`) +
+          SAY(`A SCARA négy szabadsági fokú, vízszintesen engedékeny, függőlegesen merev, ezért jó beillesztésre, de a szerszámot nem dönti. Az antropomorf karon az első három csukló a pozíciót, az utolsó három az orientációt adja. Sokoldalú, de drágább, bonyolultabb, és szinguláris helyzetei vannak.`),
         keyPoints: [
           "SCARA: 4 szabadsági fok, X, Y, Z és forgatás Z körül; a szerszám nem dönthető.",
           "SCARA merevsége: vízszintesen engedékenyebb (hajtás, szabályozás tart), függőlegesen merev (csapágyak tartják).",
@@ -1300,8 +1378,9 @@
       },
       {
         id: "delta-osszehasonlitas", level: "halado", src: "A3; A4; R1; R2; R3–R7; H21",
-        title: "Delta, palettázó, és minden típus egy táblázatban",
+        title: "A pók és a nagy táblázat",
         html:
+          STORY(`A csokigyárban a robot percenként száznál is több bonbont kap fel. Hogyan lehet valami ilyen gyors? Úgy, hogy <strong>a nehéz dolgokat otthon hagyja</strong>: a motorok a plafonon maradnak, csak három vékony kar mozog.`) +
           "<h3>Delta robot</h3>" +
           "<p>Párhuzamos felépítésű. Három kar közösen mozgatja a kis mozgólapot. Három eltolásra képes, és sok típus kap mellé egy forgatást is, így 3 vagy 4 szabadsági fokú. A soros karok csuklóképlete itt nem használható, mert nem egyetlen lánc visz a szerszámig.</p>" +
           "<ul><li><strong>Munkatér:</strong> kicsi, lapos, kupolaszerű.</li>" +
@@ -1332,7 +1411,9 @@
             ["Delta", "nagyon gyors", "kicsi munkatér és teherbírás"],
             ["Palettázó", "rakodáshoz elég négy tengely", "a szerszám nem dönthető"]
           ], true) +
-          "<p>A tipikus feladatok típusonként az előző részekben szerepelnek; a szóbeli vázlat a végén egyben is felsorolja őket.</p>",
+          "<p>A tipikus feladatok típusonként az előző részekben szerepelnek; a szóbeli vázlat a végén egyben is felsorolja őket.</p>" +
+          THINK(`Miért nincs a Deltának csuklóképlete, mint a többinek?`, `Mert a képlet <strong>egyetlen láncot</strong> ír le a bázistól a szerszámig. Itt három lánc visz oda egyszerre.`) +
+          SAY(`A Delta párhuzamos felépítésű: a motorok az álló kereten vannak, kevés a mozgó tömeg, ezért nagyon gyors, de kicsi a munkatere és a teherbírása. A négytengelyes palettázó X, Y, Z irányban mozog, és függőleges tengely körül forgat. A szerszámot az alaptípusok közül csak az antropomorf kar tudja szabadon megdönteni.`),
         keyPoints: [
           "Delta: párhuzamos, motorok az álló kereten, kevés mozgó tömeg, nagyon gyors, kis munkatér és teherbírás.",
           "Négytengelyes palettázó: X, Y, Z és forgatás Z körül, zsákokhoz és dobozokhoz.",
@@ -1342,8 +1423,9 @@
       // ============================== INTENZÍV
       {
         id: "szempontok", level: "intenziv", src: "A4; R8; R9; R10; R59; H17",
-        title: "A robotválasztás szempontjai részletesen",
+        title: "Kilenc kérdés az ügyfélhez",
         html:
+          STORY(`Mielőtt ajánlatot adsz, leülsz az ügyféllel, és kérdezel. Ha akár egyet is kihagysz, <strong>a robot majd ott áll</strong>, gyönyörűen, és nem jó semmire.`) +
           "<h3>1. Gazdaságosság</h3>" +
           "<p>Nem a vételár dönt, hanem a <strong>teljes birtoklási költség</strong> (Total Cost of Ownership, TCO): a beszerzés, a telepítés, az üzemeltetés és a szerviz együtt. Egy olcsó robot drága lehet, ha sokat áll.</p>" +
           "<h3>2. Mozgásképesség</h3>" +
@@ -1364,7 +1446,9 @@
           "<h3>8. Biztonság</h3>" +
           "<p>A robot kerítés mögött dolgozik, vagy <strong>kollaboratív</strong> üzemben, az ember mellett. Egyes kollaboratív robotok a motorok áramát figyelik, és ebből veszik észre az ütközést. A megengedett sebességet kollaboratív üzemben a kockázatértékelés adja meg.</p>" +
           "<h3>9. Egyéb funkciók</h3>" +
-          "<ul><li>ki- és bemenetek érzékelőkhöz, megfogóhoz,</li><li>hálózati illesztés,</li><li>betanítási és programozási lehetőségek,</li><li>szerviz és a kezelők képzettsége.</li></ul>",
+          "<ul><li>ki- és bemenetek érzékelőkhöz, megfogóhoz,</li><li>hálózati illesztés,</li><li>betanítási és programozási lehetőségek,</li><li>szerviz és a kezelők képzettsége.</li></ul>" +
+          THINK(`50 kg-os cementzsák, 15 kg-os megfogó. Elég egy 60 kg teherbírású robot?`, `<strong>Nem.</strong> 50 + 15 = 65 kg. Legalább ennyi kell, és ráhagyás is. A megfogót mindig bele kell számolni.`) +
+          SAY(`Kilenc szempont: gazdaságosság, vagyis a teljes birtoklási költség, mozgásképesség, sebesség és ciklusidő, munkatér, teherbírás a megfogóval együtt, pontosság, környezet és rögzítés, biztonság, egyéb funkciók. Az ismétlési pontosság azt mutatja, ugyanoda tér-e vissza, az abszolút azt, oda megy-e, ahová koordinátával küldjük.`),
         keyPoints: [
           "TCO: a beszerzés, a telepítés, az üzemeltetés és a szerviz együttes költsége.",
           "A teherbírásba a megfogó tömege is beleszámít.",
@@ -1374,8 +1458,9 @@
       },
       {
         id: "modszer", level: "intenziv", src: "A4; R5; R6; H19",
-        title: "A módszer: a mozgásképesség elemzése",
+        title: "A módszer: hány mozgás, merre?",
         html:
+          STORY(`A telefongyárba négy mozgás kell. A SCARA négyet tud. Akkor jó? <strong>Még nem biztos!</strong> Lehet négy lábad és négy csizmád, mégis baj van, ha mind bal lábas.`) +
           "<ol><li><strong>Hány tengelyű mozgás kell?</strong> A feladathoz szükséges független mozgások száma a <strong>feladattér szabadsági foka</strong>.</li>" +
           "<li><strong>Mely irányokban?</strong> Külön vesszük az X, Y, Z eltolást, a Z tengely körüli forgatást (jele Θ, théta) és a két dőlést.</li>" +
           "<li><strong>Melyik a legegyszerűbb alkalmas robot?</strong></li></ol>" +
@@ -1383,13 +1468,16 @@
           "<ul><li>a robot szabadsági foka legalább akkora, mint a feladaté;</li>" +
           "<li>a robot szabadsági fokai a szükséges irányokba esnek.</li></ul>" +
           "<p>Az első magában kevés. Tegyük fel, hogy a feladat X, Y, Z eltolást és egy dőlést kér. Ez négy, a SCARA szabadsági foka is négy, mégsem jó: a negyedik mozgása a Z körüli forgatás, dönteni nem tud.</p>" +
-          "<h3>Redundancia: van tartalék</h3>" +
+          `<h3>Redundancia: van tartalék</h3><p>Fogd meg az asztal szélét, és mozgasd a könyöködet! A kezed egy helyben marad, a karod mégis többféleképpen állhat. A robotnál is van ilyen:</p>` +
+          LOOP("elbow", `Síkbeli kar három forgó csuklóval. A szerszám végpontja (piros) végig ugyanott marad.`) +
           "<p>A robot <strong>redundáns</strong>, ha ugyanazt a szerszámmozgást többféle csuklómozgással is meg tudja valósítani.</p>" +
           "<ul><li><strong>Relatív redundancia:</strong> a robotnak több szabadsági foka van, mint amennyi az adott feladathoz kell. Ugyanaz a robot az egyik feladathoz képest redundáns, a másikhoz képest nem.</li>" +
           "<li><strong>Abszolút redundancia:</strong> a robotnak 6-nál több szabadsági foka van, például 7–8 tengelyes. Merev test helyzetéhez 6 adat elég, ezért itt feladattól függetlenül van tartalék.</li></ul>" +
           fig3("red", FIG_RED) +
-          "<p>A tartalék hasznos: a kar kitérhet egy akadály elől, miközben a szerszám a helyén marad. Az emberi karnak is 7 szabadsági foka van. Fogd meg az asztalt, és mozgasd a könyöködet: a kezed közben egy helyben marad.</p>" +
-          "<p>Jelöld ki az ábrán, milyen mozgás kell! A zöld keret a legkevesebb tengelyű alkalmas robotokat mutatja.</p>",
+          `<p>A tartalék hasznos: a kar kitérhet egy akadály elől, miközben a szerszám a helyén marad. Az emberi karnak is 7 szabadsági foka van.</p>` +
+          TRY(`Jelöld ki az ábrán, milyen mozgás kell! A zöld keret a legkevesebb tengelyű alkalmas robotokat mutatja.`) +
+          THINK(`Négytengelyes SCARA csak átrakni visz valamit, a darab iránya nem számít. Redundáns?`, `<strong>Igen, relatíve</strong>: a feladathoz három mozgás kell, neki négy van. Csavarozásnál ugyanez a robot már nem az.`) +
+          SAY(`Először a feladat szabadsági fokát határozom meg, irányokkal együtt. A robotnak legalább ennyi kell, és a megfelelő irányokban. Ezek közül a legegyszerűbbet választom. Relatív redundancia, ha a feladathoz képest van több szabadsági fok, abszolút, ha hatnál több.`),
         widget: dofWidget,
         keyPoints: [
           "Robot szabadsági foka ≥ a feladat szabadsági foka, és az irányok is egyeznek.",
@@ -1400,8 +1488,9 @@
       },
       {
         id: "peldak", level: "intenziv", src: "A4; R4–R8; R11; H19",
-        title: "Négy kidolgozott példa és a választás menete",
+        title: "Négy megoldott eset",
         html:
+          STORY(`Vége a nézelődésnek, az ügyfelek várják az ajánlatot. Nézd meg, hogyan gondolja végig egy tapasztalt mérnök, aztán <strong>te jössz</strong>.`) +
           "<h3>1. Alkatrész-beültetés nyomtatott áramkörre</h3>" +
           "<p><strong>Mozgás:</strong> 4 szabadsági fok: X, Y, Z és Θ, hogy az alkatrész jó irányban álljon. A lap vízszintes, dönteni nem kell.<br><strong>Robot:</strong> Descartes forgató csuklóval, SCARA vagy forgatással kiegészített Delta.<br><strong>Mi dönt köztük?</strong> A sebesség, a pontosság, a munkatér és az ár. A hattengelyes kar is tudná, de két szabadsági foka kihasználatlan maradna.</p>" +
           "<h3>2. Karosszéria festése</h3>" +
@@ -1423,7 +1512,9 @@
           "<li><strong>Környezet és biztonság.</strong></li>" +
           "<li><strong>Költség:</strong> a megmaradt jelöltek teljes birtoklási költségének összevetése.</li></ol>" +
           "<p>Ha valamelyik ellenőrzés nem sikerül, másik méretet vagy másik típust választunk, és újra végigmegyünk a lépéseken.</p>" +
-          "<p>Most te döntesz. Több feladatnál több jó válasz is van.</p>",
+          TRY(`Most te döntesz. Több feladatnál több jó válasz is van.`) +
+          THINK(`Pizzatésztára kell paradicsomszószt kenni, a lap vízszintes. Hány mozgás kell, és melyik robot?`, `<strong>Három</strong> eltolás elég, a kör alakú kenésnél az irány nem számít. Egy egyszerű Descartes-robot is megteszi.`) +
+          SAY(`Áramköri beültetéshez négy szabadsági fok kell: Descartes forgatóval, SCARA vagy Delta. Festéshez legalább hat: antropomorf kar. Palettázáshoz négy: portál forgatóval vagy palettázó. A menet: feladat, szabadsági fok, típus, munkatér, teherbírás, ciklusidő és pontosság, környezet, végül a költség.`),
         widget: chooserWidget,
         keyPoints: [
           "Beültetés: 4 szabadsági fok, Descartes + forgató, SCARA vagy Delta.",
@@ -1436,6 +1527,7 @@
         id: "felelet-vazlat", level: "intenziv", src: "A2–A4; R1–R11; R42",
         title: "Felelet-vázlat a szóbelire",
         html:
+          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a négy ügyfélre: <strong>csoki, csavar, cement, festék</strong> → <strong>ajtó és fiók</strong> (csuklók) → <strong>melyik gép mit tud</strong> (típusok) → <strong>mit kérdezek az ügyféltől</strong> (szempontok) → <strong>hány mozgás, merre, melyik a legegyszerűbb</strong> (módszer).`) +
           "<p>Mondd végig hangosan, közben rajzold a csuklójeleket: kör a forgó, négyzet a csúszó. Körülbelül 8–10 perc.</p>" +
           "<h3>1. Bevezetés: alapfogalmak</h3>" +
           "<ul><li>Az ipari robot önműködő, újraprogramozható gép, legalább 3 szabadsági fokkal, és meg tudja határozni a saját pozícióját.</li>" +
