@@ -39,12 +39,11 @@ window.OFFICIAL = {
     { q: "*", in: {"felelet-vazlat":[""]} }
   ],
   "04": [
-    { q: "PID-szabályozó felépítését és működési elvét blokkvázlat segítségével", in: {"alap-visszacsatolas":["Mit jelent a hiba?"],"pid-blokkvazlat":["A jel útja"],"pid-keplet":["A teljes képlet","Ahogy a mikrovezérlő számolja"]} },
-    { q: "arányos (P), integráló (I) és differenciáló (D) tagok szerepét", in: {"alap-harom-tag":["A három tanácsadó"],"p-tag":["A szabály"],"d-tag":["A szabály"],"i-tag":["A szabály"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["A teljes képlet"]} },
-    { q: "szabályozási folyamatra gyakorolt hatásukat", in: {"p-tag":["Mit látunk, ha a cél ugrik?","A P tag előnye és gyengéi"],"d-tag":["Hatása","Gyengéi"],"i-tag":["Hatása","Gyengéi"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["Miért marad hiba a P-szabályozónál?"],"pid-hangolas":["Mit csinál a három gomb?"]} },
-    { q: "pozíciószabályozott szervomotor működését", in: {"alap-szervo":["Mitől okos?"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kis":["Mi van a dobozban?"]} },
-    { q: "analóg és digitális megvalósítások jellemzőire és különbségeire", in: {"alap-szervo":["Kétféleképpen lehet elkészíteni"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kulonbseg":["Irány két jelből","Referenciapont vagy abszolút kódtárcsa","A két szervo összevetése"]} },
-    { q: "*", in: {"felelet-vazlat":["","1. A PID felépítése és működési elve (1. rajz)","2. A tagok szerepe és hatása","3. A pozíciószabályozott szervomotor (2. rajz)","4. Jellemzők és különbségek"]} }
+    { q: "PID-szabályozó felépítését és működési elvét blokkvázlat segítségével", in: {"alap-visszacsatolas":["Mit jelent a hiba?"],"pid-blokkvazlat":["A jel útja"],"pid-keplet":["A teljes képlet","Ahogy a mikrovezérlő számolja"],"felelet-vazlat":["1. PID: felépítés, működési elv"]} },
+    { q: "arányos (P), integráló (I) és differenciáló (D) tagok szerepét", in: {"alap-harom-tag":["A három tanácsadó"],"p-tag":["A szabály"],"d-tag":["A szabály"],"i-tag":["A szabály"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["A teljes képlet"],"felelet-vazlat":["2. P, I, D: melyik mit figyel"]} },
+    { q: "szabályozási folyamatra gyakorolt hatásukat", in: {"p-tag":["Mit látunk, ha a cél ugrik?","A P tag előnye és gyengéi"],"d-tag":["Hatása","Gyengéi"],"i-tag":["Hatása","Gyengéi"],"pid-osszevetes":["Ki nyer?"],"pid-keplet":["Miért marad hiba a P-szabályozónál?"],"pid-hangolas":["Mit csinál a három gomb?"],"felelet-vazlat":["3. P, I, D: hatás a szabályozásra"]} },
+    { q: "pozíciószabályozott szervomotor működését", in: {"alap-szervo":["Mitől okos?"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kis":["Mi van a dobozban?"],"felelet-vazlat":["4. Pozíciószabályozott szervo: működés"]} },
+    { q: "analóg és digitális megvalósítások jellemzőire és különbségeire", in: {"alap-szervo":["Kétféleképpen lehet elkészíteni"],"szervo-analog":["Két feszültség versenye"],"szervo-digitalis":["A réselt tárcsa","Referenciapont"],"szervo-kulonbseg":["Irány két jelből","Referenciapont vagy abszolút kódtárcsa","A két szervo összevetése"],"felelet-vazlat":["5. Analóg és digitális szervo"]} }
   ],
   "05": [
     { q: "számlálóelvű", in: {"alap-szamlalo":["A legtürelmesebb játékos"],"szamlalo-tipus":["A szereplők","Működés lépésről lépésre"]} },

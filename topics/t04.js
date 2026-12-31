@@ -1191,42 +1191,83 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "C1–C3; G9 K64–K66",
-        title: "Felelet-vázlat: a teljes tétel sorrendben",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a <strong>zuhanyra</strong> (mérés, összevetés, javítás), a <strong>három tanácsadóra</strong> (most, múlt, jövő) és a <strong>két gombra</strong>, amelyek közül az egyiket a motor tekeri.`) +
-          "<p>Két rajzot tudj fejből: a <strong>PID blokkvázlatát</strong> és a <strong>digitális szervo vázlatát</strong>. Az analóg szervót a másodikból származtasd: a tengelyen jeladó és számláló helyett potenciométer van, a célpozíciót is potenciométer adja, számok helyett feszültségeket hasonlítunk össze, a digitális összehasonlító helyén komparátor (műveleti erősítő) áll, a nullázás és a mikrovezérlő kerete pedig elmarad.</p>" +
-          "<h3>1. A PID felépítése és működési elve (1. rajz)</h3>" +
-          FIG_BLOCK +
-          "<ol><li>Rajzold fel a kört, és nevezd meg a jeleket: célérték (alapjel), hiba (rendelkező jel), beavatkozó jel, zavarás, szabályozott jellemző, ellenőrző jel.</li>" +
-          "<li>Mondd ki az elvet: e = célérték − tényleges érték, negatív visszacsatolás, a kör folyamatosan ismétlődik.</li>" +
-          "<li>Írd fel: U = " + KP + " · e + " + KI + " · ∫e dt + " + KD + " · de/dt.</li></ol>" +
-          "<h3>2. A tagok szerepe és hatása</h3>" +
-          "<ul><li><strong>Arányos (P):</strong> a jelenlegi hibára hat. Nagyobb " + KP + ": gyorsabb, de nagyobb túllövés. Marad offset hiba.</li>" +
-          "<li><strong>Integráló (I):</strong> az összegyűlt hibára hat. Megszünteti a maradó hibát, de lassítja a beállást, és növeli a túllövést.</li>" +
-          "<li><strong>Differenciáló (D):</strong> a változás sebességére hat. Csillapít, a maradó hibán nem segít, a zajt erősíti.</li>" +
-          "<li>Hangolás: bármelyik túl nagy erősítés gerjedést okozhat. A PID gyors, és nincs maradó hibája.</li></ul>" +
-          "<h3>3. A pozíciószabályozott szervomotor (2. rajz)</h3>" +
-          FIG_DIG +
-          "<ol><li>Fogalom: motor, pozícióérzékelő és vezérlő elektronika zárt hurokban. Beáll a célra, és ellentart a külső erőnek.</li>" +
-          "<li><strong>Analóg:</strong> két potenciométer, komparátor, előre / stop / hátra.</li>" +
-          "<li><strong>Digitális:</strong> inkrementális jeladó, számláló, referenciapont, digitális összehasonlító (A&nbsp;&gt;&nbsp;B, A&nbsp;=&nbsp;B, A&nbsp;&lt;&nbsp;B), mikrovezérlő.</li>" +
-          "<li>Példa: kis szervo, 20 ms-os PWM, 0,5 / 1,5 / 2,5 ms = −90° / 0° / +90°.</li>" +
-          "<li><strong>PID a szervóban:</strong> a puszta összehasonlítás helyett kivonjuk a célból a tényleges pozíciót, és ezt a hibát PID-szabályozóba vezetjük. Ennek a jele az irány mellett a mértéket is megadja.</li></ol>" +
-          "<h3>4. Jellemzők és különbségek</h3>" +
-          "<p>A párokban elöl az analóg, utána a digitális megoldás áll.</p>" +
-          "<ul><li><strong>Érzékelő:</strong> potenciométer / inkrementális jeladó és számláló.</li>" +
-          "<li><strong>A pozíció alakja:</strong> feszültség / n bites szám.</li>" +
-          "<li><strong>Összehasonlítás:</strong> komparátor / digitális összehasonlító.</li>" +
-          "<li><strong>Bekapcsoláskor:</strong> azonnal ismeri a pozíciót / referenciapont kell.</li>" +
-          "<li><strong>Előny és hátrány:</strong> egyszerű, de zajérzékeny / olcsóbb, megbízhatóbb és módosítható, de a referenciapontot meg kell keresni.</li></ul>" +
-          "<p>Zárásként: a két változat működése egyenértékű, a digitális olcsóbb, megbízhatóbb és rugalmasabban módosítható, de referenciapont kell hozzá.</p>" +
-          "<h3>Gyakori hibák</h3>" +
-          "<ul><li>A visszacsatolás mínuszjele lemarad a rajzról.</li><li>A D tagról azt mondják, hogy megszünteti a maradó hibát. Ez az I tag dolga.</li><li>A digitális szervónál kimarad a referenciapont.</li></ul>",
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> zuhany → három tanácsadó → két gomb</p>
+<h3>1. PID: felépítés, működési elv</h3>
+<ul class="draft">
+<li>rajz: a kör, minden nyílon a jel neve</li>
+</ul>
+${FIG_BLOCK}
+<ul class="draft">
+<li>jelek a kör mentén
+<ul><li>célérték (alapjel)</li><li>hiba (rendelkező jel)</li><li>beavatkozó jel</li><li>zavarás, a szakaszra hat</li><li>szabályozott jellemző</li><li>ellenőrző jel, <strong>mínusszal</strong> vissza</li></ul></li>
+<li>elv: zárt hurok, negatív visszacsatolás
+<ul><li>mér, összevet, javít, elölről</li><li>e = célérték − tényleges érték</li></ul></li>
+<li>P, I, D párhuzamosan: ugyanaz a hiba be, a három kimenet összege ki
+<ul><li>U = ${KP} · e + ${KI} · ∫e dt + ${KD} · de/dt</li><li>mikrovezérlőn: ∫ helyett a hibák összege, derivált helyett mostani − előző hiba</li></ul></li>
+</ul>
+<h3>2. P, I, D: melyik mit figyel</h3>
+<ul class="draft">
+<li><strong>P</strong>, arányos: ${KP} · e
+<ul><li>jelen: mekkora a hiba most</li><li>hajt a cél felé</li></ul></li>
+<li><strong>I</strong>, integráló: ${KI} · Σe
+<ul><li>múlt: mennyi hiba gyűlt össze</li><li>nulla hibánál is tartja a szükséges jelet</li></ul></li>
+<li><strong>D</strong>, differenciáló: ${KD} · (mostani − előző hiba)
+<ul><li>várható jövő: milyen gyorsan változik a hiba</li><li>a célhoz közeledve fékez</li></ul></li>
+</ul>
+<h3>3. P, I, D: hatás a szabályozásra</h3>
+<ul class="draft">
+<li>${KP} nő
+<ul><li>gyorsabb felfutás, kisebb maradó hiba</li><li>nagyobb túllövés</li><li>maradó hiba oka: a tartáshoz jel kell, a P csak hibából ad</li></ul></li>
+<li>${KI} nő
+<ul><li>maradó hiba eltűnik</li><li>nagyobb túllövés, hosszabb beállás</li></ul></li>
+<li>${KD} nő
+<ul><li>kisebb túllövés, rövidebb beállás</li><li>maradó hibán nem segít, a zajt erősíti</li></ul></li>
+<li>bármelyik túl nagy: gerjedés</li>
+<li>párosítva
+<ul><li>P: leng, marad hiba</li><li>PD: gyors, marad hiba</li><li>PI: nincs maradó hiba, lassú</li><li>PID: gyors, nincs maradó hiba</li></ul></li>
+</ul>
+<h3>4. Pozíciószabályozott szervo: működés</h3>
+<ul class="draft">
+<li>motor + pozícióérzékelő + vezérlő elektronika, zárt hurokban</li>
+<li>beáll a célra, és tartja; ha meglökik, visszatér</li>
+<li>PID a szervóban
+<ul><li>hiba = célpozíció − tényleges pozíció</li><li>a jele irányt és mértéket is ad: a célhoz közel gyengébben hajt</li></ul></li>
+<li>példa: kis (modellező) szervo
+<ul><li>GND, +5 V, PWM</li><li>20 ms periódus; 0,5 / 1,5 / 2,5 ms = −90° / 0° / +90°</li></ul></li>
+</ul>
+<h3>5. Analóg és digitális szervo</h3>
+<ul class="draft">
+<li><strong>analóg</strong>
+<ul><li>két potenciométer: cél és tengely</li><li>komparátor (műveleti erősítő): előre, stop, hátra</li></ul></li>
+<li><strong>digitális</strong>: rajz</li>
+</ul>
+${FIG_DIG}
+<ul class="draft">
+<li>ugyanaz a kör, más alkatrészekkel
+<ul><li>inkrementális jeladó → számláló (A)</li><li>digitális összehasonlító: A és a célszám (B)</li><li>A &gt; B hátra, A = B stop, A &lt; B előre</li><li>irány: két jel, negyed periódus eltolás</li><li>bekapcsolás után <strong>referenciapont</strong></li></ul></li>
+<li>különbségek</li>
+</ul>
+${table(["", "Analóg", "Digitális"], [
+          ["<strong>Pozíció</strong>", "feszültség", "n bites szám"],
+          ["<strong>Bekapcsoláskor</strong>", "azonnal ismeri", "referenciapont kell"],
+          ["<strong>Előny</strong>", "egyszerű", "olcsóbb, megbízhatóbb, rugalmasan módosítható"],
+          ["<strong>Hátrány</strong>", "zajérzékeny", "a referenciapontot meg kell keresni"]
+        ])}
+<ul class="draft">
+<li>zárás: a működésük egyenértékű, mindkettő mér, összevet, hajt</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>mínuszjel a visszacsatolásnál</li>
+<li>a maradó hibát az I tünteti el, a D nem</li>
+<li>referenciapont a digitális szervónál</li>
+</ul>
+`,
         keyPoints: [
-          "1. rajz: PID blokkvázlat minden jel nevével és a mínuszjellel.",
-          "2. rajz: digitális szervo; az analóg ebből levezethető.",
-          "P: jelen, offset marad. I: múlt, offset megszűnik. D: várható jövő, csillapít.",
-          "Zárás: egyenértékű működés, eltérő érzékelő, jelalak és bekapcsolási viselkedés."
+          "Két rajz: PID-kör, digitális szervo.",
+          "P jelen, I múlt, D várható jövő.",
+          "Analóg: feszültség, komparátor. Digitális: szám, összehasonlító, referenciapont."
         ]
       }
     ],

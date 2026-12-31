@@ -408,7 +408,7 @@
       if (!OFFICIAL_MAP) return;
       let ready = 0;
       const rows = OFFICIAL_MAP.filter((m) => m.q !== "*").map((m) => {
-        const at = sections.map((s, i) => i).filter((i) => m.in[sections[i].id]);
+        const at = sections.map((s, i) => i).filter((i) => m.in[sections[i].id] && sections[i].id !== "felelet-vazlat"); // the outline sums up every part, it teaches none
         const done = at.length > 0 && at.every((i) => d.has(sections[i].id));
         if (done) ready++;
         return el("li", { class: done ? "is-done" : "" }, el("span", { class: "wants-q", text: m.q }),

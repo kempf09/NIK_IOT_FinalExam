@@ -312,6 +312,9 @@ svg.fig {
 .is-structured > h3:first-child { margin-top: 6px; }
 .as-is { text-transform: none; }
 /* What the official question asks for word by word. The side margins cancel the frame, so the text keeps its width on a phone. */
+/* Answer outline as a draft: short lines, two levels */
+ul.draft { margin: 8px 0 12px; padding-left: 20px; line-height: 1.4; } ul.draft > li { margin: 8px 0 0; } ul.draft > li:has(> ul) { font-weight: 600; } ul.draft > li > strong { font-weight: 800; }
+ul.draft ul { margin: 2px 0 0; padding-left: 18px; list-style: "– "; font-weight: 400; } ul.draft ul > li { margin: 2px 0 0; }
 .official { scroll-margin-top: 68px; border: 2px solid var(--accent); border-radius: 12px; margin: 18px -10px; padding: 0 8px 10px; }
 .section-html > .official:first-child { margin-top: 8px; }
 .official-tag { margin: 0 -8px 12px; padding: 7px 10px; border-radius: 9px 9px 0 0; background: var(--accent); color: var(--accent-text); font-size: .85rem; line-height: 1.4; }
