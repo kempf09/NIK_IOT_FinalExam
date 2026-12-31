@@ -1274,32 +1274,74 @@
         keyPoints: ["A vezérlő a tömegből, a súlypontból és a tehetetlenségi nyomatékból számolja a szükséges nyomatékot.", "5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.", "Hibás adat: pontatlan pálya, lengés, túlterhelés, kopás, rossz ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás.", "Honnan: katalógus, CAD, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor váltani kell."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3–G5; D; F; H17, H18; G9 U2, U6, U24; G10 V1–V5, V9, V13",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a bekötött szemű szakácsra: <strong>megmutatom, leírom, eljátszom gépen</strong> (módszerek) → <strong>lábtól, kéztől, asztaltól</strong> (bázis, szerszám, felhasználói) → <strong>meglökték a tálcát</strong> (miért jó a felhasználói keret) → <strong>milyen hosszú a fakanál</strong> (TCP) → <strong>milyen nehéz a lábas</strong> (terhelés).`) +
-          "<p>Mondd végig hangosan, és rajzold fel közben a négy keretet. A rajzolással együtt körülbelül 8–10 perc. A példák elhagyhatók, ha kevés az idő.</p>" +
-          "<h3>1. Az ipari robotok programozásának alapvető módszerei</h3><p>Két csoport: <strong>online</strong> (a roboton, közben áll a termelés) és <strong>offline</strong> (számítógépen, robot nélkül).</p>" +
-          "<ul><li><strong>Betanító pultos (teach-in):</strong> a pulttal a ponthoz viszem a robotot, elmentem, mozgásutasítást rendelek hozzá. Egyszerű, és a valódi helyzetet használja. Viszont áll a gyártás, és összetett pályánál lassú. Kevés pontnál jó.</li>" +
-          "<li><strong>Kézi vezetés (lead-through, playback):</strong> kézzel végigvezetem a robotot, a vezérlő rögzíti és visszajátssza. Nem kell hozzá programnyelv, de a pálya csak olyan jó, mint a vezető keze. Festésnél és kollaboratív robotnál gyakori.</li>" +
-          "<li><strong>Szöveges:</strong> a gyártó nyelvén írom, változókkal, elágazással, ciklussal, ki- és bemenetekkel. Összetett logikánál jó. Ismerni kell a nyelvet, a pontokat pedig gyakran betanítással adják meg.</li>" +
-          "<li><strong>Offline, szimulációs:</strong> a cella 3D modelljében készül és próbálható ki. Nem áll a gyártás, ütközés és ciklusidő előre vizsgálható, a pálya CAD-modellből is készülhet. Viszont pontos modell és helyszíni kalibrálás kell. Sok pontnál, összetett pályánál jó, vagy ha a gyártósor nem állhat le sokáig.</li>" +
-          "<li><strong>Vegyes (hibrid):</strong> a program szerkezete offline készül, a pontokat a valódi roboton pontosítják. Rövid a leállás, a pontok a valósághoz igazodnak; a gyakorlatban gyakori. Cserébe a modell és a robot is kell hozzá.</li></ul>" +
-          "<p><strong>Példa:</strong> egy színválogató cella programja valódi robot nélkül, 3D modellben készült el. A szimuláció előre megadta az utat (17,1 m) és az időt (46,8 s).</p>" +
-          "<p><strong>Üzemmódok:</strong> kézi (a TCP legfeljebb 250 mm/s, nyomva tartott engedélyező gombbal) és automata (a program magától fut, zárt védőtérrel; kollaboratív alkalmazásnál a kockázatértékelés szerinti más védelemmel).</p>" +
-          "<h3>2. A bázis-, szerszám- (TCP) és felhasználói koordinátarendszer szerepe</h3><p>Koordináta-rendszer (keret): origó és irányok. Helyzet = pozíció + orientáció. A robot állása megadható <strong>csuklókoordinátákkal</strong>, vagy a TCP <strong>derékszögű koordinátáival</strong> egy adott keretben.</p>" + FIG_FOUR +
-          "<ul><li><strong>Világ</strong> (röviden): a cella közös, rögzített kerete. Egy robotnál gyakran egybeesik a bázissal.</li><li><strong>Bázis</strong> (Base): a robot talpához rögzített, ebben számol a robot. Áthelyezéskor a benne megadott pontok a robottal mennek. Mondd ki: van gyártó, ahol a bázis szó a munkadarab keretét jelenti.</li>" +
-          "<li><strong>Szerszám:</strong> origója a TCP, a szerszámmal mozog. Z szokásosan a munkairányba mutat, ezért a megközelítés és a visszahúzás Z irányú mozgás, és a TCP körül át lehet fordítani a szerszámot.</li><li><strong>Felhasználói (munkadarab-):</strong> az asztalhoz, készülékhez, raklaphoz rögzítjük. Ha az asztal elmozdul, csak ezt mérjük újra. Több azonos munkahelyen ugyanaz a program fut másik kerettel.</li></ul>" +
-          "<p>Megadása három ponttal: origó, pont a +X tengelyen, pont a +Y oldalon; a +Z a jobbkéz-szabályból adódik. Átszámítás: p (bázis) = origó + R · p (felhasználói). A kereteket homogén mátrixok szorzásával láncoljuk.</p>" +
-          "<p>Figyelmeztetés: az asztaltól felfelé a felhasználói keretben +Z, a szerszámkeretben −Z. A keverésből ütközés lesz.</p>" +
-          "<p><strong>Példa:</strong> a színválogató cellában mind a kilenc hely a tálca keretében van megadva. Ha a tálca elmozdul, egy keretet mérek újra. Bázisban tárolva mind a kilenc pont rossz lenne.</p>" +
-          "<h3>3. A TCP beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> A munkapont helye és iránya a végperemhez képest: X, Y, Z és három szög.</li><li><strong>Hogyan?</strong> Számokkal a szerszám rajzából, vagy beméréssel: rögzített mérőcsúcs, több, jól eltérő orientáció, gyakran négy pont (gyártófüggő). A bemérés a helyet adja, az irányt külön kell megadni.</li>" +
-          "<li><strong>Miért fontos?</strong> Lineáris és körmozgásnál a pálya és a sebesség a TCP-re vonatkozik.</li><li><strong>Mikor látszik, ha rossz?</strong> Ha a szerszám pálya közben átfordul; ha a pontot számmal vagy offline adták meg; ha a rossz TCP-vel betanított pontok után a TCP-t kijavítják, vagy szerszámot cserélnek. Az ugyanazzal a rossz TCP-vel betanított és visszajátszott pontot viszont a csúcs eléri, mert a végperem ugyanoda tér vissza.</li>" +
-          "<li><strong>Szerszámcsere, kopás:</strong> új bemérés vagy másik szerszámadat; jól beállított TCP mellett a pontok maradhatnak.</li></ul>" +
-          "<p><strong>Példa:</strong> a laborgyakorlaton számokkal adtuk meg, például [0, 0, 100, 0, 0, 0], vagyis a munkapont 100 mm-re van a végperemtől, elfordítás nélkül.</p>" +
-          "<h3>4. A terhelési adatok beállításának jelentősége</h3><ul><li><strong>Mi az?</strong> Tömeg, súlypont, tehetetlenségi nyomaték; a szerszámé és a munkadarabé.</li><li><strong>Miért fontos?</strong> Ebből számolja a vezérlő a tartáshoz és gyorsításhoz szükséges nyomatékot. A súlypont távolsága is számít: 5 kg 0,15 m-en kb. 7,4 N·m, 0,30 m-en kb. 14,7 N·m.</li>" +
-          "<li><strong>Hibás adatnál:</strong> pontatlan pálya, lengés, túlterhelés, gyorsabb kopás, hibás vagy elmaradó ütközésérzékelés, kézi vezetésnél elmászó kar. Universal Robots karnál védelmi leállás.</li><li><strong>Honnan?</strong> Katalógus, CAD-modell, mérés vagy automatikus terhelésazonosítás. Megfogáskor és elengedéskor át kell váltani.</li></ul>" +
-          "<p><strong>Példa:</strong> üres megfogó 0,5 kg, súlypont 50 mm; tárggyal 1,5 kg, súlypont 100 mm.</p>" +
-          "<h3>Zárómondat</h3><p>A felhasználói keret megmondja, hol a munka, a TCP azt, hol a szerszám csúcsa, a terhelési adat pedig azt, mekkora terhet mozgat a robot.</p>",
-        keyPoints: ["Sorrend: módszerek, keretek rajzzal, TCP-beállítás, terhelési adatok.", "Minden módszernél: hogyan működik, előny, hátrány, hol jó.", "Minden keretnél: hol van, mi mozdítja el, mire jó.", "Részenként legfeljebb egy rövid példa; előbb mindig az elmélet."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "G3–G5; D; F; H17, H18; G9 U2, U6, U24; G10 V1–V5, V9, V13",
+        html: `<p><strong>Fonal:</strong> bekötött szemű szakács. Megmutatom, leírom, eljátszom gépen → lábtól, kéztől, asztaltól → milyen hosszú a fakanál → milyen nehéz a lábas</p>
+<p><strong>Idő:</strong> 8–10 perc, a négy keret rajzával; a példák elhagyhatók</p>
+<h3>1. Programozási módszerek</h3>
+<ul class="draft">
+<li><strong>online</strong>: a roboton, közben áll a termelés; <strong>offline</strong>: számítógépen</li>
+<li>betanító pultos (teach-in)
+<ul><li>odaviszem, elmentem, mozgásutasítás hozzá</li><li>egyszerű, valódi helyzet; összetett pályánál lassú</li><li>kevés pontnál jó</li></ul></li>
+<li>kézi vezetés (lead-through, playback)
+<ul><li>végigvezetem, a vezérlő rögzíti</li><li>nem kell programnyelv; olyan jó, mint a kéz</li><li>festés, kollaboratív robot</li></ul></li>
+<li>szöveges
+<ul><li>gyártói nyelv: változók, elágazás, ciklus, be- és kimenetek</li><li>összetett logikánál jó; a pontokat gyakran betanítják</li></ul></li>
+<li>offline, szimulációs
+<ul><li>3D modell; nem áll a gyártás, ütközés és ciklusidő előre látszik</li><li>pontos modell és <strong>kalibrálás</strong> kell</li><li>sok pontnál, összetett pályánál</li></ul></li>
+<li>vegyes: a váz offline, a pontok a roboton; gyakori</li>
+<li>példa: színválogató cella, csak szimulációban: 17,1 m, 46,8 s</li>
+<li>üzemmódok
+<ul><li>kézi: TCP max. 250 mm/s, engedélyező gomb</li><li>automata: zárt védőtér, vagy a kockázatértékelés szerinti védelem</li></ul></li>
+</ul>
+<h3>2. Koordináta-rendszerek</h3>
+<ul class="draft">
+<li>keret: origó + irányok; helyzet = pozíció + orientáció
+<ul><li>csuklókoordináták, vagy a TCP derékszögű koordinátái egy keretben</li></ul></li>
+<li>rajz: a négy keret</li>
+</ul>
+${FIG_FOUR}
+<ul class="draft">
+<li>világ: a cella közös kerete</li>
+<li><strong>bázis</strong>: a robot talpán, ebben számol
+<ul><li>van gyártó, ahol a munkadarab keretét hívják így</li></ul></li>
+<li><strong>szerszám</strong>: origója a TCP, vele mozog
+<ul><li>Z a munkairányba: megközelítés, visszahúzás, átfordítás</li></ul></li>
+<li><strong>felhasználói</strong>: asztalhoz, készülékhez, raklaphoz
+<ul><li>elmozdul az asztal: csak ezt mérem újra</li><li>több azonos hely: ugyanaz a program, másik keret</li><li>bemérés három ponttal: origó, +X, +Y oldal; Z a jobbkéz-szabályból</li></ul></li>
+<li>átszámítás: p (bázis) = origó + R · p (felhasználói); lánc: homogén mátrix</li>
+<li>vigyázat: az asztaltól felfelé felhasználói +Z, szerszám −Z</li>
+<li>példa: kilenc hely a tálca keretében; elmozdul: egy bemérés</li>
+</ul>
+<h3>3. A TCP beállítása</h3>
+<ul class="draft">
+<li>mi: a munkapont helye és iránya a végperemhez képest, hat szám</li>
+<li>hogyan
+<ul><li>számokkal, a szerszám rajzából</li><li>beméréssel: rögzített csúcs, gyakran négy, jól eltérő orientáció; az irány külön</li></ul></li>
+<li>miért: lineáris és körmozgásnál a pálya és a sebesség a TCP-re vonatkozik</li>
+<li>mikor látszik a hiba
+<ul><li>a szerszám útközben átfordul</li><li>számmal vagy offline megadott pont</li><li>a TCP javítása vagy szerszámcsere után</li><li>nem látszik: ugyanazzal a rossz TCP-vel betanított ponton</li></ul></li>
+<li>szerszámcsere, kopás: új bemérés, a pontok maradhatnak</li>
+<li>példa: [0, 0, 100, 0, 0, 0], 100 mm a végperemtől</li>
+</ul>
+<h3>4. A terhelési adatok beállítása</h3>
+<ul class="draft">
+<li>mi: tömeg, súlypont, tehetetlenségi nyomaték; szerszám + munkadarab</li>
+<li>miért: ebből számolja a tartás és a gyorsítás nyomatékát
+<ul><li>5 kg 0,15 m-en 7,4 N·m, 0,30 m-en 14,7 N·m</li></ul></li>
+<li>hibás adat: pontatlan pálya, lengés, kopás, rossz ütközésérzékelés, elmászó kar
+<ul><li>Universal Robots: védelmi leállás</li></ul></li>
+<li>honnan: katalógus, CAD, mérés, automatikus azonosítás</li>
+<li>megfogáskor és elengedéskor <strong>váltani</strong></li>
+<li>példa: üresen 0,5 kg, 50 mm; tárggyal 1,5 kg, 100 mm</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>módszerenként: hogyan, előny, hátrány, hol jó</li>
+<li>keretenként: hol van, mi mozdítja, mire jó</li>
+<li>+Z és −Z</li>
+</ul>`,
+        keyPoints: ["Egy rajz: a négy keret.", "TCP: hat szám. Terhelés: tömeg, súlypont, tehetetlenségi nyomaték.", "Kézi üzem: 250 mm/s."]
       }
     ],
 

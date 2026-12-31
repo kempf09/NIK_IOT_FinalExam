@@ -874,27 +874,81 @@
       {
         id: "felelet-vazlat", level: "intenziv", src: "BLE: 2–20; 02a: 41; 01: 21; ZH: 10, 13",
         title: "Felelet-vázlat",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a futásra: <strong>két évig bírja</strong> (BLE) → <strong>emeletről emeletre</strong> (a verem) → <strong>hozzávaló és recept</strong> (protokoll, profil) → <strong>„friss alma!”</strong> (GAP, hirdetés, kapcsolódás) → <strong>fiókos szekrény</strong> (GATT) → <strong>majd szól</strong> (értesítés).`) +
-          "<p>A szóbeli felelet a tétel minden pontjára:</p>" +
-          "<table><thead><tr><th>Tételpont</th><th>Mit mondj el</th></tr></thead><tbody>" +
-          "<tr><td>Bluetooth és BLE alapvető jellemzői</td><td>Vezeték nélküli technológia (az ábrán WPAN / WHAN / WFAN csoport). Verziók: 1.0 (0,7 Mbps, ~10 m) → 5 (2 Mbps LE, ~240 m). Low Energy: egy Bluetooth 4 adó-vevő kb. 10 mW. A BLE a 4.0-val jelent meg; 2,4 GHz, 125 kbps – 2 Mbps, < 100 m (IoT-összevetés), P2P / mesh, nincs TCP/IP. Szabványos.</td></tr>" +
-          "<tr><td>Működési elvek</td><td>BLE ≠ Bluetooth Light: saját verem. Három fajta: klasszikus (BR/EDR), Smart Ready (dual mode), Smart (single mode, BLE). Hirdetés → keresés → kapcsolat; utána kliens–szerver adatcsere. Megvalósítás: SoC vagy kétchipes (host + controller, HCI).</td></tr>" +
-          "<tr><td>Alkalmazási területek</td><td>Pulzusmérő (Heart Rate Service) példa. IoT-végeszközök: ha nem tudnak IP-n kommunikálni, átjáró (gateway) köti őket a rendszerhez. Tesztelés: mobilalkalmazások, BLE sniffer + Wireshark.</td></tr>" +
-          "<tr><td>Protokollarchitektúra</td><td>LE PHY (2,4 GHz ISM, analóg jelek) → Link Layer (hard real-time; advertising, scanning, kapcsolat) → L2CAP (multiplexelés, szétbontás/összeillesztés) → SMP (kulcs, titkosítás, azonosítás) + ATT (kliens–szerver attribútumok) → GAP + GATT.</td></tr>" +
-          "<tr><td>Protokollok és profilok szerepe</td><td>Protokoll: vízszintes réteg, szabványos építőkő. Profil: függőleges szelet, hogyan használjuk a protokollokat. Generikus profilok: GAP, GATT; felhasználási profilok: Bluetooth SIG vagy gyártóspecifikus.</td></tr>" +
-          "<tr><td>GAP feladatai</td><td>Alacsony szintű kommunikáció: szolgáltatás-felderítés (service discovery), kapcsolat, biztonsági műveletek. Dimenziók: szerepek, üzemmódok, eljárások, biztonság. Szerepek: broadcaster, observer, central (master), peripheral (slave).</td></tr>" +
-          "<tr><td>Felfedezés, hirdetés</td><td>Broadcast (≤ 31 byte, nincs visszajelzés) ↔ observation. Non-, limited (időszakos, egyre ritkább), general discoverable ↔ limited / general discovery (a central végzi); name discovery.</td></tr>" +
-          "<tr><td>Kapcsolatfelépítés</td><td>Any connectable peripheral ↔ central: any connection establishment; directed connectable = fast reconnect. Connection parameter update, terminate connection. Link Layer: advertiser/scanner → slave/master.</td></tr>" +
-          "<tr><td>GATT működése</td><td>Az ATT-re épül; kliens kér, szerver végrehajt és válaszol. Attribútum: legkisebb címezhető egység; handle, UUID-típus, jogosultság, érték. UUID: 128 bit, rövid 16/32 bites formák a 27 byte-os payload miatt.</td></tr>" +
-          "<tr><td>Service, characteristic, descriptor</td><td>Service: összetartozó attribútumok (≈ osztály). Characteristic: metaadat + érték; a példában deklaráció (CHAR) és érték, az 1. karakterisztikában még egy leíró (CCCD). Descriptor: a karakterisztikán belül.</td></tr>" +
-          "<tr><td>Olvasás, írás, értesítések</td><td>A kliens kezdeményez írást/olvasást, a jogosultság szabja meg, mi engedett (és milyen biztonsággal). HRM: NONE, csak értesítés (Notify Only); az 1. karakterisztika CCCD leírója READ/WRITE, értéke a példában 0x0001. Az értesítés mechanizmusát a példa nem részletezi.</td></tr>" +
-          "</tbody></table>",
-        keyPoints: [
-          "Jellemzők és verziók → verem → protokoll / profil → GAP → GATT → olvasás, írás, notify.",
-          "Mindig rajzold fel a vermet: LE PHY, Link Layer, L2CAP, SMP | ATT, GAP | GATT.",
-          "A pulzusmérő-példán mutasd be a service → characteristic → descriptor (CCCD) láncot."
-        ]
+        html: `<p><strong>Fonal:</strong> pulzuspánt futás közben. Két évig bírja → emeletről emeletre → hozzávaló és recept → „friss alma!” → fiókos szekrény → majd szól</p>
+<h3>1. Bluetooth és BLE: jellemzők</h3>
+<ul class="draft">
+<li>vezeték nélküli, személyes hálózat (WPAN), 2,4 GHz</li>
+<li>verziók: 1.0 (0,7 Mbps, kb. 10 m) → 5 (2 Mbps LE, kb. 240 m)</li>
+<li><strong>BLE</strong>: a 4.0-val jött, kis fogyasztás, adó-vevő kb. 10 mW
+<ul><li>125 kbps – 2 Mbps, 100 m alatt (IoT-összevetés)</li><li>pont–pont vagy mesh, nincs TCP/IP</li></ul></li>
+<li>nem könnyített Bluetooth: saját verem</li>
+<li>három fajta
+<ul><li>klasszikus (BR/EDR)</li><li>Smart Ready: kettős mód</li><li>Smart: egyszeres mód, ez a BLE</li></ul></li>
+</ul>
+<h3>2. Működési elv</h3>
+<ul class="draft">
+<li>hirdetés → keresés → kapcsolat → kliens–szerver adatcsere</li>
+<li>megvalósítás: SoC vagy két chip (host + controller, HCI)</li>
+</ul>
+<h3>3. Alkalmazás</h3>
+<ul class="draft">
+<li>pulzusmérő (Heart Rate Service), szenzorok</li>
+<li>IP-re nem képes eszköz: átjáró köti be</li>
+<li>teszt: mobilalkalmazás, BLE sniffer + Wireshark</li>
+</ul>
+<h3>4. Protokollarchitektúra</h3>
+<ul class="draft">
+<li>rajz: a verem, alulról
+<ul><li>LE PHY: rádió, 2,4 GHz</li><li>Link Layer: szigorúan valós idejű; hirdetés, keresés, kapcsolat</li><li>L2CAP: multiplexelés, darabolás, összeillesztés</li><li>SMP: titkosítás, azonosítás | ATT: attribútumok</li><li>GAP: kapcsolódás | GATT: adatok szervezése</li></ul></li>
+</ul>
+<h3>5. Protokoll és profil</h3>
+<ul class="draft">
+<li><strong>protokoll</strong>: vízszintes réteg, szabványos építőkő</li>
+<li><strong>profil</strong>: függőleges szelet, hogyan használjuk egy feladathoz
+<ul><li>generikus: GAP, GATT</li><li>felhasználási: Bluetooth SIG vagy gyártó</li></ul></li>
+</ul>
+<h3>6. GAP: feladatai</h3>
+<ul class="draft">
+<li>alacsony szintű kommunikáció: felderítés, kapcsolat, biztonság</li>
+<li>négy dolgot ír le: szerepek, üzemmódok, eljárások, biztonság</li>
+<li>szerepek
+<ul><li>broadcaster, observer: kapcsolat nélkül</li><li>central (master), peripheral (slave)</li></ul></li>
+</ul>
+<h3>7. Felfedezés, hirdetés, kapcsolatfelépítés</h3>
+<ul class="draft">
+<li>hirdetés: broadcast, legfeljebb 31 bájt, nincs visszajelzés</li>
+<li>felfedezés: limited és general discoverable ↔ limited és general discovery (a central végzi)</li>
+<li>kapcsolat
+<ul><li>any connectable peripheral ↔ a central kezdeményez</li><li>directed connectable: gyors újracsatlakozás</li><li>paraméterfrissítés, bontás: bármelyik fél</li></ul></li>
+<li>Link Layer: advertiser → slave, scanner → master</li>
+</ul>
+<h3>8. GATT: működés</h3>
+<ul class="draft">
+<li>az ATT-re épül; a <strong>kliens</strong> kér, a <strong>szerver</strong> végrehajt, válaszol</li>
+<li>attribútum: legkisebb címezhető adategység
+<ul><li>handle, típus (UUID), jogosultság, érték</li></ul></li>
+<li>UUID: 128 bit; rövid 16 és 32 bites, mert a hasznos teher 27 bájt</li>
+</ul>
+<h3>9. Service, characteristic, descriptor</h3>
+<ul class="draft">
+<li><strong>service</strong>: összetartozó attribútumok, kb. egy osztály</li>
+<li><strong>characteristic</strong>: metaadat + érték</li>
+<li><strong>descriptor</strong>: a characteristicen belül, leírja azt</li>
+<li>példa: HRS → pulzusszám (HRM) → CCCD</li>
+</ul>
+<h3>10. Olvasás, írás, értesítés</h3>
+<ul class="draft">
+<li>olvasást, írást a kliens kezdeményez</li>
+<li>a jogosultság dönt: olvasható, írható, milyen biztonsággal</li>
+<li><strong>értesítés</strong>: a szerver magától küldi az értéket
+<ul><li>HRM: jogosultsága NONE, csak értesítéssel érhető el</li><li>CCCD leíró: írható-olvasható, a példában 0x0001</li></ul></li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a BLE nem „Bluetooth light”</li>
+<li>a master–slave és a kliens–szerver szerep független</li>
+</ul>`,
+        keyPoints: ["Egy rajz: a verem.", "Broadcast: 31 bájt.", "Service → characteristic → descriptor."]
       }
     ],
 

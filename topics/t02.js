@@ -1193,31 +1193,89 @@
       {
         id: "felelet-vazlat", level: "intenziv", src: "D2, D3, E1, E2; G4–G6",
         title: "Felelet-vázlat",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj az esti bringázásra: <strong>a lámpa</strong> (fényérzékelők) → <strong>amit a szemed lát, és amit nem</strong> (a spektrum) → <strong>a sebességkijelző tábla</strong> (radar és Doppler).`) +
-          "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
-          table(["Tételpont", "Mit mondj el"], [
-            ["Fényérzékelők: bevezetés", "A fényből villamos jelet adnak. Közös alap: a foton energiája elektront szabadít fel. Külső hatás: az elektron kilép (fotocella). Belső hatás: az anyagban marad (félvezetők)."],
-            ["Fotocella", "A fény elektronokat üt ki a katódból, az anód összegyűjti, áram folyik. Feltétel: h · f ≥ W, ezért van határhullámhossz. Előny: gyors, arányos. Hátrány: nagy, törékeny, kis áramú, táp kell. Példa: erősített változata, a fotoelektron-sokszorozó. Ma nagyrészt félvezetők váltották fel; a mai „fotocellás” fénysorompó is félvezetős."],
-            ["Fotoellenállás", "Ez is félvezetőből készül, de nincs benne pn-átmenet. Elektron–lyuk párok, fényben csökken az ellenállás: sötétben MΩ, erős fényben néhány száz Ω – néhány kΩ. Előny: olcsó, CdS-nél 500–600 nm-es csúcs, a szemhez hasonló. Hátrány: lassú (10–100 ms), nem lineáris, szór, hőfüggő, RoHS. Példa: alkonykapcsoló, feszültségosztóban."],
-            ["Fotodióda", "A pn-átmenet belső tere szétválasztja a párokat, fényáram folyik. Záróirányban arányos és gyors; előfeszítés nélkül fényelem (napelem). Előny: ns–µs, lineáris. Hátrány: µA-es áram, erősítő kell. Szilícium: 400–1100 nm, csúcs 850–950 nm. Példa: távirányító vevője, TSL235R."],
-            ["Fototranzisztor", "A fény a bázisáramot helyettesíti, a tranzisztor erősít. Előny: kb. százszoros áram. Hátrány: lassabb (µs), kevésbé lineáris. Példa: optocsatoló, fénysorompó, enkóder."],
-            ["A szem tartománya", "Kb. 380–780 nm, kerekítve 400–700 nm. Ibolya, kék, zöld, sárga, narancs, vörös. Nappali csúcs: 555 nm, sárgászöld."],
-            ["A spektrum felépítése", "Elektromágneses hullámok hullámhossz szerint; c = λ · f, E = h · c / λ. Rövidebb hullám: nagyobb frekvencia és fotonenergia. Rajzold fel a skálát a hét tartománnyal."],
-            ["Rádió és mikrohullám", "Rádió: 1 m felett, nagy hatótáv, megkerüli az akadályt; műsorszórás. Mikrohullám: 1 mm – 1 m, jól irányítható, a vizet melegíti; radar, Wi-Fi, mobil, mikrosütő."],
-            ["Infravörös, látható, ultraibolya", "Infravörös: 780 nm – 1 mm, hősugárzás; hőmérés, távirányító, optikai szál. Látható: 380–780 nm, a szem érzékeli; látás, kamera. Ultraibolya: 10–380 nm, kémiai hatás, fluoreszcencia, bőrkárosító; fertőtlenítés."],
-            ["Röntgen és gamma", "Röntgen: 0,01–10 nm, elektronoktól, áthatol a lágy szöveten; orvosi kép. Gamma: 0,01 nm alatt, atommagból, nagyon nagy áthatolás; sugárkezelés. Átfednek. Mindkettő ionizáló, ahogy az ultraibolya legrövidebb hullámú része is."],
-            ["Radaros távolságmérés", "Rádióimpulzus, visszhang, futásidő: D = c · t / 2, 1 µs = 150 m. Előny: nagy távolság. Alsó határ: az impulzus hossza. Felső határ: ismétlési idő, teljesítmény, visszaverő felület, csillapítás. Példa: hajó, repülő."],
-            ["Sebességmérés Doppler-hatással (Doppler-effektus)", "Közeledéskor nagyobb, távolodáskor kisebb a visszavert frekvencia. Δf ≈ 2 · v · cos α · f₀ / c. A 2-es oka: mozgó megfigyelő és mozgó forrás. Példa: 24,125 GHz, 100 km/h → 4,47 kHz. Ferdén kisebbet mér. Egyszerű folyamatos hullámú: csak sebesség; impulzusos, frekvenciamodulált: távolság is. Traffipax, riasztó, légiforgalmi radar."]
-          ]) +
-          "<h3>Három rajz, amelyet érdemes fejből tudni</h3>" +
-          "<ol><li>A fotocella: katód, anód, feszültségforrás, árammérő.</li><li>A spektrum skálája a hét tartománnyal, a látható rész kiemelve.</li><li>A radar és a tárgy, oda-vissza nyíllal, mellette D = c · t / 2.</li></ol>",
-        keyPoints: [
-          "Sorrend: fotocella → fotoellenállás → fotodióda és fototranzisztor → látható tartomány → spektrum → radar → Doppler.",
-          "Minden érzékelőhöz mondj elvet, előnyt, hátrányt és példát.",
-          "Minden tartományhoz mondj hullámhosszt, tulajdonságot és felhasználást.",
-          "A két képletet számpéldával zárd: 1 µs → 150 m; 100 km/h → 4,47 kHz."
-        ]
+        html: `<p><strong>Fonal:</strong> esti bringázás. Utcai lámpa → amit a szemed lát, és amit nem → sebességkijelző tábla</p>
+<h3>1. Fényérzékelők: közös elv</h3>
+<ul class="draft">
+<li>fényből villamos jel: a foton energiája elektront szabadít fel
+<ul><li>külső hatás: az elektron kilép (fotocella)</li><li>belső hatás: az anyagban marad (félvezetők)</li></ul></li>
+</ul>
+<h3>2. Fotocella</h3>
+<ul class="draft">
+<li>rajz: katód, anód, feszültségforrás, árammérő</li>
+</ul>
+${FIG_CELL}
+<ul class="draft">
+<li>a fény elektront üt ki a katódból, az anód összegyűjti</li>
+<li>feltétel: h · f ≥ W, tehát van határhullámhossz</li>
+<li>előny: gyors, arányos</li>
+<li>hátrány: nagy, törékeny, kis áram, táp kell</li>
+<li>példa: fotoelektron-sokszorozó</li>
+<li>a mai „fotocellás” fénysorompó már félvezetős</li>
+</ul>
+<h3>3. Fotoellenállás</h3>
+<ul class="draft">
+<li>félvezető, pn-átmenet nélkül; fényben elektron–lyuk párok, csökken az ellenállás
+<ul><li>sötétben MΩ, erős fényben néhány száz Ω – néhány kΩ</li></ul></li>
+<li>előny: olcsó, a CdS csúcsa 500–600 nm, közel a szeméhez</li>
+<li>hátrány: lassú (10–100 ms), nem lineáris, szór, hőfüggő, RoHS</li>
+<li>példa: alkonykapcsoló, feszültségosztóban</li>
+</ul>
+<h3>4. Fotodióda, fototranzisztor</h3>
+<ul class="draft">
+<li><strong>fotodióda</strong>: a pn-átmenet belső tere szétválasztja a párokat, fényáram
+<ul><li>záróirányban gyors és arányos; előfeszítés nélkül fényelem (napelem)</li><li>előny: ns–µs, lineáris; hátrány: µA-es áram, erősítő kell</li><li>szilícium: 400–1100 nm, csúcs 850–950 nm</li><li>példa: távirányító vevője, TSL235R</li></ul></li>
+<li><strong>fototranzisztor</strong>: a fény a bázisáramot helyettesíti
+<ul><li>előny: kb. százszoros áram; hátrány: lassabb (µs), kevésbé lineáris</li><li>példa: optocsatoló, fénysorompó, enkóder</li></ul></li>
+</ul>
+<h3>5. Az emberi szem tartománya</h3>
+<ul class="draft">
+<li>kb. 380–780 nm, kerekítve 400–700 nm</li>
+<li>ibolya, kék, zöld, sárga, narancs, vörös</li>
+<li>nappali csúcs: 555 nm, sárgászöld</li>
+</ul>
+<h3>6. A spektrum felépítése</h3>
+<ul class="draft">
+<li>rajz: skála, hét tartomány, a látható kiemelve</li>
+</ul>
+${FIG_LADDER}
+<ul class="draft">
+<li>c = λ · f, E = h · c / λ</li>
+<li>rövidebb hullám: nagyobb frekvencia, nagyobb fotonenergia</li>
+</ul>
+<h3>7. A tartományok és tulajdonságaik</h3>
+<table><thead><tr><th>Tartomány</th><th>Hullámhossz</th><th>Jellemző, példa</th></tr></thead><tbody><tr><td>rádió</td><td>1 m felett</td><td>nagy hatótáv, megkerüli az akadályt; műsorszórás</td></tr><tr><td>mikrohullám</td><td>1 mm – 1 m</td><td>jól irányítható, vizet melegít; radar, Wi-Fi, mobil</td></tr><tr><td>infravörös</td><td>780 nm – 1 mm</td><td>hősugárzás; hőmérés, távirányító, optikai szál</td></tr><tr><td>látható</td><td>380–780 nm</td><td>a szem érzékeli; kamera</td></tr><tr><td>ultraibolya</td><td>10–380 nm</td><td>kémiai hatás, fluoreszcencia; fertőtlenítés</td></tr><tr><td>röntgen</td><td>0,01–10 nm</td><td>elektronoktól, átmegy a lágy szöveten; orvosi kép</td></tr><tr><td>gamma</td><td>0,01 nm alatt</td><td>atommagból, nagyon áthatoló; sugárkezelés</td></tr></tbody></table>
+<ul class="draft">
+<li>ionizáló: gamma, röntgen, az ultraibolya rövid vége</li>
+<li>a röntgen és a gamma átfed, az eredetük más</li>
+</ul>
+<h3>8. Radaros távolságmérés</h3>
+<ul class="draft">
+<li>rajz: radar, tárgy, oda-vissza nyíl</li>
+</ul>
+${FIG_ECHO}
+<ul class="draft">
+<li>rádióimpulzus, visszhang, futásidő
+<ul><li>D = c · t / 2; 1 µs = 150 m</li></ul></li>
+<li>alsó határ: az impulzus hossza</li>
+<li>felső határ: ismétlési idő, teljesítmény, visszaverő felület, csillapítás</li>
+<li>hol: hajó, repülő</li>
+</ul>
+<h3>9. Sebességmérés Doppler-hatással</h3>
+<ul class="draft">
+<li>közeledik: nagyobb a visszavert frekvencia; távolodik: kisebb</li>
+<li>Δf ≈ 2 · v · cos α · f₀ / c
+<ul><li>a 2-es oka: a tárgy előbb mozgó megfigyelő, aztán mozgó forrás</li><li>ferdén kisebbet mér</li></ul></li>
+<li>szám: 24,125 GHz, 100 km/h → 4,47 kHz</li>
+<li>egyszerű folyamatos hullámú: csak sebesség; impulzusos, frekvenciamodulált: távolság is</li>
+<li>hol: traffipax, riasztó, légiforgalmi radar</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a kettes osztó az oda-vissza út miatt</li>
+<li>érzékelőnként elv, előny, hátrány, példa</li>
+<li>tartományonként hullámhossz és egy felhasználás</li>
+</ul>`,
+        keyPoints: ["Három rajz: fotocella, spektrum, radar.", "1 µs → 150 m.", "100 km/h → 4,47 kHz."]
       }
     ],
 

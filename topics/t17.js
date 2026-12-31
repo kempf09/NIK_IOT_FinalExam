@@ -1362,41 +1362,101 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "B; C; R12–R17; R67; R68",
-        title: "Felelet-vázlat: a teljes tétel sorrendben",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a kávéra: <strong>ajtócsukó</strong> (rugó, fék, PD) → <strong>hinta</strong> (energia) → <strong>beragadt fiók</strong> (súrlódás, I tag) → <strong>mágnes kergeti a mágnest</strong> (motorok) → <strong>hol jár a kar</strong> (útmérés) → <strong>négy kapcsoló</strong> (H-híd) → <strong>lökdösött kerék</strong> (PWM).`) +
-          "<p>Négy rajzot tudj fejből: <strong>tömeg–rugó–csillapító</strong>, <strong>válaszgörbék</strong>, <strong>H-híd</strong>, <strong>PWM-jel</strong>.</p>" +
-          "<h3>1. A robotcsukló egyszerűsített dinamikai modellje (1. rajz)</h3>" + FIG_MODEL +
-          "<ul><li>Csuklónként külön vizsgáljuk. Csúszó: m, k, b, x. Forgó: J, torziós merevség, torziós csillapítás, φ. Matematikailag azonosak.</li>" +
-          "<li>m · ẍ + b · ẋ + k · x = 0, ahol x a céltól mért kitérés.</li><li>Normálalak: ẍ + 2 · D · α · ẋ + α² · x = 0, ahol α = √(k / m) a saját körfrekvencia, D = b / (2 · m · α) a relatív csillapítási tényező.</li>" +
-          "<li>Korlát: a valódi kar csatolt és nem lineáris.</li></ul>" +
-          "<h3>2. A PD és a PID elvi működése (2. rajz)</h3>" + FIG_RESPD +
-          "<ul><li>Hiba: " + Xe + " = " + Xd + " − x. <strong>P tag = rugó</strong> (k · " + Xe + "), <strong>D tag = csillapító</strong> (b · " + dXe + ").</li>" +
-          "<li>Csak P tag: csillapítatlan lengés (D = 0). 0&nbsp;&lt; D &lt; 1: csillapodó lengés. D = 1: kritikus, erre hangolunk. D &gt; 1: lassú.</li>" +
-          "<li><strong>PID:</strong> F = k · " + Xe + " + " + IT + " · ∫" + Xe + " dt + b · " + dXe + ". Az I tag a maradó hibát szünteti meg.</li>" +
-          "<li>A P tag túl nagy erősítése a mintavételezés miatt instabil rendszert adhat. Hangolás: P és D tag, majd kevés I tag, korlátozott összeggel (anti-windup).</li></ul>" +
-          "<h3>3. Energetikai viszonyok</h3>" +
-          "<ul><li>Helyzeti: ½ · k · " + Xe + "², mozgási: ½ · m · ẋ². Csillapítás nélkül egymásba alakulnak, az összegük állandó.</li><li>A csillapító nem konzervatív: dE/dt = −b · ẋ². Hővé alakítja az energiát, ezért hal el a lengés.</li></ul>" +
-          "<h3>4. Száraz súrlódás és kiküszöbölése</h3>" +
-          "<ul><li>F<sub>s</sub> = −μ · m · g · sgn(ẋ): állandó nagyságú, a mozgással ellentétes, nem lineáris.</li><li>Hatása: maradó hiba, álló tömegre |" + Xe + "| ≤ μ · m · g / k.</li>" +
-          "<li>Kiküszöbölés: <strong>I tag</strong>; ára a lengési hajlam. Más mód: súrlódáskompenzáció, jobb csapágyazás, kenés.</li></ul>" +
-          "<h3>5. Motortípusok</h3>" +
-          "<ul><li><strong>Kefés DC:</strong> kommutátor és kefe; egyszerű hajtás, de kopik. τ = " + KM + " · I, " + UI + " = " + KM + " · ω.</li>" +
-          "<li><strong>Léptető:</strong> nyílt hurokban pozicionál, a billenőnyomaték fölött lépést veszít.</li>" +
-          "<li><strong>BLDC, PMSM:</strong> mágnes a forgórészen, háromfázisú állórész, szinkron; nagy teljesítménysűrűség, a forgórész helyzete kell. Korszerű robotokban ez a jellemző.</li>" +
-          "<li><strong>Aszinkron:</strong> kalickás forgórész, szlip, frekvenciaváltó; ipari hajtás.</li></ul>" +
-          "<h3>6. Útmérő rendszerek</h3>" +
-          "<ul><li>Analóg (potenciométer, rezolver) vagy digitális (enkóder).</li><li>Közvetlen (a csuklón) vagy közvetett (a motortengelyen).</li>" +
-          "<li>Abszolút (Gray-kódos tárcsa) vagy inkrementális: A és B csatorna negyed periódus eltolással, 00 → 10 → 11 → 01, referenciafelvétel kell.</li></ul>" +
-          "<p>A digitális hajtástechnika kapcsolókkal, számítógéppel vezérelve állítja az irányt (H-híd) és a sebességet (PWM).</p>" +
-          "<h3>7. A H-híd működése (3. rajz)</h3>" + FIG_BRIDGE +
-          "<ul><li>A + D: egyik irány. B + C: másik irány. A + B vagy C + D: fékezés. Egyik sem: kifutás.</li><li>A + C vagy B + D: rövidzár, tiltott. Váltáskor holtidő kell, a tekercs áramát szabadonfutó dióda vezeti tovább.</li></ul>" +
-          "<h3>8. Impulzusszélesség-moduláció (4. rajz)</h3>" + FIG_PWM +
-          "<ul><li>Állandó T, változó d; kitöltési tényező = d / T.</li><li>A hídon a felső kapcsoló (A vagy B) jár ki-be, a másik (D vagy C) zárva marad. A kikapcsolt szakaszban a motor kapcsain 0 V, az áram az alsó ágban, dióda segítségével kering tovább.</li><li>A motorra jutó átlagfeszültség a tápfeszültség d / T-szerese. A tekercs induktivitása és a forgórész tehetetlensége simítja ki.</li>" +
-          "<li>Zárás: az irányt a H-híd átlója, a sebességet a kitöltési tényező adja.</li></ul>" +
-          "<h3>Gyakori hibák</h3>" +
-          "<ul><li>Összekevert D: a D tag erősítése b, a D szám a relatív csillapítási tényező, a D kapcsoló a híd jobb alsó eleme.</li><li>Rossz előjel: a rugó- és a csillapítóerő a mozgásegyenlet jobb oldalán negatív.</li><li>Az, hogy A + B-nél nem folyik áram, csak álló motorra igaz.</li></ul>",
-        keyPoints: ["Négy rajz: modell, válaszgörbék, H-híd, PWM.", "Sorrend: modell, PD és PID, energia, súrlódás, motorok, útmérők, H-híd, PWM.", "Mindig mondd ki, melyik D-ről beszélsz.", "Zárás: irány a híd átlójából, sebesség a kitöltési tényezőből."]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> kávét töltő robot. Ajtócsukó → hinta → beragadt fiók → mágnes kergeti a mágnest → hol jár a kar → négy kapcsoló → lökdösött kerék</p>
+<h3>1. A robotcsukló egyszerűsített modellje</h3>
+<ul class="draft">
+<li>rajz: tömeg, rugó, csillapító</li>
+</ul>
+${FIG_MODEL}
+<ul class="draft">
+<li>csuklónként külön
+<ul><li>csúszó: m, k, b, x</li><li>forgó: J, torziós merevség, torziós csillapítás, φ</li></ul></li>
+<li>m · ẍ + b · ẋ + k · x = 0, x a céltól mért kitérés</li>
+<li>normálalak: ẍ + 2 · D · α · ẋ + α² · x = 0
+<ul><li>α = √(k / m): saját körfrekvencia</li><li>D = b / (2 · m · α): relatív csillapítás</li></ul></li>
+<li>korlát: a valódi kar csatolt, nem lineáris</li>
+</ul>
+<h3>2. PD és PID működése</h3>
+<ul class="draft">
+<li>rajz: válaszgörbék</li>
+</ul>
+${FIG_RESPD}
+<ul class="draft">
+<li>hiba: ${Xe} = ${Xd} − x</li>
+<li>P tag = rugó: k · ${Xe}; D tag = csillapító: b · ${dXe}</li>
+<li>D = 0: lengés; 0 &lt; D &lt; 1: csillapodó lengés; D = 1: kritikus; D &gt; 1: lassú</li>
+<li>PID: F = k · ${Xe} + ${IT} · ∫${Xe} dt + b · ${dXe}
+<ul><li>az I tag a maradó hibát tünteti el</li></ul></li>
+<li>túl nagy P: a mintavétel miatt instabil lehet</li>
+<li>hangolás: P és D, majd kevés I, korlátozott összeggel (anti-windup)</li>
+</ul>
+<h3>3. Energetikai viszonyok</h3>
+<ul class="draft">
+<li>helyzeti: ½ · k · ${Xe}²; mozgási: ½ · m · ẋ²</li>
+<li>csillapítás nélkül az összeg állandó, ezért leng</li>
+<li>a csillapító nem konzervatív: dE/dt = −b · ẋ², hő lesz belőle</li>
+</ul>
+<h3>4. Száraz súrlódás hatása</h3>
+<ul class="draft">
+<li>F<sub>s</sub> = −μ · m · g · sgn(ẋ)
+<ul><li>állandó nagyság, a mozgással ellentétes, nem lineáris</li></ul></li>
+<li><strong>maradó hiba</strong>: |${Xe}| ≤ μ · m · g / k</li>
+</ul>
+<h3>5. A súrlódás kiküszöbölése</h3>
+<ul class="draft">
+<li>I tag: gyűjti a hibát, amíg el nem indul; ára a lengési hajlam</li>
+<li>súrlódáskompenzáció</li>
+<li>jobb csapágyazás, kenés</li>
+</ul>
+<h3>6. Motortípusok</h3>
+<ul class="draft">
+<li><strong>kefés DC</strong>: kommutátor, kefe; egyszerű hajtás, kopik
+<ul><li>τ = ${KM} · I; ${UI} = ${KM} · ω</li></ul></li>
+<li><strong>léptető</strong>: nyílt hurokban pozicionál
+<ul><li>a billenőnyomaték fölött lépést veszít</li></ul></li>
+<li><strong>BLDC, PMSM</strong>: mágnes a forgórészen, háromfázisú állórész, szinkron
+<ul><li>nagy teljesítménysűrűség, kell a forgórész helyzete; korszerű robotok</li></ul></li>
+<li><strong>aszinkron</strong>: kalicka, szlip, frekvenciaváltó; ipari hajtás</li>
+</ul>
+<h3>7. Útmérő rendszerek</h3>
+<ul class="draft">
+<li>analóg (potenciométer, rezolver) vagy digitális (enkóder)</li>
+<li>közvetlen (a csuklón) vagy közvetett (a motortengelyen)</li>
+<li>abszolút (Gray-kódos tárcsa) vagy inkrementális
+<ul><li>A és B csatorna, negyed periódus eltolás: 00 → 10 → 11 → 01</li><li>bekapcsoláskor referenciafelvétel</li></ul></li>
+</ul>
+<h3>8. H-híd</h3>
+<ul class="draft">
+<li>rajz: négy kapcsoló, középen a motor</li>
+</ul>
+${FIG_BRIDGE}
+<ul class="draft">
+<li>A + D: egyik irány; B + C: másik irány</li>
+<li>A + B vagy C + D: fékezés; egyik sem: kifutás</li>
+<li>A + C vagy B + D: <strong>rövidzár, tiltott</strong></li>
+<li>váltáskor holtidő; a tekercs áramát szabadonfutó dióda vezeti tovább</li>
+</ul>
+<h3>9. Impulzusszélesség-moduláció</h3>
+<ul class="draft">
+<li>rajz: PWM-jel, T és d</li>
+</ul>
+${FIG_PWM}
+<ul class="draft">
+<li>T állandó, d változik; kitöltési tényező = d / T</li>
+<li>a felső kapcsoló jár, az alsó zárva
+<ul><li>kikapcsolva a motoron 0 V, az áram az alsó ágban kering</li></ul></li>
+<li>átlagfeszültség = d / T · tápfeszültség
+<ul><li>az induktivitás és a tehetetlenség kisimítja</li></ul></li>
+<li>zárás: irány a híd átlójából, sebesség a kitöltésből</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>háromféle D: a D tag (b), a D szám, a D kapcsoló</li>
+<li>a rugó- és a csillapítóerő a mozgásegyenletben negatív</li>
+<li>A + B-nél csak álló motornál nincs áram</li>
+</ul>`,
+        keyPoints: ["Négy rajz: modell, válaszgörbék, H-híd, PWM.", "α = √(k / m), D = b / (2 · m · α).", "Maradó hiba: μ · m · g / k."]
       }
     ],
 

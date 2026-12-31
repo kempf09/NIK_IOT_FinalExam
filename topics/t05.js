@@ -1013,46 +1013,60 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "B1–B5; G10",
-        title: "Felelet-vázlat: a teljes tétel sorrendben",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a játékra: <strong>„Egy? Kettő? Három?”</strong> (számláló) → <strong>„Nagyobb, mint a fele?”</strong> (SAR) → <strong>mindenki egyszerre kiabál</strong> (Flash).`) +
-          "<p>Három rajzot tudj fejből. Mindhármat a komparátorral kezdd: a bemenet a + lábra megy, a − lábra az, amivel összehasonlítjuk.</p>" +
-          "<p><strong>Bevezető mondat:</strong> az A/D-átalakító illeszti az analóg szenzorjelet a digitális rendszerhez. Két fő jellemzője a konverziós idő és a felbontás (a kimenet bitszáma).</p>" +
-          "<h3>1. Számlálóelvű átalakító (1. rajz)</h3>" +
-          FIG_CNT +
-          "<ul><li><strong>Felépítés:</strong> komparátor, ÉS kapu, n bites számláló, D/A-átalakító, visszavezetés a komparátorra.</li>" +
-          "<li><strong>Működés:</strong> Start nulláz. Az órajel lépteti a számlálót, a D/A feszültsége lépcsőzetesen nő. Amikor eléri a bemenetet, a komparátor kimenete 0 lesz, az órajel leáll, a szám kiolvasható.</li></ul>" +
-          "<h3>2. FLASH átalakító (2. rajz)</h3>" +
-          FIG_FLASH +
-          "<ul><li><strong>Felépítés:</strong> ellenállásosztó stabil feszültségről, 2ⁿ − 1 komparátor, prioritáskódoló.</li>" +
-          "<li><strong>Működés:</strong> a bemenet egyszerre jut mindegyik komparátorra. Ahol nagyobb a referenciánál, ott 1 a kimenet. A hőmérőkódból a prioritáskódoló bináris számot ad. Órajel és jeltartó nem kell.</li></ul>" +
-          "<h3>3. Fokozatos közelítés, SAR (3. rajz)</h3>" +
-          FIG_SAR +
-          "<ul><li><strong>Felépítés:</strong> jeltartó, komparátor, vezérlő logika, regiszter, D/A-átalakító, visszavezetés.</li>" +
-          "<li><strong>Működés:</strong> MSB-től LSB-ig minden bitet próbaképpen 1-re állít. Ha a D/A feszültsége nagyobb a bemenetnél, törli, különben megtartja. Az n. ütem után EOC jelez.</li></ul>" +
-          "<h3>4. A konverziós sebességet meghatározó tényezők</h3>" +
-          "<ul><li><strong>Számláló:</strong> órajel, bitszám és a mért feszültség. Legfeljebb 2ⁿ − 1, átlagosan kb. 2ⁿ⁻¹ ütem. 8 bit, 10 MHz: legfeljebb 25,5 µs.</li>" +
-          "<li><strong>SAR:</strong> órajel és bitszám. Mindig n ütem. 8 bit, 10 MHz: 0,8 µs.</li>" +
-          "<li><strong>Flash:</strong> a komparátorok és a kapuk késleltetése, kb. 20 ns vagy kevesebb.</li>" +
-          "<li>Az órajelet a D/A beállási ideje, a komparátor és a logika késleltetése korlátozza.</li>" +
-          "<li>A sebesség szabja meg a mérhető legnagyobb frekvenciát: legalább kétszeres mintavétel kell (Nyquist–Shannon).</li></ul>" +
-          "<h3>5. A felbontást meghatározó tényezők</h3>" +
-          "<ul><li>A bitszám. Számlálónál a számláló és a D/A, SAR-nál a regiszter és a D/A bitszáma, Flashnél a komparátorok száma.</li>" +
-          "<li>U<sub>LSB</sub> = U<sub>ref</sub> / 2ⁿ. Ideális kerekítő átalakítónál a hiba legfeljebb ±½ LSB.</li>" +
-          "<li>A használható felbontást a D/A, az osztó és a komparátorok pontossága, a referencia stabilitása, a zaj és az offsethiba korlátozza.</li></ul>" +
-          "<h3>6. Összehasonlítás</h3>" +
-          "<ul><li><strong>Számláló:</strong> egyszerű, de lassú, az ideje függ a bemenettől, és bitenként kétszereződik. Ma főleg szemléltetésre való.</li>" +
-          "<li><strong>SAR:</strong> állandó idejű, egy további bit egy ütem, de jeltartó kell. Jellemzően 8–18 bit. Mikrovezérlők, adatgyűjtők, ipari és akkumulátoros mérés.</li>" +
-          "<li><strong>Flash:</strong> a három közül a leggyorsabb, de bitenként kb. kétszer annyi komparátor kell. Drága, nagy fogyasztású, jellemzően legfeljebb 8 bites. Oszcilloszkóp, videó, radar, gyors adatátvitel.</li></ul>" +
-          "<p><strong>Zárás:</strong> a szükséges sebesség és felbontás alapján választunk, mert az ár nagyon eltérő.</p>" +
-          "<h3>Gyakori hibák</h3>" +
-          "<ul><li>Lemarad a rajzról a D/A visszavezetése a komparátorra.</li><li>A SAR-ról azt mondják, hogy az ideje függ a bemenettől. Ez a számláló típusra igaz.</li><li>A Flashhez 2ⁿ komparátort írnak. A helyes szám 2ⁿ − 1.</li></ul>",
-        keyPoints: [
-          "Három rajz: számláló és SAR D/A-visszavezetéssel, Flash osztóval és kódolóval.",
-          "Idő: legfeljebb 2ⁿ − 1 ütem / n ütem / az elemek késleltetése (számláló / SAR / Flash).",
-          "Felbontás: bitszám, a gyakorlatban a pontosság, a referencia és a zaj is korlátozza.",
-          "Zárás: a feladat sebesség- és felbontásigénye dönt."
-        ]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> számkitalálós játék. „Egy? Kettő? Három?” → mindenki egyszerre → „Nagyobb, mint a fele?”</p>
+<p><strong>Bevezető:</strong> az A/D-átalakító analóg szenzorjelből számot ad. Két fő adata a konverziós idő és a felbontás.</p>
+<h3>1. Számlálóelvű átalakító</h3>
+<ul class="draft">
+<li>rajz: a bemenet a komparátor + lábára, a D/A a − lábra</li>
+</ul>
+${FIG_CNT}
+<ul class="draft">
+<li>részei: komparátor, ÉS kapu, n bites számláló, D/A, visszavezetés</li>
+<li>működés
+<ul><li>Start nulláz</li><li>az órajel léptet, a D/A lépcsőzve nő</li><li>eléri a bemenetet: a komparátor kimenete 0, az órajel leáll, kiolvasható</li></ul></li>
+</ul>
+<h3>2. FLASH átalakító</h3>
+${FIG_FLASH}
+<ul class="draft">
+<li>részei: ellenállásosztó, <strong>2ⁿ − 1</strong> komparátor, prioritáskódoló</li>
+<li>működés
+<ul><li>a bemenet egyszerre jut mindre</li><li>1, ahol a bemenet nagyobb a referenciánál: hőmérőkód</li><li>a kódolóból bináris szám</li></ul></li>
+<li>órajel és jeltartó nem kell</li>
+</ul>
+<h3>3. Fokozatos közelítés (SAR)</h3>
+${FIG_SAR}
+<ul class="draft">
+<li>részei: jeltartó, komparátor, vezérlő logika, regiszter, D/A, visszavezetés</li>
+<li>működés, MSB-től LSB-ig
+<ul><li>a bitet próbaképpen 1-re állítja</li><li>a D/A nagyobb a bemenetnél: törli; különben marad</li><li>az n. ütem után EOC</li></ul></li>
+</ul>
+<h3>4. Mitől függ a sebesség és a felbontás</h3>
+<ul class="draft">
+<li><strong>konverziós idő</strong> (8 bit, 10 MHz)
+<ul><li>számláló: órajel, bitszám, mért feszültség; legfeljebb 2ⁿ − 1, átlagosan kb. 2ⁿ⁻¹ ütem; ≤ 25,5 µs</li><li>SAR: órajel, bitszám; mindig n ütem; 0,8 µs</li><li>Flash: a komparátorok és a kapuk késleltetése; kb. 20 ns vagy kevesebb</li></ul></li>
+<li>az órajel korlátja: D/A beállási ideje, komparátor, logika</li>
+<li>Nyquist–Shannon: legalább kétszeres mintavétel</li>
+<li><strong>felbontás</strong>: bitszám
+<ul><li>számláló: a számláló és a D/A; SAR: a regiszter és a D/A; Flash: a komparátorok száma</li><li>U<sub>LSB</sub> = U<sub>ref</sub> / 2ⁿ, ideálisan ±½ LSB hiba</li><li>rontja: pontatlanság, ingadozó referencia, zaj, offset</li></ul></li>
+</ul>
+<h3>5. Összehasonlítás, alkalmazás</h3>
+<ul class="draft">
+<li><strong>számláló</strong>
+<ul><li>előny: egyszerű</li><li>hátrány: lassú, a bemenettől függ, +1 bit dupla idő</li><li>hol: szemléltetés</li></ul></li>
+<li><strong>SAR</strong>
+<ul><li>előny: állandó idő, +1 bit csak egy ütem; jellemzően 8–18 bit</li><li>hátrány: jeltartó kell</li><li>hol: mikrovezérlő, adatgyűjtő, ipari és akkumulátoros mérés</li></ul></li>
+<li><strong>Flash</strong>
+<ul><li>előny: a három közül a leggyorsabb</li><li>hátrány: +1 bit kb. kétszer annyi komparátor; drága, nagy fogyasztás, legfeljebb 8 bit</li><li>hol: oszcilloszkóp, videó, radar, gyors adatátvitel</li></ul></li>
+<li>zárás: a szükséges sebesség és felbontás dönt, mert az ár nagyon eltér</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a D/A visszavezetése a rajzról</li>
+<li>a SAR ideje nem függ a bemenettől</li>
+<li>Flash: 2ⁿ − 1 komparátor</li>
+</ul>`,
+        keyPoints: ["Három rajz, mindegyik a komparátorral kezdődik.", "Ütem: 2ⁿ − 1, n, késleltetés.", "8 bit, 10 MHz: 25,5 µs, 0,8 µs, 20 ns."]
       }
     ],
 

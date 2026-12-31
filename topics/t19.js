@@ -1283,24 +1283,69 @@
         keyPoints: ["Első kérdés: előírt-e a szerszám útja. Ha nem: csuklómozgás, ha a tér szabad.", "Előírt út: egyenes szakaszra lineáris, ívre körmozgás.", "Ha a pontban történik valami, pontos megállás; ha csak áthaladunk, átsimítás.", "Ragasztásnál, hegesztésnél az állandó TCP-sebesség is fontos, ezért ott lineáris és körmozgás kell."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G6 R37–R43; G7 R44–R50, R73, R74; G8 R53–R56; G9 U3, U7, U9–U11; G10 V2, V6, V10, V11",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a reggeledre: <strong>pohár, kulcs, kávéskanál</strong> (csukló, lineáris, kör) → <strong>„menj a boltba!”</strong> (a paraméterek) → <strong>piros lámpától piros lámpáig</strong> (sebességprofil) → <strong>bicikli a sarkon</strong> (átsimítás) → <strong>számít-e az út?</strong> (alkalmazás).`) +
-          "<p>Mondd végig hangosan, és rajzold le közben a három ábrát. A rajzolással együtt körülbelül 8–10 perc. A „Példa” mondatok elhagyhatók.</p>" +
-          "<h3>1. A csukló-, lineáris és körinterpolációs robotmozgások közötti különbségek</h3><p><strong>Interpoláció:</strong> a vezérlő a megadott pontok között kiszámolja a közbülső helyzeteket. A három mozgás abban tér el, hogy <strong>mit</strong> interpolál, és milyen úton viszi a TCP-t. A TCP a szerszám munkapontja, ezt viszi a robot a célba.</p><p><strong>Első rajz:</strong> ugyanaz a két pont, három út.</p>" + FIG_WAYS2 +
-          "<ul><li><strong>Csuklómozgás</strong> (PTP, Universal Robots karnál MoveJ): a csuklók terében interpolál, a szögeket osztja el. Szinkron: a csuklók egyszerre indulnak és egyszerre érkeznek, a leglassabbhoz igazodva. A célpont pontos, a TCP pályája nem előírt, általában nem egyenes. Két pont között, adott csuklósebesség- és gyorsuláshatárok mellett ez a leggyorsabb. A szingularitás nem okoz gondot. Hátránya, hogy az út nem látszik előre: a tényleges útnak kell szabadnak lennie, és a kar sem ütközhet.</li>" +
-          "<li><strong>Lineáris mozgás</strong> (LIN, MoveL): a derékszögű térben interpolál. A TCP egyenesen halad, előírt pályasebességgel, az orientáció folyamatosan megy át a célpontban megadottba. A vezérlő közben sűrűn inverz kinematikát számol. Előnye a kiszámítható út és sebesség. Hátránya, hogy lassabb lehet, és szingularitáson vagy csuklóhatáron megakadhat.</li>" +
-          "<li><strong>Körmozgás</strong> (CIRC, több rendszerben MoveC): szintén a derékszögű térben interpolál, a TCP köríven halad, előírt pályasebességgel. Három pont határozza meg: a kezdőpont, ahol a robot áll, egy segédpont az íven és a végpont. Nem eshetnek egy egyenesre. A teljes kör jellemzően két ívből áll. Előnye, hogy egy ívhez egyetlen utasítás elég. Hátránya, hogy eggyel több pont kell, és szingularitáson vagy csuklóhatáron ez is megakadhat.</li></ul>" +
-          "<p><strong>Második rajz:</strong> körmozgás három ponttal, mellette a teljes kör.</p>" + FIG_ARC3 +
-          "<p><strong>Kinematika:</strong> a direkt kinematika csuklószögekből számol TCP-helyzetet, ez soros karnál egyértelmű. Az inverz kinematika TCP-helyzetből csuklószögeket ad; több megoldás is lehet, például könyök fent vagy lent, vagy egy sem. Lineáris és körmozgásnál a pálya minden pontjára kell megoldás.</p>" +
-          "<p><strong>Szingularitás:</strong> olyan karhelyzet, ahol a robot elveszít egy mozgásirányt. A közelében egyes csuklóknak nagyon gyorsan, magában a szinguláris helyzetben elvileg végtelen gyorsan kellene fordulniuk, ha a TCP sebességét tartani akarjuk. Ezért lineáris és körmozgásnál a robot gyártótól függően lelassul vagy hibával megáll. Gömbcsuklós hattengelyes karnál (a 4., 5. és 6. tengely egy pontban metszi egymást) három tipikus eset van: a 4. és a 6. tengely egy egyenesbe esik; a kar teljesen kinyúlik; a kézcsukló középpontja az 1. tengely fölé kerül. Universal Robots karnál a csukló eltolt, ott a feltételek kissé mások. Elkerülés: más orientáció, más pont, csuklómozgás.</p>" +
-          "<p><strong>Példa:</strong> egy szimulált cellában a robot egy fedelet a saját túloldalára visz. A két pont 1200 mm-re van egymástól, de az egyenes a robot saját tengelyén menne át. Csuklómozgást választunk: a kar a robot fölött billen át, a szerszám nagy ívben, 2904 mm-es úton jut el a célba. Ezért a robot fölött is szabad térnek kell lennie.</p>" +
-          "<h3>2. A mozgásutasítások legfontosabb paraméterei</h3><ul><li><strong>Mozgástípus.</strong></li><li><strong>Célpont:</strong> hely, orientáció és karállás; körnél segédpont is. Karállás nélkül a robot váratlanul átfordulhat.</li><li><strong>Sebesség:</strong> csuklómozgásnál jellemzően a legnagyobb csuklósebesség százaléka, de gyártófüggő: Universal Robots karnál °/s. Lineáris és körmozgásnál a TCP pályasebessége, például mm/s-ban.</li><li><strong>Gyorsulás:</strong> milyen gyorsan éri el a robot az előírt sebességet, és milyen gyorsan fékez le. A robot gyorsít, állandó sebességgel halad, majd lassít: a sebességprofil trapéz. Ha az út rövidebb, mint v²/a, nem éri el az előírt sebességet, és a profil háromszög. <strong>Harmadik rajz:</strong></li></ul>" + FIG_PROF +
-          "<ul><li><strong>Pontos megállás</strong> (fine): eléri a pontot és megáll; megfogáskor, elengedéskor kell. <strong>Átsimítás</strong> (blending, zóna): megállás nélkül továbbfordul, a pontot nem érinti pontosan; rövidebb a ciklusidő, egyenletesebb a mozgás; köztes pontoknál jó. Mértéke gyártótól függően sugár (mm) vagy 0 és 100 közötti érték.</li><li><strong>Szerszám (TCP):</strong> a lineáris és a körpálya és a sebesség erre a pontra vonatkozik.</li><li><strong>Felhasználói keret:</strong> ebben értjük a célpontot; ha az asztal elmozdul, elég ezt újramérni.</li></ul>" +
-          "<p><strong>Példa:</strong> a laborgyakorlaton a javasolt beállítás: csuklómozgásnál 60 °/s, lineárisnál 250 mm/s és 1200 mm/s², az átsimítás sugara 10 mm, és csak a megközelítési pontoknál van. A 100 mm-es leereszkedés, ha a robot mindkét végén áll, kb. 0,61 s, trapéz profillal.</p>" +
-          "<h3>3. Az egyes mozgástípusok gyakorlati alkalmazási lehetőségei</h3><p>A választás alapja: számít-e, milyen úton megy a szerszám?</p><ul><li><strong>Csukló:</strong> ha nem számít. Gyors átállás szabad térben, a kiinduló helyzet felvétele.</li><li><strong>Lineáris:</strong> ha egyenesen kell mennie. Megközelítés, visszahúzás, beillesztés; hegesztés, ragasztás, vágás egyenes mentén.</li><li><strong>Kör:</strong> ha ív mentén kell mennie. Köríves varrat, tömítőanyag felhordása, kerek él sorjázása.</li></ul>" +
-          "<p><strong>Példa:</strong> átrakásnál csuklómozgás a tárgy fölé, lineárisan le, pontos megállás, megfogás, lineárisan fel, csuklómozgás a lerakóhely fölé. Az egyenes leereszkedés nem sodorja el a tárgyat, a két hely között pedig csak a gyorsaság számít.</p><p><strong>Példa:</strong> keret ragasztásánál az egyenes oldalakon lineáris, a lekerekített sarkokon körmozgás, állandó TCP-sebességgel.</p>" +
-          "<h3>Zárómondat</h3><p>Ha csak a célpont számít, és szabad a tér, csuklómozgást választok; ha a szerszám útja és sebessége is számít, akkor egyenes szakaszra lineáris, ívre körmozgást.</p>",
-        keyPoints: ["Sorrend: különbségek, paraméterek, alkalmazások.", "Három rajz: három út két pont között; kör három pontból; trapéz és háromszög profil.", "Minden mozgásnál: mit interpolál, a TCP pályája, a sebesség megadása, a megadott pontok, szingularitás.", "Számok a rajzhoz: 0,5 + 1,5 + 0,5 = 2,5 s, a határeset v²/a, itt 125 mm."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "G6 R37–R43; G7 R44–R50, R73, R74; G8 R53–R56; G9 U3, U7, U9–U11; G10 V2, V6, V10, V11",
+        html: `<p><strong>Fonal:</strong> pohár, kulcs, kávéskanál → „menj a boltba!” → piros lámpától piros lámpáig → bicikli a sarkon → számít-e az út</p>
+<p><strong>Idő:</strong> 8–10 perc, három rajzzal; a példák elhagyhatók</p>
+<h3>1. Csukló-, lineáris és körmozgás</h3>
+<ul class="draft">
+<li>interpoláció: a vezérlő kiszámolja a köztes helyzeteket</li>
+<li>rajz: két pont, három út</li>
+</ul>
+${FIG_WAYS2}
+<ul class="draft">
+<li><strong>csuklómozgás</strong>, PTP, MoveJ
+<ul><li>a csuklószögeket interpolálja, a TCP útja nem előírt, általában görbe</li><li>szinkron: együtt indulnak, együtt érkeznek</li><li>adott csuklóhatárokkal a leggyorsabb, a szingularitás nem gond</li><li>hátrány: az út nem látszik előre, szabadnak kell lennie</li></ul></li>
+<li><strong>lineáris</strong>, LIN, MoveL
+<ul><li>a TCP-t interpolálja derékszögű térben, egyenesen</li><li>előírt pályasebesség, sűrű inverz kinematika</li><li>kiszámítható; lassabb, megakadhat</li></ul></li>
+<li><strong>kör</strong>, CIRC, MoveC
+<ul><li>körív, előírt pályasebesség</li><li>három pont: kezdő-, segéd-, végpont; nem egy egyenesen</li><li>egy ívhez egy utasítás; megakadhat</li></ul></li>
+<li>rajz: körív három pontból, teljes kör két ívből</li>
+</ul>
+${FIG_ARC3}
+<ul class="draft">
+<li>kinematika
+<ul><li>direkt: szögekből TCP, soros karnál egyértelmű</li><li>inverz: TCP-ből szögek, több megoldás vagy egy sem</li><li>lineáris és kör: a pálya minden pontjára kell</li></ul></li>
+<li>szingularitás: elvész egy mozgásirány
+<ul><li>a csuklóknak nagyon gyorsan kellene fordulniuk: lassul vagy megáll</li><li>4. és 6. tengely egy egyenesben; kinyújtott kar; kézcsukló az 1. tengely fölött</li><li>elkerülés: más orientáció, más pont, csuklómozgás</li></ul></li>
+<li>példa: fedél a robot túloldalára, 1200 mm helyett 2904 mm csuklómozgással</li>
+</ul>
+<h3>2. A mozgásutasítás paraméterei</h3>
+<ul class="draft">
+<li>mozgástípus</li>
+<li>célpont: hely, orientáció, karállás; körnél segédpont</li>
+<li>sebesség
+<ul><li>csukló: százalék vagy °/s (gyártófüggő)</li><li>lineáris, kör: a TCP sebessége, mm/s</li></ul></li>
+<li>gyorsulás
+<ul><li>trapéz profil; v²/a-nál rövidebb úton háromszög</li></ul></li>
+</ul>
+${FIG_PROF}
+<ul class="draft">
+<li><strong>pontos megállás</strong>: megfogás, elengedés</li>
+<li><strong>átsimítás</strong>: köztes pontok; nem áll meg, nem érinti a pontot, rövidebb ciklus
+<ul><li>mérték: sugár mm-ben vagy 0–100</li></ul></li>
+<li>szerszám (TCP): erre vonatkozik a pálya és a sebesség</li>
+<li>felhasználói keret: ebben értjük a célpontot</li>
+<li>példa: 60 °/s; 250 mm/s és 1200 mm/s²; átsimítás 10 mm; 100 mm le kb. 0,61 s</li>
+</ul>
+<h3>3. Melyiket mire</h3>
+<ul class="draft">
+<li>kérdés: számít-e, milyen úton megy a szerszám</li>
+<li>nem: <strong>csukló</strong>
+<ul><li>átállás szabad térben, kiinduló helyzet</li></ul></li>
+<li>egyenesen: <strong>lineáris</strong>
+<ul><li>megközelítés, visszahúzás, beillesztés; egyenes varrat, ragasztás, vágás</li></ul></li>
+<li>íven: <strong>kör</strong>
+<ul><li>köríves varrat, tömítőanyag, kerek él sorjázása</li></ul></li>
+<li>átrakás: csukló fölé, lineáris le, megáll, megfog, lineáris fel, csukló át</li>
+<li>keret ragasztása: egyenes oldalak lineáris, sarkok kör, állandó sebesség</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a csuklómozgás célja pontos, csak az útja nem egyenes</li>
+<li>mozgásonként: mit interpolál, milyen az út, miben a sebesség</li>
+</ul>`,
+        keyPoints: ["Három rajz: három út, körív, sebességprofil.", "500 mm: 0,5 + 1,5 + 0,5 = 2,5 s.", "Háromszög, ha az út rövidebb, mint v²/a."]
       }
     ],
 

@@ -1068,23 +1068,107 @@
         keyPoints: ["Felhúzó az alacsonyabb tápra, ha az a magasabb tápú eszköznek is biztos HIGH.", "Szokásos határ: 0,7 × tápfeszültség, 5 V-nál 3,5 V.", "Egyébként kétirányú, MOSFET-es szintillesztő kell; az osztó egyirányú."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "C1–C6; G3 P22–P28; G6",
-        html: STORY("<p>Vizsgán vagy, előtted egy üres lap. Ha elakadsz, gondolj az időjárás-állomásra, és kövesd a kérdést: <strong>„Hány fok van?”</strong> Két vezeték → senki sem hajt HIGH-ra → START → cím → ACK → adat → STOP. Aztán a három „mi van, ha”: ketten kezdik, a slave lassú, a vezeték hosszú.</p>") + "<p>Mondd végig hangosan, és közben rajzold le az öt ábrát. Rajzolással együtt nagyjából 10–12 perc, a „kimaradhat” jelű részek nélkül kb. egy perccel rövidebb. Ha ennél is kevesebb az idő, az ötödik rajzot elég szóban elmondani.</p>" +
-          "<h3>1. Felépítés, működési elv, master–slave kommunikáció</h3><ul><li><strong>Működési elv:</strong> a master START-tal kezd, elküldi a címet, a megszólított slave nyugtáz, jönnek az adatbájtok nyugtával, végül STOP.</li><li>Az I²C <strong>szinkron, soros, félduplex, master–slave elvű busz</strong>, készüléken belüli rövid távra. Érzékelők, memóriák, átalakítók, kijelzők csatlakoznak így.</li><li>A <strong>master</strong> kezdeményez, címez, és adja az órajelet. A <strong>slave</strong> a saját címére válaszol. A memória mindig slave.</li><li>Az adó–vevő külön szerep: írásnál a master ad, olvasásnál a cím után a slave.</li></ul>" +
-          "<h3>2. SDA, SCL, busztopológia, eszközcímzés, több master</h3><p><strong>Első rajz:</strong> a busz két felhúzó ellenállással.</p>" + FIG_BUS() +
-          "<ul><li><strong>SDA:</strong> adat, kétirányú. <strong>SCL:</strong> órajel, a mastertől.</li><li>Busztopológia: minden eszköz ugyanarra a két vonalra csatlakozik, plusz közös GND.</li><li><strong>Címzés:</strong> 7 címbit, MSB elöl, és az R/W bit (0: írás, 1: olvasás). A 128 címből 16 fenntartott (0000xxx, 1111xxx), 112 osztható ki.</li><li>Van 10 bites cím is. <em>Ha kevés az idő, ez kimaradhat.</em></li><li><strong>Több master</strong> is lehet: foglalt buszon várnak, egyszerre kezdésnél arbitráció dönt.</li></ul>" +
-          "<h3>3. Open-drain kimenet és felhúzó ellenállás</h3><p><strong>Második rajz:</strong> kapcsolási vázlat.</p>" + FIG_FET +
-          "<ul><li>FET: gate a belső jel, source a föld, drain a vonal. Gate HIGH: vezet, a vonal LOW. Gate LOW: zár, a felhúzó HIGH-ra viszi.</li><li>HIGH-ra senki sem hajt, ezért nincs rövidzár. A vonal huzalozott ÉS: egyetlen lehúzó is elég a LOW-hoz.</li><li>Tipikus érték 4,7 kΩ.</li></ul>" +
-          "<h3>4. START, STOP, REPEATED START</h3><p><strong>Harmadik rajz:</strong> a három jelzés.</p>" + FIG_CONDS +
-          "<ul><li>Adatnál az SDA stabil, amíg az SCL HIGH, és csak az SCL LOW szintje alatt vált.</li><li><strong>START:</strong> SCL HIGH mellett az SDA lefut, a busz foglalt. <strong>STOP:</strong> SCL HIGH mellett az SDA felfut, a busz szabad.</li><li><strong>REPEATED START:</strong> új START STOP nélkül. A busz a masternél marad, például írásról olvasásra váltáskor.</li></ul>" +
-          "<h3>5. Az adatátvitel folyamata, ACK/NACK</h3><p><strong>Negyedik rajz, idődiagram:</strong> a címbájt a nyugtával (START-tól STOP-ig).</p>" + FIG_BYTE() + "<p>Az adatbájt ugyanígy néz ki: 8 bit, majd a 9. órajelen a vevő nyugtája. A teljes átvitel mezőnként:</p>" + FIG_STRIPS +
-          "<ul><li>Egy bájt 9 órajel: 8 bit, majd a 9. alatt a <strong>vevő</strong> nyugtáz. LOW: ACK, HIGH: NACK.</li><li><strong>Írás:</strong> START, cím + W, ACK, adat, ACK, STOP.</li><li><strong>Regiszter olvasása:</strong> START, cím + W, ACK, regisztercím, ACK, REPEATED START, cím + R, ACK, adat (a slave adja), NACK (a master adja), STOP.</li><li>A NACK okai: nincs ilyen eszköz, foglalt, nem fér több bájt, vagy a master nem kér többet. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
-          "<h3>6. Buszarbitráció</h3><p><strong>Ötödik rajz:</strong> két master bitjei és a közös SDA.</p>" + fig(drawArb("1010000", "1001000", 8), "M1: 1010000, M2: 1001000 (példa). S: START, W: írás. Ha kevés az idő, elég az első három bitet lerajzolni.") +
-          "<ul><li>Mindkét master visszaolvassa az SDA-t. Aki 1-et küld, de 0-t lát, veszít és abbahagyja.</li><li>A példában az M1 a 3. bitnél esik ki. Az M2 üzenete sértetlen. Az M1 a STOP után újra próbálkozhat.</li></ul>" +
-          "<h3>7. Órajelnyújtás</h3><p>Ha a slave-nek idő kell, LOW szinten tartja az SCL-t. A master elengedte, de LOW-t lát, ezért vár. Az SCL is huzalozott ÉS, ezért működik.</p>" +
-          "<h3>8. Fizikai korlátok</h3><ul><li>A lefutó él gyors, a felfutó lassú: a felhúzó tölti a buszkapacitást, amely legfeljebb <strong>400 pF</strong>.</li><li>Nagy felhúzó: lassú él. Kicsi felhúzó: nagy áram.</li><li>3,3 V-nál az alsó határ (3,3 − 0,4) V / 3 mA ≈ 1 kΩ. <em>Ha kevés az idő, ez kimaradhat.</em></li><li>Sebesség: 100 és 400 kbit/s. Távolság: néhányszor tíz cm, kis sebességgel néhány méter.</li><li>Vannak gyorsabb módok is. <em>Ha kevés az idő, ez kimaradhat.</em></li><li>Eltérő tápoknál a felhúzó az alacsonyabb tápra megy, ha az a másik eszköznek is biztos HIGH. Egyébként kétirányú szintillesztő kell. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
-          "<h3>Zárómondat</h3><p>Az I²C két vezetéken sok eszközt köt össze, címzéssel és nyugtázással. Az open-drain kimenet teszi lehetővé a közös vonalat, az arbitrációt és az órajelnyújtást, az ára pedig a lassú felfutó él.</p>",
-        keyPoints: ["Sorrend: elv, vezetékek és címzés, open-drain, START/STOP/Sr, átvitel és ACK, arbitráció, órajelnyújtás, korlátok.", "Öt rajz: busz, open-drain kapcsolás, START/STOP/Sr, a címbájt a nyugtával, arbitráció.", "Fejből: 7 + 1 bit, 9 órajel, 112 cím, 400 pF, 100/400 kbit/s, 4,7 kΩ, kb. 1 kΩ alsó határ."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "C1–C6; G3 P22–P28; G6",
+        html: `<p><strong>Fonal:</strong> „Hány fok van?” Két vezeték → START → cím → ACK → adat → STOP. Aztán: ketten kezdik, lassú a slave, hosszú a vezeték</p>
+<p><strong>Idő:</strong> 10–12 perc, öt rajzzal</p>
+<h3>1. Felépítés, működési elv, master–slave</h3>
+<ul class="draft">
+<li>I²C: szinkron, soros, félduplex busz, készüléken belüli rövid távra
+<ul><li>érzékelők, memóriák, átalakítók, kijelzők</li></ul></li>
+<li>menet: START → cím → a slave nyugtáz → adatbájtok nyugtával → STOP</li>
+<li><strong>master</strong>: kezdeményez, címez, órajelet ad</li>
+<li><strong>slave</strong>: a saját címére válaszol; a memória mindig slave</li>
+<li>adó és vevő külön szerep: írásnál a master ad, olvasásnál a cím után a slave</li>
+</ul>
+<h3>2. SDA, SCL, busztopológia</h3>
+<ul class="draft">
+<li>rajz: busz két felhúzó ellenállással</li>
+</ul>
+${FIG_BUS()}
+<ul class="draft">
+<li>SDA: adat, kétirányú; SCL: órajel, a mastertől</li>
+<li>minden eszköz ugyanazon a két vonalon, közös GND</li>
+</ul>
+<h3>3. Címzés, több master</h3>
+<ul class="draft">
+<li>7 címbit, MSB elöl, utána R/W (0 írás, 1 olvasás)
+<ul><li>128 cím, 16 fenntartott (0000xxx, 1111xxx), 112 kiosztható</li><li>van 10 bites cím is (kimaradhat)</li></ul></li>
+<li>több master: foglalt buszon várnak, egyszerre kezdésnél arbitráció</li>
+</ul>
+<h3>4. Open-drain kimenet, felhúzó ellenállás</h3>
+<ul class="draft">
+<li>rajz: kapcsolási vázlat</li>
+</ul>
+${FIG_FET}
+<ul class="draft">
+<li>gate: belső jel; source: föld; drain: a vonal
+<ul><li>gate HIGH: vezet, a vonal LOW</li><li>gate LOW: zár, a felhúzó HIGH-ra viszi</li></ul></li>
+<li>HIGH-ra <strong>senki sem hajt</strong>: nincs rövidzár</li>
+<li>huzalozott ÉS: egy lehúzó elég a LOW-hoz</li>
+<li>tipikus felhúzó: 4,7 kΩ</li>
+</ul>
+<h3>5. START, STOP, REPEATED START</h3>
+<ul class="draft">
+<li>rajz: a három jelzés</li>
+</ul>
+${FIG_CONDS}
+<ul class="draft">
+<li>adatnál az SDA csak SCL LOW alatt vált</li>
+<li>START: SCL HIGH, az SDA lefut; a busz foglalt</li>
+<li>STOP: SCL HIGH, az SDA felfut; a busz szabad</li>
+<li>REPEATED START: új START, STOP nélkül
+<ul><li>a busz a masternél marad, írásról olvasásra váltáskor</li></ul></li>
+</ul>
+<h3>6. Adatátvitel, ACK/NACK</h3>
+<ul class="draft">
+<li>rajz: a címbájt és a nyugta</li>
+</ul>
+${FIG_BYTE()}
+<ul class="draft">
+<li>egy bájt 9 órajel: 8 bit + nyugta a vevőtől
+<ul><li>LOW: ACK; HIGH: NACK</li></ul></li>
+<li>a teljes átvitel mezőnként</li>
+</ul>
+${FIG_STRIPS}
+<ul class="draft">
+<li>írás: START, cím + W, ACK, adat, ACK, STOP</li>
+<li>olvasás: START, cím + W, ACK, regisztercím, ACK, REPEATED START, cím + R, ACK, adat, NACK, STOP
+<ul><li>az adatot a slave, a NACK-ot a master adja</li></ul></li>
+<li>NACK okai: nincs ilyen eszköz, foglalt, nem fér több, nem kér többet (kimaradhat)</li>
+</ul>
+<h3>7. Buszarbitráció</h3>
+<ul class="draft">
+<li>rajz: két master és a közös SDA</li>
+</ul>
+${fig(drawArb("1010000", "1001000", 8), "M1: 1010000, M2: 1001000 (példa). S: START, W: írás.")}
+<ul class="draft">
+<li>mindkettő visszaolvassa az SDA-t; aki 1-et küld, de 0-t lát, kiszáll</li>
+<li>a példában az M1 a 3. bitnél esik ki, az M2 üzenete sértetlen</li>
+<li>az M1 a STOP után újra próbálja</li>
+</ul>
+<h3>8. Órajelnyújtás</h3>
+<ul class="draft">
+<li>a slave-nek idő kell: LOW-n tartja az SCL-t</li>
+<li>a master elengedte, de LOW-t lát: vár</li>
+<li>az SCL is huzalozott ÉS, ezért működik</li>
+</ul>
+<h3>9. Fizikai korlátok</h3>
+<ul class="draft">
+<li>lefutó él gyors, felfutó lassú
+<ul><li>a felhúzó tölti a buszkapacitást, max. 400 pF</li></ul></li>
+<li>nagy felhúzó: lassú él; kicsi: nagy áram
+<ul><li>3,3 V-nál legalább (3,3 − 0,4) V / 3 mA ≈ 1 kΩ (kimaradhat)</li></ul></li>
+<li>100 és 400 kbit/s; néhányszor tíz cm, lassabban néhány méter</li>
+<li>eltérő tápok: felhúzó az alacsonyabb tápra, ha az a másiknak is biztos HIGH; különben kétirányú illesztő (kimaradhat)</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>HIGH-t csak a felhúzó ad</li>
+<li>olvasás végén a master NACK-ot ad</li>
+<li>az open-drain teszi lehetővé az arbitrációt és az órajelnyújtást is</li>
+</ul>`,
+        keyPoints: ["Öt rajz: busz, open-drain, START/STOP/Sr, címbájt, arbitráció.", "7 + 1 bit, 9 órajel, 112 cím.", "400 pF, 100/400 kbit/s, 4,7 kΩ."]
       }
     ],
 

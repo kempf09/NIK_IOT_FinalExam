@@ -1073,25 +1073,113 @@
         keyPoints: ["Időkérés a következő keret előtt.", "Alakja a hibakereté: 6–12 domináns + 8 recesszív bit.", "Az IFS alatt kezdődik, egymás után legfeljebb kettő.", "Nem ront el keretet, nincs újraküldés."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "E1–E8; G5 P42–P52; G6",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a fékezésre és az asztalra: <strong>közös asztal</strong> (busz) → <strong>titkár és hangosbemondó</strong> (controller, transceiver) → <strong>kopogás és csend</strong> (domináns, recesszív) → <strong>függöny a két végén</strong> (lezárás) → <strong>boríték</strong> (keret) → <strong>aki hallgat, de kopogást hall, kiszáll</strong> (arbitráció) → <strong>dörömbölés</strong> (hibakeret).`) +
-          "<p>Mondd végig hangosan, és közben rajzold le a hat ábrát. A szöveg kimondva 5–6 perc, a hat rajz egyenként kb. egy perc, együtt tehát nagyjából 11–12 perc. Ha sürget az idő, a hibakeretet elég szóban elmondani rajz nélkül, ezzel kb. egy percet nyersz.</p>" +
-          "<h3>1. Fizikai felépítés és működési elv</h3><p>A CAN a Bosch által járművekbe fejlesztett soros busz, a sok külön vezeték kiváltására. Szabványa az ISO 11898, sebessége legfeljebb 1 Mbit/s. Minden csomópont ugyanarra a sodrott érpárra csatlakozik. Üzenetalapú: az üzenetnek van azonosítója, nem a csomópontnak. Minden csomópont minden üzenetet vesz, és az azonosító alapján dönt, kell-e neki. Nincs központ.</p>" +
-          "<h3>2. Controller és transceiver</h3><p><strong>Első rajz:</strong> a csomópont blokkvázlata.</p>" + fig(drawNode(true), "Mikrovezérlő, benne a controller, alatta a transceiver, majd a két buszvezeték.") +
-          "<ul><li><strong>CAN controller:</strong> a protokollt kezeli: keret, arbitráció, CRC, nyugta, hibakezelés. Ez az adatkapcsolati réteg.</li><li><strong>CAN transceiver:</strong> a logikai jelet két feszültséggé alakítja és vissza. Ez a fizikai réteg.</li><li>TXD-n megy az adás, RXD-n jön vissza a busz állapota, adás közben is.</li></ul>" +
-          "<h3>3. Differenciális jelátvitel, domináns és recesszív állapot</h3><p><strong>Második rajz:</strong> a jelalakok közös időtengelyen.</p>" + FIG_WAVE() +
-          "<ul><li><strong>Recesszív, 1:</strong> mindkét vezeték 2,5 V, a különbség 0 V, senki sem hajtja.</li><li><strong>Domináns, 0:</strong> CAN-H 3,5 V, CAN-L 1,5 V, a különbség 2 V.</li><li>A zaj a két érre egyformán hat: (s + n) − (−s + n) = 2s, tehát kiesik.</li><li><strong>Huzalozott ÉS:</strong> egyetlen domináns bit elég, hogy a busz domináns legyen.</li></ul>" +
-          "<h3>4. Topológia, lezárás, sebesség és hossz</h3><p><strong>Harmadik rajz:</strong> a busz a két lezárással.</p>" + FIG_BUS("1 Mbit/s: kb. 40 m") +
-          "<ul><li>Vonalas busz, rövid leágazásokkal, 1 Mbit/s-nál legfeljebb kb. 0,4 m.</li><li>Mindkét végén 120 Ω lezáróellenállás, hogy a jel ne verődjön vissza. Együtt 60 Ω mérhető.</li><li>1 Mbit/s kb. 40 m, 500 kbit/s 100 m, 125 kbit/s 500 m, 50 kbit/s 1000 m.</li><li>Ok: egy bit alatt a jelnek a legtávolabbi csomópontig és vissza is el kell érnie.</li></ul>" +
-          "<h3>5. Az adatkeret, a mezők és az azonosítók</h3><p><strong>Negyedik rajz:</strong> a keret mezői bitszámokkal.</p>" + fig(drawFrame(false, false, -1, false), "Szabványos adatkeret, utána az IFS. Kiterjesztettnél az arbitrációs mező 32 bit.") +
-          "<ul><li><strong>SOF:</strong> 1 domináns bit, keretkezdet és szinkronizálás. <strong>Arbitrációs mező:</strong> azonosító és RTR. <strong>Vezérlőmező:</strong> IDE, r0 és a 4 bites DLC, az adatbájtok száma. <strong>Adat:</strong> 0–8 bájt. <strong>CRC:</strong> 15 bit és elválasztó. <strong>ACK:</strong> nyugtázó bit és elválasztó. <strong>EOF:</strong> 7 recesszív bit. Utána legalább 3 bit <strong>IFS</strong>.</li><li><strong>Szabványos azonosító:</strong> 11 bit, 2048 üzenet, IDE = 0. <strong>Kiterjesztett:</strong> 11 + 18 = 29 bit, IDE = 1, és van benne SRR bit.</li><li><strong>RTR:</strong> 0: adatkeret, 1: adatkérő keret, adatmező nélkül.</li><li>Bitbeszúrás: 5 azonos bit után egy ellentétes jön, hogy legyen él a szinkronizáláshoz.</li></ul>" +
-          "<h3>6. Prioritásalapú buszarbitráció</h3><p><strong>Ötödik rajz:</strong> három azonosító és a busz.</p>" + fig(drawArb(COURSE, 12, true), "B az 5., A a 3. bitnél esik ki, C nyer. A bitek számozása: 10 az MSB, 0 az utolsó.") +
-          "<ul><li>Egyszerre kezdésnél mindenki az azonosítóját küldi, MSB-vel kezdve, és figyeli a buszt. Aki 1-et küld, de 0-t lát, kiesik, és vevő lesz.</li><li>A kisebb azonosító nyer. Nem roncsoló: a nyertes kerete sértetlen, a vesztesek később újra próbálják.</li><li>Azonos 11 bites kezdetnél a szabványos keret megelőzi a kiterjesztettet." + SKIP + "</li></ul>" +
-          "<h3>7. CRC és ACK</h3><ul><li><strong>CRC:</strong> az adó a SOF-tól az adat végéig számolja, a vevő újraszámolja. Eltérésnél hibakeretet küld.</li><li><strong>ACK:</strong> az adó recesszívet küld, a hibátlanul vevők dominánsra húzzák. Azt jelenti, hogy legalább egy csomópont jól vette, nem azt, hogy a címzett. Nyugta nélkül ACK-hiba van.</li></ul>" +
-          "<h3>8. Hibakeret és túlterhelési keret</h3><p><strong>Hatodik rajz:</strong> a hibakeret.</p>" + FIG_EF() +
-          "<ul><li><strong>Öt hiba:</strong> bithiba, bitbeszúrási, CRC-, ACK- és formai hiba.</li><li><strong>Hibakeret:</strong> 6 domináns hibajelző, 0–6 domináns válasz, 8 recesszív elválasztó. A keret megsemmisül, az adó újraküldi. CRC-hibánál az ACK-elválasztó után, a többinél a következő bitben indul.</li><li><strong>Hibaállapotok:</strong> a TEC az adási, a REC a vételi hibákat számolja. Ha mindkettő legfeljebb 127, a csomópont hibaaktív; ha valamelyik több, hibapasszív, ilyenkor a hibajelzője recesszív. TEC 255 fölött bus-off." + SKIP + "</li><li><strong>Túlterhelési keret:</strong> ugyanilyen alakú, de az IFS alatt indul. Időt kér a következő keret előtt, egymás után legfeljebb kétszer. Nem ront el keretet, nincs újraküldés.</li></ul>" +
-          "<h3>Zárómondat</h3><p>A CAN két vezetéken, központ nélkül ad megbízható kommunikációt: a különbségi jel véd a zaj ellen, a domináns bit dönti el az arbitrációt, a CRC, a nyugta és a hibakeret pedig kiszűri a hibás kereteket.</p>",
-        keyPoints: ["Sorrend: elv, controller és transceiver, jelek, topológia, keret, arbitráció, CRC és ACK, hiba- és túlterhelési keret.", "Hat rajz: blokkvázlat, jelalakok, busz lezárással, keret, arbitráció, hibakeret.", "Fejből: 2,5 / 3,5 / 1,5 V; 120 Ω; 40 m; 1–12–6–(0–64)–15+1–1+1–7–3; 6 + 0–6 + 8."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "E1–E8; G5 P42–P52; G6",
+        html: `<p><strong>Fonal:</strong> fékezés, kopogós asztal. Közös busz → titkár és hangosbemondó → kopogás, csend → függöny a végén → boríték → aki kopogást hall, kiszáll → dörömbölés</p>
+<p><strong>Idő:</strong> 11–12 perc, hat rajzzal; a hibakeretet elég szóban</p>
+<h3>1. Felépítés, működési elv</h3>
+<ul class="draft">
+<li>járművekbe (Bosch), ISO 11898, legfeljebb 1 Mbit/s</li>
+<li>soros, minden csomópont egy sodrott érpáron, központ nélkül</li>
+<li>üzenetalapú: az <strong>üzenetnek</strong> van azonosítója
+<ul><li>mindenki mindent vesz, az azonosító alapján dönt</li></ul></li>
+</ul>
+<h3>2. Controller, transceiver</h3>
+<ul class="draft">
+<li>rajz: a csomópont blokkvázlata</li>
+</ul>
+${fig(drawNode(true), "Mikrovezérlő, benne a controller, alatta a transceiver, majd a két buszvezeték.")}
+<ul class="draft">
+<li><strong>controller</strong>: keret, arbitráció, CRC, nyugta, hibakezelés (adatkapcsolati réteg)</li>
+<li><strong>transceiver</strong>: logikai jel ↔ két feszültség (fizikai réteg)</li>
+<li>TXD: adás; RXD: a busz állapota, adás közben is</li>
+</ul>
+<h3>3. Differenciális jel, domináns és recesszív</h3>
+<ul class="draft">
+<li>rajz: jelalakok</li>
+</ul>
+${FIG_WAVE()}
+<ul class="draft">
+<li><strong>recesszív</strong>, 1: 2,5 V és 2,5 V, különbség 0; senki sem hajtja</li>
+<li><strong>domináns</strong>, 0: CAN-H 3,5 V, CAN-L 1,5 V, különbség 2 V</li>
+<li>zaj mindkét éren egyforma: (s + n) − (−s + n) = 2s, kiesik</li>
+<li>huzalozott ÉS: egy domináns elég</li>
+</ul>
+<h3>4. Topológia, lezárás, sebesség és hossz</h3>
+<ul class="draft">
+<li>rajz: busz a két lezárással</li>
+</ul>
+${FIG_BUS("1 Mbit/s: kb. 40 m")}
+<ul class="draft">
+<li>vonalas busz, rövid leágazások (1 Mbit/s-nál max. kb. 0,4 m)</li>
+<li>120 Ω a <strong>két végén</strong>, hogy ne verődjön vissza; együtt 60 Ω</li>
+<li>1 Mbit/s 40 m, 500 kbit/s 100 m, 125 kbit/s 500 m, 50 kbit/s 1000 m
+<ul><li>ok: egy bit alatt oda és vissza kell érnie</li></ul></li>
+</ul>
+<h3>5. Adatkeret, mezők</h3>
+<ul class="draft">
+<li>rajz: a mezők bitszámokkal</li>
+</ul>
+${fig(drawFrame(false, false, -1, false), "Szabványos adatkeret, utána az IFS. Kiterjesztettnél az arbitrációs mező 32 bit.")}
+<ul class="draft">
+<li>SOF: 1 domináns, kezdet, szinkron</li>
+<li>arbitrációs mező: azonosító, RTR (0 adatkeret, 1 adatkérő)</li>
+<li>vezérlő: IDE, r0, DLC (hány bájt)</li>
+<li>adat: 0–8 bájt</li>
+<li>CRC: 15 bit + elválasztó</li>
+<li>ACK: nyugta + elválasztó</li>
+<li>EOF: 7 recesszív; utána IFS, legalább 3</li>
+<li>bitbeszúrás: 5 azonos után egy ellentétes, hogy legyen él</li>
+</ul>
+<h3>6. Szabványos és kiterjesztett azonosító</h3>
+<ul class="draft">
+<li>szabványos: 11 bit, 2048 üzenet, IDE = 0</li>
+<li>kiterjesztett: 11 + 18 = 29 bit, IDE = 1, SRR bit</li>
+</ul>
+<h3>7. Prioritásalapú arbitráció</h3>
+<ul class="draft">
+<li>rajz: három azonosító és a busz</li>
+</ul>
+${fig(drawArb(COURSE, 12, true), "B az 5., A a 3. bitnél esik ki, C nyer. A bitek számozása: 10 az MSB, 0 az utolsó.")}
+<ul class="draft">
+<li>mindenki az azonosítóját küldi, MSB elöl, és figyel</li>
+<li>1-et küld, 0-t lát: kiesik, vevő lesz</li>
+<li>a <strong>kisebb</strong> azonosító nyer</li>
+<li>nem roncsoló: a nyertes kerete sértetlen, a többi újra próbálja</li>
+<li>azonos 11 bitnél a szabványos keret nyer (kimaradhat)</li>
+</ul>
+<h3>8. CRC és ACK</h3>
+<ul class="draft">
+<li>CRC: ép-e a keret
+<ul><li>az adó a SOF-tól az adat végéig számolja, a vevő újraszámolja</li></ul></li>
+<li>ACK: vette-e valaki
+<ul><li>az adó recesszívet küld, a hibátlanul vevők dominánsra húzzák</li><li>legalább egy csomópont jól vette, azt nem mondja meg, ki</li><li>nincs nyugta: ACK-hiba</li></ul></li>
+</ul>
+<h3>9. Hibakeret</h3>
+<ul class="draft">
+<li>rajz: a hibakeret</li>
+</ul>
+${FIG_EF()}
+<ul class="draft">
+<li>öt hiba: bit, bitbeszúrási, CRC, ACK, formai</li>
+<li>6 domináns jelző + 0–6 domináns válasz + 8 recesszív</li>
+<li>a keret megsemmisül, az adó újraküldi</li>
+<li>indul: CRC-hibánál az ACK-elválasztó után, másnál a következő bitben</li>
+<li>állapotok: hibaaktív ≤ 127, hibapasszív &gt; 127, bus-off TEC &gt; 255 (kimaradhat)</li>
+</ul>
+<h3>10. Túlterhelési keret</h3>
+<ul class="draft">
+<li>alakja ugyanaz, de az IFS alatt indul</li>
+<li>időt kér, egymás után legfeljebb kétszer</li>
+<li>nem ront el keretet, nincs újraküldés</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>0 a domináns</li>
+<li>az azonosító az üzeneté</li>
+<li>ellenállás csak a két végén</li>
+</ul>`,
+        keyPoints: ["Hat rajz: csomópont, jelalakok, busz, keret, arbitráció, hibakeret.", "2,5 / 3,5 / 1,5 V; 120 Ω; 40 m.", "1–12–6–(0–64)–15+1–1+1–7–3 bit."]
       }
     ],
 

@@ -960,22 +960,86 @@
         keyPoints: ["Közvetlen: 3 + N vezeték, gyors elérés. Lánc: 4 vezeték, N × 8 órajel.", "Lánc csak olyan slave-ekből, amelyek a MISO-n továbbadják a biteket.", "Előny: gyors, egyszerű, full-duplex.", "Korlát: nincs nyugtázás, címzés, hibaellenőrzés; rövid táv."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "B1–B6; G2 P16–P21; G6",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a játékra: <strong>a doboló</strong> (master, órajel) → <strong>oda, vissza, dob, csengő</strong> (MOSI, MISO, SCK, SS) → <strong>kártyacsere</strong> (a gyűrű) → <strong>külön csengő vagy vödrök sora</strong> (több slave).`) +
-          "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. Rajzolással együtt nagyjából 7–9 perc.</p>" +
-          "<h3>1. Működési elv, szinkron soros adatátvitel, master–slave kapcsolat</h3><ul><li>Az SPI <strong>szinkron, soros, full-duplex, master–slave</strong> elvű interfész, néhány centiméteres távra. Kijelzők, érzékelők, memóriák, SD-kártya csatlakozik így.</li><li><strong>Soros:</strong> a bitek egymás után mennek. <strong>Szinkron:</strong> közös órajel jelzi, mikor kell olvasni, ezért nem kell START és STOP bit, sem előre egyeztetett sebesség. Az aszinkron UART-nak nincs közös órajele.</li><li>A <strong>master</strong> indít minden átvitelt, kiválasztja a slave-et és adja az órajelet. A <strong>slave</strong> nem kezdeményezhet, és nem lassíthat.</li></ul>" +
-          "<h3>2. Az interfész felépítése, a négy jel</h3><p><strong>Első rajz:</strong> master és slave négy vezetékkel és közös GND-vel.</p>" + FIG_PAIR +
-          "<ul><li><strong>MOSI:</strong> adat a mastertől a slave-nek. <strong>MISO:</strong> adat a slave-től a masternek.</li><li><strong>SCK:</strong> a master órajele. Adatot nem visz, csak ütemez.</li><li><strong>SS:</strong> kiválasztás, aktív alacsony. A nem kiválasztott slave MISO-ja nagyimpedanciás.</li><li>Más nevek: SI, SO, CS. Egyetlen slave-nél az SS láb GND-re köthető, ha a slave nem igényli az SS éleit; ekkor három vezeték marad.</li></ul>" +
-          "<h3>3. Full-duplex átvitel, léptetőregiszterek</h3><p><strong>Második rajz, blokkvázlat:</strong> a két léptetőregiszter körben, az órajel-generátorral.</p>" + ringPlain() +
-          "<ul><li>Mindkét oldalon 8 bites léptetőregiszter van. Az SCK mindkettőt lépteti, az SS a slave-et engedélyezi.</li><li>A master MSB-je a MOSI-n a slave LSB helyére, a slave MSB-je a MISO-n a master LSB helyére lép. Ez egy 16 bites körregiszter.</li><li>Példa: 01010101 és 11100011 egy órajel után 10101011 és 11000110. <strong>Nyolc órajel után a két bájt helyet cserélt</strong>, tehát egyszerre volt adás és vétel.</li></ul>" +
-          "<h3>4. Az adatküldés és az adatfogadás menete</h3><ol><li>A slave betölti a küldendő bájtját.</li><li>SS → LOW.</li><li>Mindkét fél kiteszi a következő bitjét.</li><li>Az órajel hatására mindkettő mintát vesz és léptet.</li><li>A 3–4. lépés nyolcszor ismétlődik.</li><li>SS → HIGH.</li></ol>" +
-          "<ul><li><strong>Küldés:</strong> a master a közben kapott bájtot eldobja.</li><li><strong>Fogadás:</strong> a master közben közömbös (tetszőleges tartalmú) bájtot küld, mert az órajelet ő adja, és az csak küldéskor jár. Ha előbb kérni kell: az első bájt a kérés, a második közömbös, közben jön a válasz.</li><li><strong>Élek:</strong> az órajel egyik élén mintavétel, a másikon adatváltás. A CPOL az órajel nyugalmi szintje, a CPHA pedig az első (0) vagy a második (1) élt választja mintavételre. Ez négy mód, és a két félnél azonosnak kell lennie.</li></ul>" +
-          "<h3>5. Több slave: közvetlen eszközkiválasztás</h3><p><strong>Harmadik rajz, kapcsolási blokkvázlat:</strong> közös SCK, MOSI, MISO és külön SS vonalak. A közös GND-t nem rajzoltuk be.</p>" + FIG_DIRECT +
-          "<ul><li>Egyszerre csak egy SS lehet LOW, különben a MISO-n ütközés van.</li><li>3 + N vezeték. Bármely szabad digitális kimenet lehet SS.</li><li>Előny: közvetlen, gyors elérés. Hátrány: sok vezeték.</li></ul>" +
-          "<h3>6. Több slave: daisy-chain</h3><p><strong>Negyedik rajz, kapcsolási blokkvázlat:</strong> a lánc, közös SCK és SS vonallal. A közös GND-t itt sem rajzoltuk be.</p>" + FIG_CHAIN +
-          "<ul><li>Master MOSI → 1. slave; minden MISO → következő MOSI; utolsó MISO → master.</li><li>Egyetlen hosszú léptetőregiszter: 3 slave-nél 3 × 8 = 24 órajel, közben az SS végig LOW.</li><li>Az elsőként küldött bájt jut a legtávolabbi slave-be. Átvétel az SS felfutó élére.</li><li>Előny: mindig 4 vezeték. Hátrány: az egész láncot végig kell léptetni, és egy hibás eszköz megszakíthatja. Nagy LED-kijelzőhöz jó.</li></ul>" +
-          "<h3>Zárómondat</h3><p>Az SPI gyors és egyszerű, mert közös órajelre két léptetőregiszter cserél bájtot. Cserébe nincs benne nyugtázás, címzés és hibaellenőrzés.</p>",
-        keyPoints: ["Sorrend: elv, jelek, léptetőregiszterek, küldés–fogadás, közvetlen kiválasztás, daisy-chain.", "Négy rajz: master–slave, körregiszter, közvetlen kiválasztás, daisy-chain.", "Fejből: 8 órajel egy bájtcsere, 3 + N vezeték, 3 × 8 = 24 órajel a láncban."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "B1–B6; G2 P16–P21; G6",
+        html: `<p><strong>Fonal:</strong> kártyacsere dobszóra. Doboló → oda, vissza, dob, csengő → csere → külön csengő vagy vödrök sora</p>
+<p><strong>Idő:</strong> 7–9 perc, négy rajzzal</p>
+<h3>1. Működési elv</h3>
+<ul class="draft">
+<li>SPI: szinkron, soros, full-duplex, master–slave, néhány centiméterre
+<ul><li>kijelző, érzékelő, memória, SD-kártya</li></ul></li>
+<li>soros: bitek egymás után</li>
+<li>szinkron: közös órajel jelzi, mikor kell olvasni
+<ul><li>nem kell START és STOP bit, sem egyeztetett sebesség (UART-nál kell)</li></ul></li>
+<li><strong>master</strong>: indít, kiválaszt, órajelet ad</li>
+<li><strong>slave</strong>: nem kezdeményez, nem lassíthat</li>
+</ul>
+<h3>2. Felépítés, a négy jel</h3>
+<ul class="draft">
+<li>rajz: master, slave, négy vezeték, közös GND</li>
+</ul>
+${FIG_PAIR}
+<ul class="draft">
+<li>MOSI: master → slave adat</li>
+<li>MISO: slave → master adat</li>
+<li>SCK: órajel, a master adja; adatot nem visz</li>
+<li>SS: kiválasztás, aktív <strong>alacsony</strong>
+<ul><li>a nem kiválasztott slave MISO-ja nagyimpedanciás</li></ul></li>
+<li>más nevek: SI, SO, CS</li>
+<li>egyetlen slave: az SS földre köthető, ha nem kellenek az élei; marad három vezeték</li>
+</ul>
+<h3>3. Full-duplex, léptetőregiszterek</h3>
+<ul class="draft">
+<li>rajz: két regiszter körben, órajel-generátor</li>
+</ul>
+${ringPlain()}
+<ul class="draft">
+<li>mindkét oldalon 8 bites léptetőregiszter
+<ul><li>az SCK mindkettőt lépteti, az SS a slave-et engedélyezi</li></ul></li>
+<li>master MSB → MOSI → slave LSB; slave MSB → MISO → master LSB
+<ul><li>együtt 16 bites körregiszter</li></ul></li>
+<li>8 órajel: a két bájt helyet cserél, egyszerre adás és vétel</li>
+<li>példa: 01010101 és 11100011, egy órajel után 10101011 és 11000110</li>
+</ul>
+<h3>4. Adatküldés, adatfogadás</h3>
+<ul class="draft">
+<li>lépések
+<ul><li>a slave betölti a bájtját</li><li>SS LOW</li><li>mindkét fél kiteszi a következő bitjét</li><li>órajel: mintavétel, léptetés (nyolcszor)</li><li>SS HIGH</li></ul></li>
+<li>küldés: a kapott bájtot a master eldobja</li>
+<li>fogadás: a master közömbös bájtot küld, mert órajel csak küldéskor jár
+<ul><li>kéréssel: 1. bájt a kérés, 2. közömbös, közben jön a válasz</li></ul></li>
+<li>élek: az egyiken mintavétel, a másikon adatváltás
+<ul><li>CPOL: nyugalmi szint; CPHA: első (0) vagy második (1) él</li><li>négy mód, a két félnél azonos</li></ul></li>
+</ul>
+<h3>5. Több slave: közvetlen kiválasztás</h3>
+<ul class="draft">
+<li>rajz: közös SCK, MOSI, MISO, külön SS</li>
+</ul>
+${FIG_DIRECT}
+<ul class="draft">
+<li>egyszerre csak <strong>egy</strong> SS LOW, különben ütközés a MISO-n</li>
+<li>3 + N vezeték (és GND); bármely szabad kimenet lehet SS</li>
+<li>előny: gyors elérés; hátrány: sok vezeték</li>
+</ul>
+<h3>6. Több slave: daisy-chain</h3>
+<ul class="draft">
+<li>rajz: a lánc, közös SCK és SS</li>
+</ul>
+${FIG_CHAIN}
+<ul class="draft">
+<li>master MOSI → 1. slave; MISO → következő MOSI; utolsó MISO → master</li>
+<li>egy hosszú léptetőregiszter: 3 × 8 = 24 órajel, az SS végig LOW</li>
+<li>az elsőként küldött bájt a legtávolabbi slave-be jut</li>
+<li>átvétel az SS felfutó élére</li>
+<li>előny: mindig 4 vezeték</li>
+<li>hátrány: végig kell léptetni, egy hibás eszköz megszakíthatja; LED-kijelzőhöz jó</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>SS alacsony = kiválasztva</li>
+<li>ára: nincs nyugtázás, címzés, hibaellenőrzés</li>
+</ul>`,
+        keyPoints: ["Négy rajz: master–slave, gyűrű, közvetlen kiválasztás, lánc.", "8 órajel = egy bájtcsere.", "3 + N vezeték; láncban 4 és N × 8 órajel."]
       }
     ],
 

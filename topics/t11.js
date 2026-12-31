@@ -807,31 +807,73 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "01: 3–30; 02a: 2–9",
-        title: "Felelet-vázlat a szóbeli vizsgára",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj nagypapa üvegházára: <strong>mi ez?</strong> (fogalom, jellemzők) → <strong>hol van még ilyen?</strong> (kilenc terület) → <strong>kiken megy át az adat?</strong> (a négy elem) → <strong>megmér, eldönt, megtesz</strong> (a folyamat).`) +
-          "<p>A tétel minden kérdése, és hogy mit mondj hozzá.</p>" +
-          "<table><thead><tr><th>A tétel kérdése</th><th>Mit mondj (sorrendben)</th></tr></thead><tbody>" +
-          "<tr><td>1. Az IoT fogalma</td><td>Fizikai tárgyak hálózata beépített érzékelőkkel és szoftverrel, adatcsere az interneten. A „dolog” emberi közreműködés nélkül küld adatot. Infrastruktúra-szemlélet: összekapcsolt objektumok (érzékelő/beavatkozó, funkció, kommunikáció, adat-infrastruktúra része). Első eszköz: kólaautomata, 1982.</td></tr>" +
-          "<tr><td>2. Alapvető jellemzők</td><td>Kapcsolat a fizikai világgal; ember nélküli adatcsere; központi aggregálás; heterogén, sokszor korlátos erőforrású eszközök; nagy darabszám; biztonság (bizalmasság, integritás, rendelkezésre állás). Elhatárolás: M2M, IoT, SCADA.</td></tr>" +
-          "<tr><td>3. Alkalmazási területek</td><td>A kilenc terület felsorolása, és néhány kifejtve egy-két példával: ipari megelőző karbantartás; okosotthon; okos mérők; okos város (parkolás, közvilágítás); egészségügy (idősek felügyelete).</td></tr>" +
-          "<tr><td>4. Referenciaarchitektúra</td><td>Először a nulladik közelítés: Világ → Mérés → kiértékelés, elemzés, következtetés, akció → [Beavatkozás]. Majd a négy elem balról jobbra: végberendezések → átjárók → IoT-platform → alkalmazások.</td></tr>" +
-          "<tr><td>5. Végberendezések (devices)</td><td>Kapcsolat a fizikai világgal; érzékelő és beavatkozó (fizikai jel ↔ adat); klasszikus vagy okos szenzor; igénybevétel, pontosság, megbízhatóság, méret, fogyasztás szerinti választás.</td></tr>" +
-          "<tr><td>6. Átjárók (gateways)</td><td>Végberendezés ↔ platform kapcsolat, ha az eszköz nem tud IP-t: kevés CPU, memória, energia, vagy nincs infrastruktúra. IP ↔ BT/BLE/ZigBee/LoRa átjárás; opcionálisan edge computing.</td></tr>" +
-          "<tr><td>7. IoT-platformok (platforms)</td><td>Az öt feladat: irányítás, kommunikáció a végpontokkal, adatáramlás, nyers adatok gyűjtése és tárolása, eszközmenedzsment. Egy példa blokkjai: Edge Interface/Message Broker, Message Router, Time-series Storage, Rule Engine, Device Manager, ReST API, Microservices, Application and User Management.</td></tr>" +
-          "<tr><td>8. Alkalmazások (applications)</td><td>Üzleti logika; nagyvállalati rendszerek (ERP, HIS); felhasználói felület, érthető megjelenítés.</td></tr>" +
-          "<tr><td>9. Rétegek feladatai, kapcsolatai</td><td>Eszköz–átjáró: eszköz-kommunikáció; átjáró–platform: IP; IP-képes eszköz átjáró nélkül is kapcsolódhat. A platform kétirányú kapcsolatban áll a végberendezésekkel, az alkalmazásokkal és más rendszerekkel. A döntés helye: központ, végek vagy köztes, a késleltetés, az adatok, az erőforrások és a függés alapján.</td></tr>" +
-          "<tr><td>10. Adatgyűjtés</td><td>Fizikai jel → adat: analóg mérés vagy digitális kimenetű szenzor. Hihetőségvizsgálat, méréshatár, pontosság, időállandó, érvényességi idő, származtatott adatok.</td></tr>" +
-          "<tr><td>11. Adatfeldolgozás</td><td>Kiértékelés, elemzés, következtetés, akció a modell és a domain tudás alapján (Config, History). Átjáró: edge computing; platform: adatáramlás, tárolás; alkalmazás: üzleti logika, megjelenítés.</td></tr>" +
-          "<tr><td>12. Vezérlés</td><td>Döntés a mért adat és egyéb információ alapján → beavatkozás: adat → fizikai jel (bináris kimenet, PWM, DAC, digitális parancs). Autonóm, csökkentett mód hiba esetén.</td></tr>" +
-          "</tbody></table>" +
-          "<p><strong>Rajz a felelethez:</strong> a nulladik közelítés köre (Világ, Mérés, központ, Beavatkozás), alatta a négy elem egy sorban. Az eszköz és az átjáró közé írd: BT/BLE/ZigBee/LoRa; az átjáró és a platform közé: IP.</p>" +
-          "<p><strong>Ha van idő:</strong> tervezési szempontok (végponttól végpontig gondolkodás, felelősségek szétosztása, Mars Climate Orbiter) és a biztonság három pillére.</p>",
-        keyPoints: [
-          "Sorrend: fogalom → jellemzők (M2M/IoT/SCADA) → területek → architektúra → a négy elem szerepe → kapcsolatok → adatgyűjtés, feldolgozás, vezérlés.",
-          "Mindig rajzolj: a mérés–kiértékelés–beavatkozás kör és a négy elem.",
-          "A platformnál mondd el az öt feladatot és egy példa belső blokkjait."
-        ]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> nagypapa üvegháza. Mi ez → hol van még ilyen → kiken megy át az adat → megmér, eldönt, megtesz</p>
+<h3>1. Az IoT fogalma</h3>
+<ul class="draft">
+<li>fizikai tárgyak hálózata: beépített érzékelő, szoftver, adatcsere az interneten</li>
+<li>a „dolog” emberi közreműködés nélkül küld adatot</li>
+<li>infrastruktúra-szemlélet: összekapcsolt objektumok (érzékelő vagy beavatkozó, funkció, kommunikáció)</li>
+<li>első eszköz: kólaautomata, 1982</li>
+</ul>
+<h3>2. Alapvető jellemzők</h3>
+<ul class="draft">
+<li>kapcsolat a fizikai világgal</li>
+<li>ember nélküli adatcsere</li>
+<li>központi adatgyűjtés</li>
+<li>sokféle, gyakran korlátos erőforrású eszköz; nagy darabszám</li>
+<li>biztonság: bizalmasság, integritás, rendelkezésre állás</li>
+<li>rokonok
+<ul><li>M2M: gépek közvetlen kommunikációja</li><li>SCADA: PLC-alapú ipari felügyelet</li></ul></li>
+</ul>
+<h3>3. Alkalmazási területek</h3>
+<ul class="draft">
+<li>kilenc terület
+<ul><li>ipari, fogyasztói, kereskedelem</li><li>egészségügy, szállítás és logisztika, mezőgazdaság</li><li>energia, okos városok, fegyveres erők és kormányzat</li></ul></li>
+<li>kifejtve
+<ul><li>megelőző karbantartás, okosotthon, okos mérő</li><li>okos parkoló, közvilágítás; idősek felügyelete</li></ul></li>
+</ul>
+<h3>4. Referenciaarchitektúra</h3>
+<ul class="draft">
+<li>rajz, felül: a kör
+<ul><li>világ → mérés → kiértékelés, elemzés, következtetés, akció → beavatkozás → világ</li></ul></li>
+<li>rajz, alul: a négy elem egy sorban
+<ul><li>végberendezések → átjárók → IoT-platform → alkalmazások</li><li>eszköz és átjáró közt BT, BLE, ZigBee, LoRa; átjáró és platform közt IP</li></ul></li>
+</ul>
+<h3>5. A négy elem szerepe</h3>
+<ul class="draft">
+<li><strong>végberendezés</strong>: fizikai jel ↔ adat, érzékelő és beavatkozó
+<ul><li>klasszikus vagy okos szenzor</li><li>választás: igénybevétel, pontosság, megbízhatóság, méret, fogyasztás</li></ul></li>
+<li><strong>átjáró</strong>: ha az eszköz nem tud IP-t
+<ul><li>kevés CPU, memória, energia, vagy nincs infrastruktúra</li><li>opcionálisan edge computing</li></ul></li>
+<li><strong>platform</strong>, öt feladat
+<ul><li>irányítás, kommunikáció a végpontokkal, adatáramlás</li><li>nyers adatok gyűjtése és tárolása, eszközmenedzsment</li><li>példa blokkok: Message Router, Time-series Storage, Rule Engine, Device Manager</li></ul></li>
+<li><strong>alkalmazás</strong>: üzleti logika, ERP, HIS, felhasználói felület</li>
+</ul>
+<h3>6. Rétegek feladatai, kapcsolatai</h3>
+<ul class="draft">
+<li>eszköz–átjáró: eszköz-kommunikáció; átjáró–platform: IP</li>
+<li>IP-képes eszköz átjáró nélkül is kapcsolódik</li>
+<li>platform: kétirányú kapcsolat eszközökkel, alkalmazásokkal, más rendszerekkel</li>
+<li>hol szülessen a döntés: központ, végek, köztes
+<ul><li>késleltetés, adatok, erőforrások, függés</li></ul></li>
+</ul>
+<h3>7. Adatgyűjtés, feldolgozás, vezérlés</h3>
+<ul class="draft">
+<li><strong>adatgyűjtés</strong>: fizikai jel → adat
+<ul><li>analóg mérés vagy digitális szenzor</li><li>hihető-e, méréshatár, pontosság, időállandó, érvényességi idő</li></ul></li>
+<li><strong>feldolgozás</strong>: kiértékelés, következtetés, akció
+<ul><li>a világ modellje, domain tudás; beállítások (Config), korábbi adatok (History)</li></ul></li>
+<li><strong>vezérlés</strong>: adat → fizikai jel
+<ul><li>bináris kimenet, PWM, DAC, digitális parancs</li><li>hiba esetén autonóm, csökkentett mód</li></ul></li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>mindkét rajz</li>
+<li>átjáró csak akkor kell, ha az eszköz nem tud IP-t</li>
+<li>ha van idő: Mars Climate Orbiter, a félreértett mértékegység</li>
+</ul>`,
+        keyPoints: ["Két rajz: a kör, a négy elem.", "A platform öt feladata.", "Megmér, eldönt, megtesz."]
       }
     ],
 

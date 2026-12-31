@@ -1356,20 +1356,69 @@
         keyPoints: ["Ha nincs tárgyjel, a robot ne menjen tovább: ismételjen, vagy álljon meg hibajelzéssel.", "Minden várakozásnak legyen időkorlátja.", "Indulás előtt: van tárgy, és szabad a lerakóhely.", "Átvitel közben is figyeljük a tárgyjelet."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "G3 R24; G6 R73; G8 R51–R66, R77; G9 U1–U24",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a mosogatógépre: <strong>mi ez, milyen nehéz, honnan mérünk</strong> (előkészítés) → <strong>öt hely</strong> (pozíciók) → <strong>fölülről, egyenesen</strong> (megközelítés) → <strong>kapcsol, vár, terhet vált</strong> (megfogó) → <strong>a hatos kétszer</strong> (a program) → <strong>és ha elromlik?</strong> (biztonság).`) +
-          "<p>Mondd végig hangosan, és rajzold le közben a két ábrát. A rajzolással együtt körülbelül 8–10 perc. A példa végig a gyakorlati feladat.</p>" +
-          "<h3>1. Az ipari robottal megvalósított pick-and-place feladat programozásának lépései</h3><p><strong>Feladat:</strong> a robot felvesz egy tárgyat, átviszi, és leteszi egy másik helyre. A példában ezt ötször ismétli, és egy kör 6,7 s alatt legyen.</p>" +
-          "<p><strong>Előkészítés:</strong> a feladat elemzése, a megfogó kiválasztása (mechanikus, vákuumos, mágneses, lágy), a TCP (100 mm-re a végperemtől), a két terhelési adat (üresen 0,5 kg, tárggyal 1,5 kg, súlyponttal), a keret (Base).</p>" +
-          "<p><strong>A program 16 lépése:</strong></p><ul><li><strong>1–3. Felkészülés:</strong> nyitva van-e a megfogó; terhelés: üres; Home.</li><li><strong>4–9. Felvétel:</strong> csuklómozgás a Pick Approach-ba; lineárisan le a Pick pontba; zár; vár; terhelés: tárggyal; lineárisan fel.</li><li><strong>10–15. Lerakás:</strong> csuklómozgás a Place Approach-ba; lineárisan le a Place pontba; nyit; vár; terhelés: üres; lineárisan fel.</li><li><strong>16. Ismétlés.</strong></li></ul>" +
-          "<h3>2. A robotpozíciók meghatározása</h3><p><strong>Első rajz:</strong> az öt pont és a mozgástípusok.</p>" + FIG_POINTS2 +
-          "<ul><li><strong>Póz:</strong> hat szám, x, y, z és rx, ry, rz. Az utóbbi három forgásvektor: iránya a tengely, hossza a szög. A [3,142; 0; 0] fél fordulat az X körül, a szerszám lefelé néz.</li><li><strong>Megadás:</strong> betanítással, számítással vagy kamerával.</li><li><strong>Eltolás:</strong> a megközelítési pont Base keretben Z +100 mm, szerszámkeretben −100 mm, mert ott a Z a tárgy felé mutat. A keret eltévesztése ütközést okoz.</li><li><strong>Sok hely:</strong> palettánál négy sarokból számol a vezérlő, osztásköz = oldalhossz / (darabszám − 1).</li></ul>" +
-          "<h3>3. Megközelítési és eltávolodási mozgások</h3><ul><li><strong>Lineáris (MoveL),</strong> mert a pálya kiszámítható: a megfogó nem sodorja el a tárgyat, nem ütközik az asztalba vagy a szomszédba, és a tárgy egyenesen emelhető ki. 250 mm/s, 1200 mm/s².</li><li><strong>A két hely között csuklómozgás (MoveJ),</strong> mert szabad térben ez a leggyorsabb. 60°/s, 80°/s².</li><li><strong>Átsimítás</strong> 10 mm-rel, csak a megközelítési pontoknál; a Pick és a Place pontban pontos megállás.</li><li><strong>Ciklusidő:</strong> megállásokkal kb. 7,2 s a becslés. Átsimítással és nagyobb gyorsulással megy 6,7 s alá.</li><li><strong>Ismeretlen magasság:</strong> lefelé érintkezésig, 5 mm fel, nyit, 15 mm le, zár.</li></ul>" +
-          "<h3>4. A megfogó vezérlése</h3><p><strong>Második rajz:</strong> a megfogó jelsorozata.</p>" + FIG_SIGNALS +
-          "<ul><li><strong>Kapcsolás:</strong> digitális kimenettel; hogy melyik értéke zár, a bekötéstől függ.</li><li><strong>Várakozás:</strong> 0,5 s, vagy jobb, ha érzékelő jelez digitális bemeneten, időkorláttal.</li><li><strong>Terhelésváltás:</strong> emelés előtt 1,5 kg, elengedés után 0,5 kg. Ha elmarad: pontatlan mozgás, Universal Robots karnál védelmi leállás.</li><li><strong>Erő:</strong> elég a súly és a gyorsítás ellen, de ne sértse a tárgyat.</li></ul>" +
-          "<h3>5. A biztonságos végrehajtás szempontjai</h3><ul><li><strong>Cella:</strong> kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító. Kollaboratív robotnál erő- és sebességkorlát, ütközésérzékelés.</li><li><strong>Program:</strong> próba kézi üzemben, csökkentett sebességgel (a TCP legfeljebb 250 mm/s), léptetve, először tárgy nélkül.</li><li><strong>Megfogó:</strong> energiakimaradáskor se ejtse el a tárgyat: önzáró vagy rugóval záró megfogó, visszacsapó szelep, vákuumtartály.</li><li><strong>Hibakezelés:</strong> ha nincs tárgy, ne menjen tovább: ismételjen, vagy álljon meg hibajelzéssel.</li></ul>" +
-          "<h3>Zárómondat</h3><p>A jó átrakó program lényege: fölülről, egyenesen a tárgyhoz, indulás csak biztos megfogás és terhelésváltás után, és minden hibára előre kitalált válasz.</p>",
-        keyPoints: ["Öt rész a tétel sorrendjében: lépések, pozíciók, megközelítés és eltávolodás, megfogó, biztonság.", "Két rajz: az öt pont a mozgásokkal, és a megfogó jelsorozata.", "Fejből: +100 mm Base-ben, −100 mm szerszámkeretben; 0,5 és 1,5 kg; 10 mm; 0,5 s; 6,7 s."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "G3 R24; G6 R73; G8 R51–R66, R77; G9 U1–U24",
+        html: `<p><strong>Fonal:</strong> mosogatógép kipakolása. Előkészítés → öt hely → fölülről, egyenesen → kapcsol, vár, terhet vált → és ha elromlik</p>
+<p><strong>Idő:</strong> 8–10 perc, két rajzzal; végig a gyakorlati feladat a példa</p>
+<h3>1. A programozás lépései</h3>
+<ul class="draft">
+<li>feladat: felvesz, átvisz, letesz; ötször, egy kör 6,7 s alatt</li>
+<li>előkészítés
+<ul><li>a feladat elemzése</li><li>megfogó: mechanikus, vákuumos, mágneses, lágy</li><li>TCP: 100 mm a végperemtől</li><li>terhelés: üresen 0,5 kg, tárggyal 1,5 kg, súlyponttal</li><li>keret: Base</li></ul></li>
+<li>program, 16 lépés
+<ul><li>1–3. megfogó nyitva? terhelés üres; Home</li><li>4–9. felvétel: fölé, le, <strong>zár, vár, terhelés tárggyal</strong>, fel</li><li>10–15. lerakás: fölé, le, <strong>nyit, vár, terhelés üres</strong>, fel</li><li>16. ismétlés</li></ul></li>
+</ul>
+<h3>2. Robotpozíciók</h3>
+<ul class="draft">
+<li>rajz: öt pont, mozgástípusok</li>
+</ul>
+${FIG_POINTS2}
+<ul class="draft">
+<li>Home, Pick Approach, Pick, Place Approach, Place</li>
+<li>póz: x, y, z + rx, ry, rz
+<ul><li>forgásvektor: iránya a tengely, hossza a szög</li><li>[3,142; 0; 0]: a szerszám lefelé néz</li></ul></li>
+<li>megadás: betanítás, számítás, kamera</li>
+<li>eltolás: Base-ben Z +100 mm, szerszámkeretben −100 mm
+<ul><li>eltévesztve ütközés</li></ul></li>
+<li>paletta: négy sarokból; osztásköz = oldalhossz / (darabszám − 1)</li>
+</ul>
+<h3>3. Megközelítés, eltávolodás</h3>
+<ul class="draft">
+<li>le és fel <strong>lineáris</strong> (MoveL): kiszámítható, nem sodor el semmit
+<ul><li>250 mm/s, 1200 mm/s²</li></ul></li>
+<li>a két hely közt <strong>csukló</strong> (MoveJ): szabad térben a leggyorsabb
+<ul><li>60 °/s, 80 °/s²</li></ul></li>
+<li>átsimítás 10 mm, csak a megközelítési pontoknál; Pick, Place: pontos megállás</li>
+<li>ciklusidő: becslés 7,2 s; átsimítással, nagyobb gyorsulással 6,7 s alá</li>
+<li>ismeretlen magasság: érintésig le, 5 mm fel, nyit, 15 mm le, zár</li>
+</ul>
+<h3>4. A megfogó vezérlése</h3>
+<ul class="draft">
+<li>rajz: jelsorozat</li>
+</ul>
+${FIG_SIGNALS}
+<ul class="draft">
+<li>kapcsolás: digitális kimenet; hogy melyik érték zár, a bekötéstől függ</li>
+<li>várakozás: 0,5 s, vagy érzékelő jele időkorláttal (jobb)</li>
+<li>terhelésváltás emelés <strong>előtt</strong>
+<ul><li>elmarad: pontatlan mozgás, védelmi leállás (Universal Robots)</li></ul></li>
+<li>erő: elég a súlyhoz és a gyorsításhoz, de ne sértsen</li>
+</ul>
+<h3>5. Biztonságos végrehajtás</h3>
+<ul class="draft">
+<li>cella: kerítés, ajtókapcsoló, fényfüggöny vagy lézerszkenner, vészleállító
+<ul><li>kollaboratív: erő- és sebességkorlát, ütközésérzékelés</li></ul></li>
+<li>program: kézi üzem, max. 250 mm/s, léptetve, először tárgy nélkül</li>
+<li>megfogó: áram nélkül se ejtse el
+<ul><li>önzáró, rugóval záró, visszacsapó szelep, vákuumtartály</li></ul></li>
+<li>hibakezelés: nincs tárgy → újra, vagy megáll és jelez</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>kapcsol, vár, terhet vált, csak aztán indul</li>
+<li>+100 Base-ben, −100 szerszámkeretben</li>
+</ul>`,
+        keyPoints: ["Két rajz: öt pont, a megfogó jelei.", "0,5 és 1,5 kg; 10 mm; 0,5 s; 6,7 s.", "A hatos minta kétszer."]
       }
     ],
 

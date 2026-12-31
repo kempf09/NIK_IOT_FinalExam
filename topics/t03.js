@@ -1102,29 +1102,68 @@
       {
         id: "felelet-vazlat", level: "intenziv", src: "A1–A3, D1, D4; G7–G8",
         title: "Felelet-vázlat",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a robotra: <strong>füle</strong> van (ultrahang, futásidő, holtidő) → <strong>szeme</strong> van (lézer, háromszög, négyzetes hiba) → és <strong>beszél</strong> (analóg, digitális, kvázi digitális).`) +
-          "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
-          table(["Tételpont", "Mit mondj el"], [
-            ["Ultrahangos mérés: működési elv", "Futásidő-mérés. Trigger → 40 kHz-es impulzuscsomag → a kimenet magas → visszhang → a kimenet alacsony. D = t · v / 2, v kb. 343 m/s 20 °C-on; a kettes az oda-vissza út miatt. Az ultrahang nem hallható és jól irányítható. Rajzold mellé az idődiagramot."],
-            ["A legkisebb távolság tényezői", "A legkisebb távolságot a holtidő (a csomag hossza + a lecsengés) szabja meg; a trigger hosszát is ide szokás sorolni. Amíg az adó szól, a visszhang nem különül el. d<sub>min</sub> ≈ v · t<sub>holt</sub> / 2. Példa: 8 rezgés 40 kHz-en = 200 µs, legalább kb. 3,4 cm. Külön vevővel kisebb is lehet."],
-            ["A legnagyobb távolság tényezői", "Időablak: a mérési idő maximált. A hang szétterjed, a levegő elnyeli, a visszhang a zajba vész. Rontja a kicsi, puha vagy ferde tárgy. Nagyobb frekvencia: jobb irányítás, kisebb hatótáv. Külön vevővel kb. 2 cm-től néhány méterig, inkább 1–2 m-ig."],
-            ["Ultrahang: pontosság", "v ≈ 331,4 + 0,6 · T. 20 °C eltérés kb. 3,5 % hiba, ha nem korrigáljuk."],
-            ["Geometriai lézeres mérés: módszer", "Háromszögelés, nem futásidő. A lézerfoltot kamera nézi, a folt helye a képen a távolságtól függ. Feltétel: a lézer és a kamera tengelye szöget zár be, egymáshoz rögzítettek. A folt mozgása nem lineáris, ezért többpontos kalibráció kell. Kiterjesztése a strukturált megvilágítás."],
-            ["A mérési hiba távolságfüggése", "Egyszerűsített modell: D = f · b / p. Messze a folt alig mozdul, ezért |ΔD| ≈ D² / (f · b) · Δp: a hiba a távolság négyzetével nő. Példa: 1 m → 5 mm, 2 m → 20 mm, 5 m → 125 mm. Csökkenti a nagyobb bázis, a nagyobb fókusz, a finomabb érzékelő. Futásidős lézernél a hiba alig nő."],
-            ["Analóg jel", "Információt hordozó jellemző: amplitúdó (feszültség, áram). Előny: egyszerű, folytonos, nincs kvantálási hiba, kis késleltetés. Hátrány: a zaj és a csillapítás az értéket rontja, A/D átalakító kell. Példa: termoelem erősítővel; messzire 4–20 mA-es áramhurok."],
-            ["Digitális jel", "Információt hordozó jellemző: bitsorozat. Előny: a zajtartalékig hibátlan, újraformálható, hibafelismerés és hibajavítás, tárolható. Hátrány: kvantálási hiba, sávszélesség, szinkronizáció, analóg érzékelőhöz A/D átalakító. Példa: A/D kimenete, radarmodul soros kimenete."],
-            ["Kvázi digitális jel", "Két szint; az információt hordozó jellemző egy időjellemző: frekvencia, periódusidő, impulzusszélesség, kitöltési tényező, fázis. Előny: zajtűrő (a szint jó marad, az él ideje kissé eltolódhat), számlálóval vagy időzítővel olvasható, A/D nem kell, könnyen leválasztható. Hátrány: mérési idő; 1 s → 1 Hz, 0,1 s → 10 Hz. Példa: TSL235R, PWM, ultrahangos modul visszhangimpulzusa."],
-            ["Összehasonlítás, zárás", "Egy mondat: az analógnál a nagyság, a digitálisnál a kód, a kvázi digitálisnál az időzítés visz értéket. Kösd össze a tétel két felét: az ultrahangos modul kimenete kvázi digitális."]
-          ]) +
-          "<h3>Három rajz, amelyet érdemes fejből tudni</h3>" +
-          "<ol><li>Az ultrahangos mérés idődiagramja: trigger, csomag, visszhang, visszhangimpulzus.</li><li>A lézer, a tárgy, a lencse és a képérzékelő háromszöge, b, f, p és D jelöléssel.</li><li>Ugyanaz az érték háromféle jelként, egymás alatt.</li></ol>",
-        keyPoints: [
-          "Sorrend: ultrahang elve → legkisebb és legnagyobb távolság → lézeres háromszögelés → a hiba oka → három jeltípus.",
-          "Minden jeltípushoz mondj információt hordozó jellemzőt, előnyt, hátrányt és példát.",
-          "Számpéldák: 200 µs → kb. 3,4 cm; 1 m → 5 mm, 2 m → 20 mm, 5 m → 125 mm.",
-          "A lézeres hiba kulcsmondata: messze a folt alig mozdul, ezért a hiba D²-tel nő."
-        ]
+        html: `<p><strong>Fonal:</strong> a robot füle (ultrahang) → szeme (lézer) → beszéde (jelek)</p>
+<h3>1. Ultrahangos távolságmérés: elv</h3>
+<ul class="draft">
+<li>futásidő-mérés
+<ul><li>trigger → 40 kHz-es impulzuscsomag → kimenet magas → visszhang → kimenet alacsony</li></ul></li>
+<li>D = t · v / 2; v kb. 343 m/s 20 °C-on
+<ul><li>a kettes az oda-vissza út miatt</li></ul></li>
+<li>miért ultrahang: nem hallható, jól irányítható</li>
+<li>rajz: idődiagram (trigger, csomag, visszhang, visszhangimpulzus)</li>
+<li>pontosság: v ≈ 331,4 + 0,6 · T; 20 °C eltérés kb. 3,5 % hiba</li>
+</ul>
+<h3>2. Legkisebb és legnagyobb távolság</h3>
+${FIG_LIM}
+<ul class="draft">
+<li><strong>legkisebb</strong>: holtidő
+<ul><li>csomag hossza + lecsengés (a triggert is ide szokás sorolni)</li><li>d<sub>min</sub> ≈ v · t<sub>holt</sub> / 2</li><li>8 rezgés 40 kHz-en = 200 µs, kb. 3,4 cm</li><li>külön vevővel kisebb is lehet</li></ul></li>
+<li><strong>legnagyobb</strong>: időablak és gyenge visszhang
+<ul><li>a hang szétterjed, a levegő elnyeli</li><li>rontja: kicsi, puha, ferde tárgy</li><li>nagyobb frekvencia: jobb irányítás, kisebb hatótáv</li></ul></li>
+<li>a gyakorlatban kb. 2 cm-től néhány méterig, inkább 1–2 m-ig</li>
+</ul>
+<h3>3. Lézeres távolságmérés, geometriai elv</h3>
+<ul class="draft">
+<li>háromszögelés: szöget mér, időt nem
+<ul><li>lézer foltot vetít, eltolt kamera nézi, a folt helye adja a távolságot</li></ul></li>
+<li>feltétel: a lézer és a kamera tengelye szöget zár be, egymáshoz rögzítve</li>
+<li>a folt nem lineárisan mozog: többpontos kalibráció</li>
+<li>pont helyett csík: strukturált megvilágítás</li>
+</ul>
+<h3>4. Miért nő a hiba a távolsággal</h3>
+<ul class="draft">
+<li>rajz: hasonló háromszögek, b, f, p, D</li>
+</ul>
+${FIG_SIM}
+<ul class="draft">
+<li>D = f · b / p (egyszerűsített modell)</li>
+<li>messze a folt alig mozdul
+<ul><li>|ΔD| ≈ D² / (f · b) · Δp, tehát <strong>négyzetes</strong></li></ul></li>
+<li>szám: 1 m → 5 mm, 2 m → 20 mm, 5 m → 125 mm</li>
+<li>csökkenti: nagyobb bázis, nagyobb fókusz, finomabb érzékelő</li>
+<li>futásidős lézernél alig nő</li>
+</ul>
+<h3>5. Analóg, digitális, kvázi digitális jel</h3>
+<ul class="draft">
+<li>rajz: ugyanaz az érték háromféle jelként</li>
+</ul>
+${FIG_WAYS}
+<ul class="draft">
+<li><strong>analóg</strong>, hordozó: amplitúdó
+<ul><li>előny: egyszerű, folytonos, nincs kvantálási hiba, kis késleltetés</li><li>hátrány: a zaj és a csillapítás az értéket rontja, A/D kell</li><li>példa: termoelem erősítővel; messzire 4–20 mA-es áramhurok</li></ul></li>
+<li><strong>digitális</strong>, hordozó: bitsorozat
+<ul><li>előny: a zajtartalékig hibátlan, újraformálható, hibajavítás, tárolható</li><li>hátrány: kvantálási hiba, sávszélesség, szinkronizáció, analóg érzékelőhöz A/D</li><li>példa: A/D kimenete, radarmodul soros kimenete</li></ul></li>
+<li><strong>kvázi digitális</strong>, két szint, hordozó: idő (frekvencia, periódusidő, impulzusszélesség, kitöltés, fázis)
+<ul><li>előny: zajtűrő, számlálóval vagy időzítővel olvasható, A/D nem kell, könnyen leválasztható</li><li>hátrány: mérési idő (1 s → 1 Hz, 0,1 s → 10 Hz)</li><li>példa: TSL235R, PWM, ultrahangos modul visszhangimpulzusa</li></ul></li>
+<li>zárás: nagyság, kód, időzítés; az ultrahangos modul kimenete kvázi digitális</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>osztás kettővel</li>
+<li>D² a lézer hibájánál, és az oka</li>
+<li>mindhárom jelnél a hordozó jellemző</li>
+</ul>`,
+        keyPoints: ["Három rajz: idődiagram, háromszög, három jel.", "200 µs → 3,4 cm.", "1 m → 5 mm, 2 m → 20 mm, 5 m → 125 mm."]
       }
     ],
 

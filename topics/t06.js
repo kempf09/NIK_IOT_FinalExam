@@ -1006,22 +1006,96 @@
         keyPoints: ["Keretezési hiba: a STOP helyén 0.", "Paritáshiba: nem stimmel az egyesek száma.", "Túlcsordulás: a program nem olvasta ki időben a bájtot, adat vész el.", "Lekérdezés: a program figyel. Megszakítás: a kész bájt szól."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "A1–A8; P1–P15; G6",
-        html: STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a két ablakra: <strong>hány lámpa</strong> (soros, párhuzamos) → <strong>van-e karmester</strong> (szinkron, aszinkron) → <strong>lámpa és szem</strong> (TX, RX keresztben) → <strong>„kialudt, figyelj!”</strong> (a keret) → <strong>milyen tempóban</strong> (baud) → <strong>két asztal</strong> (az adó és a vevő belseje).`) +
-          "<p>Mondd végig hangosan, és közben rajzold le a négy ábrát. A szöveg kimondva kb. 6 perc, a négy rajz egyenként kb. egy perc, együtt tehát nagyjából 10 perc. Ha sürget az idő, a dőlt betűvel megjelölt három pontot kihagyhatod, ezzel kb. fél percet nyersz.</p>" +
-          "<h3>1. Soros és párhuzamos adatátvitel</h3><ul><li><strong>Soros:</strong> a bitek egymás után mennek, egy adatvezetéken. Kevés vezeték kell, olcsó, és nagyobb távolságra is jó.</li><li><strong>Párhuzamos:</strong> egy bájt nyolc bitje egyszerre megy, nyolc adatvezetéken. Ha egy bit 1 µs, a bájt 1 µs alatt ér át, sorosan 8 µs alatt.</li><li>A párhuzamos ára a sok vezeték. Nagy sebességnél a vezetékek eltérő késleltetése és az áthallás korlátozza, ezért rövid távra való.</li></ul>" +
-          "<h3>2. Szinkron és aszinkron adatátvitel</h3><ul><li><strong>Szinkron:</strong> külön vezetéken közös órajel jelzi, mikor kell olvasni. Ilyen az SPI és az I²C.</li><li><strong>Aszinkron:</strong> nincs közös órajel. Mindkét fél a saját óráját használja, előre egyeztetett, azonos sebességgel. A vevő minden keret elején a START élhez igazodik. Eggyel kevesebb vezeték kell. Ilyen az UART.</li><li>Az USART mindkét módot tudja. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
-          "<h3>3. Az UART felépítése, TX és RX, két eszköz összekapcsolása</h3><p>Az UART univerzális aszinkron adó-vevő (Universal Asynchronous Receiver Transmitter), a mikrovezérlő önálló egysége: a párhuzamosan kapott bájtot sorosan kiküldi, a sorosan érkezőt párhuzamossá alakítja. Három fő része a baud rate generátor, az adóegység és a vevőegység. Ezekhez vezérlő- és állapotregiszterek tartoznak.</p><p><strong>Első rajz:</strong> két eszköz összekapcsolása.</p>" + FIG_PAIR +
-          "<ul><li>A <strong>TX</strong> az eszköz adókimenete, az <strong>RX</strong> a vevőbemenete.</li><li>Az egyik TX-e a másik RX-ére megy, tehát keresztben kötjük őket. A GND közös, mert ehhez mérjük a jelszinteket. Órajelvezeték nincs.</li><li>Pont–pont kapcsolat, két külön adatvezetékkel, ezért full-duplex: egyszerre mehet adat mindkét irányban.</li><li>A két oldalon azonos baud rate, adatbitszám, paritás és STOP-bitszám kell.</li></ul>" +
-          "<h3>4. Az adatkeret</h3><p><strong>Második rajz, idődiagram:</strong> a keret, a mintavételi pontok és a jelzések.</p>" + fig(drawFrame({ v: A, par: 0, stops: 1, marks: true, time: true, flags: [0, 2] }), "„A” betű, 01000001, páros paritással (8E1).") +
-          "<ul><li>Nyugalomban a vonal 1.</li><li><strong>START:</strong> egy bit, 0. Az 1 → 0 él indítja a vevőt.</li><li><strong>Adatbitek:</strong> 5–9, általában 8, a legkisebb helyi értékű elöl.</li><li><strong>Paritásbit:</strong> elhagyható. Páros paritásnál az egyesek száma a paritásbittel együtt páros. Egy hibás bitet jelez, kettőt nem, és javítani nem tud.</li><li><strong>STOP:</strong> egy vagy két bit, 1. Visszaállítja a nyugalmi szintet, hogy a következő START éle látszódjon.</li><li>A leggyakoribb a <strong>8N1</strong>: 8 adatbit, nincs paritás, 1 STOP, összesen 10 bit.</li></ul>" +
-          "<h3>5. Baud rate és bitidő</h3><ul><li>A <strong>baud rate</strong> a másodpercenkénti jelváltások száma. UART-nál ez egyenlő a bit/s értékkel.</li><li>A <strong>bitidő</strong> ennek a reciproka: 9600 baudnál 1 / 9600 s, kb. 104 µs.</li><li>8N1 formátumnál egy bájt 10 bit, ezért 9600 baudnál 960 bájt/s a hasznos sebesség, nem 1200.</li><li>A baud rate-et a rendszerórajel osztásával állítjuk elő: N = f / (16 · baud) − 1. 8 MHz-nél és 9600 baudnál N = 51, az eltérés 0,2 %. Legfeljebb ±2–3 % eltérés ajánlott. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
-          "<h3>6. Az adatküldés és az adóegység</h3><p><strong>Harmadik rajz, blokkvázlat:</strong> az adóegység.</p>" + FIG_TX +
-          "<ul><li>A program megvárja, hogy az adóregiszter üres legyen, és beírja a bájtot.</li><li>A bájt átkerül a léptetőregiszterbe. Az adóregiszter ekkor, már a START elején újra írható.</li><li>A léptetőregiszter bitidőnként egy bitet ad a TX-re. Az adásvezérlő beilleszti a START és a STOP bitet, a paritásképző a paritásbitet.</li><li>A „küldés befejeződött” jelzés akkor jön, amikor a STOP bit is kiment, és nincs újabb bájt.</li></ul>" +
-          "<h3>7. Az adatfogadás és a vevőegység</h3><p><strong>Negyedik rajz, blokkvázlat:</strong> a vevőegység és a mintavételi pontok.</p>" + FIG_RX +
-          "<ul><li>A vevő a baud rate 16-szorosával figyeli az RX-et. A lefutó élnél kezd számolni.</li><li>A 8. ütemnél, a START közepén ellenőrzi, hogy a vonal még mindig 0-e. Ha nem, csak zavar volt.</li><li>Innen 16 ütemenként, mindig a bit közepén vesz mintát. 9600 baudnál ez 52 µs, majd 104 µs-onként. A bit közepe van a legmesszebb az élektől, ezért itt tűri legjobban az órák eltérését.</li><li>A bitek a léptetőregiszterbe lépnek. A vevő ellenőrzi a paritást és a STOP bitet.</li><li>A bájt a vevőregiszterbe kerül, és a „vett bájt kész” jelzés 1-re vált. A program lekérdezéssel vagy megszakítással veszi észre.</li><li><strong>Hibák:</strong> keretezési hiba, ha a STOP helyén 0 van; paritáshiba; túlcsordulás, ha a program nem olvassa ki időben a bájtot. <em>Ha kevés az idő, ez kimaradhat.</em></li></ul>" +
-          "<h3>Zárómondat</h3><p>Az UART tehát órajelvezeték nélkül, három vezetéken köt össze két eszközt. A START bit adja a kezdést, az egyeztetett baud rate az ütemet, a STOP bit a lezárást.</p>",
-        keyPoints: ["Sorrend: soros és párhuzamos, szinkron és aszinkron, felépítés és bekötés, adatkeret, baud rate és bitidő, adó, vevő.", "Négy rajz: két eszköz, a keret idődiagramja, adóegység, vevőegység.", "Fejből: START 0, STOP 1; 8N1 = 10 bit; 9600 → 104 µs, 960 bájt/s; 8 ütem, majd 16 ütemenként."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "A1–A8; P1–P15; G6",
+        html: `<p><strong>Fonal:</strong> két ablak, zseblámpa. Hány lámpa → van-e karmester → lámpa és szem → „kialudt, figyelj!” → tempó → adó és vevő belülről</p>
+<p><strong>Idő:</strong> kb. 10 perc, négy rajzzal</p>
+<h3>1. Soros és párhuzamos átvitel</h3>
+<ul class="draft">
+<li><strong>soros</strong>: bitek egymás után, egy adatvezeték
+<ul><li>olcsó, nagyobb távra jó</li></ul></li>
+<li><strong>párhuzamos</strong>: 8 bit egyszerre, 8 adatvezeték
+<ul><li>1 µs-os bittel a bájt 1 µs, sorosan 8 µs</li><li>sok vezeték; elcsúszás, áthallás; rövid távra</li></ul></li>
+</ul>
+<h3>2. Szinkron és aszinkron átvitel</h3>
+<ul class="draft">
+<li><strong>szinkron</strong>: közös órajel külön vezetéken
+<ul><li>SPI, I²C</li></ul></li>
+<li><strong>aszinkron</strong>: nincs közös órajel, mindkét fél saját órája
+<ul><li>előre egyeztetett, azonos sebesség</li><li>a vevő minden START élnél újra igazodik</li><li>eggyel kevesebb vezeték; UART</li></ul></li>
+<li>USART: mindkettőt tudja (kimaradhat)</li>
+</ul>
+<h3>3. Az UART felépítése</h3>
+<ul class="draft">
+<li>univerzális aszinkron adó-vevő, önálló egység a mikrovezérlőben</li>
+<li>párhuzamosan kapott bájt → soros; vételnél fordítva</li>
+<li>részei: baud rate generátor, adóegység, vevőegység, vezérlő- és állapotregiszterek</li>
+</ul>
+<h3>4. TX, RX, két eszköz bekötése</h3>
+<ul class="draft">
+<li>rajz: két eszköz</li>
+</ul>
+${FIG_PAIR}
+<ul class="draft">
+<li>TX: adókimenet; RX: vevőbemenet</li>
+<li><strong>keresztben</strong>: TX → RX mindkét irányban</li>
+<li>közös GND, ehhez mérjük a jelszinteket; órajelvezeték nincs</li>
+<li>pont–pont, két külön vezeték: full-duplex</li>
+<li>egyezzen: baud rate, adatbitek, paritás, STOP bitek</li>
+</ul>
+<h3>5. Az adatkeret</h3>
+<ul class="draft">
+<li>rajz: idődiagram a mintavételi pontokkal</li>
+</ul>
+${fig(drawFrame({ v: A, par: 0, stops: 1, marks: true, time: true, flags: [0, 2] }), "„A” betű, 01000001, páros paritással (8E1).")}
+<ul class="draft">
+<li>nyugalom: 1</li>
+<li>START: 1 bit, <strong>0</strong>; az 1 → 0 él indítja a vevőt</li>
+<li>adat: 5–9 bit, általában 8; legkisebb helyiérték elöl</li>
+<li>paritás: elhagyható
+<ul><li>páros: az egyesek száma a paritásbittel együtt páros</li><li>egy hibás bitet jelez, kettőt nem, javítani nem tud</li></ul></li>
+<li>STOP: 1 vagy 2 bit, <strong>1</strong>; így látszik a következő START éle</li>
+<li>8N1: 8 adat, nincs paritás, 1 STOP = 10 bit</li>
+</ul>
+<h3>6. Baud rate, bitidő</h3>
+<ul class="draft">
+<li>baud rate: jelváltás másodpercenként; UART-nál = bit/s</li>
+<li>bitidő = 1 / baud rate; 9600 → kb. 104 µs</li>
+<li>8N1, 9600 baud: 960 bájt/s hasznos, nem 1200</li>
+<li>előállítás: N = f / (16 · baud) − 1 (kimaradhat)
+<ul><li>8 MHz, 9600: N = 51, eltérés 0,2 %; ajánlott ±2–3 %</li></ul></li>
+</ul>
+<h3>7. Adatküldés, adóegység</h3>
+<ul class="draft">
+<li>rajz: az adó blokkvázlata</li>
+</ul>
+${FIG_TX}
+<ul class="draft">
+<li>lépések
+<ul><li>adóregiszter üres: a program beírja a bájtot</li><li>átkerül a léptetőregiszterbe, az adóregiszter már a START elején újra írható</li><li>bitidőnként egy bit a TX-re: START, adat, paritás, STOP</li></ul></li>
+<li>„küldés befejeződött”: kiment a STOP, és nincs új bájt</li>
+</ul>
+<h3>8. Adatfogadás, vevőegység</h3>
+<ul class="draft">
+<li>rajz: a vevő blokkvázlata, mintavétel</li>
+</ul>
+${FIG_RX}
+<ul class="draft">
+<li>figyelés a baud rate 16-szorosával</li>
+<li>lefutó él: számolás indul
+<ul><li>8. ütem: a START közepe, még 0? Ha nem, zavar volt</li><li>utána 16 ütemenként, mindig bitközépen</li><li>9600 baud: 52 µs, majd 104 µs-onként</li></ul></li>
+<li>miért középen: ott van legmesszebb az élektől</li>
+<li>léptetőregiszter → ellenőrzés → vevőregiszter → „vett bájt kész”
+<ul><li>a program lekérdezéssel vagy megszakítással veszi észre</li></ul></li>
+<li>hibák: keretezési (STOP helyén 0), paritás, túlcsordulás (kimaradhat)</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>START 0, STOP 1</li>
+<li>TX és RX keresztben, közös föld</li>
+<li>10 bittel osztani, nem 8-cal</li>
+</ul>`,
+        keyPoints: ["Négy rajz: két eszköz, keret, adó, vevő.", "8N1 = 10 bit; 9600 → 104 µs, 960 bájt/s.", "Mintavétel: 8. ütem, aztán 16 ütemenként."]
       }
     ],
 

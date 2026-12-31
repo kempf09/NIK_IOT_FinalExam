@@ -895,26 +895,71 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "02a: 26, 28–43; 01: 21; ZH: 10–11",
-        title: "Felelet-vázlat a szóbeli vizsgára",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a három ügyfélre: <strong>óra, kamera, tehén</strong>. → <strong>„válassz kettőt!”</strong> (kompromisszum, szempontok) → <strong>szoba, ház, ország</strong> (PAN, LAN, WAN) → <strong>csillag vagy háló</strong> → <strong>melyikhez melyik?</strong> (összehasonlítás).`) +
-          "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
-          "<ol>" +
-          "<li><strong>A tervezés legfontosabb szempontjai.</strong> Műszaki kérdések: technológia (vezetékes vagy vezeték nélküli; működési körülmények: zaj, elektromosság, rálátás; méret), architektúra, bővíthetőség és módosíthatóság, teljesítmény, biztonság (CIA). Továbbá: energiaigény; hibalehetőségek és karbantartási igény; költségek (TCO: kialakítás, bővítés, működtetés); kockázati és jogi kérdések (engedélyek, időtállóság 2G, 3G, 4G …, szolgáltatófüggés és garanciák).</li>" +
-          "<li><strong>Hatótávolság, adatsebesség, késleltetés.</strong> Ezek a teljesítmény szempontjai (hatótávolság, késleltetés, sávszélesség). A hatótáv 10 cm-től (NFC, RFID) kb. 100 km-ig (802.22) terjed; a Sigfox táblázat szerinti hatótávja legfeljebb 40 km; az adatsebesség a Sigfox 100 bps-étől a több Gbps-os Wi-Fi-ig és mobilhálózatig. A késleltetés a mobilhálózatoknál 2G-ben 700–400 ms, 5G-ben 10–0,2 ms.</li>" +
-          "<li><strong>Energiafogyasztás.</strong> Külön szempont. A Wi-Fi-családban az 1 GHz alatti megoldások a fogyasztás miatt érdekesek; a Wi-Fi HaLow fogyasztása a Bluetooth-éhoz közeli; Bluetooth 4 adó-vevő kb. 10 mW, GSM adó-vevő kb. 1 W; az 5G-modul több energiát kér.</li>" +
-          "<li><strong>Megbízhatóság és topológia.</strong> Nem szinonimák a rendelkezésre állás (nincs kellő időben válasz) és a megbízhatóság (van válasz, de hibás); az egyik növelése általában rontja a másikat (két szerver és összehasonlítás: kisebb a hibás válasz esélye, de kisebb a rendelkezésre állás). A megbízhatóság növelése általában nagyobb költséggel és kisebb teljesítménnyel jár (replikáció, diverzifikáció). Topológiák: mesh (Z-Wave, Zigbee, Wi-SUN, BLE), csillag (Sigfox, LoRaWAN, NB-IoT, a Wi-Fi HaLow relékkel), pont–pont (BLE). Az 5G jövőbeli hulláma ultramegbízható NR-t (URLLC) hoz.</li>" +
-          "<li><strong>Csoportosítás hatótáv szerint.</strong> Rajzold fel a térképet: két logaritmikus tengely (hatótáv 10 cm – 100 km, adatsebesség 10 bps – 100 Gbps). Tartományok: WPAN / WHAN / WFAN (kb. néhány száz m-ig, kb. 1 Mbps alatt), WLAN (kb. 2–3 km-ig, kb. 10 Gbps-ig), V2V (kb. 1 km), WWAN (kb. 100 km-ig, kb. 100 Gbps-ig), LPWAN (kb. 1 km fölött, kb. 1 Mbps alatt; a Sigfox ≈40 km), WRAN (kb. 100 km, kb. 10 Mbps).</li>" +
-          "<li><strong>PAN, LAN, WAN technológiái.</strong> PAN: NFC, RFID, Zigbee, Z-Wave, Thread, Bluetooth 5. WLAN: a 802.11 család (Wi-Fi); a térképen a 802.11af (White-Fi) a WWAN, a 802.11ah (HaLow) a V2V tartományban van. WAN: 3GPP LTE, LTE Cat 1, WiMAX, 5G; LPWAN: LTE Cat M1, LoRa, LTE Cat-NB1, Weightless, NWave, Sigfox.</li>" +
-          "<li><strong>A Wi-Fi mint IoT-megoldás.</strong> Elterjedt, szabványos, fejlődik; 1 GHz alatt White-Fi és HaLow; a HaLow kb. 1 km, falakon át, natív IP, gombelemmel hónapokig vagy évekig, nem kell gyártóspecifikus hub. Üzemmódok: infrastruktúra, ad-hoc; biztonság: WEP, WPA (3) – PSK, WPA (3) – Enterprise.</li>" +
-          "<li><strong>A csoportok összehasonlítása.</strong> Szempontok: frekvencia, adatsebesség, hatótáv, előfizetés, TCP/IP, topológia. PAN (BLE, Z-Wave, Zigbee): 100 m alatt, előfizetés nélkül, mesh, átjárón át az internetre. Wi-Fi HaLow: 1 km fölött, natív TCP/IP. LPWAN (Sigfox, LoRaWAN, NB-IoT): legfeljebb 10 km (LoRaWAN, NB-IoT), ill. 40 km (Sigfox), kis sebesség, csillag, előfizetéssel. Mobilhálózat: nagy hatótáv és sebesség; az 5G-modul nagyobb teljesítményt igényel; az IoT-ág az LPWA (LTE-M, NB-IoT, 50–300 kbps) és az 5G LPWA (145 kbps – 1 Mbps).</li>" +
-          "<li><strong>Tipikus alkalmazások.</strong> HaLow: IoT, gombelemes eszközök; Wi-Fi 4: mindennapi, kis sávszélességű igények; WiGig: virtuális valóság; 5G: mezőgazdaság, egészségügy, közlekedés, gyártás, közbiztonság, ellátási lánc; 5G LPWA: tömeges IoT.</li>" +
-          "</ol>",
-        keyPoints: [
-          "Kezdd a szempontlistával, majd rajzold fel a hatótáv–adatsebesség térképet.",
-          "Az összehasonlításnál a hat oszlopot mondd: frekvencia, adatsebesség, hatótáv, előfizetés, TCP/IP, topológia.",
-          "A mobilhálózatnál mondd a késleltetéseket és az IoT-ágat (LPWA: LTE-M, NB-IoT)."
-        ]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> óra, kamera, tehén. „Válassz kettőt!” → szoba, ház, ország → csillag vagy háló → melyikhez melyik</p>
+<h3>1. Tervezési szempontok</h3>
+<ul class="draft">
+<li>műszaki
+<ul><li>vezetékes vagy vezeték nélküli; zaj, rálátás, méret</li><li>architektúra, bővíthetőség, teljesítmény, biztonság (CIA)</li></ul></li>
+<li>energiaigény</li>
+<li>hibalehetőségek, karbantartás</li>
+<li>költség: TCO (kialakítás, bővítés, működtetés)</li>
+<li>kockázat, jog: engedélyek, időtállóság (2G, 3G, 4G), szolgáltatófüggés</li>
+</ul>
+<h3>2. A hat kiemelt szempont</h3>
+<ul class="draft">
+<li><strong>hatótáv</strong>: 10 cm (NFC) – 100 km (802.22)</li>
+<li><strong>adatsebesség</strong>: 100 bps (Sigfox) – több Gbps (Wi-Fi, 5G)</li>
+<li><strong>energia</strong>: Bluetooth 4 kb. 10 mW, GSM kb. 1 W
+<ul><li>messze + gyors: sok energia; messze + takarékos: lassú</li></ul></li>
+<li><strong>késleltetés</strong>: 2G 700–400 ms, 5G 10–0,2 ms</li>
+<li><strong>megbízhatóság</strong>: van válasz, de hibás
+<ul><li>rendelkezésre állás: nincs időben válasz</li><li>az egyik növelése általában rontja a másikat (két szerver, összehasonlítás)</li></ul></li>
+<li><strong>topológia</strong>
+<ul><li>csillag: Sigfox, LoRaWAN, NB-IoT, HaLow relékkel</li><li>mesh: Z-Wave, Zigbee, Wi-SUN, BLE</li><li>pont–pont: BLE</li></ul></li>
+</ul>
+<h3>3. Csoportosítás hatótáv szerint</h3>
+<ul class="draft">
+<li>rajz: térkép két logaritmikus tengellyel
+<ul><li>hatótáv 10 cm – 100 km, adatsebesség 10 bps – 100 Gbps</li></ul></li>
+</ul>
+<table><thead><tr><th>Tartomány</th><th>Meddig</th><th>Milyen gyors</th></tr></thead><tbody><tr><td>WPAN</td><td>néhány száz m</td><td>1 Mbps alatt</td></tr><tr><td>WLAN</td><td>2–3 km</td><td>10 Gbps-ig</td></tr><tr><td>V2V</td><td>kb. 1 km</td><td>itt van a HaLow</td></tr><tr><td>WWAN</td><td>kb. 100 km</td><td>100 Gbps-ig</td></tr><tr><td>LPWAN</td><td>1 km fölött, Sigfox 40 km</td><td>1 Mbps alatt</td></tr><tr><td>WRAN</td><td>kb. 100 km</td><td>kb. 10 Mbps</td></tr></tbody></table>
+<h3>4. PAN, LAN, WAN technológiái</h3>
+<ul class="draft">
+<li><strong>PAN</strong>: NFC, RFID, Zigbee, Z-Wave, Thread, Bluetooth 5</li>
+<li><strong>LAN</strong>: Wi-Fi, a 802.11 család
+<ul><li>IoT-hez 1 GHz alatt: White-Fi (802.11af), HaLow (802.11ah)</li><li>HaLow: kb. 1 km, falakon át, natív IP, gombelemmel hónapok vagy évek, nem kell hub</li></ul></li>
+<li><strong>WAN</strong>: LTE, WiMAX, 5G</li>
+<li><strong>LPWAN</strong>: Sigfox, LoRa, LTE Cat M1, LTE Cat-NB1, Weightless, NWave</li>
+</ul>
+<h3>5. A csoportok jellemzői</h3>
+<ul class="draft">
+<li>hat oszlop: frekvencia, sebesség, hatótáv, előfizetés, TCP/IP, topológia</li>
+<li>PAN: 100 m alatt, nincs előfizetés, mesh, internetre átjárón át</li>
+<li>HaLow: 1 km fölött, natív TCP/IP</li>
+<li>LPWAN: 10 km (LoRaWAN, NB-IoT), 40 km (Sigfox); lassú, csillag, előfizetés</li>
+<li>mobil: messze és gyorsan
+<ul><li>IoT-ág: LTE-M, NB-IoT (50–300 kbps), 5G LPWA (145 kbps – 1 Mbps)</li></ul></li>
+</ul>
+<h3>6. Energiaigény</h3>
+<ul class="draft">
+<li>vezeték nélküli szenzor 1 mW, Bluetooth 4 10 mW, GSM 1 W</li>
+<li>HaLow: a Bluetooth-éhoz közeli</li>
+<li>5G-modul: több hő, több energia; az 5G LPWA takarékos</li>
+</ul>
+<h3>7. Tipikus alkalmazások</h3>
+<ul class="draft">
+<li>HaLow: gombelemes IoT-eszközök</li>
+<li>Wi-Fi 4: mindennapi, kis sávszélesség; WiGig: virtuális valóság</li>
+<li>5G: mezőgazdaság, egészségügy, közlekedés, gyártás</li>
+<li>5G LPWA: tömeges IoT</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a megbízhatóság és a rendelkezésre állás nem ugyanaz</li>
+<li>az LPWAN ára: lassú</li>
+</ul>`,
+        keyPoints: ["Egy rajz: hatótáv–sebesség térkép.", "Messze, gyorsan, takarékosan: kettő választható.", "Hat oszlop az összevetéshez."]
       }
     ],
 

@@ -121,6 +121,10 @@ The site shuffles option order, but option LENGTH can give the answer away. Writ
 - **Figure size** is relative and handled by the site (`.fig` in `style.css`, `sizeFigures` and `sideBySide` in `topic.js`): a drawing is limited by its column and by the height of the screen, and is never enlarged past 1.3x. Draw with a `viewBox` about 340 wide and at most about 450 high, text 13 or larger, and set no fixed width.
 - **Interactive figures**: keep the drawing (one `svg`) and its controls as direct children of one container. From 720 px the drawing stands on the left and stays in view, the controls on the right; long lists and the closing note go below. A closing note over 170 characters folds under "Mit egyszerűsít az ábra?".
 
+## The answer outline (`felelet-vazlat`)
+
+The last chapter is a draft, written the way a student would note it on paper before the oral exam. One `<h3>` per part of the exam question, in the order of the question; `data/official.js` ties each heading to its part. Under it `<ul class="draft">` with keywords and half-sentences, at most one level below. Only the drawings to know by heart, no paragraphs. It starts with the memory thread (`Fonal`) and ends with `Le ne maradjon`.
+
 ## A chapter as a story (topics 08 and 09)
 
 - Order: a scene (`.story`: what the learner wants to do and what goes wrong), the naive idea, why it fails, the solution, and only then its name. One example runs through the whole topic.

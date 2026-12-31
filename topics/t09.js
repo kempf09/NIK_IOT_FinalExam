@@ -1073,23 +1073,95 @@
         keyPoints: ["Zajtávolság: VOH − VIH és VIL − VOL; TTL-nél 0,7 V és 0,3 V, a kisebb számít.", "5 V-tűrő bemenet: 3,3 V-os eszköz, amelyre 5 V-os jel is köthető.", "Kétirányú, open-drain vonalra: MOSFET-es kapcsolás.", "Felfelé, egy irányba: tranzisztoros kapcsolás."]
       },
       {
-        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat a szóbelire", src: "D1–D5; G4 P29–P41; G6",
-        html: STORY("<p>Vizsgán vagy, előtted egy üres lap. Ha elakadsz, gondolj a régi 5 V-os panelre és az új 3,3 V-os szenzorra, és a három kérdésre: <strong>ki kapcsolja a vezetéket</strong> (négy kimenettípus) → <strong>értik-⁠e egymást</strong> (szintek, feltételek, zaj) → <strong>ki fordít köztük</strong> (négy illesztő).</p>") + "<p>Mondd végig hangosan, és közben rajzold le a hét ábrát. A szöveg kimondva 5–6 perc, a hét rajzzal együtt nagyjából 10–12 perc. Ha sürget az idő, a rajzokon spórolhatsz a legtöbbet: a feszültségosztós és a Zener-diódás kapcsolást elég szóban elmondani, ezzel kb. egy percet nyersz.</p>" +
-          "<h3>1. A digitális kimenetek típusai és működésük</h3><p>A kimenet kapcsoló: a vonalat a tápra (HIGH) vagy a földre (LOW) köti.</p><p><strong>Első rajz:</strong> a négy kimenet.</p>" + fig(drawFour(true), "A tri-state téglalapja az engedélyező áramkör. Felül P-csatornás, alul N-csatornás FET van; az open-collectornál NPN tranzisztor.") +
-          "<ul><li><strong>Totem-pole:</strong> felső tranzisztor: HIGH, alsó: LOW. Mindkét él gyors. Átváltáskor áramtüske lehet. Két ilyen kimenetet tilos összekötni, mert rövidzár lehet.</li><li><strong>Tri-state:</strong> ugyanez OE engedélyező bemenettel. OE = 0: egyik tranzisztor sem vezet, a kimenet nagyimpedanciás, vagyis gyakorlatilag leválik a vonalról. Közös vonalon egyszerre csak egy lehet engedélyezve. Példa: az SPI MISO vonala.</li><li><strong>Open-collector:</strong> csak alsó NPN tranzisztor, a HIGH-t felhúzó ellenállás adja. A felfutó él lassabb.</li><li><strong>Open-drain:</strong> ugyanez FET-tel, például az I²C-nél.</li><li>Az utóbbi kettő összeköthető, ez a <strong>huzalozott ÉS</strong>: a vonal csak akkor 1, ha mindenki elengedi.</li></ul>" +
-          "<h3>2. TTL és CMOS szintek, feszültségtartományok</h3><p><strong>Második rajz:</strong> a szintsávok.</p>" + FIG_LEVELS() +
-          "<ul><li><strong>TTL:</strong> bipoláris, rögzített küszöbök. <strong>CMOS:</strong> P- és N-csatornás MOSFET-pár, a küszöbök a táppal arányosak (5 V-os CMOS-nál 0,3 és 0,7 · VDD).</li><li><strong>VOH:</strong> a kimenet HIGH-ja legalább ennyi. <strong>VOL:</strong> a LOW-ja legfeljebb ennyi. <strong>VIH:</strong> ettől fölfelé biztosan HIGH a bemeneten. <strong>VIL:</strong> ettől lefelé biztosan LOW.</li><li>TTL: 0,5 és 2,7 V a kimeneten, 0,8 és 2,0 V a bemeneten. 5 V-os CMOS: 0,05 és 4,95 V, illetve 1,5 és 3,5 V.</li></ul>" +
-          "<h3>3. A kompatibilitás feltételei</h3><ul><li>VOH ≥ VIH; VOL ≤ VIL; és a kimenet feszültsége nem lehet nagyobb, mint amennyit a bemenet elvisel.</li><li>5 V TTL → 5 V CMOS: nem garantált, mert 2,7 V kisebb, mint 3,5 V. Fordítva jó.</li><li>3,3 V CMOS → 5 V TTL: jó, mert 2,4 V több, mint 2,0 V. 3,3 V CMOS → 5 V CMOS: illesztés kell, mert a teljes 3,3 V is kevesebb, mint 3,5 V.</li><li>5 V → 3,3 V: túlfeszültség, illesztés kell, kivéve 5 V-tűrő bemenet.</li><li>Zajtávolság: VOH − VIH = 0,7 V, VIL − VOL = 0,3 V TTL-nél." + SKIP + "</li></ul>" +
-          "<h3>4. Tiltott feszültségtartomány, jelváltozási idők, Schmitt-trigger</h3><ul><li><strong>Tiltott tartomány:</strong> a LOW és a HIGH sáv közötti rész, TTL bemenetnél 0,8–2,0 V. Itt a bemenet értéke bizonytalan.</li><li><strong>Jelváltozási idő:</strong> a jel nem ugrik. TTL-nél a felfutás és a lefutás a VIL és a VIH között 50 ns-nál rövidebb legyen. Lassú jelnél a zaj több váltást okozhat.</li></ul><p><strong>Harmadik rajz:</strong> a Schmitt-trigger.</p>" + FIG_SCH() +
-          "<ul><li>1-re csak VT+ fölött, 0-ra csak VT− alatt vált. A különbség a hiszterézis. Ha a zaj teljes ingadozása ennél kisebb, élenként egy váltás van. Használat: nyomógomb, lassú szenzorjel.</li></ul>" +
-          "<h3>5. Egyirányú jelszintillesztés</h3><p><strong>Negyedik rajz:</strong> feszültségosztó.</p>" + FIG_DIV() +
-          "<ul><li>U<sub>ki</sub> = U<sub>be</sub> · R2 / (R1 + R2). 5 V-ból 3 V lesz. Csak lefelé jó, lassít, és áram folyik rajta.</li></ul><p><strong>Ötödik rajz:</strong> tranzisztoros illesztő.</p>" + FIG_NPN() +
-          "<ul><li>Bemenet HIGH: a tranzisztor vezet, a kimenet LOW. Bemenet LOW: nem vezet, a felhúzó 5 V-ra emeli. Tehát invertál; egy inverter visszaállítja.</li><li>NPN-hez bázisellenállás kell. N-csatornás MOSFET-tel is működik.</li><li>A bázisáram 0,26 mA, a felhúzóé 0,5 mA." + SKIP + "</li></ul><p><strong>Hatodik rajz:</strong> Zener-diódás illesztő.</p>" + FIG_ZEN() +
-          "<ul><li>5 V-nál a Zener-dióda letörésben vezet, és kb. 3,3 V-on tartja a kimenetet. LOW-nál nem vezet. Az ellenállás az áramot korlátozza: 1,7 V / 10 kΩ = 0,17 mA.</li><li>Kétdiódás határoló: egy dióda a 3,3 V-os tápra, egy a földről." + SKIP + "</li></ul>" +
-          "<h3>6. Kétirányú MOSFET-alapú jelszintillesztés</h3><p><strong>Hetedik rajz:</strong> a MOSFET-es kapcsolás.</p>" + FIG_BI() +
-          "<ul><li>N-csatornás MOSFET: gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon. Mindkét oldalon felhúzó a saját tápra.</li><li><strong>Senki sem húz le:</strong> VGS = 0, a FET nem vezet, a két oldal 3,3 V és 5 V.</li><li><strong>A 3,3 V-os oldal lehúz:</strong> VGS kb. 3,3 V, a FET vezet, a másik oldal is LOW.</li><li><strong>Az 5 V-os oldal lehúz:</strong> előbb a testdióda vezet, ettől VGS megnő, majd a csatorna is vezet, a másik oldal is LOW.</li><li>Open-drain buszokhoz való, például I²C-hez.</li></ul>" +
-          "<h3>Zárómondat</h3><p>A kimenet típusa dönti el, mit szabad összekötni. A feszültségsávok döntik el, hogy a két eszköz érti-e egymást. Ha nem, szintillesztő kell: egy irányba osztó, tranzisztor vagy Zener-dióda, két irányba MOSFET.</p>",
-        keyPoints: ["Sorrend: négy kimenet, szintek, kompatibilitás, tiltott tartomány és Schmitt-trigger, egyirányú, kétirányú illesztés.", "Hét rajz: négy kimenet, szintsávok, Schmitt-trigger, osztó, tranzisztor, Zener, MOSFET.", "TTL fejből: 0,5 – 0,8 – 2,0 – 2,7 V. CMOS (5 V): 0,05 – 1,5 – 3,5 – 4,95 V."]
+        id: "felelet-vazlat", level: "intenziv", title: "Felelet-vázlat",
+        src: "D1–D5; G4 P29–P41; G6",
+        html: `<p><strong>Fonal:</strong> régi 5 V-os panel, új 3,3 V-os szenzor. Ki kapcsolja a vezetéket → értik-e egymást → ki fordít köztük</p>
+<p><strong>Idő:</strong> 10–12 perc, hét rajzzal; az osztót és a Zenert elég szóban</p>
+<h3>1. Kimenettípusok</h3>
+<ul class="draft">
+<li>a kimenet kapcsoló: a vonalat a tápra vagy a földre köti</li>
+<li>rajz: a négy kimenet</li>
+</ul>
+${fig(drawFour(true), "A tri-state téglalapja az engedélyező áramkör. Felül P-csatornás, alul N-csatornás FET van; az open-collectornál NPN tranzisztor.")}
+<ul class="draft">
+<li><strong>totem-pole</strong>: felső tranzisztor HIGH, alsó LOW
+<ul><li>mindkét él gyors; átváltáskor áramtüske</li><li>kettőt összekötni tilos: rövidzár</li></ul></li>
+<li><strong>tri-state</strong>: ugyanez OE bemenettel
+<ul><li>OE = 0: egyik sem vezet, nagyimpedanciás, leválik</li><li>közös vonalon egyszerre egy engedélyezve; SPI MISO</li></ul></li>
+<li><strong>open-collector</strong>: csak alsó NPN, a HIGH-t felhúzó adja
+<ul><li>lassabb felfutó él</li></ul></li>
+<li><strong>open-drain</strong>: ugyanez FET-tel; I²C</li>
+<li>az utolsó kettő összeköthető: huzalozott ÉS</li>
+</ul>
+<h3>2. TTL és CMOS szintek</h3>
+<ul class="draft">
+<li>rajz: szintsávok</li>
+</ul>
+${FIG_LEVELS()}
+<ul class="draft">
+<li>TTL: bipoláris, rögzített küszöbök</li>
+<li>CMOS: P- és N-csatornás MOSFET-pár, a küszöb a táppal arányos (0,3 és 0,7 · VDD)</li>
+<li>VOH: a kimenet HIGH-ja legalább ennyi; VOL: a LOW-ja legfeljebb ennyi</li>
+<li>VIH: ettől felfelé biztosan HIGH; VIL: ettől lefelé biztosan LOW</li>
+</ul>
+<table><thead><tr><th></th><th>VOL</th><th>VIL</th><th>VIH</th><th>VOH</th></tr></thead><tbody><tr><td>TTL</td><td>0,5 V</td><td>0,8 V</td><td>2,0 V</td><td>2,7 V</td></tr><tr><td>5 V CMOS</td><td>0,05 V</td><td>1,5 V</td><td>3,5 V</td><td>4,95 V</td></tr></tbody></table>
+<h3>3. Kompatibilitás feltételei</h3>
+<ul class="draft">
+<li>VOH ≥ VIH és VOL ≤ VIL</li>
+<li>a bemenet elviseli a kimenet feszültségét</li>
+<li>esetek
+<ul><li>5 V TTL → 5 V CMOS: nem garantált (2,7 &lt; 3,5); fordítva jó</li><li>3,3 V CMOS → 5 V TTL: jó (2,4 &gt; 2,0)</li><li>3,3 V CMOS → 5 V CMOS: illesztés kell</li><li>5 V → 3,3 V: túlfeszültség, kivéve 5 V-tűrő bemenet</li></ul></li>
+<li>zajtávolság TTL-nél: 0,7 V HIGH, 0,3 V LOW (kimaradhat)</li>
+</ul>
+<h3>4. Tiltott tartomány, jelváltási idő, Schmitt-trigger</h3>
+<ul class="draft">
+<li>tiltott tartomány: a LOW és a HIGH sáv között, TTL-nél 0,8–2,0 V; bizonytalan érték</li>
+<li>jelváltási idő: TTL-nél VIL és VIH között 50 ns-nál rövidebb
+<ul><li>lassú jel + zaj: több váltás</li></ul></li>
+<li>rajz: Schmitt-trigger</li>
+</ul>
+${FIG_SCH()}
+<ul class="draft">
+<li>1-re VT+ fölött, 0-ra VT− alatt vált; a különbség a hiszterézis
+<ul><li>ha a zaj ennél kisebb, élenként egy váltás</li><li>nyomógomb, lassú szenzorjel</li></ul></li>
+</ul>
+<h3>5. Egyirányú illesztés: feszültségosztó</h3>
+${FIG_DIV()}
+<ul class="draft">
+<li>U<sub>ki</sub> = U<sub>be</sub> · R2 / (R1 + R2); 5 V-ból 3 V</li>
+<li>csak lefelé; lassít, áram folyik rajta</li>
+</ul>
+<h3>6. Egyirányú illesztés: tranzisztor</h3>
+${FIG_NPN()}
+<ul class="draft">
+<li>be HIGH: vezet, ki LOW; be LOW: zár, a felhúzó 5 V-ra emeli</li>
+<li><strong>invertál</strong>, egy inverter visszaállítja</li>
+<li>NPN-hez bázisellenállás; N-csatornás MOSFET is jó</li>
+<li>bázisáram 0,26 mA, felhúzó 0,5 mA (kimaradhat)</li>
+</ul>
+<h3>7. Egyirányú illesztés: Zener-dióda</h3>
+${FIG_ZEN()}
+<ul class="draft">
+<li>5 V-nál letörésben vezet, kb. 3,3 V-on tart; LOW-nál nem vezet</li>
+<li>az ellenállás korlátoz: 1,7 V / 10 kΩ = 0,17 mA</li>
+<li>kétdiódás határoló: egy a 3,3 V-ra, egy a földről (kimaradhat)</li>
+</ul>
+<h3>8. Kétirányú illesztés: MOSFET</h3>
+${FIG_BI()}
+<ul class="draft">
+<li>gate a 3,3 V-os tápon, source a 3,3 V-os, drain az 5 V-os oldalon; két felhúzó</li>
+<li>senki sem húz: VGS = 0, zár, 3,3 V és 5 V</li>
+<li>a 3,3 V-os húz: VGS kb. 3,3 V, vezet, a másik is LOW</li>
+<li>az 5 V-os húz: előbb a testdióda, VGS megnő, aztán a csatorna is vezet</li>
+<li>open-drain buszokhoz: I²C</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>két totem-pole kimenet összekötve: rövidzár</li>
+<li>a tranzisztoros illesztő invertál</li>
+<li>a MOSFET source lába a 3,3 V-os oldalon</li>
+</ul>`,
+        keyPoints: ["Hét rajz: négy kimenet, szintsávok, Schmitt, osztó, tranzisztor, Zener, MOSFET.", "TTL: 0,5 – 0,8 – 2,0 – 2,7 V.", "5 V CMOS: 0,05 – 1,5 – 3,5 – 4,95 V."]
       }
     ],
 

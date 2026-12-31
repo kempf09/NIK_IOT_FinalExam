@@ -783,26 +783,66 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "02a: 24–26; ZH: 9",
-        title: "Felelet-vázlat a szóbeli vizsgára",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a hegytetőre: <strong>mibe dugod be?</strong> (források) → <strong>egyszer használatos vagy tölthető?</strong> (elem, akkumulátor) → <strong>tartály és csap</strong> (a két sűrűség) → <strong>morzsák</strong> (betakarítás) → <strong>meddig elég?</strong> (100 mW-os határ).`) +
-          "<p>A tétel minden kérdésrészére, sorrendben:</p>" +
-          "<ol>" +
-          "<li><strong>Lehetséges energiaellátási megoldások.</strong> Két forráscsoport: klasszikus források és energia-betakarítás; mellettük az energiatárolás.<ul>" +
-          "<li>Klasszikus: „üzemi” betáplálás (konnektor), ez a hagyományos vezetékes táplálás; generátor; napelemek; szélturbina (akár kicsi); a nukleáris energia csak elvi lehetőség.</li>" +
-          "<li>Primer elem: nem tölthető újra, cserélni kell (alkáli, lítium gombelem, lítium-tionil-klorid). Akkumulátor: újratölthető (lítiumion, lítium-vas-foszfát, nikkel-metál-hidrid).</li>" +
-          "<li>Az energiatárolás szempontjai: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li></ul></li>" +
-          "<li><strong>Az akkumulátoros ellátás jellemzői.</strong> Kapacitás, feszültség, belső ellenállás, önkisülés, ciklusélettartam, hőmérséklet. Üzemidő ≈ kapacitás / átlagáram. Az energiatárolás hat szempontja: méret, tömeg, működési körülmények, töltés, élettartam, biztonsági kérdések.</li>" +
-          "<li><strong>Energiasűrűség és teljesítménysűrűség.</strong> Energiasűrűség: Wh/kg, mennyi energia jut egy kilogrammra. Teljesítménysűrűség: kW/kg, mekkora teljesítmény adható le kilogrammonként, vagyis milyen gyorsan. Jelentőségük: az első az üzemidőt, a második a leadható csúcsteljesítményt szabja meg. Hasonlat: tartály mérete és csap szélessége.</li>" +
-          "<li><strong>Az energia-betakarítás alapelve.</strong> Bármely rendszer, amely állapotváltozást jelent (meleg → hideg, rádiójelek, fény), a saját energiaformáját elektromos energiává tudja alakítani.</li>" +
-          "<li><strong>Energiaforrásai, teljesítménnyel.</strong> RF-jelek és emberi mozgás: 100 nW – 10 µW. Beltéri fény és emberi testhő: 10 µW – 1 mW. Mechanikai mozgás és ipari hőmérsékletek: 1 mW – 100 mW.</li>" +
-          "<li><strong>Alkalmazási lehetőségek és korlátok.</strong> Rajzold fel a logaritmikus skálát 10 nW-tól 100 W-ig. Kb. 100 mW-ig elfogadható a betakarítás: µProcesszor készenlét (10 nW), valós idejű óra (100 nW), karóra és kis számológép (1 µW), RFID-címke (10 µW), hallókészülék, szenzorok, távirányítók (100 µW), vezeték nélküli szenzor, FM adó-vevő (1 mW), Bluetooth 4 (10 mW), GPS (100 mW). Fölötte nem: GSM (1 W), laptop, tablet (10 W), kéziszerszám, kis szerver (100 W). A gyengébb forrás csak a skála alját fedi le.</li>" +
-          "</ol>",
-        keyPoints: [
-          "Mindig rajzold fel a skálát: eszközök, források tartománya, 100 mW-os határ.",
-          "Az energiasűrűséget és a teljesítménysűrűséget mértékegységgel együtt mondd: Wh/kg, kW/kg.",
-          "A forrásoknál ne felejtsd: a hálózati táplálás neve „üzemi” betáplálás."
-        ]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> mérőállomás a hegytetőn. Mibe dugod be → egyszer használatos vagy tölthető → tartály és csap → morzsák → meddig elég</p>
+<h3>1. Energiaellátási megoldások</h3>
+<ul class="draft">
+<li>klasszikus források
+<ul><li>„üzemi” betáplálás: a hagyományos vezetékes táplálás, konnektorból</li><li>generátor, napelem, szélturbina (akár kicsi); nukleáris: csak elvi</li></ul></li>
+<li>tárolt energia: elem, akkumulátor</li>
+<li>energia-betakarítás a környezetből</li>
+</ul>
+<h3>2. Primer elem</h3>
+<ul class="draft">
+<li>a reakció nem fordítható vissza: nem tölthető, cserélni kell
+<ul><li>alkáli 1,5 V; lítium gombelem 3 V; lítium-tionil-klorid 3,6 V</li></ul></li>
+<li>hová: nagyon kis fogyasztás, nehéz hozzáférés</li>
+</ul>
+<h3>3. Újratölthető akkumulátor</h3>
+<ul class="draft">
+<li>a reakció visszafordítható
+<ul><li>lítiumion 3,6–3,7 V; lítium-vas-foszfát 3,2 V; nikkel-metál-hidrid 1,2 V</li></ul></li>
+<li>lítiumosnál töltő- és védőáramkör kell</li>
+<li>hová: nagyobb fogyasztás, rendszeres töltés</li>
+</ul>
+<h3>4. Az akkumulátoros ellátás jellemzői</h3>
+<ul class="draft">
+<li>kapacitás, névleges feszültség, belső ellenállás</li>
+<li>önkisülés, ciklusélettartam, hőmérséklet</li>
+<li>üzemidő ≈ kapacitás / átlagáram</li>
+<li>hat szempont a tárolóhoz
+<ul><li>méret, tömeg, működési körülmények</li><li>töltés, élettartam, biztonság</li></ul></li>
+</ul>
+<h3>5. Energiasűrűség, teljesítménysűrűség</h3>
+<ul class="draft">
+<li><strong>energiasűrűség</strong>, Wh/kg: mennyi energia kilogrammonként
+<ul><li>a tartály mérete; az üzemidőt szabja meg</li></ul></li>
+<li><strong>teljesítménysűrűség</strong>, kW/kg: milyen gyorsan adható le
+<ul><li>a csap szélessége; a csúcsterhelést szabja meg</li></ul></li>
+<li>páros: akkumulátor + szuperkondenzátor</li>
+</ul>
+<h3>6. Energia-betakarítás: alapelv</h3>
+<ul class="draft">
+<li>bármely <strong>állapotváltozás</strong> energiája villamossá alakítható
+<ul><li>meleg → hideg, rádiójelek, fény, mozgás</li></ul></li>
+</ul>
+<h3>7. Betakarítás: források</h3>
+<table><thead><tr><th>Forrás</th><th>Teljesítmény</th></tr></thead><tbody><tr><td>rádiójel (RF), emberi mozgás</td><td>100 nW – 10 µW</td></tr><tr><td>beltéri fény, emberi testhő</td><td>10 µW – 1 mW</td></tr><tr><td>mechanikai mozgás, ipari hő</td><td>1 mW – 100 mW</td></tr></tbody></table>
+<h3>8. Alkalmazás és korlátok</h3>
+<ul class="draft">
+<li>rajz: logaritmikus skála 10 nW-tól 100 W-ig, vonal 100 mW-nál</li>
+<li>kb. 100 mW-ig <strong>elég</strong>
+<ul><li>processzor készenlét 10 nW, valós idejű óra 100 nW</li><li>karóra 1 µW, RFID-címke 10 µW, szenzor, hallókészülék 100 µW</li><li>vezeték nélküli szenzor 1 mW, Bluetooth 4 10 mW, GPS 100 mW</li></ul></li>
+<li>fölötte <strong>nem</strong>
+<ul><li>GSM 1 W, laptop 10 W, kéziszerszám 100 W</li></ul></li>
+<li>gyenge forrás csak a skála alját fedi le</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>„üzemi” betáplálás a neve</li>
+<li>mértékegység a két sűrűséghez</li>
+</ul>`,
+        keyPoints: ["Egy rajz: a skála a 100 mW-os határral.", "Wh/kg: mennyi. kW/kg: milyen gyorsan.", "Üzemidő ≈ kapacitás / átlagáram."]
       }
     ],
 

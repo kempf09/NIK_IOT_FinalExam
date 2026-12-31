@@ -910,24 +910,83 @@
       {
         id: "felelet-vazlat", level: "intenziv", src: "02a: 44–49; MQ: 6, 10, 15, 17–23; ZH: 12",
         title: "Felelet-vázlat",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a gondnokra: <strong>„van már új adat?”</strong> (miért kell) → <strong>hirdetőtábla</strong> (broker, publisher, subscriber) → <strong>rovat</strong> (topic) → <strong>képeslap, ajánlott, átutalás</strong> (QoS) → <strong>ha elhallgat</strong> (keep-alive, Last Will, retained) → <strong>ki láthatja?</strong> (TLS, hitelesítés, ACL).`) +
-          "<ol>" +
-          "<li><strong>Cél és jellemzők:</strong> MQ Telemetry Transport; egyszerű, könnyű publish/subscribe protokoll korlátozott eszközökhöz, kis sávszélességű, nagy késleltetésű, megbízhatatlan hálózatokra; eredetileg M2M. IBM, 2010-től jogdíjmentes; OASIS- és ISO-szabvány; TCP/IP fölött. Leválasztja a feleket, időben független, jól skálázható, adatformátum-független (JSON, bináris).</li>" +
-          "<li><strong>Működési elv, publish/subscribe:</strong> a küldő és a fogadó nem ismeri egymást, csak a brokert. A küldő topicra publikál, a fogadó topicra iratkozik fel. Feliratkozó nélkül az üzenet alapesetben elvész; kivétel a retained üzenet, amelyet a broker megőriz, és a később feliratkozóknak elküld.</li>" +
-          "<li><strong>Szereplők:</strong> publisher (küldő kliens), subscriber (fogadó kliens), egy kliens lehet mindkettő; a broker összekapcsolja a klienseket és szűr (téma, tartalom szerint; a kliens típus szerint szűr).</li>" +
-          "<li><strong>Topicok:</strong> minden üzenetnek van topicja; perjelekkel tagolt fa (pl. v1/sensors/garden/air/h2m/temp, status, meta ágak); feliratkozás topicra és topic-ágra; wildcard: rugalmas szűrés; MQTT 5: topic-álnév, megosztott feliratkozás.</li>" +
-          "<li><strong>QoS:</strong> 0 legfeljebb egyszer (nincs nyugta, nincs újraküldés), 1 legalább egyszer, 2 pontosan egyszer (a legbiztosabb, de ritkább és lassabb).</li>" +
-          "<li><strong>Kapcsolatkezelés:</strong> Connect → Publish/Subscribe → Disconnect; keep-alive; Last Will nem szabályos lekapcsolódáskor; munkamenet-állapotok: cleanStart = false → folytatás (SessionPresent = true), cleanStart = true → új munkamenet.</li>" +
-          "<li><strong>Megbízhatóság:</strong> QoS, retained üzenet, tartós munkamenet; a tárolás átmeneti és opcionális; ebben különbözik a klasszikus üzenetsortól (tartós tárolás, tranzakció, DLQ).</li>" +
-          "<li><strong>Biztonság:</strong> TLS a titkosított kommunikációhoz, hitelesítés, ACL a hozzáférés-szabályozáshoz.</li>" +
-          "<li><strong>IoT-alkalmazások:</strong> szenzoradat-gyűjtés és telemetria (szenzor → broker → backend), okoseszközök, mobil kliensek; példa: kerti és üvegházi mérőrendszer topicfája.</li>" +
-          "</ol>",
-        keyPoints: [
-          "Sorrend: cél → publish/subscribe → szereplők → topicok → QoS → kapcsolatkezelés → megbízhatóság → biztonság → alkalmazások.",
-          "Mindig említsd: broker középen, topic minden üzenetben, QoS 0/1/2 garanciái.",
-          "Különbség a klasszikus MQ-tól: az MQTT-ben a tárolás átmeneti és opcionális."
-        ]
+        html: `<p><strong>Fonal:</strong> gondnok és hirdetőtábla. „Van már új adat?” → rovat → képeslap, ajánlott, átutalás → ha elhallgat → ki láthatja</p>
+<h3>1. Az MQTT célja</h3>
+<ul class="draft">
+<li>MQ Telemetry Transport: könnyű üzenetküldő protokoll</li>
+<li>korlátozott eszközökhöz, rossz hálózatra: kis sávszélesség, nagy késleltetés, szakadozó vonal</li>
+<li>eredetileg M2M; IBM, 2010-től jogdíjmentes, OASIS- és ISO-szabvány</li>
+</ul>
+<h3>2. Jellemzők, működési elv</h3>
+<ul class="draft">
+<li>TCP/IP fölött fut</li>
+<li>leválasztja a feleket, időben független</li>
+<li>jól skálázható, kis többletterhelés</li>
+<li>adatformátum-független: JSON, bináris</li>
+</ul>
+<h3>3. Publish/subscribe</h3>
+<ul class="draft">
+<li>rajz: publisher → broker → több subscriber</li>
+<li>a küldő és a fogadó nem ismeri egymást, csak a brokert</li>
+<li>küldő: témára publikál; fogadó: témára iratkozik fel</li>
+<li>nincs feliratkozó: az üzenet elvész (kivétel: retained)</li>
+</ul>
+<h3>4. Broker, publisher, subscriber</h3>
+<ul class="draft">
+<li><strong>publisher</strong>: üzenetet küldő kliens</li>
+<li><strong>subscriber</strong>: üzenetet kapó kliens; egy kliens lehet mindkettő</li>
+<li><strong>broker</strong>: középen, összekapcsol és szűr
+<ul><li>téma szerint; tartalom szerint, ha az adat nem titkosított</li><li>típus szerint a kliens szűr</li></ul></li>
+</ul>
+<h3>5. Topicok</h3>
+<ul class="draft">
+<li>minden üzenetnek van topicja</li>
+<li>perjellel tagolt fa: v1/sensors/garden/air/h2m/temp</li>
+<li>feliratkozás topicra vagy ágra, helyettesítő karakterrel</li>
+<li>MQTT 5: topic-álnév, megosztott feliratkozás</li>
+</ul>
+<h3>6. QoS-szintek</h3>
+<ul class="draft">
+<li><strong>0</strong>: legfeljebb egyszer; nincs nyugta, nincs újraküldés</li>
+<li><strong>1</strong>: legalább egyszer; ismétlődhet</li>
+<li><strong>2</strong>: pontosan egyszer; biztos, de lassú, ritka</li>
+<li>kompromisszum: megbízhatóság vagy sebesség</li>
+</ul>
+<h3>7. Kapcsolatkezelés</h3>
+<ul class="draft">
+<li>Connect → Publish / Subscribe → Disconnect</li>
+<li>keep-alive: kiderül, ha megszakadt</li>
+<li>Last Will: csatlakozáskor megadott üzenet, nem szabályos lekapcsolódáskor a broker küldi ki</li>
+<li>retained: az utolsó üzenet, az új feliratkozó azonnal megkapja</li>
+<li>munkamenet
+<ul><li>cleanStart = false: folytatódik (SessionPresent = true)</li><li>cleanStart = true: új indul</li></ul></li>
+</ul>
+<h3>8. A kézbesítés megbízhatósága</h3>
+<ul class="draft">
+<li>TCP, keep-alive, QoS, retained, tartós munkamenet, Last Will</li>
+<li>korlát: a tárolás átmeneti és opcionális
+<ul><li>klasszikus üzenetsor: tartós tárolás, tranzakció, DLQ</li></ul></li>
+</ul>
+<h3>9. Biztonság</h3>
+<ul class="draft">
+<li>titkosított kommunikáció: TLS</li>
+<li>hitelesítés: ki vagy</li>
+<li>hozzáférés-szabályozás: ACL, mit szabad</li>
+</ul>
+<h3>10. IoT-alkalmazások</h3>
+<ul class="draft">
+<li>telemetria: szenzor → broker → háttérrendszer</li>
+<li>okoseszközök, mobil kliensek</li>
+<li>állapot: retained; kiesés: Last Will; terheléselosztás: megosztott feliratkozás</li>
+<li>példa: kerti és üvegházi mérőrendszer</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>a broker van középen</li>
+<li>QoS 1: kétszer is megjöhet</li>
+<li>az MQTT nem klasszikus üzenetsor</li>
+</ul>`,
+        keyPoints: ["Egy rajz: publisher, broker, subscriberek.", "QoS 0, 1, 2: legfeljebb, legalább, pontosan egyszer.", "TLS, hitelesítés, ACL."]
       }
     ],
 

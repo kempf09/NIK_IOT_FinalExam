@@ -1259,30 +1259,100 @@
       {
         id: "felelet-vazlat", level: "intenziv", src: "F1–F8; G1–G3",
         title: "Felelet-vázlat",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a kerámiaműhelyre, és három kérdésre: <strong>milyen szenzorok vannak</strong> (aktív–passzív, hagyományos–intelligens) → <strong>mivel mérek hőt</strong> (kapcsoló, félvezető, termoelem) → <strong>hogyan lesz belőle pontos jel</strong> (híd, kompenzáció).`) +
-          "<p>A szóbeli felelet a tétel minden pontjára, a kérdés sorrendjében:</p>" +
-          table(["Tételpont", "Mit mondj el"], [
-            ["Szenzor és számítógép", "A szenzor a mért mennyiségből villamos jelet ad. Lánc: mennyiség → szenzor → erősítés, illesztés → A/D → gép."],
-            ["Működési elv: aktív", "Maga ad áramot vagy feszültséget a mért mennyiség energiájából, táp nélkül. Példa: termoelem, piezo, fényelem. Előny: nem kell táp, nincs melegítő mérőáram. Hátrány: a jel kicsi lehet (termoelemnél mikrovoltos). Az elnevezés nem egységes, ezért a definíciót is mondd ki."],
-            ["Működési elv: passzív", "Ellenállása, kapacitása vagy induktivitása változik, segédenergia kell. Példa: termisztor, Pt100, fotoellenállás, nyúlásmérő bélyeg. Előny: a hatás nagy lehet (termisztornál kevés erősítés elég). Hátrány: táp kell, a mérőáram melegíti az ellenállásos érzékelőt."],
-            ["Kialakítás: hagyományos", "Puszta érzékelő, nyers analóg jel. Olcsó, szélsőséges helyen is jó; zajérzékeny, egyedi kalibráció kell. Példa: termisztor, termoelem."],
-            ["Kialakítás: intelligens", "Érzékelő + jelkondicionálás + A/D + mikrovezérlő + digitális interfész. Zajtűrő, könnyen cserélhető, buszra köthető; drágább, táp kell, szűkebb hőmérséklet-tartomány. Példa: Doppler-radarmodul. Átmenet: LM335, TSL235R."],
-            ["Hőmérsékletmérés áttekintése", "Azért van sok megoldás, mert eltér a tartomány, a pontosság, a sebesség, a jelnagyság és az ár. A termisztornak és a Pt100-nak az ellenállása változik, a dióda és a termoelem feszültséget ad. Kapcsol: bimetál, higanyos. Érintés nélkül: pirométer."],
-            ["Termisztorok", "NTC: melegedve csökken, PTC: nő az ellenállása. Olcsó, nagyon érzékeny; nem lineáris, szór, öregszik, szűk tartományú. Feszültségosztóban olvassuk. Túlmelegedés-védelem, termosztát."],
-            ["Félvezetős hőmérők", "Szilíciumdióda nyitófeszültsége állandó áram mellett kb. −2 mV/°C, lineáris, gyors, chipre integrálható. LM335: 10 mV/K, 0 °C-on 2,73 V, analóg."],
-            ["Kontakthőmérők", "Bimetál: két eltérő hőtágulású fém elhajlik és kapcsol; olcsó, táp nélküli, nagy hiszterézisű. Higanyos: a szál zárja az áramkört; pontosabb, de törékeny és mérgező. Kétállapotú kimenet. Tágabb jelentés: minden érintkező hőmérő."],
-            ["Termoelemek", "Seebeck-hatás, melegpont és hidegpont hőmérséklet-különbsége. Táp nem kell, gyors, széles tartományú; µV-os jel, mérőerősítő. K: NiCr–NiAl, 0…1100 °C, 42 µV/°C. Választás: tartomány, érzékenység, korrózióállóság, reakcióidő."],
-            ["Mérőhíd működési elve", "Lényege az összehasonlítás, mint a kétkarú mérlegnél (hasonlat): az ismeretlen ellenállást ismertekhez méri; két feszültségosztó közös tápon. Rajzold fel: táp A–C, R₁ A–D, R₂ D–C, R₃ A–B, Rₓ B–C, műszer D–B. Egyensúly: Rₓ = R₂ · R₃/R₁. Nullmódszer: a táp értéke nem számít. Kitéréses üzem: U ≈ Uₜ/4 · ΔR/R, stabil táp, mérőerősítő, A/D."],
-            ["Hőmérséklet-kompenzáció híddal", "Azonos típusú kompenzáló elem, azonos hőmérsékleten, a szomszédos hídágban: az arány nem változik, a kimenet 0. Számpélda: 49 mV → 0; szemközti hídágban 98 mV. Nyúlásmérő bélyeg, háromvezetékes bekötés."]
-          ]) +
-          "<h3>Két rajz, amelyet érdemes fejből le tudni rajzolni</h3>" +
-          "<ol><li>A mérőhíd rombusza a négy ellenállással, táppal és műszerrel.</li><li>A termoelem két fémszála a melegponttal és a hidegponttal.</li></ol>",
-        keyPoints: [
-          "Sorrend: aktív/passzív → hagyományos/intelligens → hőmérők → mérőhíd → kompenzáció.",
-          "Minden kategóriához mondj egy jellemzőt, egy előnyt, egy hátrányt és egy példát.",
-          "A hídnál rajzolj, írd fel az egyensúly feltételét, és számold végig a 49 mV → 0 példát."
-        ]
+        html: `<p><strong>Fonal:</strong> kerámiaműhely. Milyen szenzorok vannak → mivel mérek hőt → hogyan lesz belőle pontos jel</p>
+<h3>1. Szenzorok csoportosítása</h3>
+<ul class="draft">
+<li>szenzor: a mért mennyiségből villamos jelet ad
+<ul><li>lánc: mennyiség → szenzor → erősítés, illesztés → A/D → számítógép</li></ul></li>
+<li>két szempont
+<ul><li>működési elv: aktív vagy passzív</li><li>kialakítás: hagyományos vagy intelligens</li></ul></li>
+</ul>
+<h3>2. Aktív és passzív szenzor</h3>
+<ul class="draft">
+<li><strong>aktív</strong>: maga ad feszültséget vagy áramot, táp nélkül
+<ul><li>előny: nem kell táp, nincs melegítő mérőáram</li><li>hátrány: kicsi jel (termoelemnél mikrovoltos)</li><li>példa: termoelem, piezo, fényelem</li></ul></li>
+<li><strong>passzív</strong>: ellenállása, kapacitása vagy induktivitása változik, segédenergia kell
+<ul><li>előny: nagy lehet a hatás (termisztornál kevés erősítés elég)</li><li>hátrány: táp kell, a mérőáram melegíti</li><li>példa: termisztor, Pt100, fotoellenállás, nyúlásmérő bélyeg</li></ul></li>
+<li>az elnevezés nem egységes, a definíciót is kimondani</li>
+</ul>
+<h3>3. Hagyományos és intelligens szenzor</h3>
+<ul class="draft">
+<li><strong>hagyományos</strong>: puszta érzékelő, nyers analóg jel
+<ul><li>előny: olcsó, szélsőséges helyen is jó</li><li>hátrány: zajérzékeny, egyedi kalibráció</li><li>példa: termisztor, termoelem</li></ul></li>
+<li><strong>intelligens</strong>: érzékelő + jelkondicionálás + A/D + mikrovezérlő + digitális interfész
+<ul><li>előny: zajtűrő, könnyen cserélhető, buszra köthető</li><li>hátrány: drágább, táp kell, szűkebb hőmérséklet-tartomány</li><li>példa: Doppler-radarmodul</li></ul></li>
+<li>átmenet a kettő közt: LM335, TSL235R</li>
+</ul>
+<h3>4. Hőmérsékletmérés: áttekintés</h3>
+<ul class="draft">
+<li>miért van ennyi megoldás: tartomány, pontosság, sebesség, jelnagyság, ár</li>
+<li>ellenállás változik: termisztor, Pt100</li>
+<li>feszültséget ad: dióda, termoelem</li>
+<li>kapcsol: bimetál, higanyos</li>
+<li>érintés nélkül: pirométer</li>
+</ul>
+<h3>5. Termisztorok</h3>
+<ul class="draft">
+<li>NTC: melegedve csökken az ellenállása; PTC: nő</li>
+<li>kiolvasás: feszültségosztó</li>
+<li>előny: olcsó, nagyon érzékeny</li>
+<li>hátrány: nem lineáris, szór, öregszik, szűk tartomány</li>
+<li>hol: túlmelegedés-védelem, termosztát</li>
+</ul>
+<h3>6. Félvezetős hőmérők</h3>
+<ul class="draft">
+<li>szilíciumdióda, állandó áram: nyitófeszültség kb. −2 mV/°C
+<ul><li>lineáris, gyors, chipre integrálható</li></ul></li>
+<li>LM335: 10 mV/K, 0 °C-on 2,73 V, analóg kimenet</li>
+</ul>
+<h3>7. Kontakthőmérők</h3>
+<ul class="draft">
+<li>kétállapotú kimenet: kapcsol</li>
+<li>bimetál: két fém, eltérő hőtágulás, elhajlik
+<ul><li>olcsó, táp nélküli, nagy hiszterézis</li></ul></li>
+<li>higanyos: a szál zárja az áramkört
+<ul><li>pontosabb, de törékeny és mérgező</li></ul></li>
+<li>tágabb jelentés: minden érintkező hőmérő</li>
+</ul>
+<h3>8. Termoelemek</h3>
+<ul class="draft">
+<li>rajz: két fémszál, melegpont, hidegpont</li>
+</ul>
+${FIG_TC}
+<ul class="draft">
+<li>Seebeck-hatás: a melegpont és a hidegpont hőmérséklet-<strong>különbségét</strong> méri</li>
+<li>előny: táp nem kell, gyors, széles tartomány</li>
+<li>hátrány: µV-os jel, mérőerősítő kell</li>
+<li>K típus: NiCr–NiAl, 0…1100 °C, 42 µV/°C</li>
+<li>választás: tartomány, érzékenység, korrózióállóság, reakcióidő</li>
+</ul>
+<h3>9. Mérőhíd</h3>
+<ul class="draft">
+<li>elv: összehasonlítás, mint a kétkarú mérlegnél</li>
+<li>rajz: két feszültségosztó közös tápon, köztük a műszer
+<ul><li>táp A–C; R₁ A–D, R₂ D–C, R₃ A–B, Rₓ B–C; műszer D–B</li></ul></li>
+</ul>
+${FIG_DIVS}
+<ul class="draft">
+<li>egyensúly: Rₓ = R₂ · R₃ / R₁</li>
+<li>nullmódszer: a táp értéke nem számít</li>
+<li>kitéréses üzem: U ≈ Uₜ/4 · ΔR/R
+<ul><li>stabil táp, mérőerősítő, A/D kell</li></ul></li>
+</ul>
+<h3>10. Hőmérséklet-kompenzáció híddal</h3>
+<ul class="draft">
+<li>kompenzáló elem: azonos típus, azonos hőmérséklet, <strong>szomszédos</strong> hídág
+<ul><li>az arány nem változik, a kimenet 0</li></ul></li>
+<li>szám: 49 mV → 0; szemközti hídágban 98 mV</li>
+<li>hol: nyúlásmérő bélyeg, háromvezetékes bekötés</li>
+</ul>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>minden csoporthoz jellemző, előny, hátrány, példa</li>
+<li>termoelem: különbséget mér</li>
+<li>kompenzáló elem a szomszédos hídágba</li>
+</ul>`,
+        keyPoints: ["Két rajz: termoelem, mérőhíd.", "Rₓ = R₂ · R₃ / R₁.", "Kompenzáció: 49 mV → 0."]
       }
     ],
 

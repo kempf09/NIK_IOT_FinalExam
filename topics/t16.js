@@ -1525,51 +1525,65 @@
       },
       {
         id: "felelet-vazlat", level: "intenziv", src: "A2–A4; R1–R11; R42",
-        title: "Felelet-vázlat a szóbelire",
-        html:
-          STORY(`Vizsgán vagy, előtted egy üres lap. Gondolj a négy ügyfélre: <strong>csoki, csavar, cement, festék</strong> → <strong>ajtó és fiók</strong> (csuklók) → <strong>melyik gép mit tud</strong> (típusok) → <strong>mit kérdezek az ügyféltől</strong> (szempontok) → <strong>hány mozgás, merre, melyik a legegyszerűbb</strong> (módszer).`) +
-          "<p>Mondd végig hangosan, közben rajzold a csuklójeleket: kör a forgó, négyzet a csúszó. Körülbelül 8–10 perc.</p>" +
-          "<h3>1. Bevezetés: alapfogalmak</h3>" +
-          "<ul><li>Az ipari robot önműködő, újraprogramozható gép, legalább 3 szabadsági fokkal, és meg tudja határozni a saját pozícióját.</li>" +
-          "<li>Kinematikai lánc: csuklókkal összekötött merev tagok. Nyílt vagy zárt, soros vagy párhuzamos. A legtöbb kar soros és nyílt.</li>" +
-          "<li>Csukló: forgó (R) vagy csúszó (T), egy szabadsági fokot ad. Csuklóképlet: a betűk a bázistól a szerszámig.</li>" +
-          "<li>A végperemre kerül a szerszám, a munkapontja a TCP. Merev test a térben: 6 szabadsági fok.</li></ul>" +
-          "<h3>2. Alaptípusok kinematikai felépítés szerint, tipikus alkalmazással</h3>" +
-          "<ul><li><strong>Descartes, portál, TTT</strong> (gyakran + R): téglatest munkatér; merev, pontos, nagyra építhető, de helyigényes és nem dönt. Nagy terület anyagmozgatása, palettázás, gépkiszolgálás, 3D nyomtatás, adagolás.</li>" +
-          "<li><strong>Hengerkoordinátás, RTT:</strong> hengergyűrű munkatér; előny: körben eléri a környezetét; hátrány: a szerszám iránya a karral fordul. Egyszerű átrakás, gépkiszolgálás, ma ritka.</li>" +
-          "<li><strong>Gömbkoordinátás, RRT:</strong> gömbhéj része munkatér; előny: csúszópálya nélkül emel; hátrány: a szerszám a karral dől. Ilyen volt az Unimate. Korai öntödei kiszolgálás, ponthegesztés, ma ritka.</li>" +
-          "<li><strong>SCARA, RRTR vagy RRRT:</strong> vese alakú alap, függőleges magassággal; 4 szabadsági fok; előny: vízszintesen gyors, függőlegesen merev; hátrány: nem dönt (vízszintesen engedékenyebb). Elektronikai szerelés, csavarozás, gyors átrakás.</li>" +
-          "<li><strong>Antropomorf, RRRRRR:</strong> gömbszerű munkatér, a talpnál üreggel. Az első három csukló a kézcsukló középpontját pozicionálja, a másik három a szerszámot orientálja. Sokoldalú, de drágább, és szinguláris helyzetei vannak. Hegesztés, festés, összetett szerelés, gépkiszolgálás.</li>" +
-          "<li><strong>Delta, párhuzamos</strong> (soros csuklóképlete nincs): kicsi, lapos, kupolaszerű munkatér; előny: a motorok az álló kereten, nagyon gyors; hátrány: kicsi teherbírás. Élelmiszer, gyógyszer válogatása, csomagolása.</li>" +
-          "<li><strong>Négytengelyes palettázó,</strong> jellemzően RRRR: X, Y, Z és Θ; típusfüggő munkatér; előny: rakodáshoz elég négy tengely; hátrány: nem dönt. Zsákok, dobozok rakodása.</li></ul>" +
-          "<h3>3. A robotválasztás szempontjai</h3>" +
-          "<ul><li>gazdaságosság: teljes birtoklási költség (TCO);</li>" +
-          "<li>mozgásképesség: szabadsági fokok száma és iránya;</li>" +
-          "<li>sebesség, ciklusidő, termelékenység;</li>" +
-          "<li>munkatér mérete és alakja, kinyúlás;</li>" +
-          "<li>teherbírás a megfogóval együtt;</li>" +
-          "<li>ismétlési és abszolút pontosság;</li>" +
-          "<li>környezet, rögzítés, biztonság;</li>" +
-          "<li>ki- és bemenetek, hálózat, betanítás, programozás, szerviz.</li></ul>" +
-          "<h3>4. A megfelelő felépítésű robotkar megválasztásának módszere</h3>" +
-          "<ol><li>Hány szabadsági fok kell a feladathoz (feladattér)?</li>" +
-          "<li>Mely irányokban kell eltolás és forgatás?</li>" +
-          "<li>Melyik a legegyszerűbb robot, amelynek van elég szabadsági foka, <em>és</em> az irányai is jók?</li></ol>" +
-          "<p>Redundancia: relatív, ha a feladathoz képest van több szabadsági fok; abszolút, ha 6-nál több van.</p>" +
-          "<p>Utána ellenőrzés: munkatér és kinyúlás, teherbírás tartalékkal, ciklusidő, pontosság, környezet, biztonság, végül költség.</p>" +
-          "<h3>5. Példák a végére</h3>" +
-          table(["Feladat", "Szabadsági fok", "Robot"], [
-            ["áramköri beültetés", "4: X, Y, Z, Θ", "Descartes + forgató, SCARA, Delta + forgatás"],
-            ["karosszéria festése", "legalább 6", "antropomorf (6–7)"],
-            ["ív~hegesztés", "legalább 5: X, Y, Z, két dőlés", "antropomorf, jellemzően 6 tengely"],
-            ["dobozok palettázása", "4: X, Y, Z, Θ", "forgató csuklóval kiegészített portálrobot, 4 tengelyes palettázó"],
-            ["szerszám~gép kiszol~gálása", "3; 4–6; 7", "portál; antropomorf; redundáns antropomorf"]
-          ], true),
-        keyPoints: [
-          "Sorrend: alapfogalmak, típusok alkalmazással, szempontok, módszer, példák.",
-          "Minden típusnál négy dolog: csuklóképlet, munkatér, előny és hátrány, alkalmazás.",
-          "A módszer magja: elég szabadsági fok, jó irányokban, a legegyszerűbb robottal."
-        ]
+        title: "Felelet-vázlat",
+        html: `<p><strong>Fonal:</strong> négy ügyfél: csoki, csavar, cement, festék. Ajtó és fiók → melyik gép mit tud → mit kérdezek → hány mozgás, merre</p>
+<p><strong>Idő:</strong> 8–10 perc; rajzjel: kör a forgó, négyzet a csúszó csukló</p>
+<h3>1. Alapfogalmak</h3>
+<ul class="draft">
+<li>ipari robot: önműködő, újraprogramozható, legalább 3 szabadsági fok, ismeri a helyzetét</li>
+<li>kinematikai lánc: merev tagok, csuklók
+<ul><li>nyílt vagy zárt, soros vagy párhuzamos; a legtöbb soros és nyílt</li></ul></li>
+<li>csukló: forgó (R) vagy csúszó (T), egy szabadsági fok</li>
+<li>csuklóképlet: betűk a bázistól a szerszámig</li>
+<li>végperem → szerszám → TCP; merev test a térben: 6 szabadsági fok</li>
+</ul>
+<h3>2. Alaptípusok és alkalmazásuk</h3>
+<ul class="draft">
+<li><strong>Descartes, portál</strong>, TTT (+R)
+<ul><li>téglatest; merev, pontos, nagyra építhető</li><li>helyigényes, nem dönt</li><li>anyagmozgatás nagy területen, palettázás, gépkiszolgálás, 3D nyomtatás, adagolás</li></ul></li>
+<li><strong>hengerkoordinátás</strong>, RTT
+<ul><li>hengergyűrű; körben eléri a környezetét</li><li>a szerszám iránya a karral fordul</li><li>egyszerű átrakás, gépkiszolgálás; ma ritka</li></ul></li>
+<li><strong>gömbkoordinátás</strong>, RRT
+<ul><li>gömbhéj része; csúszópálya nélkül emel</li><li>a szerszám a karral dől</li><li>Unimate; öntöde, ponthegesztés; ma ritka</li></ul></li>
+<li><strong>SCARA</strong>, RRTR vagy RRRT
+<ul><li>vese alakú alap, függőleges magassággal; 4 szabadsági fok</li><li>vízszintesen gyors és engedékeny, függőlegesen merev; nem dönt</li><li>elektronikai szerelés, csavarozás, gyors átrakás</li></ul></li>
+<li><strong>antropomorf</strong>, RRRRRR
+<ul><li>gömbszerű, a talpnál üreg</li><li>első három csukló: pozíció; utolsó három: orientáció</li><li>sokoldalú, de drágább, szinguláris helyzetek</li><li>hegesztés, festés, összetett szerelés, gépkiszolgálás</li></ul></li>
+<li><strong>Delta</strong>, párhuzamos, nincs csuklóképlete
+<ul><li>kicsi, lapos, kupolaszerű; motorok az álló kereten, nagyon gyors</li><li>kicsi teherbírás</li><li>élelmiszer, gyógyszer válogatása, csomagolása</li></ul></li>
+<li><strong>négytengelyes palettázó</strong>
+<ul><li>X, Y, Z és Θ; nem dönt</li><li>zsákok, dobozok</li></ul></li>
+</ul>
+<h3>3. Robotválasztás szempontjai</h3>
+<ul class="draft">
+<li>gazdaságosság: TCO</li>
+<li>mozgásképesség: hány szabadsági fok, merre</li>
+<li>sebesség, ciklusidő</li>
+<li>munkatér mérete, alakja, kinyúlás</li>
+<li>teherbírás a <strong>megfogóval együtt</strong></li>
+<li>pontosság: ismétlési és abszolút</li>
+<li>környezet, rögzítés</li>
+<li>biztonság</li>
+<li>be- és kimenetek, hálózat, betanítás, szerviz</li>
+</ul>
+<h3>4. A választás módszere</h3>
+<ul class="draft">
+<li>hány szabadsági fok kell a feladathoz</li>
+<li>mely irányokban: eltolás, forgatás, dőlés</li>
+<li>a legegyszerűbb robot, amelynek elég van, és az irányai is jók</li>
+<li>redundancia
+<ul><li>relatív: a feladathoz képest több</li><li>abszolút: 6-nál több</li></ul></li>
+<li>utána ellenőrzés
+<ul><li>munkatér, teherbírás tartalékkal, ciklusidő, pontosság</li><li>környezet, biztonság, végül költség</li></ul></li>
+</ul>
+<h3>5. Példák</h3>
+<table><thead><tr><th>Feladat</th><th>Szab. fok</th><th>Robot</th></tr></thead><tbody><tr><td>áramköri beültetés</td><td>4: X, Y, Z, Θ</td><td>Descartes + R, SCARA, Delta + R</td></tr><tr><td>karosszéria festése</td><td>legalább 6</td><td>antropomorf</td></tr><tr><td>ívhegesztés</td><td>legalább 5</td><td>antropomorf, jellemzően 6</td></tr><tr><td>palettázás</td><td>4: X, Y, Z, Θ</td><td>portál + R, palettázó</td></tr><tr><td>gépkiszolgálás</td><td>3; 4–6; 7</td><td>portál; antropomorf; redundáns</td></tr></tbody></table>
+<h3>Le ne maradjon</h3>
+<ul class="draft">
+<li>típusonként: csuklóképlet, munkatér, előny, hátrány, hol</li>
+<li>nem elég a szám, az irány is számít (a SCARA nem dönt)</li>
+</ul>`,
+        keyPoints: ["TTT, RTT, RRT, RRTR, RRRRRR.", "Három kérdés: hány mozgás, merre, melyik a legegyszerűbb.", "Dönteni csak az antropomorf tud."]
       }
     ],
 
