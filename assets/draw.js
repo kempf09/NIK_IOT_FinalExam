@@ -25,6 +25,14 @@
   // Text along an arrow, never upside down.
   const along = (r, y, s, st) => (r > 90 && r <= 270 ? '<g transform="rotate(180)">' + T(0, -y + 9, s, st) + "</g>" : T(0, y, s, st));
   const HEAD = (x, y, col) => L((x - 9) + "," + (y - 6) + " " + x + "," + y + " " + (x - 9) + "," + (y + 6), col, 2.5);
+  // Lead between a terminal and the body of its part: `lead` = length, `in` = arrow into the part, `wide` = n-bit line.
+  const lead = (t, col) => {
+    const n = t.lead || 0, x = t.x - t.dx * n, y = t.y - t.dy * n, c = col || TX;
+    if (!n) return "";
+    if (!t.in) return L(t.x + "," + t.y + " " + x + "," + y, c, t.wide ? 5 : 2);
+    const h = t.wide ? 11 : 7, w = t.wide ? 9 : 4, bx = x + t.dx * h, by = y + t.dy * h, a = (bx - t.dy * w) + "," + (by + t.dx * w), z = (bx + t.dy * w) + "," + (by - t.dx * w);
+    return t.wide ? L(t.x + "," + t.y + " " + bx + "," + by, c, 5) + '<polygon points="' + a + " " + z + " " + x + "," + y + '" style="fill:' + c + '"/>' : L(t.x + "," + t.y + " " + x + "," + y, c) + L(a + " " + x + "," + y + " " + z, c);
+  };
   const ends = [{ id: "a", x: -30, y: 0, dx: -1, dy: 0 }, { id: "b", x: 30, y: 0, dx: 1, dy: 0 }];
   const two = (id, name, draw, extra) => Object.assign({ id, name, g: "part", w: 60, h: 40, rots: [0, 90, 180, 270], solid: true, term: ends, draw }, extra);
   const circle = (s) => (r) => L("-30,0 -15,0") + L("15,0 30,0") + '<circle r="15" style="fill:var(--surface);stroke:' + TX + ';stroke-width:2"/>' + up(r, 0, 0, s, "font-weight:700;font-size:15px");
@@ -72,7 +80,7 @@
       const side = Math.abs(s) > 0.9;
       return { id: q.id, t: q.t, x: q.x, y: q.y, r: q.r, def: d, at, dir: { x: c, y: s }, w: side ? d.h : d.w, h: side ? d.w : d.h,
         tip: at(d.w / 2, 0), tail: at(-d.w / 2, 0),
-        term: (d.node ? [["n", 0, -d.h / 2], ["e", d.w / 2, 0], ["s", 0, d.h / 2], ["w", -d.w / 2, 0]].map((t) => ({ id: t[0], x: t[1], y: t[2], dx: Math.sign(t[1]), dy: Math.sign(t[2]) })) : d.term || []).map((t) => Object.assign(at(t.x, t.y), { key: q.id + "." + t.id, id: t.id, piece: q.id, dx: Math.round(t.dx * c - t.dy * s), dy: Math.round(t.dx * s + t.dy * c) })) };
+        term: (d.node ? [["n", 0, -d.h / 2], ["e", d.w / 2, 0], ["s", 0, d.h / 2], ["w", -d.w / 2, 0]].map((t) => ({ id: t[0], x: t[1], y: t[2], dx: Math.sign(t[1]), dy: Math.sign(t[2]) })) : d.term || []).map((t) => Object.assign(at(t.x, t.y), { key: q.id + "." + t.id, id: t.id, piece: q.id, col: t.col, lead: t.lead, in: t.in, wide: t.wide, dx: Math.round(t.dx * c - t.dy * s), dy: Math.round(t.dx * s + t.dy * c) })) };
     });
     const issues = [], nets = {};
     const find = (k) => { while (nets[k] !== undefined && nets[k] !== k) k = nets[k]; return k; };
@@ -299,6 +307,7 @@
     // Wires of one net: a common colour (def.colors) and a dot wherever three branches meet.
     const net = def.flow || def.rays ? null : b.nets(), hue = {}, arms = {}, T1 = {};
     b.P.forEach((p) => p.term.forEach((t) => { T1[t.key] = t; }));
+    if (net) Object.keys(T1).forEach((k) => { if (T1[k].col && !hue[net(T1[k])]) hue[net(T1[k])] = T1[k].col; }); // a signal has the colour of its source
     if (net) state.w.forEach((w) => {
       const pts = R[w.id], n = T1[w.a] && net(T1[w.a]);
       if (!pts) return;
@@ -330,9 +339,10 @@
         const flat = P0[k - 1].y === P0[k].y, aside = far < 60 ? 16 : 0; // beside a short arrow, so that it stays visible
         late.push(badge((P0[k - 1].x + P0[k].x) / 2 + (flat ? 0 : aside), (P0[k - 1].y + P0[k].y) / 2 - (flat ? aside : 0), opt.bad[w.id]));
       }
-      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : def.links ? " is-link" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + '"' : def.flow || def.rays ? "" : ' style="stroke:' + TX + '"') + "/>" + head + "</g>");
+      out.push('<g data-w="' + w.id + '" class="dr-wire' + (def.rays ? " is-ray" : def.links ? " is-link" : "") + (opt.sel === w.id ? " is-sel" : "") + (opt.bad && opt.bad[w.id] ? " is-bad" : "") + '"><polyline points="' + pts + '" class="dr-whit"/><polyline points="' + pts + '" class="dr-line"' + (net && hue[net(T1[w.a])] ? ' style="stroke:' + hue[net(T1[w.a])] + (T1[w.a].wide && T1[w.b] && T1[w.b].wide ? ";stroke-width:5" : "") + '"' : def.flow || def.rays ? "" : ' style="stroke:' + TX + '"') + "/>" + head + "</g>");
     });
     b.P.filter((p) => !p.def.back && !p.def.note).forEach((p) => out.push(piece(p)));
+    if (net) Object.keys(T1).forEach((k) => { const t = T1[k]; if (t.lead && hue[net(t)]) out.push('<g style="pointer-events:none">' + lead(t, hue[net(t)]) + "</g>"); });
     const own = {}; // a part's own lead counts as a branch
     b.P.forEach((p) => p.term.forEach((t) => { own[(net ? net(t) : "") + "|" + t.x + "|" + t.y] = 1; }));
     Object.keys(arms).forEach((k) => { const [n, x, y] = k.split("|"); if (Object.keys(arms[k]).length + (own[k] || 0) > 2) out.push('<circle cx="' + x + '" cy="' + y + '" r="3.5" style="fill:' + (hue[n] || TX) + '"/>'); });
@@ -862,5 +872,5 @@
   }
   function grid(def) { let d = ""; for (let x = 20; x < def.w; x += 20) for (let y = 20; y < def.h; y += 20) d += "M" + x + " " + y + "h.01"; return d; }
 
-  window.StudyDraw = { mount, mountAll, view, grade: (d, st) => grade(prep(d), st), settle, prep, preview: (d) => paint(prep(d), d.solution, { ro: true }), PARTS, L, T, HEAD, up, along, label, arrow, block, node, named, two };
+  window.StudyDraw = { mount, mountAll, view, grade: (d, st) => grade(prep(d), st), settle, prep, preview: (d) => paint(prep(d), d.solution, { ro: true }), PARTS, L, T, HEAD, lead, up, along, label, arrow, block, node, named, two };
 })();

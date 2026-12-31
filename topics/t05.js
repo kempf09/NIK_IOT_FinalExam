@@ -533,86 +533,187 @@
 
   // ---------------------------------------------------------------- module
   // ---------------------------------------------------------------- "Rajz" tab, see docs/topic-module-spec.md
-  // The three converters share one set of parts, so each is a distractor for the others.
+  // The parts are the symbols of FIG_CNT, FIG_FLASH and FIG_SAR; every signal is joined pin to pin.
   function drawings(D) {
-    var N = D.node;
-    var base = [N("va", "mért jel", 80), N("cmp", "komparátor", 100), N("and", "ÉS kapu", 80), N("clk", "órajel", 60), N("start", "Start", 60), N("cnt", "számláló", 80), N("da", "D/A átalakító", 100), N("code", "kód", 60), N("sh", "jeltartó", 80), N("log", ["vezérlő", "logika"], 100), N("reg", "regiszter", 80),
-      N("div", ["ellenállás-", "osztó"], 80), N("prio", ["prioritás-", "kódoló"], 80), N("uref", "referencia", 80), N("or", "VAGY kapu", 80), N("mem", "memória", 80)];
-    var plus = D.label("plus", "+"), minus = D.label("minus", "−");
+    var L = D.L, T = D.T, B = "font-weight:700;", ST = "text-anchor:start;", EN = "text-anchor:end;";
+    var LINE = [[0, 0, "nx", "x"], [0, 0, "ny", "y"]];
+    // Terminal: name, place, outward direction, then { lead, in, wide, col }.
+    function q(id, x, y, dx, dy, o) { return Object.assign({ id: id, x: x, y: y, dx: dx, dy: dy }, o); }
+    var IN = { lead: 10, in: true }, OUT = { lead: 10 };
+    function part(id, name, w, h, term, inner, o) {
+      return Object.assign({ id: id, name: name, g: "part", w: w, h: h, rots: [0], solid: true, mag: LINE, term: term, draw: function (r) { return term.map(function (t) { return D.lead(t, t.col); }).join("") + inner(r); } }, o);
+    }
+    function box(x, y, w, h, lines, col) {
+      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="8" style="fill:var(--surface);stroke:' + (col || TX) + ';stroke-width:2"/>' +
+        lines.map(function (l, i) { return T(x + w / 2, y + h / 2 + (lines.length === 1 ? 5 : -3) + i * 16, l, i ? "" : B); }).join("");
+    }
+    // Name of an incoming signal; it stays upright when the lead is turned downwards.
+    function source(id, name, text, col) {
+      return part(id, name, 40, 20, [q("o", 20, 0, 1, 0, { col: col })], function (r) { return r ? D.up(r, 4, 0, text, B + (col ? "fill:" + col : "")) : T(16, 5, text, B + EN + (col ? "fill:" + col : "")); }, { rots: [0, 90], icon: ["-34 -14 60 28", T(-4, 5, text, B + (col ? "fill:" + col : ""))] });
+    }
+    function sink(id, name, text, w) { return part(id, name, w, 20, [q("i", -w / 2, 0, -1, 0, IN)], function () { return T(-w / 2 + 14, 5, text, B + ST); }); }
+    function gate(id, name, path, text, neg) {
+      return part(id, name, 60, 60, [q("p", -30, -20, -1, 0, OUT), q("q", -30, 0, -1, 0, OUT), q("n", -30, 20, -1, 0, neg ? null : OUT), q("o", 30, 0, 1, 0)], function () {
+        return '<path d="' + path + '" style="fill:var(--surface);stroke:var(--text);stroke-width:2"/>' + (neg ? '<circle cx="-25" cy="20" r="5" style="fill:var(--surface);stroke:var(--text);stroke-width:2"/>' : "") + T(5, 5, text, B);
+      });
+    }
+    var CMP = '<polygon points="-20,-35 -20,35 30,0" style="fill:var(--surface);stroke:var(--text);stroke-width:2;stroke-linejoin:round"/>' + T(-12, -12, "+", B) + T(-12, 21, "−", B);
+    var AND = "M-20 -30H0A30 30 0 0 1 0 30H-20Z", OR = "M-20 -30Q18 -30 30 0Q18 30 -20 30Q-8 0 -20 -30Z";
+    var K = {
+      va: source("va", "mérendő feszültség", VAs, C1),
+      clk: source("clk", "órajel", "órajel"),
+      start: source("start", "Start jel", "Start"),
+      startS: source("start", "START jel", "START"),
+      cmp: part("cmp", "komparátor", 60, 70, [q("p", -30, -20, -1, 0, IN), q("m", -30, 20, -1, 0, IN), q("o", 30, 0, 1, 0)], function () { return CMP; }, { icon: ["-32 -38 66 76", D.lead(q("p", -30, -20, -1, 0, IN)) + D.lead(q("m", -30, 20, -1, 0, IN)) + CMP] }),
+      and: gate("and", "ÉS kapu, egyik bemenete negált", AND, "ÉS", true),
+      and3: gate("and3", "ÉS kapu negálás nélkül", AND, "ÉS"),
+      or: gate("or", "VAGY kapu, egyik bemenete negált", OR, "VAGY", true),
+      cnt: part("cnt", "számláló", 140, 80, [q("t", 0, -40, 0, -1, { lead: 15, in: true }), q("r", -70, 0, -1, 0, IN), q("o", 0, 40, 0, 1, { lead: 15, wide: true, col: C3 })], function () {
+        return box(-60, -25, 120, 50, ["számláló", "n bites"], C3) + T(9, -31, "léptetés", ST) + T(-66, 17, "nullázás", EN);
+      }, { words: "számláló" }),
+      da: part("da", "D/A-átalakító", 140, 80, [q("i", 0, -40, 0, -1, { lead: 15, in: true, wide: true }), q("o", -70, 0, -1, 0, { lead: 10, col: C2 })], function () {
+        return box(-60, -25, 120, 50, ["D/A-átalakító", "referenciával"], C2) + T(-14, -31, "n bit", EN) + T(-66, -9, VXs, EN + B + "fill:" + C2);
+      }, { words: "D/A-átalakító" }),
+      sh: part("sh", "jeltartó", 80, 40, [q("i", -40, 0, -1, 0, { lead: 8, in: true }), q("o", 40, 0, 1, 0, { lead: 8, col: C1 })], function () { return box(-32, -20, 64, 40, ["jeltartó"], C1); }, { words: "jeltartó" }),
+      log: part("log", "vezérlő logika", 100, 80, [q("a", -30, -40, 0, -1, { lead: 15, in: true }), q("b", 30, -40, 0, -1, { lead: 15, in: true }), q("c", -50, 0, -1, 0, IN), q("e", 50, 0, 1, 0, OUT), q("r", 0, 40, 0, 1, { lead: 15 })], function () { return box(-40, -25, 80, 50, ["vezérlő", "logika"]); }, { words: "vezérlő logika" }),
+      reg: part("reg", "regiszter", 160, 80, [q("i", 0, -40, 0, -1, { lead: 23, in: true }), q("o", 0, 40, 0, 1, { lead: 23, wide: true, col: C3 })], function () {
+        return '<rect x="-78" y="-17" width="156" height="34" rx="4" style="fill:var(--surface);stroke:' + C3 + ';stroke-width:2"/>' + [-39, 0, 39].map(function (x) { return L(x + ",-17 " + x + ",17", C3, 1.5); }).join("") +
+          T(-58, 5, "MSB", B) + T(-19, 5, "…") + T(19, 5, "…") + T(58, 5, "LSB", B) + T(9, -24, "bitek állítása", ST) + T(-14, 32, "n bites regiszter", EN);
+      }, { words: "regiszter" }),
+      prio: part("prio", "prioritáskódoló", 120, 210, [q("i3", -60, -80, -1, 0, { lead: 20, in: true }), q("i2", -60, 0, -1, 0, { lead: 20, in: true }), q("i1", -60, 80, -1, 0, { lead: 20, in: true })], function () {
+        return '<rect x="-40" y="-105" width="80" height="210" rx="8" style="fill:var(--surface);stroke:' + C3 + ';stroke-width:2"/>' + T(-28, -75, "I3") + T(-28, 5, "I2") + T(-28, 85, "I1") + T(0, -46, "prioritás-", B) + T(0, -30, "kódoló", B) +
+          L("40,-10 58,-10") + L("52,-14 58,-10 52,-6") + L("40,50 58,50") + L("52,46 58,50 52,54") + T(26, -5, "b1", B) + T(20, 11, "MSB") + T(26, 55, "b0", B) + T(22, 71, "LSB");
+      }, { words: "prioritás\u00adkódoló" }),
+      out: sink("out", "kimenet", "kimenet", 80),
+      eocn: sink("eocn", "átalakítás kész jel, 0: kész", EOCs + " (0: kész)", 120),
+      eoc: sink("eoc", "átalakítás kész jel", "EOC", 40),
+      ref: part("ref", "10 voltos referencia", 40, 40, [q("o", 0, 20, 0, 1, { lead: 14 })], function () { return T(0, 0, "+10 V", B); }),
+      r: Object.assign({}, D.PARTS.resistor, { id: "r", r0: 90, mag: LINE }),
+      gnd: Object.assign({}, D.PARTS.ground, { id: "gnd", mag: LINE })
+    };
+    function parts(ids, more) { return ids.split(" ").map(function (k) { return K[k]; }).concat(more); }
     var steps = [D.label("s0", "legfeljebb 2ⁿ − 1 ütem"), D.label("s1", "mindig n ütem"), D.label("s2", "nincs ütem, csak késleltetés")];
     var dep = [D.label("i0", "az idő függ a bemenettől"), D.label("i1", "az idő nem függ a bemenettől")];
-    function wrongs(b, map) { b.foreign(Object.assign({ or: "VAGY kapu nincs ebben a rajzban.", mem: "Külön memória nincs ebben a rajzban." }, map)); }
+    var GATE = "A Start negálva jut az ÉS kapura: amíg a Start 1, az órajel nem mehet át.";
     function one(b, t, m) { return b.need(t, 1, m)[0]; }
-    // Two inputs of one comparator: the measured signal belongs to +, the D/A output to −.
-    function signs(b, sig, da, cmp) {
-      var m = b.need("minus", 1, "Hiányzik a komparátor egyik bemenetének jele.")[0], p = b.need("plus", 1, "Hiányzik a komparátor egyik bemenetének jele.")[0];
-      function end(a) { var e = b.arrows().filter(function (x) { return x[0] === a && x[1] === cmp; })[0]; return e && b.endOf(e[2]); }
-      var S = end(sig), F = end(da), bad = [];
-      if (!S || !F || b.arrows().filter(function (x) { return x[1] === cmp; }).length !== 2) return;
-      if (p && b.dist(p, S) > b.dist(p, F)) bad.push(p);
-      if (m && b.dist(m, F) > b.dist(m, S)) bad.push(m);
-      if (bad.length) b.issue.apply(null, ["label", "A mért jel megy a + bemenetre, a D/A visszavezetett feszültsége a − bemenetre."].concat(bad));
+    function pin(p, id) { return p && p.term.filter(function (t) { return t.id === id; })[0]; }
+    // links: [[from, to, reason], …] between terminals. Every link must exist, different signals must stay apart.
+    // Several lists = equivalent pins; the list with the fewest mistakes counts.
+    function joined(b, lists) {
+      if (!b.wires.length && b.P.length > 1) { b.issue("wire", "Nincsenek vezetékek: nem látszik, melyik jel hová megy."); return; }
+      var net = b.nets(), best = null;
+      lists.forEach(function (links) {
+        var out = [], src = [], seen = {};
+        links.forEach(function (k) {
+          if (!k[0] || !k[1]) return;
+          if (net(k[0]) !== net(k[1])) { out.push([k[2], k[0], k[1]]); seen[k[0].key] = 1; }
+          if (src.indexOf(k[0]) < 0) src.push(k[0]);
+        });
+        src.forEach(function (a, i) { src.slice(i + 1).forEach(function (z) { if (net(a) === net(z) && !seen[a.key] && !seen[z.key]) out.push(["Két különböző jel van összekötve: " + b.P.filter(function (p) { return p.id === a.piece; })[0].def.name + ", " + b.P.filter(function (p) { return p.id === z.piece; })[0].def.name + ".", a, z]); }); });
+        if (!best || out.length < best.length) best = out;
+      });
+      best.forEach(function (o) { b.issue("wire", o[0], o[1].piece, o[2].piece); });
     }
-    var W = function (list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0] + ".*", b: e[1] + ".*" }; }); };
-    function P(list) { return list.map(function (q) { return { id: q[0], t: q[3] || q[0], x: q[1], y: q[2], r: 0 }; }); }
+    // The measured voltage belongs to +, the D/A output to −. Swapped inputs are one mistake.
+    function inputs(b, sig, da, c) {
+      var net = b.nets(), S = pin(sig, "o"), F = pin(da, "o"), p = pin(c, "p"), m = pin(c, "m");
+      if (S && F && c && net(S) === net(m) && net(F) === net(p) && net(S) !== net(F)) { b.issue("wire", "Fordítva van a két bemenet: a mért jel megy a + bemenetre, a D/A feszültsége a − bemenetre.", c); return []; }
+      return [[S, p, sig && sig.t === "sh" ? "A jeltartó kimenete megy a komparátor + bemenetére." : "A mért jel a komparátor + bemenetére megy."], [F, m, "A D/A feszültsége visszamegy a komparátor − bemenetére: ez a kör lényege."]];
+    }
+    var W = function (list) { return list.map(function (e, i) { return { id: "w" + i, a: e[0], b: e[1] }; }); };
+    function P(list) { return list.map(function (a) { return { id: a[0], t: a[3] || a[0], x: a[1], y: a[2], r: a[4] || 0 }; }); }
 
     var counter = {
       id: "szamlalo", title: "Számlálós A/D átalakító",
-      notes: [["Meddig tart egy átalakítás?", "s0 s1 s2"], ["Függ az idő a bemenettől?", "i0 i1"]], w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel a számlálóelvű A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét!",
-      parts: base.concat([plus, minus], steps, dep),
+      notes: [["Meddig tart egy átalakítás?", "s0 s1 s2"], ["Függ az idő a bemenettől?", "i0 i1"]], w: 350, h: 400, wires: true,
+      task: "Rajzold fel a számlálóelvű A/D átalakító blokkvázlatát! Minden jelet a megfelelő bemenetre köss! A kész jelzést és a kimenetet is rajzold be!",
+      parts: parts("va cmp and and3 or clk start cnt da out eocn sh log reg prio", steps.concat(dep)),
       check: function (b) {
-        wrongs(b, { sh: "Jeltartó a fokozatos közelítésű (SAR) átalakítóhoz kell.", log: "Vezérlő logika a SAR-ban van; itt elég egy ÉS kapu.", reg: "A regiszter a SAR része; itt számláló tárolja az eredményt.", div: "Az ellenállásosztó a Flash része.", prio: "A prioritáskódoló a Flash része.", uref: "A referencia a D/A-ban van, külön doboz nem kell." });
-        var va = one(b, "va", "Hiányzik, amit mérünk."), c = one(b, "cmp", "Hiányzik, ami eldönti, elértük-e már a mért értéket."), g = one(b, "and", "Hiányzik, ami átengedi vagy leállítja az ütemeket."), clk = one(b, "clk", "Hiányzik, ami az ütemet adja."), st = one(b, "start", "Hiányzik, ami a mérést elindítja."), n = one(b, "cnt", "Hiányzik, ami a számot egyesével növeli."), da = one(b, "da", "Hiányzik, ami a számból újra feszültséget csinál."), k = one(b, "code", "Hiányzik a kimenet.");
-        b.flow([[va, c, "A mért jel a komparátorba megy."], [da, c, "A D/A feszültsége visszamegy a komparátorra: ez a kör lényege."], [c, g, "A komparátor kimenete engedi vagy tiltja az órajelet az ÉS kapun."], [clk, g, "Az órajel az ÉS kapun át jut tovább."], [st, g, "A Start (negálva) az ÉS kaput is tiltja, amíg tart."], [st, n, "A Start nullázza a számlálót."], [g, n, "Az ÉS kapu kimenete lépteti a számlálót."], [n, da, "A számláló értékét a D/A alakítja feszültséggé."], [n, k, "A kész szám a számlálóból olvasható ki."]]);
-        signs(b, va, da, c);
+        b.foreign({ sh: "Jeltartó a fokozatos közelítésű (SAR) átalakítóhoz kell.", log: "Vezérlő logika a SAR-ban van; itt elég egy ÉS kapu.", reg: "A regiszter a SAR része; itt számláló tárolja az eredményt.", prio: "A prioritáskódoló a Flash része." });
+        var va = one(b, "va", "Hiányzik, amit mérünk."), c = one(b, "cmp", "Hiányzik, ami eldönti, elértük-e már a mért értéket."), g = b.choice("and", { and3: GATE, or: "VAGY kapuval az órajel nem állna le. ÉS kapu kell, amelyet a komparátor 0-ja lezár." }, "Hiányzik, ami átengedi vagy leállítja az órajelet."), clk = one(b, "clk", "Hiányzik, ami az ütemet adja."), st = one(b, "start", "Hiányzik, ami a mérést elindítja."), n = one(b, "cnt", "Hiányzik, ami a számot egyesével növeli."), da = one(b, "da", "Hiányzik, ami a számból újra feszültséget csinál."), k = one(b, "out", "Hiányzik a kimenet."), e = one(b, "eocn", "Hiányzik a jelzés, hogy az átalakítás kész.");
+        g = g || b.all("and3")[0] || b.all("or")[0]; // a wrong gate is one mistake, its wiring is still read
+        var rest = inputs(b, va, da, c).concat([[pin(c, "o"), pin(e, "i"), "A kész jelzés a komparátor kimenete: 0, ha elértük a mért értéket."], [pin(st, "o"), pin(n, "r"), "A Start nullázza a számlálót."], [pin(g, "o"), pin(n, "t"), "Az ÉS kapu kimenete lépteti a számlálót."], [pin(n, "o"), pin(da, "i"), "A számláló értékét a D/A alakítja feszültséggé."], [pin(n, "o"), pin(k, "i"), "A kész szám a számlálóból olvasható ki."]]);
+        var plain = !b.all("and").length, legs = plain ? [["p", "q", "n"], ["q", "p", "n"], ["p", "n", "q"], ["n", "p", "q"], ["q", "n", "p"], ["n", "q", "p"]] : [["p", "q", "n"], ["q", "p", "n"]];
+        joined(b, legs.map(function (l) { return rest.concat([[pin(c, "o"), pin(g, l[0]), "A komparátor kimenete engedi vagy tiltja az órajelet az ÉS kapun."], [pin(clk, "o"), pin(g, l[1]), "Az órajel az ÉS kapu bemenetére megy, így lehet leállítani."], [pin(st, "o"), pin(g, l[2]), GATE]]); }));
         b.choice("s0", { s1: "Mindig n ütem a SAR-nál van. Itt egyesével számolunk.", s2: "Ütem nélkül a Flash működik." }, "Hiányzik, hány ütem kell.");
         b.choice("i0", { i1: "Nagyobb feszültségig tovább kell számolni, tehát függ tőle." }, "Hiányzik, függ-e az idő a mért feszültségtől.");
       },
-      solution: { p: P([["va", 50, 40], ["cmp", 80, 110], ["start", 180, 40], ["clk", 290, 40], ["and", 210, 110], ["cnt", 210, 190], ["da", 210, 270], ["code", 310, 190], ["l1", 110, 75, "plus"], ["l2", 105, 145, "minus"], ["l3", 170, 330, "s0"], ["l4", 170, 360, "i0"]]),
-        w: W([["va", "cmp"], ["da", "cmp"], ["cmp", "and"], ["start", "and"], ["clk", "and"], ["and", "cnt"], ["cnt", "da"], ["cnt", "code"], ["start", "cnt"]]) },
+      solution: { p: P([["va", 20, 40], ["cmp", 90, 60], ["eocn", 260, 20], ["clk", 150, 80], ["and", 220, 80], ["start", 150, 120], ["cnt", 260, 170], ["da", 260, 290], ["out", 310, 230], ["l3", 170, 330, "s0"], ["l4", 170, 360, "i0"]]),
+        w: W([["va.o", "cmp.p"], ["cmp.o", "and.p"], ["cmp.o", "eocn.i"], ["clk.o", "and.q"], ["start.o", "and.n"], ["start.o", "cnt.r"], ["and.o", "cnt.t"], ["cnt.o", "da.i"], ["cnt.o", "out.i"], ["da.o", "cmp.m"]]) },
       say: ["A Start nulláz, az órajel egyesével lépteti a számlálót, a D/A feszültsége lépcsőzetesen nő.", "Amikor eléri a mért jelet, a komparátor 0-t ad, az ÉS kapu leállítja az órajelet, a szám kész.", "Legfeljebb 2ⁿ − 1 ütem, átlagosan ennek a fele: 8 bit, 10 MHz mellett legfeljebb 25,5 µs.", "Egyszerű, de lassú; minden további bit megduplázza az időt."]
     };
 
     var flash = {
       id: "flash", title: "Flash A/D átalakító",
-      notes: [["Melyik jel megy a komparátorok melyik bemenetére?", "p0 p1"], ["Hány komparátor kell?", "c0 c1 c2"], ["Meddig tart egy átalakítás?", "s2 s0 s1"]], w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel egy 2 bites Flash A/D átalakító blokkvázlatát nyilakkal! Minden összehasonlítót külön rajzolj meg!",
-      parts: base.concat([D.label("p0", "+ : mért jel, − : osztó"), D.label("p1", "+ : osztó, − : mért jel"), D.label("c0", "n bithez 2ⁿ − 1 komparátor"), D.label("c1", "n bithez 2ⁿ komparátor"), D.label("c2", "n bithez n komparátor")], steps),
+      notes: [["Hány komparátor kell?", "c0 c1 c2"], ["Meddig tart egy átalakítás?", "s2 s0 s1"]], w: 340, h: 420, wires: true,
+      task: "Rajzold fel egy 2 bites Flash A/D átalakító kapcsolását! A felépítése ugyanaz, mint a 3 bitesé, csak kevesebb fokozat van benne. Minden jelet a megfelelő bemenetre köss!",
+      parts: parts("va ref r gnd cmp prio and clk start cnt da sh log reg", [D.label("c0", "n bithez 2ⁿ − 1 komparátor"), D.label("c1", "n bithez 2ⁿ komparátor"), D.label("c2", "n bithez n komparátor")].concat(steps)),
       check: function (b) {
-        wrongs(b, { and: "ÉS kapu a számlálóelvű átalakítóban van.", clk: "A Flash nem ütemenként dolgozik, órajel nem kell.", start: "Indítójel nem kell: a kimenet folyamatosan követi a bemenetet.", cnt: "A Flash nem számol, egyszerre hasonlít össze.", da: "A Flashben nincs visszavezetés, D/A nem kell.", sh: "Jeltartó a SAR-hoz kell; itt az összehasonlítás egy lépés.", log: "Vezérlő logika a SAR-ban van.", reg: "Regiszter a SAR-ban van." });
-        var va = one(b, "va", "Hiányzik, amit mérünk."), u = one(b, "uref", "Hiányzik a stabil feszültség, amelyhez mérünk."), d = one(b, "div", "Hiányzik, ami a határfeszültségeket előállítja."), pr = one(b, "prio", "Hiányzik, ami a sok kimenetből bináris számot csinál."), k = one(b, "code", "Hiányzik a kimenet.");
-        var c = b.all("cmp").slice(0, 3), all = b.all("cmp").length;
-        if (!all) b.issue("missing", "Hiányzik, ami az összehasonlítást végzi.");
-        else if (all < 3) b.issue("missing", "Kevés az összehasonlító: 2 bithez négy szint, vagyis három határ tartozik.");
-        else if (all > 3) b.issue("extra", "Túl sok az összehasonlító: négy szint közt csak három határ van.", b.all("cmp")[3]);
-        var e = [[u, d, "A referencia az ellenállásosztót táplálja."], [pr, k, "A prioritáskódoló adja a bináris kódot."]];
-        c.forEach(function (x) { e.push([va, x, "A mért jel egyszerre jut minden komparátorra."], [d, x, "Minden komparátor kap egy határfeszültséget az osztóról."], [x, pr, "Minden komparátor kimenete a prioritáskódolóba megy."]); });
-        b.flow(e);
-        b.choice("p0", { p1: "Fordítva: a kimenet akkor legyen 1, ha a mért jel nagyobb, tehát az megy a + bemenetre." }, "Hiányzik, melyik bemenetre mi jut.");
+        b.foreign({ and: "ÉS kapu a számlálóelvű átalakítóban van.", clk: "A Flash nem ütemenként dolgozik, órajel nem kell.", start: "Indítójel nem kell: a kimenet folyamatosan követi a bemenetet.", cnt: "A Flash nem számol, egyszerre hasonlít össze.", da: "A Flashben nincs visszavezetés, D/A nem kell.", sh: "Jeltartó a SAR-hoz kell; itt az összehasonlítás egy lépés.", log: "Vezérlő logika a SAR-ban van.", reg: "Regiszter a SAR-ban van." });
+        var va = one(b, "va", "Hiányzik, amit mérünk."), u = one(b, "ref", "Hiányzik a stabil feszültség, amelyből a határok lesznek."), gnd = one(b, "gnd", "Hiányzik az osztó alsó vége, a 0 V."), pr = one(b, "prio", "Hiányzik, ami a sok kimenetből bináris számot csinál.");
+        function count(t, n, none, few, many) { var a = b.all(t); if (a.length < n) b.issue("missing", a.length ? few : none); a.slice(n).forEach(function (p) { b.issue("extra", many, p); }); return a.slice(0, n); }
+        var c = count("cmp", 3, "Hiányzik, ami az összehasonlítást végzi.", "Kevés az összehasonlító: 2 bithez négy szint, vagyis három határ tartozik.", "Túl sok az összehasonlító: négy szint közt csak három határ van.");
+        var r = count("r", 4, "Hiányzik, ami a határfeszültségeket előállítja.", "Kevés az ellenállás: három leágazáshoz négy kell.", "Négy ellenállás elég: köztük három leágazás van.");
         b.choice("c0", { c1: "2ⁿ szint közt eggyel kevesebb határ van.", c2: "n komparátor csak n határt jelentene." }, "Hiányzik, hány komparátor kell n bithez.");
         b.choice("s2", { s0: "Ennyi ütem a számlálóelvűnél kell.", s1: "n ütem a SAR-nál kell." }, "Hiányzik, mitől függ az idő.");
+        if (!b.wires.length && b.P.length > 1) { b.issue("wire", "Nincsenek vezetékek: nem látszik, melyik jel hová megy."); return; }
+        // The ladder is followed from the supply to the ground; its joints are the references, the highest first.
+        var net = b.nets(), taps = [], V = va && net(pin(va, "o"));
+        if (u && gnd && r.length === 4) {
+          var at = net(pin(u, "o")), G = net(pin(gnd, "a")), left = r.slice(), bad = left.filter(function (x) { return net(x.term[0]) === net(x.term[1]); })[0], next = !bad;
+          if (bad) b.issue("wire", "Ez az ellenállás rövidre van zárva: mindkét vége ugyanarra a jelre csatlakozik.", bad);
+          while (next && left.length) {
+            next = left.filter(function (x) { return net(x.term[0]) === at || net(x.term[1]) === at; });
+            if (next.length !== 1) next = null;
+            else { next = next[0]; at = net(next.term[0]) === at ? net(next.term[1]) : net(next.term[0]); left.splice(left.indexOf(next), 1); if (left.length) taps.push(at); }
+          }
+          if (!bad && (left.length || at !== G)) { b.issue("wire", "A négy ellenállás egy lánc a +10 V és a föld között.", u, gnd); taps = []; }
+          if (taps.length && V && (taps.indexOf(V) >= 0 || V === G || V === net(pin(u, "o")))) { b.issue("wire", "A mért jel nem csatlakozik az osztóra, csak a komparátorok + bemenetére.", va); return; }
+        }
+        var used = {}, legs = ["i3", "i2", "i1"].map(function (k) { return pr && net(pin(pr, k)); }), order = [], twice = false;
+        c.forEach(function (x) {
+          var p = net(pin(x, "p")), m = net(pin(x, "m")), o = net(pin(x, "o")), k = taps.indexOf(m), l = legs.indexOf(o);
+          if (V && m === V && p !== V) { b.issue("wire", "Fordítva van a két bemenet: a mért jel megy a + bemenetre, az osztó feszültsége a − bemenetre.", x); k = taps.indexOf(p); }
+          else {
+            if (V && p !== V) b.issue("wire", "A mért jel egyszerre jut minden komparátor + bemenetére.", va, x);
+            if (taps.length && k < 0) b.issue("wire", "Minden komparátor − bemenete az osztó egyik leágazására megy.", x);
+          }
+          if (k >= 0) { if (used["t" + k]) b.issue("wire", "Két komparátor ugyanazt a határt kapja. Mindegyiknek saját leágazás kell.", used["t" + k], x); used["t" + k] = x; }
+          if (o === V || taps.indexOf(o) >= 0) { b.issue("wire", "A komparátor kimenete csak a prioritáskódolóba megy.", x); return; }
+          if (!pr) return;
+          if (l < 0) b.issue("wire", "Minden komparátor kimenete a prioritáskódoló egyik bemenetére megy.", x, pr);
+          else if (used["l" + l] && (twice = true)) b.issue("wire", "Két komparátor kimenete össze van kötve. Mindegyiknek saját bemenet kell a kódolón.", used["l" + l], x);
+          else if (k >= 0 && k !== l) order.push(x);
+          if (l >= 0) used["l" + l] = x;
+        });
+        if (order.length && !twice && c.length === 3) b.issue.apply(null, ["wire", "Rossz a sorrend: a legnagyobb határ komparátora megy az I3-ra, a legkisebbé az I1-re."].concat(order));
       },
-      solution: { p: P([["va", 50, 190], ["uref", 50, 30], ["div", 50, 110], ["c1", 180, 50, "cmp"], ["c2", 180, 130, "cmp"], ["c3", 180, 210, "cmp"], ["prio", 290, 130], ["code", 290, 220], ["l1", 170, 290, "p0"], ["l2", 170, 320, "c0"], ["l3", 170, 350, "s2"]]),
-        w: W([["prio", "code"], ["uref", "div"], ["c2", "prio"], ["c1", "prio"], ["c3", "prio"], ["div", "c1"], ["div", "c2"], ["div", "c3"], ["va", "c3"], ["va", "c2"], ["va", "c1"]]) },
+      solution: { p: P([["ref", 40, 20], ["r1", 40, 80, "r", 90], ["r2", 40, 160, "r", 90], ["r3", 40, 240, "r", 90], ["r4", 40, 320, "r", 90], ["gnd", 40, 380], ["va", 90, 20, "va", 90], ["c1", 160, 100, "cmp"], ["c2", 160, 180, "cmp"], ["c3", 160, 260, "cmp"], ["prio", 270, 180], ["l2", 170, 320, "c0"], ["l3", 170, 350, "s2"]]),
+        w: W([["ref.o", "r1.a"], ["r1.b", "r2.a"], ["r2.b", "r3.a"], ["r3.b", "r4.a"], ["r4.b", "gnd.a"], ["r1.b", "c1.m"], ["r2.b", "c2.m"], ["r3.b", "c3.m"], ["va.o", "c1.p"], ["va.o", "c2.p"], ["va.o", "c3.p"], ["c1.o", "prio.i3"], ["c2.o", "prio.i2"], ["c3.o", "prio.i1"]]) },
       say: ["Az ellenállásosztó adja a határokat, a mért jel egyszerre jut minden komparátorra.", "Alulról sorban 1-esek állnak: ez a hőmérőkód, ebből csinál bináris számot a prioritáskódoló.", "A leggyorsabb (kb. 20 ns vagy kevesebb), mert nincs ütem, csak késleltetés.", "2ⁿ − 1 komparátor kell: 8 bithez 255, ezért drága, és jellemzően legfeljebb 8 bites."]
     };
 
     var sar = {
       id: "sar", title: "SAR A/D átalakító",
-      notes: [["Meddig tart egy átalakítás?", "s1 s0 s2"], ["Függ az idő a bemenettől?", "i1 i0"]], w: 340, h: 390, wires: true, flow: true,
-      task: "Rajzold fel a fokozatos közelítés elvén működő A/D átalakító blokkvázlatát nyilakkal! Jelöld az összehasonlító bemeneteinek előjelét!",
-      parts: base.concat([plus, minus], steps, dep),
+      notes: [["Meddig tart egy átalakítás?", "s1 s0 s2"], ["Függ az idő a bemenettől?", "i1 i0"]], w: 360, h: 400, wires: true,
+      task: "Rajzold fel a fokozatos közelítés elvén működő A/D átalakító blokkvázlatát! Minden jelet a megfelelő bemenetre köss! A kész jelzést és a kimenetet is rajzold be!",
+      parts: parts("va sh cmp log clk startS reg da out eoc and cnt prio", steps.concat(dep)),
       check: function (b) {
-        wrongs(b, { and: "ÉS kapu a számlálóelvű átalakítóban van.", cnt: "A SAR nem egyesével számol, hanem bitenként próbál.", div: "Az ellenállásosztó a Flash része.", prio: "A prioritáskódoló a Flash része.", uref: "A referencia a D/A-ban van, külön doboz nem kell." });
-        var va = one(b, "va", "Hiányzik, amit mérünk."), sh = one(b, "sh", "Hiányzik, ami a mérés idejére rögzíti a bemenetet."), c = one(b, "cmp", "Hiányzik, ami a próbafeszültséget összeveti a bemenettel."), lo = one(b, "log", "Hiányzik, ami eldönti, hogy a bit marad-e."), clk = one(b, "clk", "Hiányzik, ami az ütemet adja."), st = one(b, "start", "Hiányzik, ami a mérést elindítja."), rg = one(b, "reg", "Hiányzik, amiben az eredmény bitenként felépül."), da = one(b, "da", "Hiányzik, ami a próbakódból feszültséget csinál."), k = one(b, "code", "Hiányzik a kimenet.");
-        b.flow([[va, sh, "A mért jel előbb a jeltartóba megy."], [sh, c, "A jeltartó rögzített feszültsége megy a komparátorba."], [da, c, "A D/A próbafeszültsége visszamegy a komparátorra."], [c, lo, "A komparátor válasza alapján dönt a vezérlő logika."], [clk, lo, "Az órajel a vezérlő logikát lépteti."], [st, lo, "A Start a vezérlő logikát indítja."], [lo, rg, "A vezérlő logika állítja a regiszter bitjeit."], [rg, da, "A regiszter próbakódja a D/A-ba megy."], [rg, k, "A kész szám a regiszterben van."]], [[st, sh], [lo, sh]]);
-        signs(b, sh, da, c);
+        b.foreign({ and: "ÉS kapu a számlálóelvű átalakítóban van.", cnt: "A SAR nem egyesével számol, hanem bitenként próbál.", prio: "A prioritáskódoló a Flash része." });
+        var va = one(b, "va", "Hiányzik, amit mérünk."), sh = one(b, "sh", "Hiányzik, ami a mérés idejére rögzíti a bemenetet."), c = one(b, "cmp", "Hiányzik, ami a próbafeszültséget összeveti a bemenettel."), lo = one(b, "log", "Hiányzik, ami eldönti, hogy a bit marad-e."), clk = one(b, "clk", "Hiányzik, ami az ütemet adja."), st = one(b, "start", "Hiányzik, ami a mérést elindítja."), rg = one(b, "reg", "Hiányzik, amiben az eredmény bitenként felépül."), da = one(b, "da", "Hiányzik, ami a próbakódból feszültséget csinál."), k = one(b, "out", "Hiányzik a kimenet."), e = one(b, "eoc", "Hiányzik a jelzés, hogy az átalakítás kész.");
+        var rest = [[pin(va, "o"), pin(sh, "i"), "A mért jel előbb a jeltartóba megy."]].concat(inputs(b, sh, da, c), [[pin(rg, "o"), pin(da, "i"), "A regiszter próbakódja a D/A-ba megy."], [pin(rg, "o"), pin(k, "i"), "A kész szám a regiszterben van."]]);
+        var sets = [];
+        [["a", "b", "c"], ["a", "c", "b"], ["b", "a", "c"], ["b", "c", "a"], ["c", "a", "b"], ["c", "b", "a"]].forEach(function (l) {
+          [["r", "e"], ["e", "r"]].forEach(function (o) {
+            sets.push(rest.concat([[pin(st, "o"), pin(lo, l[0]), "A Start a vezérlő logikát indítja."], [pin(clk, "o"), pin(lo, l[1]), "Az órajel a vezérlő logikát lépteti."], [pin(c, "o"), pin(lo, l[2]), "A komparátor válasza alapján dönt a vezérlő logika."], [pin(lo, o[0]), pin(rg, "i"), "A vezérlő logika állítja a regiszter bitjeit."], [pin(lo, o[1]), pin(e, "i"), "A vezérlő logika jelzi, hogy minden bit megvan (EOC)."]]));
+          });
+        });
+        joined(b, sets);
         b.choice("s1", { s0: "Ennyi ütem a számlálóelvűnél kell. A SAR bitenként egy ütem.", s2: "Ütem nélkül a Flash működik." }, "Hiányzik, hány ütem kell.");
         b.choice("i1", { i0: "Minden bithez pontosan egy ütem tartozik, bármekkora a feszültség." }, "Hiányzik, függ-e az idő a mért feszültségtől.");
       },
-      solution: { p: P([["va", 60, 30], ["sh", 180, 30], ["cmp", 180, 100], ["log", 180, 170], ["clk", 300, 130], ["start", 300, 190], ["reg", 180, 250], ["code", 300, 250], ["da", 60, 250], ["l1", 205, 65, "plus"], ["l2", 110, 85, "minus"], ["l3", 170, 320, "s1"], ["l4", 170, 350, "i1"]]),
-        w: W([["va", "sh"], ["sh", "cmp"], ["da", "cmp"], ["cmp", "log"], ["log", "reg"], ["reg", "da"], ["reg", "code"], ["clk", "log"], ["start", "log"]]) },
+      solution: { p: P([["va", 20, 70], ["sh", 90, 70], ["cmp", 170, 90], ["log", 260, 90], ["start", 230, 20, "start", 90], ["clk", 290, 20, "clk", 90], ["eoc", 340, 90], ["reg", 260, 180], ["out", 320, 240], ["da", 260, 300], ["l3", 170, 320, "s1"], ["l4", 170, 350, "i1"]]),
+        w: W([["va.o", "sh.i"], ["sh.o", "cmp.p"], ["da.o", "cmp.m"], ["cmp.o", "log.c"], ["start.o", "log.a"], ["clk.o", "log.b"], ["log.e", "eoc.i"], ["log.r", "reg.i"], ["reg.o", "da.i"], ["reg.o", "out.i"]]) },
       say: ["Az MSB-től az LSB-ig minden bitet próbaképpen 1-re állít.", "Ha a D/A feszültsége nagyobb a bemenetnél, a bit visszaáll 0-ra, különben marad.", "Mindig n ütem: 8 bit, 10 MHz mellett 0,8 µs. Egy további bit csak egy ütem.", "A jeltartó azért kell, mert egy már eldöntött bitre nem tér vissza."]
     };
     return [counter, flash, sar];
